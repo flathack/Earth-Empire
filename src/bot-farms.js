@@ -2,7 +2,7 @@ import {kernel} from '../web/kernel.js'
 import {isGenerated,hasRiver,worldSize} from '../web/terrain-rules.js'
 import {loadVision} from './visibility.js'
 import {decide} from './planning.js'
-import {footprint,isWalker,hasFieldSpace,buildPrice} from '../web/construction.js'
+import {footprint,housingVersion,isWalker,hasFieldSpace,buildPrice} from '../web/construction.js'
 
 const point=e=>[e.x,e.z]
 
@@ -20,8 +20,9 @@ function fieldSite(view,center,field,visible){
   worldSize(settings)
   loadVision(view.vision)
   return decide(kernel.field_site,{
-    center:point(center),field,generated:isGenerated(settings),river:hasRiver(settings),
-    field_radius:footprint({type:'farm',owner}),granary_radius:footprint({type:'granary',owner}),
+    center:point(center),tick:view.tick??0,field,generated:isGenerated(settings),river:hasRiver(settings),
+    field_radius:footprint({type:'farm',owner}),
+    granary_radius:footprint({type:'granary',owner,housing:housingVersion('granary',view.housing)}),
     obstacles,stores:field?entities.filter(e=>hasFieldSpace(entities,e,owner)).map(point):[],
     soldiers:visible.filter(e=>e.type==='soldier').map(point)
   })

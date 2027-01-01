@@ -1,4 +1,5 @@
 import {continentalUniversity} from './continental-university.js'
+import {continentalGranary} from './continental-granary.js'
 import {continentalHospital} from './continental-hospital.js'
 import {continentalTemple} from './continental-temple.js'
 import {stableModel} from './stable-model.js'
@@ -73,6 +74,7 @@ export async function models(benchmark=false){
     if(e.type==='barracks'&&e.housing===2)return barracksModel(colors[e.owner],epoch)
     if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch,e.housing)
     if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner],epoch)
+    if(e.type==='granary'&&e.housing===2)return continentalGranary(colors[e.owner],epoch)
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type,epoch)
     if(e.type==='town'||e.type==='barracks'||e.type==='archery'){
       const key='lodge:'+e.type+':'+e.owner+':'+epochStyle(epoch)

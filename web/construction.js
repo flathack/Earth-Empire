@@ -79,6 +79,7 @@ export const isShoreBuilding=type=>type==='dock'||type==='navalYard'
 export function housingVersion(type,revision){
   if(type==='house'&&revision>=1)return 1
   if(type==='barracks'&&revision>=2)return 2
+  if(revision>=4&&type==='granary')return 2
   if(revision>=3&&(type==='temple'||type==='hospital'||type==='university'))return 2
 }
 
@@ -156,7 +157,7 @@ export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,
   const distance=e=>Math.hypot(e.x-x,e.z-z)
   let granary
   if(type==='farm'){
-    granary=entities.find(e=>hasFieldSpace(entities,e,owner)&&distance(e)<=6)
+    granary=entities.find(e=>hasFieldSpace(entities,e,owner)&&distance(e)<=kernel.field_reach(e.housing===2))
     if(!granary)return {error:'granary'}
   }
   for(const e of entities){

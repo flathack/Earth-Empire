@@ -27,7 +27,7 @@ const riders=process.env.SCALE_RIDERS
 const siege=!!process.env.SCALE_SIEGE
 const housing=Number(process.env.SCALE_HOUSE||0)
 const hall=process.env.HALL||'barracks'
-assert.ok(['barracks','hospital','temple','university'].includes(hall))
+assert.ok(['barracks','hospital','temple','university','granary'].includes(hall))
 const barracks=Number(process.env.SCALE_BARRACKS||0)
 const scenes={
   barracks:{

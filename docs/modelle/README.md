@@ -12,8 +12,8 @@ Für die Suche den Ordner vollständig herunterladen und **index.html** lokal ö
 
 | Bereich | Bilder | Inhalt |
 |---|---:|---|
-| [Spiel](spiel.md) | 381 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
-| [Umwelt](umwelt.md) | 134 | Vegetation, Tiere, Rohstoffe, Bauphasen, Wracks und Geschosse |
+| [Spiel](spiel.md) | 385 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
+| [Umwelt](umwelt.md) | 135 | Vegetation, Tiere, Rohstoffe, Bauphasen, Wracks und Geschosse |
 | [Teile](teile.md) | 46 | Waffen, Schilde, Reittiere und drei vorhandene GLB-Dateien |
 | [Bedarf](bedarf.md) | 131 | 120 offene Motive und 11 optionale Szenariorequisiten |
 
@@ -22,6 +22,10 @@ Die 528 Bestandsbilder zeigen auch Varianten, geteilte Geometrien und Zustände.
 Das [Inventar](../modelle.md) erfasst die derzeit implementierten 131 Grundspiel- und 132 Erweiterungsobjekte mit Überschneidungen. Die Bedarfsliste ergänzt Entwürfe für die weitere Produktion. Sie ist offen für neue Rechercheergebnisse, etwa zu zusätzlichen Kulturen, Einheitenstufen und Kampagnen. Die Bilder sind eigene 3D-Renderings. Die Formstudien zeigen ungefähre Silhouetten und Ausrüstung, keine verbindliche Detailqualität.
 
 Die Marinewerft liegt in zwei Ausführungen vor. [Industrie](live/navalYard-s2.webp) deckt die Epochen X und XI ab, [Moderne](live/navalYard-s3.webp) die Epochen XII bis XV. Der [frühere Entwurf](archive/naval-yard.webp) bleibt als Vergleich erhalten.
+
+### Kornspeicher
+
+Der [große Kornspeicher](../bauen.md#kornspeicher-auf-kontinentalkarten) hat vier Varianten mit der Kennung `-continental` und eine eigene Ruine. Beim Export muss `EARTH_URL` auf den Server mit dem aktuellen Client zeigen. Der Bildexport prüft die Mindestmaße der Hallen vor dem Schreiben.
 
 ### Tempel, Hospital und Universität
 

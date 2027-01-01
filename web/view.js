@@ -1,3 +1,4 @@
+import {groundRing} from './ground-ring.js'
 import {metalPrice} from './metallurgy.js'
 import {wardrobe,portrait as civicPortrait} from './civilization-portrait.js'
 import {stableDetail,stableProgress} from './stable-model.js'
@@ -30,7 +31,7 @@ import {wonderProgress} from './wonder-models.js'
 import {isFort,wallLine,fortRank,towerRange,fortSupported} from './forts.js'
 import {fortFacing,lineFacing} from './fort-orientation.js'
 import {isWonder,arenaVersion} from './wonders.js'
-import {runwaySite,checkSite,housingVersion,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
+import {runwaySite,checkSite,hasFieldSpace,housingVersion,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
 import {hasRuin,ruins} from './ruins.js'
@@ -258,6 +259,12 @@ export async function view(canvas,map,onRecovered,measure){
     nodes.clear()
     flights.sync()
     siteRuins.reset()
+    for(const mesh of circles){
+      mesh.userData.groundRing?.dispose()
+      delete mesh.userData.groundRing
+      mesh.geometry=circleGeometry
+      mesh.visible=false
+    }
     siteWrecks.reset()
     siteBodies.reset()
     flash=0
@@ -311,11 +318,16 @@ export async function view(canvas,map,onRecovered,measure){
         circles.push(mesh)
       }
       const mesh=circles[count++]
-      mesh.geometry=geometry
+      const surface=geometry===circleGeometry&&(e.type==='granary'||e.type==='hospital')
+      mesh.geometry=surface?groundRing(mesh,geometry,e.x,e.z,radius,height):geometry
       mesh.visible=true
       mesh.material.color.setHex(color)
       mesh.position.set(e.x,height(e.x,e.z)+.065,e.z)
       mesh.scale.setScalar(radius)
+    }
+    if(kind==='farm'){
+      for(const store of state.entities)if(hasFieldSpace(state.entities,store,viewer))
+        show(store,kernel.field_reach(store.housing===2),0xe2be69)
     }
     if(focus&&!focus.buildLeft&&state.players[focus.owner]){
       const p=state.players[focus.owner]
@@ -327,6 +339,8 @@ export async function view(canvas,map,onRecovered,measure){
         for(const ward of state.entities)if(activeTemple(ward))
           show(ward,templeRadius(ward.owner===focus.owner?p:null),0x69cfaa)
       }
+      if(kind!=='farm'&&focus.type==='granary'&&focus.owner===viewer&&!focus.planned)
+        show(focus,kernel.field_reach(focus.housing===2),0xe2be69)
       if(focus.type==='hospital'&&focus.owner===viewer&&state.housing>=3&&!focus.planned)
         show(focus,kernel.care_radius(medicalRank(p,'healing'),true),0x87d9aa)
       if(focus.type==='temple')show(focus,templeRadius(p),0x69cfaa)

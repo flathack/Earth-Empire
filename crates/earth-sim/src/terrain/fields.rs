@@ -2,7 +2,7 @@
 use super::{Terrain, sites::distance};
 use crate::placement::{site_allowed, site_overlaps};
 use crate::vision::{Mask, vision_index};
-use crate::workforce::{farm_layout, granary_offset};
+use crate::workforce::{farm_layout, field_reach, granary_offset};
 use earth_protocol::vision::VISIBLE;
 use serde::Deserialize;
 
@@ -32,6 +32,8 @@ fn offset([x, z]: Point, [dx, dz]: Point, r: f64) -> Point {
 #[derive(Deserialize)]
 pub struct Plots {
     center: Point,
+    #[serde(default)]
+    tick: u32,
     field: bool,
     generated: bool,
     river: bool,
@@ -48,6 +50,12 @@ impl Plots {
         // A previous generated room may still be active on a legacy map.
         let terrain = if self.generated { Some(active?) } else { None };
         let width = terrain.map_or(100, |t| t.width as u32);
+        let large = self.generated && self.granary_radius == super::barracks_radius();
+        // Keep a 1.2 m path between the granary and each field. At
+        // 8.85 m even adjacent candidates are 4.58 m apart, so a full
+        // granary can serve all eight plots without skipping directions.
+        let ring = if large { 8.85 } else { 4.5 };
+        let reach = field_reach(large);
         let free = |p: Point, field: bool| {
             let [x, z] = p;
             if mask[vision_index(x, z, width)] != VISIBLE {
@@ -59,6 +67,7 @@ impl Plots {
                 self.granary_radius
             };
             let allowed = match terrain {
+                Some(t) if large && !field => t.barracks(p),
                 Some(t) => t.site(p, r),
                 None => site_allowed(x, z, self.river),
             };
@@ -70,21 +79,51 @@ impl Plots {
         let layout = |center: Point| {
             let mut slots = 0;
             for (i, dir) in RING.iter().enumerate() {
-                let p = offset(center, *dir, 4.5);
-                // The proposed granary is always 4.5 metres away and can serve
-                // both fields. Existing granaries must be complete and have space.
-                if self.field && !self.stores.iter().any(|&s| distance(s, p) <= 6.) {
+                let p = offset(center, *dir, ring);
+                // Existing granaries must be complete and have space.
+                if self.field && !self.stores.iter().any(|&s| distance(s, p) <= reach) {
                     continue;
                 }
-                if free(p, true) {
+                if free(p, true) && (!large || terrain.is_some_and(|t| t.segment(center, p, false)))
+                {
                     slots |= 1 << i
                 }
             }
-            farm_layout(slots)
+            if large { slots } else { farm_layout(slots) }
         };
         if self.field {
             let first = layout(self.center).trailing_zeros() as usize;
-            return RING.get(first).map(|&dir| offset(self.center, dir, 4.5));
+            return RING.get(first).map(|&dir| offset(self.center, dir, ring));
+        }
+        if large {
+            let map = terrain?;
+            // A hidden contact may prevent construction at a visible
+            // centre. Change the tie-break every 60 ticks without using
+            // contacts that the AI cannot see.
+            let phase = (self.tick as usize / 60 * 17) % 64;
+            let mut best = None;
+            let mut capacity = 1;
+            for radius in [12., 14.5, 16., 10.] {
+                for i in 0..64 {
+                    let angle = std::f64::consts::TAU * ((i + phase) % 64) as f64 / 64.;
+                    let p = offset(self.center, [angle.cos(), angle.sin()], radius);
+                    if !free(p, false)
+                        || !map.segment(self.center, p, false)
+                        || self.soldiers.iter().any(|&s| distance(s, p) < 12.)
+                    {
+                        continue;
+                    }
+                    let n = layout(p).count_ones();
+                    if n >= 8 {
+                        return Some(p);
+                    }
+                    if n > capacity {
+                        best = Some(p);
+                        capacity = n;
+                    }
+                }
+            }
+            return best;
         }
         for dir in RING {
             let p = offset(self.center, dir, 8.);
@@ -119,6 +158,7 @@ mod tests {
     fn plan() -> Plots {
         Plots {
             center: [0.125, 12.25],
+            tick: 0,
             field: false,
             generated: false,
             river: true,
@@ -157,6 +197,81 @@ mod tests {
         assert_eq!(p.choose(&mask, None), Some([4.625, 12.25]));
         p.obstacles.push(([4.625, 12.25], 0.8, false));
         assert_ne!(p.choose(&mask, None), Some([4.625, 12.25]));
+    }
+
+    fn continental(center: Point) -> Plots {
+        Plots {
+            center,
+            generated: true,
+            granary_radius: super::super::barracks_radius(),
+            obstacles: vec![(center, 3., false)],
+            ..plan()
+        }
+    }
+
+    #[test]
+    fn continental_store_leaves_room_for_all_eight_plots() {
+        for terrain in crate::terrain::KINDS {
+            let map = Terrain::new(terrain as u32, 8, 8, 42).unwrap();
+            let mask = [VISIBLE; CELLS];
+            for &town in &map.starts {
+                let mut p = continental(town);
+                let store = p.choose(&mask, Some(&map)).unwrap();
+                assert!(map.barracks(store));
+                assert!(distance(store, town) >= 9.25);
+                p.tick = 60;
+                assert_ne!(p.choose(&mask, Some(&map)), Some(store));
+                p.field = true;
+                p.center = store;
+                p.obstacles.push((store, p.granary_radius, false));
+                p.stores.push(store);
+                for _ in 0..8 {
+                    let field = p.choose(&mask, Some(&map)).unwrap();
+                    assert!(distance(field, store) <= field_reach(true));
+                    assert!(distance(field, store) > field_reach(false));
+                    assert!(map.segment(store, field, false));
+                    assert!(map.site(field, p.field_radius));
+                    for ([x, z], radius, _) in &p.obstacles {
+                        assert!(!site_overlaps(
+                            x - field[0],
+                            z - field[1],
+                            *radius,
+                            p.field_radius,
+                            false
+                        ));
+                    }
+                    p.obstacles.push((field, p.field_radius, false));
+                }
+                // The host removes full stores from its list.
+                p.stores.clear();
+                assert_eq!(p.choose(&mask, Some(&map)), None);
+            }
+        }
+    }
+
+    #[test]
+    fn continental_store_requires_visible_land_and_the_correct_foundation() {
+        let map = Terrain::new(crate::terrain::Kind::Plains as u32, 8, 8, 42).unwrap();
+        let small = Terrain::new(crate::terrain::Kind::Plains as u32, 7, 8, 42).unwrap();
+        let p = continental(map.starts[0]);
+        assert_eq!(p.choose(&[EXPLORED; CELLS], Some(&map)), None);
+        assert_eq!(
+            continental(small.starts[0]).choose(&[VISIBLE; CELLS], Some(&small)),
+            None
+        );
+        let mut mask = [EXPLORED; CELLS];
+        crate::vision::reveal(&mut mask, p.center[0], p.center[1], 17, 2048);
+        let store = p.choose(&mask, Some(&map)).unwrap();
+        assert_eq!(mask[vision_index(store[0], store[1], 2048)], VISIBLE);
+        let mut plots = continental(store);
+        plots.field = true;
+        plots.obstacles[0].1 = plots.granary_radius;
+        plots.stores.push(store);
+        for _ in 0..2 {
+            let field = plots.choose(&mask, Some(&map)).unwrap();
+            assert_eq!(mask[vision_index(field[0], field[1], 2048)], VISIBLE);
+            plots.obstacles.push((field, plots.field_radius, false));
+        }
     }
 
     #[test]

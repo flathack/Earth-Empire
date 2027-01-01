@@ -165,7 +165,7 @@ export function extras(){
   for(const [id,label,first,last] of buildingTypes)
     add('Ruinen','ruin-'+id,'Ruine · '+label,'ruins',()=>ruinModel(id),span(first,last))
   add('Ruinen','ruin-colosseum-continental','Ruine · Kolosseum · Kontinental','ruins',()=>ruinModel('colosseum',2),span(3))
-  for(const [type,label,age] of [['temple','Tempel',1],['hospital','Hospital',3],['university','Universität',3]])
+  for(const [type,label,age] of [['temple','Tempel',1],['hospital','Hospital',3],['university','Universität',3],['granary','Kornspeicher',3]])
     add('Ruinen','ruin-'+type+'-continental','Ruine · '+label+' · Kontinental','ruins',()=>ruinModel(type,undefined,2),span(age))
   add('Ruinen','ruin-barracks-continental','Ruine · Kaserne · Kontinental','ruins',()=>ruinModel('barracks',undefined,2),span(1))
   add('Ruinen','ruin-house-continental','Ruine · Wohnhaus · Kontinental','ruins',()=>ruinModel('house',undefined,1),span(1))

@@ -43,7 +43,7 @@ async function join(){
   })
   await page.goto(url)
   await wait(()=>client.game?.tick>0,'first state')
-  assert.equal(client.game.housing,3)
+  assert.equal(client.game.housing,4)
   return client
 }
 try{
@@ -130,11 +130,41 @@ try{
   assert.equal(guest.game.entities.filter(e=>e.type===kind&&e.owner===0).length,0,'fog leaked a building')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
+  if(kind==='granary'){
+    await page.mouse.click(...await at(site.x,site.z))
+    await page.locator('#info').filter({hasText:/0[/]8 · 10[.,]35 m/}).waitFor({timeout:5000})
+  }
   if(kind==='hospital'){
     await page.mouse.click(...await at(site.x,site.z))
     await page.locator('#info').filter({hasText:/\b8 m\b/}).waitFor({timeout:5000})
   }
   await snap('complete')
+  if(kind==='granary'){
+    await page.locator('#idle').click()
+    await page.locator('button[data-command="farm"]').click()
+    const g=host.game
+    let pos
+    for(let i=0;i<32;i++){
+      const angle=Math.PI/2+i*Math.PI/16
+      const x=site.x+9*Math.cos(angle),z=site.z+9*Math.sin(angle)
+      const check=checkSite(g.entities,0,'farm',{x,z},g.settings,Infinity,g.aviation,g.wonders,g.housing)
+      if(check.granary?.id===site.id&&inside(await at(x,z))){
+        pos=await at(x,z)
+        break
+      }
+    }
+    assert.ok(pos,'free field visible')
+    await page.mouse.move(...pos)
+    await page.waitForTimeout(300)
+    await snap('field-preview')
+    await page.mouse.click(...pos)
+    const field=()=>host.game.entities.find(e=>e.granary===site.id)
+    await wait(()=>field()?.hp&&!field().buildLeft,'finished field')
+    await page.keyboard.press('Escape')
+    await page.mouse.click(...await at(site.x,site.z))
+    await page.locator('#info').filter({hasText:/1[/]8 · 10[.,]35 m/}).waitFor({timeout:5000})
+    await snap('field')
+  }
   const fps=await page.locator('#world').evaluate(canvas=>new Promise(resolve=>{
     let frames=0
     const begin=performance.now()
@@ -148,8 +178,9 @@ try{
   const {tick}=host.game,ids=sites(host.game).map(e=>e.id),previous=host.source
   await page.reload()
   await wait(()=>host.source!==previous&&host.game.tick>tick,'reconnect')
-  assert.equal(host.game.housing,3)
+  assert.equal(host.game.housing,4)
   assert.deepEqual(sites(host.game).map(e=>[e.id,e.housing]),ids.map(id=>[id,tag]))
+  if(kind==='granary')assert.ok(host.game.entities.some(e=>e.granary===site.id&&!e.buildLeft))
   assert.deepEqual(errors,[])
   console.log(browser.version(),room,'free placement, spacing, fog and reconnect passed',orders)
 }finally{await browser.close()}

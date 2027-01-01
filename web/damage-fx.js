@@ -10,6 +10,7 @@ const largeBarracksVents=[[1.65,4.62,.24],[1.65,4.44,.24],[2.59,5.35,-.74],[2.15
 const roofVents=heights=>heights.map(y=>[1.5,y+.03,.65])
 const hallVents=new Map([
   ['barracks',largeBarracksVents],
+  ['granary',roofVents([4.959,5.326,4.970,4.694])],
   ['hospital',roofVents([5.046,5.596,4.581,3.744])],
   ['temple',roofVents([4.985,5.481,6.274,5.48])],
   ['university',roofVents([4.506,5.021,5.601,5.601])]

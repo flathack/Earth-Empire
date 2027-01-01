@@ -727,7 +727,7 @@ for(const large of [true,false])test('continental house preserves '+(large?'larg
   const build={...arenaOrder,kind:'house'}
   order(data,build)
   const site=game.entities.at(-1),view=playerView(game,0,data.fog[0])
-  assert.equal(view.housing,large?3:undefined)
+  assert.equal(view.housing,large?4:undefined)
   assert.equal(footprint(view.entities.find(e=>e.id===site.id)),large?4:1.65)
   const other={...build,x:site.x+6}
   const preview=checkSite(view.entities,0,'house',other,game.settings,Infinity,game.aviation,game.wonders,view.housing)
@@ -1488,4 +1488,47 @@ test('ships divert for allied and detected submarines only',()=>{
   assert.deepEqual(voyage('hidden'),empty)
   assert.notDeepEqual(voyage('ally'),empty)
   assert.notDeepEqual(voyage('detected'),empty)
+})
+
+for(const revision of [3,4])test('grain delivery survives a save on the return trip, housing '+revision,t=>{
+  const game=createGame(2,arenaOptions)
+  game.housing=revision
+  const data=room(game)
+  order(data,{...arenaOrder,kind:'granary'})
+  const store=game.entities.at(-1),large=revision===4
+  assert.equal(footprint(store),large?6:1.65)
+  for(let i=0;i<500&&store.buildLeft;i++)tick(data)
+  assert.equal(store.buildLeft,0)
+  const field={...arenaOrder,kind:'farm',x:store.x-(large?9.5:5.15)}
+  order(data,field)
+  const farm=game.entities.at(-1)
+  assert.equal(farm.granary,store.id)
+  for(let i=0;i<500&&farm.buildLeft;i++)tick(data)
+  assert.equal(farm.buildLeft,0)
+  order(data,{type:'gather',target:farm.id,ids:[3]})
+  const worker=game.entities.find(e=>e.id===3)
+  for(let i=0;i<500&&!worker.order?.returning;i++)tick(data)
+  assert.ok(worker.order?.returning&&worker.load>0)
+  const loaded=restore(t,data),food=game.players[0].food
+  for(let i=0;i<300&&worker.load;i++){tick(data);tick(loaded)}
+  assert.ok(game.players[0].food>food)
+  assert.ok(Math.hypot(worker.x-store.x,worker.z-store.z)<=footprint(store)+.4+1e-9)
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+})
+
+test('continental granary serves eight fields, with the old margin around its footprint',()=>{
+  const game=createGame(2,arenaOptions)
+  const store={type:'granary',id:10,housing:2,owner:0,x:0,z:0,hp:100}
+  const entities=[store]
+  const at=(x,z)=>checkSite(entities,0,'farm',{x,z},game.settings,Infinity,game.aviation,game.wonders,game.housing)
+  assert.equal(at(10.351,0).error,'granary')
+  assert.equal(at(10.35,0).granary,store)
+  assert.equal(at(7.85,0).error,'occupied')
+  for(let i=0;i<8;i++){
+    const x=9*Math.cos(i*Math.PI/4),z=9*Math.sin(i*Math.PI/4)
+    assert.equal(at(x,z).granary,store)
+    entities.push({type:'farm',owner:0,granary:store.id,x,z,hp:1})
+  }
+  assert.equal(at(-10,0).error,'granary')
 })

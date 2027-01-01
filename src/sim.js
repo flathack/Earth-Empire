@@ -125,7 +125,7 @@ export function createGame(count=2,input,scenario) {
     if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=continentalAirfield(settings)?4:isGenerated(settings)?3:2
     game.wonders=isGenerated(settings)&&settings.mapSize===8?2:1
-    if(large)game.housing=3
+    if(large)game.housing=4
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
   }

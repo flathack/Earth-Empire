@@ -614,6 +614,11 @@ function selectionInfo(e,p,zones,job,jobName,progress){
   if(e?.owner===player&&!e.buildLeft){
     if(p.camouflage===1&&camouflageUnit(e))$('info').textContent+=' · '+camouflageStatus(lang,e)
     if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+entitySight(e,sightBonus(p),game.forts,p)
+    if(e.type==='granary'){
+      const count=game.entities.filter(f=>f.granary===e.id).length
+      const range=kernel.field_reach(e.housing===2).toLocaleString(lang)
+      $('info').textContent+=(lang==='de'?' · Felder ':' · Fields ')+count+'/8 · '+range+' m'
+    }
     if(e.type==='temple')$('info').textContent+=(lang==='de'?' · Schutzradius ':' · Protection radius ')+templeRadius(p)+' m'
     if(specialist(e.type)){
       $('info').textContent+=' · '+t('Reichweite')+' '+rangeLabel(p,e.type)

@@ -30,7 +30,6 @@ try{
       ['live','Weltwunder','pharos-s',4,/Bauradius 4 m.*1,05 × 2,16 m.*2,18 m Kopffreiheit.*0,73 m.*Geländer 1,10 m/],
       ['live','Weltwunder','alexandria-s',4,/Bauradius 4 m.*2,30 m Kopffreiheit.*Wasserbecken 1,16 m.*1,04 × 2,16 m/],
       ['live','Weltwunder','zeus-s',4,/Bauradius 4 m.*Doppeltüren.*1,20 × 2,16 m.*Säulensockeln 1,23 m/],
-      ['live','Gebäude','granary-s',4,/Bauradius 1,65 m.*0,96 × 2,12 m/],
       ['live','Gebäude','farm-s',4,/Bauradius 1,65 m.*Ernteplatz.*0,64 m/],
     ]){
       await page.selectOption('#mode',mode)
@@ -50,6 +49,11 @@ try{
       await page.click('#reset')
     }
     for(const [mode,group,base,styles,versions] of [
+      ['live','Gebäude','granary-s',[0,1,2,3],[
+        ['',/Bauradius 1,65 m.*0,96 × 2,12 m/],
+        ['-continental',/Bauradius 6 m.*1,80 × 2,20 m.*2,40 m Mittelgang/]
+      ]],
+      ['extras','Ruinen','ruin-granary-continental',[''],[['',/Bauradius 6 m.*8 × 5 m/]]],
       ['live','Weltwunder','colosseum-s',[0,1,2,3],[
         ['',/Bauradius 4 m.*2,76 m Geschosshöhe.*0,94 × 2,12 m.*45 cm/],
         ['-continental',/Bauradius 12 m.*je 32 Bögen.*2,92 m Geschosshöhe.*Sechs Sitzreihen mit vier Treppen/]

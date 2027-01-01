@@ -56,7 +56,7 @@ export function liveModels(){
         rows.push({...row,aviation:3,de:de+' · 20 m'},
           {...row,aviation:4,id:key+'-continental',de:de+' · Kontinental 100 m'},
           {...row,aviation:1,id:key+'-legacy',de:de+' · Altes Rollfeld'})
-      }else if(['hospital','temple','university'].includes(id)){
+      }else if(['hospital','temple','university','granary'].includes(id)){
         rows.push(row,{...row,housing:2,source:'web/continental-'+id+'.js',id:key+'-continental',de:row.de+' · Kontinental'})
       }else if(id==='barracks'){
         rows.push(row,{...row,housing:2,source:'web/barracks.js',id:key+'-continental',de:row.de+' · Kontinental'})

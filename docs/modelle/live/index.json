@@ -4006,6 +4006,38 @@
     "triangles": 6860
   },
   {
+    "id": "granary-s0-continental",
+    "base": "granary",
+    "de": "Kornspeicher · Kontinental",
+    "object": 52,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "granary",
+    "level": 0,
+    "family": "farm",
+    "source": "web/continental-granary.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.751,
+      5.755,
+      6.53
+    ],
+    "triangles": 5468
+  },
+  {
     "id": "granary-s1",
     "base": "granary",
     "de": "Kornspeicher",
@@ -4035,6 +4067,38 @@
       3.204
     ],
     "triangles": 7164
+  },
+  {
+    "id": "granary-s1-continental",
+    "base": "granary",
+    "de": "Kornspeicher · Kontinental",
+    "object": 52,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "granary",
+    "level": 0,
+    "family": "farm",
+    "source": "web/continental-granary.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.708,
+      6.416,
+      6.53
+    ],
+    "triangles": 5660
   },
   {
     "id": "granary-s2",
@@ -4068,6 +4132,38 @@
     "triangles": 7352
   },
   {
+    "id": "granary-s2-continental",
+    "base": "granary",
+    "de": "Kornspeicher · Kontinental",
+    "object": 52,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "granary",
+    "level": 0,
+    "family": "farm",
+    "source": "web/continental-granary.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.7,
+      6.344,
+      6.53
+    ],
+    "triangles": 5768
+  },
+  {
     "id": "granary-s3",
     "base": "granary",
     "de": "Kornspeicher",
@@ -4097,6 +4193,38 @@
       3.074
     ],
     "triangles": 2728
+  },
+  {
+    "id": "granary-s3-continental",
+    "base": "granary",
+    "de": "Kornspeicher · Kontinental",
+    "object": 52,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "granary",
+    "level": 0,
+    "family": "farm",
+    "source": "web/continental-granary.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.692,
+      6.02,
+      6.53
+    ],
+    "triangles": 7068
   },
   {
     "id": "town-s0",

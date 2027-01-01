@@ -273,7 +273,7 @@ Mit `SCALE_CARE=3 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mj
 
 Mit `SCALE_ACADEMY=3 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` nachstellen. Die Werte 6, 9 und 12 zeigen die weiteren Baustile. Chromium 151 erreichte auf einer RTX 5070 Ti mit Vulkan bei 1920 × 1080 in den vier Vergleichsszenen mit vier Bürgern 59 bis 60 FPS über je 60 Bildintervalle.
 
-**Kornspeicher und Feld** mit vier Bürgern [vorher](bilder/ernte-vorher.jpg), [nachher](bilder/ernte-nachher.jpg) und in der [Strategieansicht](bilder/ernte-uebersicht.jpg). Die alten Türbretter waren 81 cm hoch. Die Leiter des industriellen Speichers steht jetzt seitlich. Die früheren Feldecken lagen bis zu 2,26 m vom Baupunkt entfernt. Die gerundeten Beete, Ähren, Zäune und Geräte passen nun wie der Speicher in den Bauradius von 1,65 m. Die Sockel auf Zufallskarten und die Auswahlringe folgen diesem Radius.
+**Kompakter Kornspeicher und Feld** mit vier Bürgern [vorher](bilder/ernte-vorher.jpg), [nachher](bilder/ernte-nachher.jpg) und in der [Strategieansicht](bilder/ernte-uebersicht.jpg). Die alten Türbretter waren 81 cm hoch. Die Leiter des industriellen Speichers steht jetzt seitlich. Die früheren Feldecken lagen bis zu 2,26 m vom Baupunkt entfernt. Die gerundeten Beete, Ähren, Zäune und Geräte passen nun wie der Speicher in den Bauradius von 1,65 m. Die Sockel auf Zufallskarten und die Auswahlringe folgen diesem Radius.
 
 Bürger ernten wie bisher in höchstens 0,50 m Abstand zur Feldmitte. Die Gasse ist eine sichtbare Freifläche. Die Wegsuche lässt weiterhin den Zugang aus allen Richtungen zu. Die Beete sind für die bisherige Spielgröße verdichtet. Der Umbau ändert weder Ertrag noch Arbeitstempo.
 
@@ -340,7 +340,7 @@ Der [Bautest](../tests/continental-arena.mjs) platziert das Gebäude frei mit vi
 
 ## Wohnhaus auf Kontinentalkarten
 
-Die Spielversionen `housing:1` bis `housing:3` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
+Die Spielversionen `housing:1` bis `housing:4` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
 
 | Maß | Bisher | Kontinental |
 | --- | ---: | ---: |
@@ -381,7 +381,7 @@ EARTH_URL=http://127.0.0.1:8081 SCALE_BARRACKS=3 node tests/settlement-scale.mjs
 
 ## Tempel, Hospital und Universität
 
-Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:3`. Alle drei Gebäude übernehmen die Baufläche der großen Kaserne mit der Gebäudekennung 2. Der Baukörper misst 8 × 5 m, der Eingang 1,80 × 2,20 m. Der Bauradius von 6 m lässt Raum für die Treppe. Der Abstand zwischen zwei solchen Gebäuden beträgt mindestens 12,25 m. Die freie Platzierung bleibt stufenlos.
+Die großen Fassungen gibt es in freien Partien auf 2.048 × 2.048 m ab `housing:3`. Alle drei Gebäude übernehmen die Baufläche der großen Kaserne mit der Gebäudekennung 2. Der Baukörper misst 8 × 5 m, der Eingang 1,80 × 2,20 m. Der Bauradius von 6 m lässt Raum für die Treppe. Der Abstand zwischen zwei solchen Gebäuden beträgt mindestens 12,25 m. Die freie Platzierung bleibt stufenlos.
 
 | Gebäude neben Bürgern | Planung für 7,50 × 4,50 m Innenraum | Höhe je Baustil in m |
 |---|---|---|
@@ -396,6 +396,14 @@ Die Innenmaße dienen der Planung der Außenmodelle. Die Räume sind nicht begeh
 **Prüfung.** Mit laufendem Testserver und gesetztem `EARTH_URL` prüft `HALL=hospital PROFILE=EE node tests/continental-house.mjs` Bau, Abstand, Sicht des Gegners und Wiederverbindung in zwei Browsern. Für die anderen Gebäude `HALL=temple` oder `HALL=university` setzen. Die Vergleichsbilder entstehen mit `HALL=temple SCALE_BARRACKS=6 node tests/settlement-scale.mjs` für die Epochen 3, 6, 9 und 12.
 
 **Messung.** Chromium 161 mit Vulkan auf einer RTX 5070 Ti erreichte bei 1.920 × 1.080 Pixeln 56 bis 62 Bilder pro Sekunde in den 24 Vergleichsansichten. Die Szene enthält vier Bürger, ein Wohnhaus und eines der drei Gebäude. Die Messung erlaubt keine Aussage zu großen Schlachten.
+
+## Kornspeicher auf Kontinentalkarten
+
+Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:4`. Der [Kornspeicher neben Bürgern](bilder/kornspeicher-kontinental-nah.jpg) hat einen 8 × 5 m großen Baukörper und 6 m Bauradius. Das 1,80 × 2,20 m große Tor führt über eine 14 cm hohe Schwelle zum geplanten 2,40 m breiten Mittelgang. Vier Getreideboxen zu je 2,40 × 1,85 m passen daneben. Die Dachhöhen der vier Baustile betragen 5,74 / 6,40 / 6,32 / 6,00 m. Die [späte Bauform](bilder/kornspeicher-kontinental-modern.jpg) trägt Dachlüfter.
+
+**Feldanlage.** Beim [Platzieren eines Feldes](bilder/kornspeicher-kontinental-vorschau.jpg) zeigt ein goldener Kreis die Reichweite jedes fertigen eigenen Speichers mit freiem Platz. Beim [ausgewählten Speicher](bilder/kornspeicher-kontinental-feld.jpg) steht die Belegung, etwa 1/8. Die Feldmitte darf bis zu 10,35 m vom Speicherzentrum entfernt liegen. Damit bleiben wie beim kompakten Speicher 4,35 m ab dem Rand der Baufläche. Der Feldradius bleibt 1,65 m. Die Anpassung dient dem neuen Maßstab. Ertrag, Arbeitstempo und die Grenze von acht Feldern bleiben unverändert. Kleinere Karten, Szenarien und ältere Partien behalten 1,65 m Speicherradius und 6 m Reichweite.
+
+**Prüfung.** `HALL=granary PROFILE=EE node tests/continental-house.mjs` prüft mit gesetztem `EARTH_URL` zwei Browserplätze, freie Platzierung, zu engen Bau, Kriegsnebel, den Feldzähler und die Zuordnung nach Wiederbeitritt. [Simulationstests](../tests/generated-match.test.js) laden einen Spielstand auf dem Rückweg und vergleichen Ablieferung und Replay für beide Speichergrößen. Die [KI](ki.md#feldwirtschaft) nutzt ihre eigenen Suchabstände. Die acht Full-HD-Vergleichsansichten mit vier Bürgern und Wohnhaus erreichten auf einer RTX 5070 Ti in Chromium 161 mit Vulkan 57 bis 62 FPS. Das ist eine kleine Szene.
 
 ## Marinewerft auf Kontinentalkarten
 

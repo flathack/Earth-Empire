@@ -1261,6 +1261,19 @@
     "triangles": 2312
   },
   {
+    "id": "ruin-granary-continental",
+    "de": "Ruine · Kornspeicher · Kontinental",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      8.864,
+      1.464,
+      6.812
+    ],
+    "triangles": 2312
+  },
+  {
     "id": "ruin-barracks-continental",
     "de": "Ruine · Kaserne · Kontinental",
     "group": "Ruinen",

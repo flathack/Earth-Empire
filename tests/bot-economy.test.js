@@ -69,11 +69,11 @@ for(const profile of ['EE','AoC']){
     assert.equal(own.filter(e=>e.type==='settlement').length,1)
     assert.ok(delivered>0)
   })
-  test(profile+' farms when the home berries run out and delivers food',()=>{
-    const game=createGame(2,{profile})
+  for(const continental of [false,true])test(profile+' farms when the home berries run out and delivers food'+(continental?' on continental terrain':''),()=>{
+    const game=createGame(2,{profile,...continental?{mapType:'generated',terrainKind:3,mapSize:8,seed:42,startEpoch:3}:{}})
     for(const e of game.entities)if(e.type==='berries')e.hp=1
     let fog=updateVision(game),delivered=false
-    for(let i=0;i<700;i++){
+    for(let i=0;i<(continental?1200:700);i++){
       if(i%10===0){
         const view=playerView(game,0,fog[0])
         for(const order of botCommands(view,0))assert.equal(command(game,0,order),null)

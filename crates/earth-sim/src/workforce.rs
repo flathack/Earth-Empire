@@ -197,6 +197,16 @@ fn ring_offset(index: usize, axis: usize, radius: f64) -> f64 {
     }
 }
 
+/// Keep the same usable margin between the edge of a granary and field centres.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn field_reach(large: bool) -> f64 {
+    if large {
+        crate::terrain::barracks_radius() + 4.35
+    } else {
+        6.
+    }
+}
+
 /// Twelve visible plot candidates lie on a 4.5 m ring. Adjacent plots
 /// overlap, but two steps give 4.5 m of separation. Find a first field
 /// compatible with as many as three growers, with a stable angular tie break.

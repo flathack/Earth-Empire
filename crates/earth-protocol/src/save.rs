@@ -43,10 +43,8 @@ impl Component {
     pub fn compatible(self, current: Option<u32>, initial: Option<u32>) -> bool {
         let latest = match self {
             Self::Movement => 8,
-            Self::Housing | Self::Navy | Self::Stable | Self::MarchRouting | Self::Construction => {
-                3
-            }
-            Self::Submarines | Self::Scenario | Self::Forts | Self::Aviation => 4,
+            Self::Navy | Self::Stable | Self::MarchRouting | Self::Construction => 3,
+            Self::Housing | Self::Submarines | Self::Scenario | Self::Forts | Self::Aviation => 4,
             Self::Transport => 6,
             Self::Fishing | Self::ShoreSites => 7,
             Self::Heroes | Self::Siege => 5,

@@ -49,6 +49,9 @@ try{
     try{
       const {image,...meta}=await page.evaluate(r=>window.renderOne(r),row)
       if(errors.length)throw Error(errors.join('\n'))
+      // A stale server may silently render the compact variant instead.
+      if(row.housing===2)assert.ok(meta.dimensions[0]>=8&&meta.dimensions[2]>=5,
+        'Expected an 8 × 5 m hall for '+row.id+'. Check EARTH_URL and the served client version.')
       writeFileSync(path,Buffer.from(image,'base64'))
       Object.assign(row,meta)
     }catch(error){console.error(row.id,errors);throw error}
