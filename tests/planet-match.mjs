@@ -57,33 +57,21 @@ try{
     assert.equal(await page.inputValue('#unit'),String(town.id))
     assert.ok(await page.isHidden('#orders'))
     const soldier=page.locator('[data-train=Soldier]')
-    const icon=await soldier.boundingBox()
-    await page.mouse.move(icon.x+icon.width/2,icon.y+icon.height/2)
-    assert.match(await page.textContent('#tip'),seat?/Soldier.*30 food.*30 Iron/i:/Soldat.*30 Nahrung.*30 Eisen/)
-    await page.mouse.move(1,1)
+    assert.ok(await soldier.isHidden())
     await page.locator('#unit').focus()
     await page.keyboard.press('Tab')
     assert.equal(await page.evaluate(()=>document.activeElement.dataset.train),'Villager')
     assert.match(await page.textContent('#tip'),seat?/Villager.*50 food/:/Bürger.*50 Nahrung/)
-    // Resolve pointer placement before
-    // starting production and capture the actual queue even between slow paints.
-    await page.mouse.move(icon.x+icon.width/2,icon.y+icon.height/2)
-    await page.locator('#jobs').evaluate(jobs=>{
-      const observer=new MutationObserver(()=>{
-        const labels=Array.from(jobs.querySelectorAll('button'),button=>button.ariaLabel)
-        if(labels.length!==2)return
-        window.trainingPair=labels
-        observer.disconnect()
-      })
-      observer.observe(jobs,{childList:true})
-    })
     await page.keyboard.press('Enter')
-    await page.mouse.down()
-    await page.mouse.up()
-    await page.waitForFunction(()=>window.trainingPair)
-    const pair=await page.evaluate(()=>trainingPair)
-    assert.match(pair[0],seat?/1 · Villager/:/1 · Bürger/)
-    assert.match(pair[1],seat?/2 · Soldier/:/2 · Soldat/)
+    await page.waitForSelector('#jobs button')
+    await page.click('[data-facility=Barracks]')
+    assert.ok(await page.locator('[data-train=Villager]').isHidden())
+    await soldier.hover()
+    assert.match(await page.textContent('#tip'),seat?/Soldier.*30 food.*30 Iron/i:/Soldat.*30 Nahrung.*30 Eisen/)
+    await soldier.click()
+    await page.waitForSelector('#jobs button')
+    assert.match(await page.locator('#jobs button').first().getAttribute('aria-label'),seat?/1 · Soldier/:/1 · Soldat/)
+    await page.waitForFunction(()=>['TownCentre','Barracks'].every(kind=>frameData.entities.find(e=>e.kind===kind)?.queue.length===1))
     const clip=await page.locator('#training').boundingBox()
     assert.ok(clip)
     await page.screenshot({clip,path:'build/planet-atlas/training-'+seat+'.png'})
@@ -92,6 +80,7 @@ try{
     const recruits=await page.evaluate(ids=>frameData.entities
       .filter(e=>e.owner===frameData.player.seat&&!ids.includes(e.id)).map(e=>e.kind).sort(),rows.map(e=>e.id))
     assert.deepEqual(recruits,['Soldier','Villager'])
+    await page.click('[data-facility=TownCentre]')
   }
   const recruit=b.locator('[data-train=Villager]')
   const saveY=(await b.locator('#saveMatch').boundingBox()).y

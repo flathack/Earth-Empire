@@ -2,6 +2,37 @@
 //! Preserve the reference's intermediate f32 rounding, including the small
 //! difference between material availability and deduction.
 pub mod crew;
+
+/// Base quotes for the two foundations shared by every map shape.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civic_build_wood(barracks: bool) -> u32 {
+    if barracks { 225 } else { 100 }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civic_build_ticks() -> u32 {
+    90
+}
+
+/// The globe records elapsed ticks for a single builder. Convert to the same
+/// remaining work as construct_crew, which pulses every other tick. With a
+/// constant crew the correction on the second pulse leaves its rate unchanged.
+pub fn civic_work_left(barracks: bool, ticks_left: u32) -> u32 {
+    let total = civic_build_ticks();
+    let pulses = total.saturating_sub(ticks_left) / 2;
+    if pulses == 0 {
+        return total;
+    }
+    let hp = if barracks {
+        1500.
+    } else {
+        crate::civic::civic_field(0, 3) as f64
+    };
+    let rate = build(hp, total.into(), 1., 1, Phase::New).added;
+    let done = 1. + rate * f64::from(pulses - 1);
+    build(hp, total.into(), done.min(hp), 1, Phase::Steady).remaining as u32
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Phase {
     New,

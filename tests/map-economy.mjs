@@ -1,6 +1,7 @@
 // Compare the real authoritative globe room with a rectangular free-play match.
 // Neither side has upgrades. Travel distances differ, so measure working time only.
 import assert from 'node:assert/strict'
+import {buildPrice,buildTicks} from '../web/construction.js'
 import {createGame,command,step} from '../src/sim.js'
 
 const game=createGame(2,{profile:'AoC',startEpoch:1,stock:'river'})
@@ -31,6 +32,13 @@ ws.onmessage=({data})=>{
   const msg=JSON.parse(data)
   assert.ok(!msg.rejected)
   if(msg.training){
+    for(const [kind,flat] of [['TownCentre','settlement'],['Barracks','barracks']]){
+      const quote=msg.buildings.find(row=>row.kind===kind)
+      assert.equal(quote.ticks,buildTicks(flat,game.players[0]))
+      assert.deepEqual(Object.fromEntries(Object.entries(quote.cost).filter(([,n])=>n)),buildPrice(flat,game.players[0]))
+    }
+    assert.deepEqual(msg.training.find(e=>e.kind==='Villager').sites,['TownCentre'])
+    assert.deepEqual(msg.training.find(e=>e.kind==='Soldier').sites,['Barracks'])
     assert.equal(msg.training.find(e=>e.kind==='Villager').ticks,ticks)
     return
   }

@@ -24,6 +24,8 @@ try{
     const map=await page.locator('#localMap').boundingBox()
     assert.ok(map.x>width*.65&&map.y>height*.65)
     const build=page.locator('button[data-build=Barracks]')
+    assert.match(await build.getAttribute('title'),/225 Holz · 9 s/)
+    assert.match(await page.getAttribute('[data-build=TownCentre]','title'),/100 Holz · 9 s/)
     await build.click()
     assert.equal(await page.inputValue('#action'),'Barracks')
     await build.click()
