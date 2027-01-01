@@ -34,12 +34,22 @@ docker compose up -d --build --wait
 
 [Steuerung](docs/steuerung.md) · [Startoptionen](docs/startoptionen.md) · [Teamspiel](docs/teamspiel.md) · [Tipps für freie Partien](docs/spieluebersicht.md#tipps-für-freie-partien) · [Völker](docs/voelker.md) · [Kampagnen](docs/kampagnen.md) · [Szenarioeditor](docs/szenarien.md)
 
+## Erster Beitrag
+
+Für einen schnellen Einstieg öffne nach dem Docker-Start die [Testsiedlung mit acht Startplätzen](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8). Passe den Port bei Bedarf an. Starte die Holzernte und öffne den Zuschauerlink in einem zweiten Browserprofil. Beide Ansichten sollten dieselbe Lieferung zeigen. Nur der Besitzer kann Aufträge geben.
+
+| Du möchtest … | Hier geht es los |
+| --- | --- |
+| Spielregeln ändern | [Rust-Simulation](crates/earth-sim/src/lib.rs) und [Tests](docs/rust.md) |
+| Die 3D-Siedlung verbessern | [Renderer](web/district-view.js) und [Bildvergleich](AGENTS.md#änderungen-prüfen) |
+| Neue Modelle beisteuern | [Modellkatalog](docs/modelle/README.md) und [Lieferumfang](docs/modelle/lieferung.md) |
+
 ## Entwicklung
 
 Der native Rust-Server liefert HTTP und WebSockets mit Axum. Der Spielprozess kombiniert noch Node.js und Rust über WebAssembly. Der Browser rendert mit Three.js. Die [Migration der Spielräume](https://github.com/flathack/Earth-Empire/issues/141) läuft.
 
 1. Lies den [Entwicklungsplan](ENTWICKLUNGSPLAN.md) und die [Regeln zur Mitarbeit](AGENTS.md). Prüfe vor dem Start die Zuweisung und verknüpfte Pull Requests.
-2. Richte Rustup, Node.js 24 und npm nach der [Bauanleitung](docs/rust.md) ein. Für Modellbeiträge direkt zum [Katalog](docs/modelle/README.md) und zur [Einreichung](docs/modelle/lieferung.md).
+2. Richte Rustup, Node.js 24 und npm nach der [Bauanleitung](docs/rust.md) ein.
 3. Hinterlege Tests und offene Punkte im Issue. Die [Roadmap](ROADMAP.md) dokumentiert bisherige Änderungen und die [Release-Übersicht](https://github.com/flathack/Earth-Empire/issues/55) verbindet die Aufgaben.
 
 [Spielserver](docs/spielserver.md) · [Deployment und TLS](deploy/README.md) · [Messungen mit zwei Browsern](docs/welt-live.md) · [Regelkatalog](docs/regelkatalog.md) · [Recherche](docs/recherche/README.md)

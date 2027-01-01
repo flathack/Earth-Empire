@@ -1,6 +1,6 @@
 # Entwicklungsplan für Earth Empire · 2027 Edition
 
-**Nächster gemeinsamer Schritt** ist eine spielbare Siedlung auf einer Kugel. Ein Bürger soll im Browser über eine Sektorgrenze laufen, einen Rohstoff abbauen und ihn zurückbringen. Beide Spieler müssen dieselben erlaubten Vorgänge sehen. Damit prüfen wir Bewegung, Kamera, Wirtschaft, Sicht und Server gemeinsam.
+**Nächster gemeinsamer Schritt** ist eine spielbare Siedlung auf einer Kugel. Ein Bürger soll im Browser über eine Sektorgrenze laufen, einen Rohstoff abbauen und ihn zurückbringen. Der Besitzer gibt den Auftrag. Ein zweites Browserprofil beobachtet die Lieferung über den schreibgeschützten Zuschauerlink. Damit prüfen wir Bewegung, Kamera, Wirtschaft, Sicht und Server gemeinsam.
 
 [Startanleitung](README.md) · [Regeln für Beiträge](AGENTS.md) · [Offene Issues](https://github.com/flathack/Earth-Empire/issues) · [Pull Requests](https://github.com/flathack/Earth-Empire/pulls) · [Technische Roadmap](ROADMAP.md)
 
@@ -21,6 +21,17 @@ Die [Gesamtplanung #55](https://github.com/flathack/Earth-Empire/issues/55) bün
 | Karten | Rechteckige Karten, sieben Landschaften, zehn Größen bis 3.072 m Seitenlänge, freie Gebäudeplatzierung. | [#484](https://github.com/flathack/Earth-Empire/issues/484) Kugelwelten und Kartenwahl vor dem Start. |
 | Planeten | [#485](https://github.com/flathack/Earth-Empire/issues/485) berechnet Wege auf einer Kugel. 48 Routen und 144 Geländeproben stimmen nativ und im Browser überein. Im [Planetenatlas](docs/planeten.md#gelände-erkunden) sind Küsten und direkte Wege prüfbar. | Gelände, Spielbefehle und Kamera in einer laufenden Partie verbinden. Ein Planet ist im aktuellen Spiel noch nicht auswählbar. |
 | Grafik und Leistung | [Vergleichsbilder und Live-Messungen](docs/welt-live.md) für drei rechteckige Karten. | [#483](https://github.com/flathack/Earth-Empire/issues/483) Bildzeiten bei laufender Simulation verbessern. Planeten gesondert messen. |
+
+## Aktuelle Arbeiten an der Testsiedlung
+
+Die lokale Holzlieferung funktioniert in der [3D-Ansicht](docs/planeten.md#3d-siedlung). Zwei Beiträge können darauf parallel aufbauen. Prüfe vor dem Start die Zuweisung im verlinkten Issue.
+
+| Aufgabe | Abnahme |
+| --- | --- |
+| [#497 · Bewegung und Server](https://github.com/flathack/Earth-Empire/issues/497) | Hin- und Rückweg über eine Sektorgrenze auch in Polnähe prüfen. Der Bürger bleibt auf trockenem Boden, weicht Hindernissen aus und behält Ziel und Ladung. Besitzer und Zuschauer sehen dieselbe Einlagerung. |
+| [#498 · Materialien und Horizont](https://github.com/flathack/Earth-Empire/issues/498) | Dächer, Boden, Waldränder und Ferne bei identischer Kamera vor und nach der Änderung vergleichen. Startwert 42, Radius 2.048 m, Full HD und Bildzeiten dokumentieren. |
+
+Gemeinsamer Test ist der [vollständige Browserdurchlauf](AGENTS.md#änderungen-prüfen). Bei Änderungen am Format der Serverdaten zuerst ein Beispiel im Issue hinterlegen, damit beide Beiträge zusammenpassen.
 
 ## Release 1 · Reihenfolge für die Planeten
 
