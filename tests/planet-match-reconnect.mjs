@@ -1,0 +1,211 @@
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {mkdtemp,readFile,rm,stat} from 'node:fs/promises'
+import net from 'node:net'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {launch} from '../tools/bench/launch.js'
+
+function freePort(){
+  return new Promise((resolve,reject)=>{
+    const srv=net.createServer()
+    srv.listen(0,'127.0.0.1',()=>{
+      const {port}=srv.address()
+      srv.close(()=>resolve(port))
+    })
+    srv.on('error',reject)
+  })
+}
+
+async function waitHealth(base,timeoutMs=20000){
+  const start=Date.now()
+  while(Date.now()-start<timeoutMs){
+    try{
+      const r=await fetch(base+'/health')
+      if(r.ok)return
+    }catch{}
+    await new Promise(r=>setTimeout(r,100))
+  }
+  throw new Error('Server did not become healthy at '+base)
+}
+
+function startServer(port,saveDir){
+  const bin=process.env.EARTH_WEB_BIN||'target/debug/earth-web'
+  const child=spawn(bin,[],{
+    env:{...process.env,PORT:String(port),SAVE_DIR:saveDir},
+    stdio:['ignore','pipe','pipe']
+  })
+  let stderr=''
+  child.stderr.on('data',d=>{stderr+=d})
+  return {child,getStderr:()=>stderr}
+}
+
+async function stopServer(child){
+  if(child.exitCode!==null)return
+  const exited=new Promise(resolve=>child.once('exit',resolve))
+  child.kill('SIGTERM')
+  await exited
+}
+
+async function attachHooks(page,errors){
+  page.setDefaultTimeout(15000)
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  await page.addInitScript(()=>{
+    window.WebSocket=class extends WebSocket{
+      constructor(...args){
+        super(...args)
+        if(!this.url.endsWith('/planet-match'))return
+        window.connection=this
+        this.addEventListener('message',({data})=>{
+          const m=JSON.parse(data)
+          if(m.bodies)window.matchConfig=m
+          if(m.player)window.frameData=m
+          if(m.saved)window.lastSaved=m
+          if(m.rejected)window.rejects=(window.rejects||0)+1
+        })
+      }
+    }
+  })
+}
+
+const saveDir=await mkdtemp(join(tmpdir(),'earth-planet-match-'))
+const port=await freePort()
+const base=`http://127.0.0.1:${port}`
+const browser=await launch(process.env.GPU?'hardware':'software')
+const errors=[]
+let server=startServer(port,saveDir)
+
+try{
+  await waitHealth(base)
+  const ctxA=await browser.newContext({viewport:{width:1440,height:940}})
+  const ctxB=await browser.newContext({viewport:{width:1440,height:940}})
+  const a=await ctxA.newPage()
+  const b=await ctxB.newPage()
+  await attachHooks(a,errors)
+  await attachHooks(b,errors)
+
+  await a.goto(base+'/planet.html?seed=42')
+  await a.click('#duel')
+  await a.waitForSelector('#invite[href]')
+  const invite=await a.locator('#invite').getAttribute('href')
+  await b.goto(invite.replace('?seed=42','?lang=en&seed=7'))
+
+  await a.waitForSelector('#controls')
+  await b.waitForSelector('#controls')
+
+  const infoA=await a.evaluate(()=>({
+    hash:location.hash,
+    room:window.matchConfig.room,
+    token:window.matchConfig.token,
+    seat:window.matchConfig.seat
+  }))
+  const infoB=await b.evaluate(()=>({
+    hash:location.hash,
+    room:window.matchConfig.room,
+    token:window.matchConfig.token,
+    seat:window.matchConfig.seat
+  }))
+  assert.equal(infoA.room,infoB.room)
+  assert.equal(infoA.seat,0)
+  assert.equal(infoB.seat,1)
+  assert.equal(infoA.hash,'#match='+infoA.room)
+  assert.equal(infoB.hash,'#match='+infoB.room)
+  assert.ok(!infoA.hash.includes(infoA.token))
+  assert.ok(!infoB.hash.includes(infoB.token))
+
+  // Wrong token must be rejected without leaking state.
+  const badRejected=await a.evaluate(room=>new Promise(resolve=>{
+    const ws=new WebSocket('/planet-match')
+    ws.onopen=()=>ws.send(JSON.stringify({v:1,room,token:'wrong-secret-token'}))
+    ws.onmessage=()=>resolve(false)
+    ws.onclose=()=>resolve(true)
+  }),infoA.room)
+  assert.equal(badRejected,true)
+
+  // Move player B camera to Planet 2 and build Launchpad as player A.
+  await b.selectOption('#orbit','2')
+  await b.waitForFunction(()=>frameData?.player?.viewed_body===2&&!frameData.entities.length)
+  assert.equal(await b.evaluate(()=>location.hash),'#match='+infoB.room)
+
+  const villager=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Villager').id)
+  await a.selectOption('#unit',String(villager))
+  await a.selectOption('#action','Launchpad')
+  const box=await a.locator('#localMap').boundingBox()
+  for(let i=0;i<12;i++){
+    const angle=i*Math.PI/6
+    await a.mouse.click(box.x+box.width*(.5+.125*Math.cos(angle)),box.y+box.height*(.5+.125*Math.sin(angle)))
+    await a.waitForFunction(n=>(window.rejects||0)>n||frameData.entities.some(e=>e.order?.FoundBuilding),i)
+    if(await a.evaluate(()=>frameData.entities.some(e=>e.order?.FoundBuilding)))break
+  }
+  await a.waitForFunction(()=>frameData.entities.some(e=>e.kind==='Launchpad'))
+
+  // Phase A: Live reload reconnect for Seat 1 while Seat 0 stays active.
+  await b.reload()
+  await b.waitForSelector('#controls')
+  await b.waitForFunction(()=>window.matchConfig?.reconnected===true&&frameData?.player?.seat===1&&frameData.player.viewed_body===2)
+  assert.equal(await b.locator('#notice').textContent(),'Reconnected.')
+
+  // Launch interplanetary transfer to Moon and explicitly save mid-flight.
+  await a.selectOption('#action','fly1')
+  await a.click('#execute')
+  await a.waitForFunction(()=>frameData.flights.length===1)
+  await a.click('#saveMatch')
+  await a.waitForFunction(()=>window.lastSaved?.saved===true)
+  const savedNotice=await a.locator('#notice').textContent()
+  assert.match(savedNotice,/^Gespeichert · Takt \d+ · Replay \d+$/)
+
+  // Verify persisted file on disk: 0600 mode, no plaintext tokens, active transfer recorded.
+  const saveFile=join(saveDir,'planet-matches',infoA.room+'.json')
+  const fileStat=await stat(saveFile)
+  assert.equal(fileStat.mode&0o077,0)
+  const rawSave=await readFile(saveFile,'utf8')
+  assert.ok(!rawSave.includes(infoA.token))
+  assert.ok(!rawSave.includes(infoB.token))
+  const parsedSave=JSON.parse(rawSave)
+  assert.equal(parsedSave.payload.version,1)
+  assert.equal(parsedSave.payload.snapshot.transfers.length,1)
+  assert.ok(parsedSave.payload.replay.length>=3)
+
+  // Phase B: Full server restart mid-transfer!
+  await stopServer(server.child)
+  await a.waitForSelector('#reconnectMatch:not([hidden])')
+  await b.waitForSelector('#reconnectMatch:not([hidden])')
+
+  server=startServer(port,saveDir)
+  await waitHealth(base)
+
+  // Seat 0 reconnects via button, Seat 1 reconnects via full page reload.
+  await Promise.all([
+    a.click('#reconnectMatch'),
+    b.reload()
+  ])
+  await a.waitForSelector('#controls')
+  await b.waitForSelector('#controls')
+  await a.waitForFunction(()=>window.matchConfig?.reconnected===true&&frameData?.player?.seat===0)
+  await b.waitForFunction(()=>window.matchConfig?.reconnected===true&&frameData?.player?.seat===1)
+
+  // Verify visibility isolation and Moon landing after server restart.
+  assert.equal(await b.inputValue('#orbit'),'2')
+  assert.deepEqual(await b.evaluate(()=>frameData.flights),[])
+  await a.selectOption('#orbit','1')
+  await a.waitForFunction(id=>frameData.player.viewed_body===1&&frameData.entities.some(e=>e.id===id),villager)
+  assert.ok(await a.evaluate(()=>frameData.entities.every(e=>e.owner===null||e.owner===0)))
+
+  // Conclude match and verify final victory is persisted and replayed.
+  b.once('dialog',dialog=>dialog.accept())
+  await b.click('#resign')
+  await a.getByText('Sieg',{exact:true}).waitFor()
+  await b.getByText('Defeat',{exact:true}).waitFor()
+
+  // Wait briefly for final atomic flush and verify saved victory & Resign in replay.
+  await new Promise(r=>setTimeout(r,200))
+  const finalSave=JSON.parse(await readFile(saveFile,'utf8'))
+  assert.deepEqual(finalSave.payload.snapshot.victory,{TeamWon:0})
+  assert.equal(finalSave.payload.replay.at(-1).command,'Resign')
+  assert.deepEqual(errors,[])
+  console.log('Planet match reconnect passed: live reload, mid-transfer save, server restart, replay check, Moon landing and victory')
+}finally{
+  await browser.close()
+  await stopServer(server.child)
+  await rm(saveDir,{recursive:true,force:true})
+}
