@@ -533,3 +533,92 @@ fn departure_sites_follow_each_passenger_and_deduplicate_shared_pads() {
     sim.command(0, Command::Resign).unwrap();
     assert!(sim.launch_sites(id).is_none());
 }
+
+#[test]
+fn full_manifest_charges_once_and_rejects_an_extra_or_distant_passenger_atomically() {
+    use earth_sim::globe::system::{BOARDING_RANGE, LAUNCH_COST, MAX_PASSENGERS};
+    let game = System::standard(42, 2, 0, 15).unwrap();
+    let mut snapshot = game.snapshot();
+    let home = game.body(0).unwrap();
+    let landing = game.dry_landing_pose(1, 0).unwrap();
+    let mut pad = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+        .unwrap()
+        .clone();
+    pad.kind = EntityKind::Launchpad;
+    pad.id = snapshot.next_entity_id;
+    snapshot.next_entity_id += 1;
+    let centre = pad.pose(home).unwrap();
+    let pad_id = pad.id;
+    snapshot.entities.push(pad);
+    let worker = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+        .unwrap();
+    let mut group = Vec::new();
+    for i in 0..MAX_PASSENGERS + 2 {
+        let mut unit = worker.clone();
+        let distance = if i == MAX_PASSENGERS + 1 {
+            BOARDING_RANGE + 0.1
+        } else {
+            8.
+        };
+        let site = centre
+            .turn(i as f64 * 0.6)
+            .unwrap()
+            .advance(distance)
+            .unwrap();
+        unit.up = site.up();
+        unit.forward = site.forward();
+        unit.id = snapshot.next_entity_id;
+        snapshot.next_entity_id += 1;
+        group.push(unit.id);
+        snapshot.entities.push(unit);
+    }
+    let mut sim = System::restore(snapshot.clone()).unwrap();
+    let sites = sim.boarding_sites(0);
+    let distant = group.pop().unwrap();
+    assert!(!sites.contains_key(&distant));
+    assert!(group.iter().all(|id| sites.get(id) == Some(&pad_id)));
+    let order = |passenger_ids| Command::LaunchTransfer {
+        passenger_ids,
+        from_body: 0,
+        to_body: 1,
+        landing_up: landing.up(),
+        landing_forward: landing.forward(),
+    };
+    assert_eq!(
+        sim.command(0, order(group.clone())),
+        Err(CommandError::InvalidPassengers)
+    );
+    assert_eq!(
+        sim.command(0, order(vec![group[0], distant])),
+        Err(CommandError::OutOfBoardingRange)
+    );
+    assert_eq!(sim.snapshot(), snapshot);
+    group.pop();
+    sim.command(0, order(group.clone())).unwrap();
+    assert_eq!(sim.transfers()[0].passengers.len(), MAX_PASSENGERS);
+    let mut resumed = System::from_json(&sim.to_json().unwrap()).unwrap();
+    let mut expected = snapshot.players[0].stock;
+    assert!(expected.deduct(LAUNCH_COST));
+    assert_eq!(sim.players()[0].stock, expected);
+    for _ in 0..transit_ticks(0, 1) {
+        sim.step();
+        resumed.step();
+    }
+    let log = [RecordedCommand {
+        tick: snapshot.tick,
+        player: 0,
+        command: order(group.clone()),
+    }];
+    assert_eq!(sim.snapshot(), resumed.snapshot());
+    assert_eq!(
+        sim.snapshot(),
+        replay(snapshot, &log, sim.tick()).unwrap().snapshot()
+    );
+    assert!(group.iter().all(|&id| sim.entity(id).unwrap().body_id == 1));
+}

@@ -1,3 +1,4 @@
+import {boardingPanelChecks} from './boarding-panel.mjs'
 import {Vector3} from 'three'
 import assert from 'node:assert/strict'
 import {launch} from '../tools/bench/launch.js'
@@ -30,6 +31,7 @@ async function client(url){
 }
 try{
   const a=await client(base+'/planet.html?seed=42')
+  await boardingPanelChecks(a)
   await a.click('#duel')
   await a.waitForSelector('#invite[href]')
   const invite=await a.locator('#invite').getAttribute('href')
@@ -93,7 +95,11 @@ try{
   assert.equal(await a.inputValue('#orbit'),'0')
   const villager=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Villager').id)
   await a.selectOption('#unit',String(villager))
+  await a.selectOption('#action','fly1')
+  assert.ok(await a.isDisabled('#execute'))
+  assert.match(await a.innerText('#boarding output'),/12 m/)
   await a.selectOption('#action','Launchpad')
+  assert.ok(await a.isHidden('#boarding'))
   const box=await a.locator('#localMap').boundingBox()
   for(let i=0;i<12;i++){
     const angle=i*Math.PI/6
@@ -106,9 +112,30 @@ try{
   await a.locator('#world').focus()
   for(let i=0;i<10;i++)await a.keyboard.press('+')
   await a.selectOption('#action','fly1')
+  const candidates=a.locator('#boarding button:enabled')
+  const extra=candidates.first()
+  await extra.waitFor()
+  const companion=Number(await extra.getAttribute('data-passenger'))
+  assert.notEqual(companion,villager)
+  assert.equal(await a.evaluate(id=>frameData.entities.find(e=>e.id===id).pad,companion),pad)
+  await extra.click()
+  assert.match(await a.innerText('#boarding legend'),/2 \/ 8/)
+  await extra.click()
+  assert.match(await a.innerText('#boarding legend'),/1 \/ 8/)
+  await extra.focus()
+  await a.keyboard.press('Space')
+  const fare=await a.innerText('#boarding small')
+  assert.match(fare,/50 Holz/)
+  assert.match(fare,/50 Eisen/)
+  const stock=await a.evaluate(()=>frameData.player.stock)
+  await a.screenshot({path:'build/planet-atlas/boarding.jpg'})
   await a.click('#execute')
   await a.waitForFunction(()=>frameData.flights[0]?.elapsed>=9)
   assert.deepEqual(await a.evaluate(()=>frameData.flights[0].pads),[pad])
+  assert.equal(await a.evaluate(()=>frameData.flights[0].count),2)
+  assert.equal(await a.evaluate(()=>frameData.player.stock.wood),stock.wood-50)
+  assert.equal(await a.evaluate(()=>frameData.player.stock.iron),stock.iron-50)
+  assert.ok(await a.isHidden('#boarding'))
   await a.screenshot({path:'build/planet-atlas/liftoff.jpg'})
   assert.deepEqual(await b.evaluate(()=>frameData.flights),[])
   await a.getByRole('button',{name:/Anflug ansehen/}).click()
@@ -117,6 +144,7 @@ try{
   await a.screenshot({path:'build/planet-atlas/approach.jpg'})
   await a.waitForFunction(id=>frameData.player.viewed_body===1&&frameData.entities.some(e=>e.id===id),villager)
   assert.equal(await a.inputValue('#unit'),String(villager))
+  assert.ok(await a.evaluate(id=>frameData.entities.some(e=>e.id===id),companion))
   assert.ok(await a.isHidden('#watchFlight'))
   await a.waitForTimeout(540)
   assert.equal(await b.inputValue('#orbit'),'2')

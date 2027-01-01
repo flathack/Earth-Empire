@@ -21,13 +21,18 @@ pub use ages::{Advancement, JobKind, globe_age_audit};
 pub const VERSION: u32 = 3;
 const VILLAGER_SPEED: f64 = 0.36;
 const SOLDIER_SPEED: f64 = 0.45;
-const BOARDING_RANGE: f64 = 12.0;
+pub const BOARDING_RANGE: f64 = 12.0;
 const GATHER_RANGE: f64 = 2.4;
 const DEPOSIT_RANGE: f64 = 4.5;
 const CARRY_CAP: u32 = 10;
-const LAUNCH_WOOD_COST: u32 = 50;
-const LAUNCH_IRON_COST: u32 = 50;
-const MAX_PASSENGERS: usize = 8;
+pub const LAUNCH_COST: Stock = Stock {
+    wood: 50,
+    iron: 50,
+    food: 0,
+    stone: 0,
+    gold: 0,
+};
+pub const MAX_PASSENGERS: usize = 8;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum BodyKind {
@@ -716,6 +721,52 @@ impl System {
         self.entities.iter().find(|e| e.id == id)
     }
 
+    fn launchpads(&self, player: u8, origin: Body) -> Vec<(u32, Pose)> {
+        self.entities
+            .iter()
+            .filter(|e| {
+                e.owner == Some(player)
+                    && e.kind == EntityKind::Launchpad
+                    && e.body_id == origin.id()
+                    && e.hp > 0
+            })
+            .filter_map(|e| Some((e.id, e.pose(origin)?)))
+            .collect()
+    }
+
+    // Same tie break for the passenger manifest and the authoritative order.
+    fn nearest_pad(launchpads: &[(u32, Pose)], upose: Pose) -> Option<u32> {
+        launchpads
+            .iter()
+            .filter_map(|&(id, pad)| Some((pad.distance(upose)?, id)))
+            .filter(|(distance, _)| *distance <= BOARDING_RANGE)
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+            .map(|(_, site)| site)
+    }
+
+    pub fn boarding_sites(&self, player: u8) -> BTreeMap<u32, u32> {
+        let Some(p) = self.players.get(usize::from(player)) else {
+            return BTreeMap::new();
+        };
+        let Some(body) = self
+            .body(p.viewed_body)
+            .filter(|_| p.space_flight && p.epoch >= 15 && !p.resigned)
+        else {
+            return BTreeMap::new();
+        };
+        let pads = self.launchpads(player, body);
+        if pads.is_empty() {
+            return BTreeMap::new();
+        }
+        self.entities
+            .iter()
+            .filter(|e| {
+                e.owner == Some(player) && e.hp > 0 && e.body_id == body.id() && e.kind.is_mobile()
+            })
+            .filter_map(|e| Some((e.id, Self::nearest_pad(&pads, e.pose(body)?)?)))
+            .collect()
+    }
+
     /// Great-circle surface distance between two entities. Returns `None` if
     /// they are on different celestial bodies, even at identical local vectors.
     pub fn surface_distance(&self, a: u32, b: u32) -> Option<f64> {
@@ -1142,17 +1193,7 @@ impl System {
                         return Err(CommandError::InvalidPassengers);
                     }
                 }
-                let launchpads: Vec<(u32, Pose)> = self
-                    .entities
-                    .iter()
-                    .filter(|e| {
-                        e.owner == Some(player)
-                            && e.kind == EntityKind::Launchpad
-                            && e.body_id == from_body
-                            && e.hp > 0
-                    })
-                    .filter_map(|e| Some((e.id, e.pose(origin)?)))
-                    .collect();
+                let launchpads = self.launchpads(player, origin);
                 if launchpads.is_empty() {
                     return Err(CommandError::LaunchpadRequired);
                 }
@@ -1173,24 +1214,11 @@ impl System {
                     let Some(upose) = u.pose(origin) else {
                         return Err(CommandError::WrongBody);
                     };
-                    // Each passenger can board at a different pad. Prefer the
-                    // nearest with a stable tie break, without changing eligibility.
-                    let (_, site) = launchpads
-                        .iter()
-                        .filter_map(|&(id, pad)| Some((pad.distance(upose)?, id)))
-                        .filter(|(distance, _)| *distance <= BOARDING_RANGE)
-                        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+                    let site = Self::nearest_pad(&launchpads, upose)
                         .ok_or(CommandError::OutOfBoardingRange)?;
                     sites.insert(site);
                 }
-                let launch_cost = Stock {
-                    food: 0,
-                    wood: LAUNCH_WOOD_COST,
-                    stone: 0,
-                    gold: 0,
-                    iron: LAUNCH_IRON_COST,
-                };
-                if !self.players[usize::from(player)].stock.deduct(launch_cost) {
+                if !self.players[usize::from(player)].stock.deduct(LAUNCH_COST) {
                     return Err(CommandError::InsufficientResources);
                 }
                 let mut passengers = Vec::with_capacity(passenger_ids.len());

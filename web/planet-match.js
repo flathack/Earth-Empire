@@ -1,4 +1,5 @@
 import {exploration,tacticalMask} from './globe-vision.js'
+import {boardingPanel} from './boarding.js'
 import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
@@ -119,6 +120,17 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     const trainingHint=t('Symbol anklicken, um die Einheit auszubilden.','Click an icon to train the unit.')
     const materials={food:t('Nahrung','food'),iron:kinds.Iron,wood:t('Holz','wood'),gold:'Gold',stone:kinds.Stone}
     const art=kind=>commandArt(kind.toLowerCase(),kind==='Soldier'?'spearman':kind.toLowerCase())
+    const boarding=boardingPanel({panel:$('boarding'),execute:$('execute'),t,kinds,materials,art})
+    function updateBoarding(){
+      const active=$('action').value.startsWith('fly')&&mobile(current())&&config.boarding
+      if(active)boarding.sync(current(),own(),config.boarding,frame.player.stock)
+      else{
+        boarding.reset()
+        $('execute').disabled=!$('action').length
+      }
+      $('tip').hidden=!!active
+    }
+    $('action').onchange=updateBoarding
     const recruits=$('recruits')
     const describe=event=>{
       if($('training').hidden)return
@@ -259,6 +271,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       const sources=p.start_epoch||lunar?Object.keys(resources).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
       const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id).join(',')+':'+sources.join(',')
       if(key!==signature){
+        const flight=!change&&current()&&$('action').value.startsWith('fly')?$('action').value:null
         $('legend').replaceChildren(...sources.map(kind=>{
           const label=document.createElement('span')
           label.style.color=resources[kind]
@@ -270,6 +283,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         if(!current())selected=units.find(mobile)?.id??units[0]?.id
         $('unit').value=selected
         choices()
+        if(flight)$('action').value=flight
       }
       const site=config.landings[body.id]
       let e=current()
@@ -285,6 +299,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         }else if(!frame.flights.some(f=>f.passenger===watching.passenger))watching=null
       }else if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
+      updateBoarding()
       const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
       contacts.sync(frame,body,selected,labels,resources,globePick)
@@ -319,7 +334,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       if(e?.kind==='TownCentre')training(e.queue,p.stock)
       progression(p)
       $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Nahrung ','Food ')+p.stock.food,'Gold '+p.stock.gold,t('Stein ','Stone ')+p.stock.stone,t('Holz ','Wood ')+p.stock.wood,
-        t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
+        t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+(f.count>1?' ×'+f.count:'')+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
       if(frame.victory!=='Ongoing'){
         finished=true
         contacts.clear()
@@ -366,7 +381,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       }
       if(action.startsWith('fly')){
         const to_body=Number(action.slice(3))
-        return send({LaunchTransfer:{passenger_ids:[e.id],from_body:body.id,to_body,...config.landings[to_body]}})
+        const passenger_ids=config.boarding?boarding.passengers():[e.id]
+        if(passenger_ids.length)send({LaunchTransfer:{passenger_ids,from_body:body.id,to_body,...config.landings[to_body]}})
+        return
       }
       if(!target_up){$('notice').textContent=t('Ziel auf der Karte oder dem Globus anklicken.','Click a target on the map or globe.');return}
       if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward}})
