@@ -489,6 +489,9 @@ pub struct SystemSnapshot {
     pub navigation: Option<u8>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub expedition_ai: bool,
+    /// Absent in older saves whose crews only travelled to the moon.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub second_planet_ai: bool,
     pub seed: u32,
     pub tick: u64,
     pub next_entity_id: u32,
@@ -505,6 +508,7 @@ pub struct System {
     version: u32,
     navigation: Option<u8>,
     expedition_ai: bool,
+    second_planet_ai: bool,
     seed: u32,
     tick: u64,
     next_entity_id: u32,
@@ -653,6 +657,7 @@ impl System {
         let mut system = Self {
             navigation: Some(5),
             expedition_ai: ai_mask != 0,
+            second_planet_ai: ai_mask != 0 && profile.expansion(),
             version: if profile == EpochProfile::Base {
                 VERSION
             } else if epoch == 15 {
@@ -725,6 +730,7 @@ impl System {
             version: self.version,
             navigation: self.navigation,
             expedition_ai: self.expedition_ai,
+            second_planet_ai: self.second_planet_ai,
             seed: self.seed,
             tick: self.tick,
             next_entity_id: self.next_entity_id,
@@ -744,6 +750,7 @@ impl System {
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
         if !matches!(snapshot.navigation, None | Some(1..=5))
             || !(1..=VERSION).contains(&snapshot.version)
+            || snapshot.second_planet_ai && !snapshot.expedition_ai
             || snapshot.bodies.is_empty()
             || !(2..=8).contains(&snapshot.players.len())
             || matches!(snapshot.next_entity_id, 0 | u32::MAX)
@@ -879,6 +886,7 @@ impl System {
             version: snapshot.version,
             navigation: snapshot.navigation,
             expedition_ai: snapshot.expedition_ai,
+            second_planet_ai: snapshot.second_planet_ai,
             seed: snapshot.seed,
             tick: snapshot.tick,
             next_entity_id: snapshot.next_entity_id,
@@ -1717,7 +1725,7 @@ impl System {
                 self.manage_home(seat);
             }
             if self.expedition_ai && self.players[seat as usize].space_flight {
-                self.settle_moon(seat);
+                self.settle_remote(seat);
             }
             // 1. Produce defenders on every body where this AI owns a TownCentre.
             let towns: Vec<(u32, u32)> = self
@@ -2064,6 +2072,9 @@ impl System {
         mix_u64(u64::from(self.version));
         if self.expedition_ai {
             mix_u64(0x4d4f4f4e);
+            if self.second_planet_ai {
+                mix_u64(0x504c414e4554);
+            }
         }
         if let Some(revision) = self.navigation {
             mix_u64(u64::from(revision));

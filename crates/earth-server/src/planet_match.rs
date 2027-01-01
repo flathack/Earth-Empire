@@ -242,6 +242,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     initial.version = p.snapshot.version;
     initial.navigation = p.snapshot.navigation;
     initial.expedition_ai = p.snapshot.expedition_ai;
+    initial.second_planet_ai = p.snapshot.second_planet_ai;
     let mut exploration = Exploration::default();
     let replayed = replay_observed(initial, &p.replay, game.tick(), |state| {
         exploration.observe(state)
@@ -1549,6 +1550,42 @@ mod tests {
         save_match(dir.path(), "cheats", &keys, &game, &orders).unwrap();
         let loaded = load_match(dir.path(), "cheats").unwrap();
         assert_eq!(loaded.game.snapshot(), game.snapshot());
+    }
+
+    #[test]
+    fn second_expedition_survives_disk_reload_and_legacy_rules() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        for enabled in [false, true] {
+            let mut initial = System::standard(42, 2, 2, 15).unwrap().snapshot();
+            initial.second_planet_ai = enabled;
+            let mut game = System::restore(initial).unwrap();
+            for _ in 0..600 {
+                game.step();
+                if game.transfers().iter().any(|t| t.to_body == 2) {
+                    break;
+                }
+            }
+            assert_eq!(game.transfers().len(), usize::from(enabled));
+            save_match(dir.path(), "expedition", &keys, &game, &[]).unwrap();
+            let mut loaded = load_match(dir.path(), "expedition").unwrap().game;
+            assert_eq!(loaded.snapshot(), game.snapshot());
+            for _ in 0..400 {
+                game.step();
+                loaded.step();
+            }
+            assert_eq!(loaded.snapshot(), game.snapshot());
+            for body in [0, 1, 2] {
+                let towns = game
+                    .entities()
+                    .iter()
+                    .filter(|e| {
+                        e.owner == Some(1) && e.kind == EntityKind::TownCentre && e.body_id == body
+                    })
+                    .count();
+                assert_eq!(towns, usize::from(body != 2 || enabled));
+            }
+        }
     }
 
     #[test]
