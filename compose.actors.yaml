@@ -1,0 +1,10 @@
+# Optional. Mount only the published releases, never the source or packing cache.
+services:
+  earth:
+    volumes:
+      - type: bind
+        source: ${EARTH_ACTOR_DIR:-./local/modelle/_actors/public}
+        target: /app/web/actor-preview
+        read_only: true
+        bind:
+          create_host_path: false

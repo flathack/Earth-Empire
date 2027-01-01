@@ -1,0 +1,14 @@
+# Optional local preview. Only validated files enter the disposable web volume.
+services:
+  earth:
+    command: ["node", "tools/assets/preview-buildings.mjs"]
+    volumes:
+      - type: bind
+        source: ${EARTH_MODEL_DIR:-./local/modelle/_spiel}
+        target: /exports
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./tools/assets/preview-buildings.mjs:/app/tools/assets/preview-buildings.mjs:ro
+    tmpfs:
+      - /app/web/model-preview:uid=1000,gid=1000,mode=0755,size=2g

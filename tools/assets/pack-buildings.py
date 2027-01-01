@@ -26,6 +26,8 @@ ktx = sys.argv[3] if len(sys.argv) > 3 else 'ktx'
 # Bei 14 m Abstand deckt ein Bildpunkt (1080p, 42°) rund 10 mm ab, 512 Texel
 # auf 2 m Kachel sind 4 mm.
 SIZES = [(512, 512, 256, 512), (1024, 512, 512, 512), (512, 256, 256, 256), (256, 128, 128, 128)]
+# Große Bauten bekommen feinere Atlanten, weil sich dieselbe Fläche weiter streckt.
+LARGE = 'colosseum'
 jobs = {}
 
 
@@ -35,9 +37,11 @@ def reduce(image, size):
     return image.reduce(factor) if factor > 1 else image
 
 
-def texture(image, kind, level, name, shared):
-    size = SIZES[level][['color', 'normal', 'surface', 'ao'].index(kind)]
-    image = reduce(image.convert('RGB'), size)
+def texture(image, kind, level, name, shared, scale):
+    size = SIZES[level][['color', 'normal', 'surface', 'ao'].index(kind)] * scale
+    # Nur Ähren haben ausgeschnittene Ränder. Alle anderen Bilder sind deckend.
+    alpha = kind == 'color' and image.mode == 'RGBA' and image.getextrema()[3][0] < 255
+    image = reduce(image.convert('RGBA' if alpha else 'RGB'), size)
     a = np.asarray(image).astype(np.float32)
     if kind == 'normal':
         v = a / 127.5 - 1
@@ -51,7 +55,7 @@ def texture(image, kind, level, name, shared):
     key = name if shared else name + '-' + hashlib.sha256(a.tobytes()).hexdigest()[:8]
     if not re.fullmatch(r'[A-Za-z0-9_.-]+', key):
         raise ValueError(f'Ungültiger Texturdateiname {key!r}')
-    jobs.setdefault(key, (a, kind, level == 0 and kind != 'ao'))
+    jobs.setdefault(key, (a, kind, shared and kind != 'ao'))
     return key
 
 
@@ -63,7 +67,7 @@ def encode(item):
         return a.shape[0] * a.shape[1] * 4 / 3, out.stat().st_size, digest
     with tempfile.NamedTemporaryFile(suffix='.png') as png:
         Image.fromarray(a).save(png.name)
-        tf, fmt = ('srgb', 'R8G8B8_SRGB') if kind == 'color' else ('linear', 'R8G8B8_UNORM')
+        tf, fmt = ('srgb', 'R8G8B8A8_SRGB' if a.shape[2] == 4 else 'R8G8B8_SRGB') if kind == 'color' else ('linear', 'R8G8B8_UNORM')
         subprocess.run([ktx, 'create', '--format', fmt, '--assign-tf', tf, '--assign-primaries', 'bt709',
                         '--generate-mipmap', '--mipmap-wrap', 'wrap' if tiled else 'clamp',
                         '--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', '.5',
@@ -88,7 +92,7 @@ def pack(model, level):
     images, textures = [], []
 
     def use(slot, kind, name, shared):
-        key = texture(picture(slot['index']), kind, level, name, shared)
+        key = texture(picture(slot['index']), kind, 0 if shared and kind != 'ao' else level, name, shared, scale)
         if key not in images:
             images.append(key)
             textures.append({'sampler': 0, 'extensions': {'KHR_texture_basisu': {'source': len(images) - 1}}})
@@ -98,7 +102,9 @@ def pack(model, level):
         pbr = material['pbrMetallicRoughness']
         plain = material['name'].removesuffix('_team')
         prefix = f'{model}-lod{level}'
-        tiled = level == 0
+        # Korn und Startbahn behalten die gekachelte Textur in jeder Stufe, statt in den Atlas zu wandern.
+        tiled = level == 0 or not plain.startswith('atlas')
+        scale = 2 if plain == 'korn' or (model.startswith(LARGE) and level < 3) and not tiled else 1
         ao = material.get('occlusionTexture')
         joint = ao and not tiled and ao['index'] == pbr['metallicRoughnessTexture']['index']
         if tiled:
@@ -140,7 +146,8 @@ def pack(model, level):
     return out.stat().st_size
 
 
-models = sorted(p.parent.parent.name for p in source.glob('*/export/lod1.glb'))
+# Einheiten packt pack-units.py.
+models = sorted(p.parent.parent.name for p in source.glob('*/export/lod1.glb') if not (p.parent / 'einheit.json').exists())
 if not models:
     raise ValueError('Keine Gebäudeexporte gefunden')
 (target / 'textures').mkdir(parents=True, exist_ok=True)

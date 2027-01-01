@@ -680,16 +680,33 @@ export function wonderModel(kind,color,epoch=3,wonders=1){
   return root
 }
 
+// Imported wonders have no separate pieces. Order their triangles by the
+// highest corner, so that the walls rise course by course.
+export function stageTriangles(geometry,height){
+  const {index,attributes:{position}}=geometry,tops=[]
+  for(let i=0;i<index.count;i+=3){
+    const corners=[index.getX(i),index.getX(i+1),index.getX(i+2)]
+    tops.push({corners,top:Math.max(...corners.map(j=>position.getY(j)))})
+  }
+  tops.sort((a,b)=>a.top-b.top)
+  const limits=Array(21).fill(0)
+  tops.forEach(({top},i)=>{
+    for(let j=Math.min(20,Math.max(1,Math.ceil(top/height*20)));j<=20;j++)limits[j]=3*(i+1)
+  })
+  geometry.setIndex(tops.flatMap(t=>t.corners))
+  stages.set(geometry,{limits,variants:new Map()})
+}
+
 // A draw range belongs to its geometry. Only the small range wrappers are
 // phase-specific, so two construction sites never alter each other's mesh.
 export function wonderProgress(root,fraction){
   const level=Math.min(20,Math.max(0,Math.ceil(fraction*20)))
-  for(const mesh of root.children){
+  root.traverse(mesh=>{
     const base=mesh.userData.fullGeometry??mesh.geometry
     const plan=stages.get(base)
-    if(!plan)continue
+    if(!plan)return
     mesh.userData.fullGeometry=base
-    if(level===20){mesh.geometry=base;continue}
+    if(level===20){mesh.geometry=base;return}
     if(!plan.variants.has(level)){
       const part=new T.BufferGeometry()
       for(const [key,value] of Object.entries(base.attributes))part.setAttribute(key,value)
@@ -698,5 +715,5 @@ export function wonderProgress(root,fraction){
       plan.variants.set(level,part)
     }
     mesh.geometry=plan.variants.get(level)
-  }
+  })
 }

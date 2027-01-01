@@ -1,8 +1,8 @@
 import {tailor,dress,cuts} from './costume.js'
 import {head,hand as palm,haftRadii} from './anatomy.js'
 import {gait} from './gait.js'
-import {renderRig,prepareRig,pendingNear,preparedCount,rigData} from './rig.js'
 import {dressImported,windTime,surface,finishFor,finishes,decorate,shieldFace} from './garment.js'
+import {renderRig,renderShell,prepareRig,pendingNear,preparedCount,rigData} from './rig.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
 import {outfit,uniform,shield,weapon,bowParts} from './equipment.js'
@@ -381,6 +381,54 @@ function template(spec,level){
 }
 
 const settings=new WeakMap()
+// Optional external figures, see figure-assets.js. Workers never set this.
+let library=null
+export function useFigures(assets){library=assets}
+// The textures carry neutral grey hair and light skin. Shared villagers and
+// soldiers get the pigments of the procedural figures. Heroes and regional
+// costumes already have their own skin and only need the game's warmer light.
+const skins=[0xad7754,0xc58a63,0x935e40,0x70442f,0xdbab85,0xa46e46,0x603825,0xe3b48e,0xb47c55,0x865136,0xce946c,0x955d3f]
+const hairs=[0x5d4434,0x74502f,0x44352b,0x3a2d27,0xb08759,0x7c6d62,0x40322b,0x9a5a3a,0x6b4b33,0x493830,0x80553f,0x93847a]
+const light=new T.Color(0xdcb092),tone=new T.Color()
+function tintsOf(spec,id){
+  const own=/^(hero|costume)-/.test(id),face=spec.citizen?spec.face:spec.face*5
+  const pigment=kernel.figure_feature(spec.heritage,face,1)
+  if(own)tone.setRGB(.86,.76,.68)
+  else{
+    tone.set(skins[pigment])
+    tone.setRGB(Math.min(1,tone.r/light.r),Math.min(1,tone.g/light.g),Math.min(1,tone.b/light.b))
+  }
+  return {skin:tone.getHex(),hair:hairs[own?0:pigment]}
+}
+// Bow and string move on their own, and citizens pick up tools for work.
+function carriedParts(spec,level){
+  if(spec.soldier&&spec.gear==='bow')return {
+    piecesKey:'bow-'+spec.unit,material:surface,
+    pieces:({parts,slots})=>{
+      const found=[]
+      parts[slots.geraet_l].traverse(p=>{if(p.isMesh)found.push({slot:parts.indexOf(p),geometry:p.geometry})})
+      return found
+    }
+  }
+  if(spec.tool)return {
+    piecesKey:spec.tool+'-'+spec.face%6,material:surface,
+    pieces:({slots})=>{
+      const kit=sectionBuilder(level,0,0)
+      implement(kit,spec.tool,()=>sectionBuilder(level,0,0),level)
+      return [{slot:slots.unterarm_l,geometry:kit.finish().geometry}]
+    }
+  }
+}
+function show(root,state,level){
+  const {spec}=state,model=library?.find(spec)
+  state.version=library?.version
+  if(!model){
+    renderRig(root,template(spec,level),level,surface)
+    return
+  }
+  state.external=true
+  renderShell(root,template({...spec,tool:undefined},1),model,level,{team:spec.team,tints:tintsOf(spec,model.id),...carriedParts(spec,level)})
+}
 export function person(soldier,team,id,gear='spear',unit='',epoch=3,heritage=0){
   const citizen=!soldier&&unit!=='priest'&&unit!=='prophet'
   const textile=citizen?kernel.figure_textile(heritage,epoch):0
@@ -388,8 +436,9 @@ export function person(soldier,team,id,gear='spear',unit='',epoch=3,heritage=0){
   const source=template(spec,1)
   const root=source.clone()
   if(citizen)root.scale.setScalar(fits[spec.face%6][0])
-  settings.set(root,{spec,level:1})
-  renderRig(root,source,1,surface)
+  const state={spec,level:1}
+  settings.set(root,state)
+  show(root,state,1)
   return root
 }
 
@@ -403,8 +452,10 @@ export function detail(node,distance,lite=false){
   const state=settings.get(node)
   if(!state)return
   const level=kernel.figure_detail(state.level,distance,lite)
-  if(level===state.level)return
-  renderRig(node,template(state.spec,level),level,surface)
+  // A model that arrived meanwhile replaces the procedural figure once.
+  const late=library&&!state.external&&state.version!==library.version
+  if(level===state.level&&!late)return
+  show(node,state,level)
   state.level=level
 }
 
@@ -649,7 +700,7 @@ export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.
     ['stone','iron','gold'].includes(e.resource)?'pick':undefined):undefined
   if(state.spec.tool!==tool){
     state.spec.tool=tool
-    renderRig(node,template(state.spec,state.level),state.level,surface)
+    show(node,state,state.level)
   }
   const bend=labor?.23+.21*Math.cos(ms*.007):strike*.17
   body.rotation.x=(ranged?-.035*strike:bend)+state.lean

@@ -9,9 +9,9 @@ import {epochStyle} from './epoch-style.js'
 
 const templates=new Map(),dyes=new Map(),variants=new WeakMap()
 const horseMaterial=new T.MeshStandardMaterial({roughness:.82,vertexColors:true,side:T.DoubleSide})
-function stallHorse(far){
+export function stallHorse(far,x=-3,y=.14,z=1.66){
   const horse=stableHorse(0x865434),parts=[]
-  horse.position.set(-3,.14,1.66)
+  horse.position.set(x,y,z)
   horse.updateMatrixWorld()
   horse.traverse(m=>{
     if(!m.isMesh||far&&m.userData.fine)return

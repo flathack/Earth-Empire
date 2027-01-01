@@ -3,8 +3,11 @@ import {buildStage} from './globe-sites.js'
 import {launchEffects} from './launch-effects.js'
 import {globeArrivals} from './globe-arrivals.js'
 import {lunarSupply,supplyModel} from './lunar-supplies.js'
+import {localBuildings} from './building-assets.js'
 import {models,colors} from './models.js'
-import {pose,detail} from './people.js'
+import {pose,detail,useFigures} from './people.js'
+import {actorBase} from './actor-preview.js'
+import {figureAssets} from './figure-assets.js'
 import {treeDetail} from './tree-model.js'
 import {releaseRig} from './rig.js'
 
@@ -42,12 +45,18 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     entries.delete(entry.e.id)
   }
   let world,sites=[]
+  let assets
   function sync(frame,body,refresh){
     world=body
     sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks'].includes(e.kind))
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
-      loading=models().then(make=>{factory=make;refresh()}).catch(error=>console.warn('Globe models',error))
+      loading=Promise.all([models(),localBuildings(renderer),actorBase()]).then(([make,library,base])=>{
+        useFigures(base?figureAssets(renderer,base+'figuren/'):null)
+        factory=make
+        assets=library
+        refresh()
+      }).catch(error=>console.warn('Globe models',error))
     }
     const typeOf=kind=>lunarSupply(body,kind)??types[kind]
     const rows=new Map(frame.entities.map(row=>[row.id,row]))
@@ -86,6 +95,8 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       let entry=entries.get(row.id)
       if(!entry){
         const e={id:row.id,type,owner:row.owner??-1,housing:2}
+        // Globe soldiers are generic melee troops. Match their spear and UI icon.
+        if(type==='soldier')e.unit='spearman'
         const root=new T.Group()
         root.scale.setScalar(1/radius)
         root.position.fromArray(row.up)
@@ -127,8 +138,13 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       if(!entry)continue
       const {root,e}=entry
       if(!show){root.visible=false;continue}
+      if(entry.node&&assets?.arrived(entry.node,e,entry.epoch)){
+        entry.node.removeFromParent()
+        entry.node=null
+      }
       if(!entry.node){
-        entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):factory(e,undefined,entry.epoch)
+        entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):
+          assets?.create(e,colors[e.owner],entry.epoch)??factory(e,undefined,entry.epoch)
         root.add(entry.node)
         if(e.type==='launchpad'&&!row.builder)entry.effects=launchEffects(entry.node)
       }
@@ -145,6 +161,10 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       forward.fromArray(row.forward).projectOnPlane(normal).normalize()
       root.quaternion.setFromRotationMatrix(basis.makeBasis(side.crossVectors(normal,forward),normal,forward))
       const distance=normal.distanceTo(localEye)*radius
+      if(entry.node.userData.external){
+        assets.detail(entry.node,distance,software)
+        pin.dataset.asset=entry.node.userData.assetId
+      }else delete pin.dataset.asset
       if(entry.person)detail(entry.node,distance,software)
       if(e.type==='tree')treeDetail(entry.node,distance,software)
       count++
