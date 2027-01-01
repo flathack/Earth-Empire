@@ -323,9 +323,20 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       const key=building_id+':'+queue.map(job=>job.kind).join(',')
       if(key!==queueKey){
         queueKey=key
-        jobs.replaceChildren(...queue.map(({kind},index)=>{
-          const icon=document.createElement('button')
-          icon.type='button'
+        // Keep focus and hover on unchanged slots while the queue advances.
+        // Never reuse a pressed button for another building or unit type.
+        while(jobs.childElementCount>length)jobs.lastElementChild.remove()
+        queue.forEach(({kind},index)=>{
+          const slot=building_id+':'+kind
+          let icon=jobs.children[index]
+          if(icon?.dataset.slot!==slot){
+            const next=document.createElement('button')
+            next.type='button'
+            next.dataset.slot=slot
+            if(icon)icon.replaceWith(next)
+            else jobs.append(next)
+            icon=next
+          }
           icon.style.setProperty('--art',art(kind))
           const price=kind==='Advance'?frame.advance.price:config.training.find(item=>item.kind===kind).cost
           const refund=Object.entries(price).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id]).join(' + ')
@@ -339,8 +350,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           }
           icon.onclick=cancel
           icon.oncontextmenu=event=>{event.preventDefault();cancel()}
-          return icon
-        }))
+        })
         describe()
       }
       const job=queue[0]
