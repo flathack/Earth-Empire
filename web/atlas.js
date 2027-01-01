@@ -1,6 +1,8 @@
 // Inspection view. The Rust kernel owns heights, shoreline and every spawn.
 import {landscapes,mapSizes,defaultMapSize} from './map-labels.js'
 import {kernel as k} from './kernel.js'
+// Reveal only once dependencies including the WASM kernel are ready.
+document.documentElement.hidden=false
 const $=id=>document.getElementById(id)
 const query=new URLSearchParams(location.search)
 const en=query.get('lang')==='en'

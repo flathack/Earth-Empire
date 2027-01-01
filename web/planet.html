@@ -279,7 +279,6 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 <script type="module">
   import {routeAtlas} from './atlas-routing.js'
   if(!routeAtlas('globe')){
-    document.documentElement.hidden=false
     await import('./planet.js')
   }
 </script>

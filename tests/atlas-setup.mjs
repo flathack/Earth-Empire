@@ -9,6 +9,19 @@ try{
   const errors=[],sockets=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.on('websocket',ws=>sockets.push(new URL(ws.url()).pathname))
+  // The link router loads the renderer asynchronously. A click before
+  // its handlers exist must not be possible, even over a slow connection.
+  for(const [name,button] of [['planet','#camp'],['atlas','#launch']]){
+    const module='**/'+name+'.js'
+    let visible
+    await page.route(module,async route=>{
+      visible=await page.locator('html').isVisible()
+      await route.continue()
+    },{times:1})
+    await page.goto(base+'/'+name+'.html?atlas=1&seed=42')
+    await page.waitForSelector(button)
+    assert.equal(visible,false,name+' controls exposed before module startup')
+  }
   async function settings(url,shape){
     await page.goto(base+url)
     await page.waitForSelector('#lobby[open][data-mode=solo]')
