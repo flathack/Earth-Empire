@@ -141,8 +141,30 @@ scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
-const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere,software))
+const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere,software,submit))
 const vision=globeVision(renderer,camera,sphere)
+// Camera gestures, visibility changes and animation all submit through
+// one queue. Retain the newest scene while a software frame is in flight.
+let pending=0,fence,dirtyVision=false
+function flush(){
+  pending=0
+  if(fence){
+    if(context.clientWaitSync(fence,0,0)===context.TIMEOUT_EXPIRED){
+      pending=requestAnimationFrame(flush)
+      return
+    }
+    context.deleteSync(fence)
+    fence=null
+  }
+  if(dirtyVision)vision.render()
+  dirtyVision=false
+  renderer.render(scene,camera)
+  fence=context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE,0)
+}
+function submit(){
+  if(!software||$('match').hidden)return renderer.render(scene,camera)
+  if(!pending)pending=requestAnimationFrame(flush)
+}
 const draw=()=>{
   if(id===undefined)return
   const altitude=camera.position.z-1
@@ -152,9 +174,10 @@ const draw=()=>{
   camera.near=$('match').hidden?.01:.001
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
-  vision.render()
+  if(software&&!$('match').hidden)dirtyVision=true
+  else vision.render()
   contacts.update()
-  renderer.render(scene,camera)
+  submit()
 }
 const surface=new T.Sphere(new T.Vector3(),1)
 const closeZoom=(metres=80)=>1+metres/(radius*2*Math.tan(camera.fov*Math.PI/360))
