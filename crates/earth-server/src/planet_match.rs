@@ -632,8 +632,7 @@ async fn run_room(
                     continue;
                 }
                 idle_since = None;
-                game.step();
-                exploration.observe(&game);
+                exploration.step(&mut game);
                 dirty = true;
                 if game.tick().saturating_sub(last_saved_tick) >= PERIODIC_SAVE_TICKS
                     && persist_async(
@@ -1227,6 +1226,83 @@ mod tests {
         let visible = row(snapshot);
         assert_eq!(visible["order"], json!({"Attack":{"target_id":other.id}}));
         assert_eq!(visible["via"], json!([here]));
+    }
+
+    #[test]
+    fn remote_attack_warns_only_victim_and_expires() {
+        let game = System::standard(42, 2, 0, 15).unwrap();
+        let mut snapshot = game.snapshot();
+        let victim = snapshot
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+            .unwrap();
+        victim.hp = 1;
+        let target_id = victim.id;
+        let pose = victim
+            .pose(game.body(0).unwrap())
+            .unwrap()
+            .advance(1.)
+            .unwrap();
+        let attacker = snapshot
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(1) && e.kind == EntityKind::Soldier)
+            .unwrap();
+        attacker.up = pose.up();
+        attacker.forward = pose.forward();
+        let unit_id = attacker.id;
+        let mut state = System::restore(snapshot.clone()).unwrap();
+        let mut memory = Exploration::default();
+        memory.observe(&state);
+        assert!(submit(&mut state, 0, Command::SetCamera { body_id: 1 }));
+        assert!(submit(
+            &mut state,
+            1,
+            Command::Attack { unit_id, target_id }
+        ));
+        let mut cursor = Cursor::default();
+        let before = memory.frame(&state, 0, &mut cursor);
+        assert!(before.get("attacks").is_none());
+        memory.step(&mut state);
+        assert!(state.entity(target_id).is_none());
+        let alert = memory.frame(&state, 0, &mut cursor);
+        let hit = &alert["attacks"]["0"];
+        assert_eq!(hit["unit_id"], target_id);
+        assert_eq!(hit["body_id"], 0);
+        assert_eq!(hit.as_object().unwrap().len(), 5);
+        assert_eq!(alert["entities"], json!([]));
+        assert!(submit(&mut state, 1, Command::SetCamera { body_id: 2 }));
+        assert!(
+            memory
+                .frame(&state, 1, &mut Cursor::default())
+                .get("attacks")
+                .is_none()
+        );
+        let mut returning = System::restore(state.snapshot()).unwrap();
+        assert!(submit(&mut returning, 0, Command::SetCamera { body_id: 0 }));
+        let home = memory.frame(&returning, 0, &mut cursor);
+        assert!(home.get("attacks").is_none());
+        if let Some(path) = std::env::var_os("EARTH_ALERT_FIXTURE") {
+            let config = config_packet(&game, "", 0, None, false);
+            std::fs::write(
+                path,
+                serde_json::to_vec(
+                    &json!({"config":config,"before":before,"alert":alert,"home":home}),
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        }
+        for _ in 0..120 {
+            memory.step(&mut state);
+        }
+        assert!(
+            memory
+                .frame(&state, 0, &mut cursor)
+                .get("attacks")
+                .is_none()
+        );
     }
 
     #[test]

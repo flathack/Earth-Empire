@@ -505,3 +505,7 @@ GPU=1 node tests/district-view.mjs
 Der Vergleich in `globe-browser.mjs` lädt den ausgelieferten WASM-Kern in Chromium und vergleicht 48 Routen mit dem [nativen Rust-Programm](../crates/earth-sim/examples/globe.rs). Für einen abweichenden Serverport vorher `EARTH_URL` setzen. Die Tests verwenden drei Radien, unterschiedliche Startwinkel, Vorwärts- und Rückwärtsschritte und Zielbefehle. Die Rechenfunktionen für Sinus, Kosinus und Winkel stammen auf beiden Plattformen aus derselben Rust-Bibliothek. [144 weitere Vergleichsfälle](../crates/earth-sim/examples/surface.rs) prüfen Höhen und Landwege an Polen, Sektorgrenzen und Datumsgrenze. In Chromium stimmten alle Ergebnisse mit der nativen Berechnung überein.
 
 Bei Startwert 42 endete die 623,70 m lange direkte Strecke der abgebildeten Vorschau nach 390,96 m an der Küste. Die Rotation erreichte in 120 angeforderten Bildern 60 FPS auf Ryzen 7 7800X3D und RTX 5070 Ti mit Chromium/Vulkan, Browserfenster 1.440 × 900 und Zeichenfläche 1.072 × 882. Die Messung gilt ausschließlich für die Vorschau. Mit `GPU=1 node tests/planet-atlas.mjs` nachmessen. Die mobile Bedienung wurde mit emuliertem Touch bei 390 × 844 geprüft.
+
+### Angriffe auf anderen Welten (#619)
+
+Nehmen eigene Einheiten oder Gebäude auf einer anderen Welt Schaden, zeigt das HUD für 120 Spielschritte den letzten Treffer je Welt an. Ein Klick springt zur betroffenen Stelle, auch nach dem Verlust der Einheit. Die Meldung verrät keine gegnerischen Positionen und wird nicht gespeichert.

@@ -1609,6 +1609,12 @@ impl System {
     }
 
     pub fn step(&mut self) {
+        self.step_with_hits(|_| {});
+    }
+
+    /// Observe the victim after each combat hit, including lethal damage,
+    /// before removed entities leave the world. No attacker or hidden aim.
+    pub fn step_with_hits(&mut self, hit: impl FnMut(&Entity)) {
         if self.victory != VictoryState::Ongoing {
             return;
         }
@@ -1621,7 +1627,7 @@ impl System {
             self.finish_training();
         }
         self.step_ai();
-        self.step_entities();
+        self.step_entities(hit);
         self.entities.retain(|e| e.hp > 0);
         self.update_victory();
     }
@@ -1814,7 +1820,7 @@ impl System {
         }
     }
 
-    fn step_entities(&mut self) {
+    fn step_entities(&mut self, mut hit: impl FnMut(&Entity)) {
         let mut damage_events: Vec<(u32, i32)> = Vec::new();
         let mut new_buildings: Vec<(u8, EntityKind, Pose)> = Vec::new();
         let ids: Vec<u32> = self.entities.iter().map(|e| e.id).collect();
@@ -1991,7 +1997,10 @@ impl System {
 
         for (target_id, dmg) in damage_events {
             if let Some(target) = self.entities.iter_mut().find(|e| e.id == target_id) {
-                target.hp = (target.hp - dmg).max(0);
+                if target.hp > 0 && dmg > 0 {
+                    target.hp = (target.hp - dmg).max(0);
+                    hit(target);
+                }
             }
         }
         for (owner, kind, pose) in new_buildings {
