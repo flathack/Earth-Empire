@@ -436,6 +436,14 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
         Command::Move {
             unit_id, body_id, ..
         } => *body_id == body && own(unit_id),
+        Command::GatherGroup {
+            unit_ids,
+            resource_id,
+        } => {
+            unit_ids.len() <= game.formation_limit()
+                && ids.contains(resource_id)
+                && unit_ids.iter().all(own)
+        }
         Command::AttackGroup {
             unit_ids,
             target_id,
@@ -1202,10 +1210,19 @@ mod tests {
         let unit_ids = game
             .entities()
             .iter()
-            .filter(|e| e.owner == Some(0) && e.kind.is_mobile())
+            .filter(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
             .take(2)
             .map(|e| e.id)
-            .collect();
+            .collect::<Vec<_>>();
+        assert_eq!(unit_ids.len(), 2);
+        assert!(!submit(
+            &mut game,
+            0,
+            Command::GatherGroup {
+                unit_ids: unit_ids.clone(),
+                resource_id: hidden
+            }
+        ));
         assert!(!submit(
             &mut game,
             0,

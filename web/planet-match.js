@@ -387,8 +387,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         return
       }
       if(extra.size){
-        $('tip').textContent=t('Boden zum Marschieren oder Gegner zum Angreifen anklicken. Umschalt + Klick ändert die Gruppe.',
-          'Click ground to march or an enemy to attack. Shift + click toggles members.')
+        $('tip').textContent=t('Boden für Marsch, Gegner für Angriff oder Rohstoff zum Sammeln mit Bürgern anklicken. Umschalt + Klick ändert die Gruppe.',
+          'Click ground to march, an enemy to attack or a resource for villagers to gather. Shift + click toggles members.')
         return
       }
       if(!$('training').hidden)return describe()
@@ -512,14 +512,14 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       if(target)paths.push([e,target])
       for(const row of units){
         if(!extra.has(row.id))continue
-        const destination=row.order?.MoveTo?.target_up??(row.order?.Attack&&
-          frame.entities.find(other=>other.id===row.order.Attack.target_id)?.up)
+        const goalId=row.order?.Attack?.target_id??row.order?.Gather?.resource_id??row.order?.ReturnResource?.depot_id
+        const destination=row.order?.MoveTo?.target_up??(goalId!=null&&frame.entities.find(other=>other.id===goalId)?.up)
         if(destination)paths.push([row,destination])
       }
       for(const [member,goal] of paths){
         if(vec(member.up).dot(centre)<=0)continue
         const [x,y]=project(goal)
-        ctx.strokeStyle=member.order?.Attack?'#fa7868':'#ffda88'
+        ctx.strokeStyle=member.order?.Attack?'#fa7868':member.order?.Gather||member.order?.ReturnResource?'#93e7ac':'#ffda88'
         ctx.lineWidth=2
         ctx.beginPath()
         ctx.moveTo(...project(member.up))
@@ -628,6 +628,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         .filter(item=>item.distance<1.6).sort((a,b)=>a.distance-b.distance)[0]?.row
       if(extra.size){
         const unit_ids=[selected,...extra]
+        if(target?.owner===null){
+          const workers=unit_ids.filter(id=>frame.entities.some(row=>row.id===id&&row.kind==='Villager'))
+          if(workers.length===1)return send({Gather:{unit_id:workers[0],resource_id:target.id}})
+          if(workers.length>1)return send({GatherGroup:{unit_ids:workers,resource_id:target.id}})
+        }
         if(target?.owner!=null&&target.owner!==config.seat)
           return send({AttackGroup:{unit_ids,target_id:target.id}})
         return send({MoveGroup:{unit_ids,body_id:body.id,target_up,target_forward,formation:action}})

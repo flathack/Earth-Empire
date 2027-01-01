@@ -1,0 +1,83 @@
+import {Vector3} from 'three'
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+import {launch} from '../tools/bench/launch.js'
+
+const browser=await launch(process.env.GPU?'hardware':'software')
+const base=process.env.EARTH_URL??'http://127.0.0.1:8080'
+const errors=[],orders=[]
+const selected='#contacts .selected'
+async function client(url){
+  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:process.env.GPU?1:0.375})
+  page.setDefaultTimeout(process.env.GPU?15000:45000)
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('websocket',ws=>{
+    ws.on('framesent',({payload})=>{
+      const group=JSON.parse(payload).GatherGroup
+      if(group)orders.push(group)
+    })
+  })
+  await page.addInitScript(()=>{
+    window.WebSocket=class extends WebSocket{
+      constructor(...args){
+        super(...args)
+        if(!this.url.endsWith('/planet-match'))return
+        window.connection=this
+        this.addEventListener('message',({data})=>{
+          const m=JSON.parse(data)
+          if(m.bodies)window.bodies=m.bodies
+          if(m.player)window.frameData=m
+          if(m.rejected)window.rejected=true
+        })
+      }
+    }
+  })
+  await page.goto(url)
+  return page
+}
+try{
+  const a=await client(base+'/planet.html?seed=42')
+  await a.click('#duel')
+  await a.waitForSelector('#invite[href]')
+  const b=await client((await a.getAttribute('#invite','href')).replace('?seed','?lang=en&seed'))
+  for(const page of [a,b])await page.locator(selected).first().waitFor()
+  const pin=a.locator('#contacts .ally[data-kind=Soldier]:visible').first()
+  await a.click('#squad')
+  const workers=await a.locator(selected).evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.contact)))
+  assert.ok(workers.length>=2)
+  const soldier=Number(await pin.getAttribute('data-contact'))
+  const pos=await pin.boundingBox()
+  await a.keyboard.down('Shift')
+  await a.mouse.click(pos.x+pos.width/2,pos.y+pos.height/2)
+  await a.keyboard.up('Shift')
+  assert.equal(await a.locator(selected).count(),workers.length+1)
+  const wood=await a.evaluate(()=>frameData.player.stock.wood)
+  const tree=a.locator('#contacts .deposit[data-kind=Tree]:visible').first()
+  const box=await tree.boundingBox()
+  await a.mouse.click(box.x+box.width/2,box.y+box.height/2)
+  await a.waitForSelector('#contacts .deposit.workTarget')
+  assert.deepEqual(new Set(orders[0].unit_ids),new Set(workers))
+  assert.equal(orders[0].resource_id,Number(await tree.getAttribute('data-contact')))
+  assert.equal(await a.evaluate(id=>frameData.entities.find(e=>e.id===id).order,soldier),'Idle')
+  await mkdir('build/planet-atlas',{recursive:true})
+  await a.screenshot({path:'build/planet-atlas/gather-group.jpg'})
+  await b.click('#squad')
+  const {rows,radius}=await b.evaluate(()=>({rows:frameData.entities,radius:bodies[0].radius}))
+  const id=Number(await b.inputValue('#unit'))
+  const start=rows.find(row=>row.id===id)
+  const source=rows.find(row=>row.kind==='Tree')
+  const up=new Vector3(...start.up)
+  const right=new Vector3(...start.forward).cross(up).normalize()
+  const delta=new Vector3(...source.up).sub(up).multiplyScalar(radius/80)
+  const map=await b.locator('#localMap').boundingBox()
+  await b.mouse.click(map.x+map.width*(.5+delta.dot(right)),map.y+map.height*(.5-delta.dot(up.clone().cross(right))))
+  await b.waitForSelector('#contacts .deposit.workTarget')
+  assert.equal(orders.length,2)
+  assert.equal(orders[1].resource_id,source.id)
+  await a.waitForFunction(before=>frameData.player.stock.wood>before,wood,{timeout:45000})
+  for(const page of [a,b])assert.equal(await page.evaluate(()=>!!window.rejected),false)
+  assert.deepEqual(errors,[])
+  console.log('Gathering on globe and map, mixed selection and delivery passed')
+}finally{
+  await browser.close()
+}

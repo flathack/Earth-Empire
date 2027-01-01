@@ -792,3 +792,87 @@ fn unreachable_second_attacker_does_not_redirect_first() {
     assert_eq!(state.snapshot(), before);
     state.command(0, attack(id, enemy)).unwrap();
 }
+
+#[test]
+fn crew_delivers_old_cargo_then_shares_finite_tree_and_replays() {
+    let (game, first, cmd, end) = logging_site(false);
+    let Command::Gather { resource_id, .. } = cmd else {
+        unreachable!()
+    };
+    let mut snap = game.snapshot();
+    let start = game.entity(first).unwrap();
+    let other = snap
+        .entities
+        .iter_mut()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager && e.id != first)
+        .unwrap();
+    other.body_id = start.body_id;
+    other.up = start.up;
+    other.forward = start.forward;
+    other.carry = 3;
+    other.cargo = Some((EntityKind::Gold, resource_id + 1));
+    let second = other.id;
+    let mut game = System::restore(snap).unwrap();
+    game.command(0, go(first, end)).unwrap();
+    let initial = game.snapshot();
+    let group = |ids| Command::GatherGroup {
+        unit_ids: ids,
+        resource_id,
+    };
+    let soldier = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Soldier)
+        .unwrap()
+        .id;
+    let foreign = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(1) && e.kind == EntityKind::Villager)
+        .unwrap()
+        .id;
+    for ids in [
+        vec![first],
+        vec![first, first],
+        vec![first, foreign],
+        vec![first, soldier],
+        vec![first, u32::MAX],
+        vec![first; 13],
+    ] {
+        assert!(game.command(0, group(ids)).is_err());
+        assert_eq!(initial, game.snapshot());
+    }
+    let command = group(vec![first, second]);
+    game.command(0, command.clone()).unwrap();
+    assert!(matches!(
+        game.entity(second).unwrap().order,
+        EntityOrder::ReturnResource { .. }
+    ));
+    game = System::from_json(&game.to_json().unwrap()).unwrap();
+    game.step();
+    assert!(matches!(
+        game.entity(second).unwrap().order,
+        EntityOrder::Gather { .. }
+    ));
+    for _ in 0..6000 {
+        game.step();
+        if [first, second]
+            .iter()
+            .all(|&id| game.entity(id).unwrap().order == EntityOrder::Idle)
+        {
+            break;
+        }
+    }
+    let stock = &game.players()[0].stock;
+    assert_eq!(stock.gold, initial.players[0].stock.gold + 3);
+    assert_eq!(stock.wood, initial.players[0].stock.wood + 13);
+    let log = [RecordedCommand {
+        tick: 0,
+        player: 0,
+        command,
+    }];
+    assert_eq!(
+        game.snapshot(),
+        replay(initial, &log, game.tick()).unwrap().snapshot()
+    );
+}
