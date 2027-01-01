@@ -19,7 +19,7 @@ Die [Gesamtplanung #55](https://github.com/flathack/Earth-Empire/issues/55) bün
 | --- | --- | --- |
 | Spiel und Server | Browser mit Three.js, Rust mit Axum, WebSockets, Docker, Spielstände und Wiederbeitritt. Ein Teil der Simulation verwendet Node.js und Rust über WASM. | [#141](https://github.com/flathack/Earth-Empire/issues/141) Spielräume und Persistenz weiter in den nativen Server verlagern. Bestehende Replays und Speicherstände vergleichen. |
 | Karten | Rechteckige Karten, sieben Landschaften, zehn Größen bis 3.072 m Seitenlänge, freie Gebäudeplatzierung. | [#484](https://github.com/flathack/Earth-Empire/issues/484) Kugelwelten und Kartenwahl vor dem Start. |
-| Planeten | [#485](https://github.com/flathack/Earth-Empire/issues/485) berechnet Wege auf einer Kugel. 48 Routen stimmen nativ und im Browser überein. | Gelände, Spielbefehle und Kamera mit dieser Geometrie verbinden. Ein Planet ist im aktuellen Spiel noch nicht auswählbar. |
+| Planeten | [#485](https://github.com/flathack/Earth-Empire/issues/485) berechnet Wege auf einer Kugel. 48 Routen und 144 Geländeproben stimmen nativ und im Browser überein. Im [Planetenatlas](docs/planeten.md#gelände-erkunden) sind Küsten und direkte Wege prüfbar. | Gelände, Spielbefehle und Kamera in einer laufenden Partie verbinden. Ein Planet ist im aktuellen Spiel noch nicht auswählbar. |
 | Grafik und Leistung | [Vergleichsbilder und Live-Messungen](docs/welt-live.md) für drei rechteckige Karten. | [#483](https://github.com/flathack/Earth-Empire/issues/483) Bildzeiten bei laufender Simulation verbessern. Planeten gesondert messen. |
 
 ## Release 1 · Reihenfolge für die Planeten

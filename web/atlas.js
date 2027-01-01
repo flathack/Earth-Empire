@@ -195,6 +195,8 @@ function render(){
   const params=new URLSearchParams(new FormData(form))
   if(en)params.set('lang','en')
   history.replaceState(null,'','?'+params)
+  $('globe').textContent=t('Planeten erkunden →','Explore planets →')
+  $('globe').href='/planet.html?'+params
   params.set('lang',en?'de':'en')
   $('language').href='?'+params
 }

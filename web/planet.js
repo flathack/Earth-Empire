@@ -1,0 +1,238 @@
+import * as T from 'three'
+import {kernel as k,floatView} from './kernel.js'
+
+const $=id=>document.getElementById(id)
+const query=new URLSearchParams(location.search),en=query.get('lang')==='en'
+const t=(de,english)=>en?english:de
+document.documentElement.lang=t('de','en')
+const format=new Intl.NumberFormat(t('de-DE','en-US'),{maximumFractionDigits:2})
+const m=n=>format.format(n)+' m'
+const prompt=t('Wähle einen Startpunkt an Land.','Choose a starting point on land.')
+for(const [id,value] of Object.entries({
+  title:t('Planetenatlas','Planet atlas'),lang:t('EN','DE'),
+  intro:t('Geländevorschau · Noch keine Spielpartie. Zwei Orte anklicken, um den direkten Landweg zu prüfen.',
+    'Terrain preview · Not a match yet. Select two locations to check a direct land route.'),
+  bodyLabel:t('Himmelskörper','Celestial body'),radiusLabel:t('Radius','Radius'),seedLabel:t('Startwert','Seed'),
+  apply:t('Gelände anzeigen','Show terrain'),circ:t('Umfang','Circumference'),area:t('Oberfläche','Surface area'),
+  back:t('← Kartenatlas','← Map atlas'),reset:t('Zurücksetzen','Reset'),
+  hint:t('Ziehen zum Drehen · Mausrad oder zwei Finger zum Zoomen','Drag to rotate · Scroll or pinch to zoom')
+}))$(id).textContent=value
+document.title='Earth Empire · '+$('title').textContent
+const names=t(['Heimatplanet','Mond','Zweiter Planet'],['Home planet','Moon','Second planet'])
+const radii=[2048,384,12000]
+names.forEach((name,i)=>$('body').add(new Option(name,i)))
+for(const value of [384,1024,2048,4096,12000])$('radius').add(new Option(m(value),value))
+$('body').value=query.get('body')??0
+if(!$('body').value)$('body').value=0
+$('radius').value=query.get('radius')??radii[+$('body').value]
+if(!$('radius').value)$('radius').value=radii[+$('body').value]
+$('seed').value=query.get('seed')??42
+if(!$('seed').validity.valid)$('seed').value=42
+$('body').onchange=()=>{$('radius').value=radii[+$('body').value]}
+const canvas=$('world')
+canvas.setAttribute('aria-label',$('title').textContent)
+const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.01,20)
+const w=1536,h=w/2,data=new Uint8Array(w*h*4)
+const relief=new T.DataTexture(data,w,h)
+relief.wrapS=T.RepeatWrapping
+relief.magFilter=relief.minFilter=T.LinearFilter
+const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
+  uniforms:{relief:{value:relief}},
+  vertexShader:`
+    varying vec2 coord;
+    varying vec3 local,normalEye,eye;
+    void main(){
+      coord=uv;
+      local=position;
+      normalEye=normalMatrix*normal;
+      vec4 view=modelViewMatrix*vec4(position,1.);
+      eye=-view.xyz;
+      gl_Position=projectionMatrix*view;
+    }`,
+  fragmentShader:`
+    uniform sampler2D relief;
+    varying vec2 coord;
+    varying vec3 local,normalEye,eye;
+    float heightAt(vec2 uv){
+      vec2 rg=texture2D(relief,uv).rg;
+      return dot(rg,vec2(256.,1.))/257.-.5;
+    }
+    void main(){
+      float level=heightAt(coord);
+      vec3 n=normalize(normalEye),v=normalize(eye);
+      vec3 light=normalize(vec3(-.72,.45,.76));
+      float lat=abs(local.y);
+      float depth=max(0.,-level);
+      vec3 ocean=mix(vec3(.045,.43,.42),vec3(.009,.11,.21),smoothstep(.0,.06,depth));
+      ocean=mix(ocean,vec3(.004,.023,.064),smoothstep(.03,.24,depth));
+      float arid=smoothstep(.15,.43,lat)*(1.-smoothstep(.44,.67,lat));
+      vec3 land=mix(vec3(.035,.118,.043),vec3(.32,.23,.095),arid);
+      land=mix(vec3(.62,.49,.25),land,smoothstep(.0,.012,level));
+      land=mix(land,vec3(.22,.22,.115),smoothstep(.035,.13,level));
+      land=mix(land,vec3(.21,.17,.13),smoothstep(.10,.19,level));
+      land=mix(land,vec3(.84,.9,.91),smoothstep(.18,.23,level+pow(lat,6.)*.29));
+      vec3 c=mix(ocean,land,smoothstep(-.001,.001,level));
+      vec3 du=dFdx(-eye),dv=dFdy(-eye);
+      vec3 slope=cross(dv,n)*dFdx(level)+cross(n,du)*dFdy(level);
+      vec3 rock=normalize(n-.46*slope/max(.0000001,dot(du,cross(dv,n))));
+      float dry=smoothstep(-.004,.003,level);
+      float shine=pow(max(0.,dot(reflect(-light,n),v)),55.)*(1.-dry);
+      float sun=max(0.,dot(light,mix(n,rock,dry)));
+      float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
+      c*=.23+1.23*sun;
+      c+=vec3(.34,.42,.45)*shine+vec3(.07,.22,.38)*rim;
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }`
+}))
+scene.add(sphere)
+const marks=new T.Group()
+sphere.add(marks)
+let id,radius,seed,start
+const draw=()=>renderer.render(scene,camera)
+function resize(){
+  const {clientWidth:x,clientHeight:y}=canvas
+  renderer.setSize(x,y,false)
+  camera.aspect=x/y
+  camera.updateProjectionMatrix()
+  draw()
+}
+function clear(){
+  for(const item of [...marks.children]){
+    item.geometry.dispose()
+    item.material.dispose()
+    item.removeFromParent()
+  }
+  start=null
+}
+function reset(){
+  clear()
+  camera.position.z=3.72
+  sphere.rotation.set(.16,-.48,0)
+  $('result').textContent=prompt
+  resize()
+}
+$('reset').onclick=reset
+function apply(){
+  id=+$('body').value
+  radius=+$('radius').value
+  seed=+$('seed').value
+  const atlas=new URLSearchParams(query)
+  atlas.delete('body');atlas.delete('radius');atlas.set('seed',seed)
+  $('back').href='/atlas.html?'+atlas
+  atlas.set('body',id);atlas.set('radius',radius)
+  history.replaceState(null,'','?'+atlas)
+  atlas.set('lang',t('en','de'))
+  $('lang').href='?'+atlas
+  $('length').textContent=m(2*Math.PI*radius)
+  $('surface').textContent=format.format(4*Math.PI*radius*radius/1e6)+' km²'
+  // Match Three's sphere UV convention. Only the visual texture is
+  // quantised. Picks and movement query the continuous Rust surface.
+  const scale=65535/(.14*Math.min(radius,2048))
+  const sin=[],cos=[]
+  for(let i=0;i<w;i++){
+    const a=2*Math.PI*(i+.5)/w
+    sin.push(Math.sin(a));cos.push(-Math.cos(a))
+  }
+  for(let j=0;j<h;j++){
+    const b=Math.PI*(1-(j+.5)/h),r=Math.sin(b),y=Math.cos(b)
+    for(let i=0;i<w;i++){
+      const n=Math.round(32767.5+k.globe_height(id,radius,seed,r*cos[i],y,r*sin[i])*scale)
+      const pixel=4*(j*w+i)
+      data[pixel]=n>>8;data[pixel+1]=n&255
+    }
+  }
+  relief.needsUpdate=true
+  reset()
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();apply()}
+function marker(point,color){
+  const pin=new T.Mesh(new T.SphereGeometry(.012,16,12),new T.MeshBasicMaterial({color}))
+  pin.position.copy(point).multiplyScalar(1.005)
+  marks.add(pin)
+}
+const ray=new T.Raycaster()
+function pick(x,y){
+  const rect=canvas.getBoundingClientRect()
+  ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
+  const hit=ray.intersectObject(sphere,false)[0]
+  if(!hit)return
+  const point=sphere.worldToLocal(hit.point).normalize()
+  const height=k.globe_height(id,radius,seed,...point)
+  if(!start){
+    clear()
+    if(height<=0){
+      $('result').textContent=t('Wassertiefe ','Water depth ')+m(-height)+' · '+prompt
+    }else{
+      start=point
+      marker(point,0xffdb70)
+      $('result').textContent=t('Höhe ','Altitude ')+m(height)+t(' · Ziel wählen.',' · Choose destination.')
+    }
+  }else{
+    const tangent=point.clone().addScaledVector(start,-start.dot(point))
+    if(tangent.lengthSq()<1e-20)return
+    tangent.normalize()
+    const pose=[...start,...tangent]
+    const distance=floatView(k.globe_approach(id,radius,...pose,id,...point,0),7)[6]
+    const travel=floatView(k.globe_walk(id,radius,seed,...pose,distance),8)
+    const length=travel[6],status=travel[7]
+    const end=new T.Vector3().fromArray(travel)
+    const path=[]
+    for(let i=0;i<=128;i++){
+      const p=floatView(k.globe_step(id,radius,...pose,0,length*i/128),7)
+      path.push(new T.Vector3().fromArray(p).multiplyScalar(1.003))
+    }
+    marks.add(new T.Line(new T.BufferGeometry().setFromPoints(path),new T.LineBasicMaterial({color:0xffed96})))
+    marker(end,status?0xff8557:0xadffcc)
+    const label=t(['Ziel erreicht','Küste erreicht','Teilstrecke'],['Destination reached','Reached coast','Partial route'])
+    $('result').textContent=label[status]+' · '+m(length)+t(' von ',' of ')+m(distance)
+    start=null
+  }
+  draw()
+}
+const pointers=new Map()
+let click
+function zoom(scale){camera.position.z=T.MathUtils.clamp(camera.position.z*scale,1.26,5);draw()}
+function rotate(x,y){
+  sphere.rotateOnWorldAxis(new T.Vector3(0,1,0),x)
+  sphere.rotateOnWorldAxis(new T.Vector3(1,0,0),y)
+  draw()
+}
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId)
+  pointers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
+  click=pointers.size===1?pointers.get(e.pointerId).clone():null
+}
+canvas.onpointermove=e=>{
+  const last=pointers.get(e.pointerId)
+  if(!last)return
+  const now=new T.Vector2(e.clientX,e.clientY)
+  if(click&&click.distanceTo(now)>4)click=null
+  if(pointers.size===2){
+    const other=[...pointers.values()].find(p=>p!==last)
+    zoom(last.distanceTo(other)/Math.max(1,now.distanceTo(other)))
+  }else if(!click){
+    const factor=(camera.position.z-1)/canvas.clientHeight
+    rotate((now.x-last.x)*factor,(now.y-last.y)*factor)
+  }
+  last.copy(now)
+}
+canvas.onpointerup=e=>{
+  if(click)pick(e.clientX,e.clientY)
+  pointers.delete(e.pointerId)
+  click=null
+}
+canvas.onpointercancel=e=>{pointers.delete(e.pointerId);click=null}
+canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(.001*e.deltaY))}
+canvas.onkeydown=e=>{
+  const moves={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]}
+  if(moves[e.key])rotate(...moves[e.key])
+  else if(e.key==='+'||e.key==='-')zoom(e.key==='+'?.9:1.1)
+  else if(e.key==='Enter')pick(...['left','top'].map((side,i)=>canvas.getBoundingClientRect()[side]+(i?canvas.clientHeight:canvas.clientWidth)/2))
+  else return
+  e.preventDefault()
+}
+new ResizeObserver(resize).observe(canvas)
+apply()

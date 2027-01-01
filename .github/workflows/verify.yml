@@ -90,6 +90,7 @@ jobs:
           cat build/load-report.md >> "$GITHUB_STEP_SUMMARY"
       - run: node tests/kernel.mjs
       - run: node tests/globe-browser.mjs
+      - run: node tests/planet-atlas.mjs
       - run: node tests/atlas.mjs
       - run: node tests/refits.mjs
       - run: node tests/submarine.mjs

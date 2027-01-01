@@ -1,6 +1,25 @@
 # Planeten und Monde im ersten Release
 
-**Spielstand heute.** Die aktuell spielbaren Landschaften haben weiterhin rechteckige Grenzen. Der Rust-Kern berechnet bereits Wege auf einer Kugel. Gelände, Einheitenbefehle und Lobby nutzen diese Berechnung noch nicht.
+**Spielstand heute.** Die aktuell spielbaren Landschaften haben weiterhin rechteckige Grenzen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Der Server startet noch keine Partie auf der Kugel. Einheiten, Gebäude und Lobby verwenden weiterhin die bisherigen Karten.
+
+## Gelände erkunden
+
+1. Im [Kartenatlas](http://127.0.0.1:8080/atlas.html) einen Startwert wählen und **Planeten erkunden** öffnen. Übernommen wird der Startwert. Landschaft, Spielerzahl und Größe der Rechteckkarte bleiben für den Rückweg gespeichert.
+2. Heimatplanet, Mond oder zweiten Planeten wählen. Radius und Startwert einstellen, dann **Gelände anzeigen** drücken. Die drei Himmelskörper sind unabhängige Vorschauen. Sie gehören noch keiner gemeinsamen Simulation an.
+3. Durch Ziehen die Kugel auch über beide Pole drehen. Mit Mausrad oder zwei Fingern zoomen. Mit fokussierter Karte funktionieren auch die Pfeiltasten, Plus und Minus sowie die Eingabetaste für den Mittelpunkt.
+4. An Land einen Startpunkt und danach das Ziel anklicken. Ein goldener Punkt markiert den Start. Grün bedeutet Ankunft, Orange die Grenze des begehbaren Abschnitts. Ein Klick ins Meer ohne Startpunkt zeigt die Tiefe.
+
+[![Direkter Weg bis zur Küste](bilder/planetenatlas-kueste.png)](bilder/planetenatlas-kueste.png)
+
+[Mobile Ansicht](bilder/planetenatlas-mobil.png) · [Oberflächengenerator](../crates/earth-sim/src/globe/surface.rs) · [Browserprüfung](../tests/planet-atlas.mjs)
+
+Die Kamera zeigt eine schattierte Höhenkarte auf einer Kugel. Der Atlas nutzt eine Textur mit 1.536 × 768 Abtastpunkten. Für Mausklicks und Weglängen fragt er den kontinuierlichen Rust-Generator ab. Unmittelbar an der Küste kann die Textur von der exakten Wasserlinie abweichen.
+
+## Wie die Küste geprüft wird
+
+Version 1 kombiniert fünf räumliche Rauschfelder. Der Schlüssel berücksichtigt Startwert und Himmelskörper-ID. Die Abtastung folgt der Richtung vom Mittelpunkt zur Oberfläche. Identische Richtungen an benachbarten Sektorgrenzen ergeben dieselbe Höhe. Der Meeresspiegel liegt bei null Metern.
+
+Ein direkter Marsch arbeitet auf dem kürzesten Großkreisbogen. Der Kern begrenzt die nächste Schrittweite anhand der aktuellen Höhe und der maximal möglichen Änderung des Höhenfelds. So erkennt er Wasser zwischen zwei trockenen Punkten. An der Küste endet der Weg vorsichtig auf der Landseite. Nach höchstens 4.096 Prüfschritten meldet der Kern bei Bedarf eine Teilstrecke zum Fortsetzen. Derzeit werden weder Umwege noch die Breite einer Formation oder die Steigung berücksichtigt. Die Weglänge bezieht sich auf den Kugelradius ohne Höhenunterschiede.
 
 ## Vor dem Start
 
@@ -33,11 +52,14 @@ Späte Epochen sollen Erkundung, Transport, Besiedlung und Kämpfe auf weiteren 
 ## Reproduzierbare Prüfung der Geometrie
 
 ```sh
-cargo test --locked -p earth-sim --test globe
+cargo test --locked -p earth-sim --test globe --test surface
 npm run build:kernel
 node --test tests/globe.test.js
 docker compose up -d --build --wait
 node tests/globe-browser.mjs
+node tests/planet-atlas.mjs
 ```
 
-Der letzte Test lädt den ausgelieferten WASM-Kern in Chromium und vergleicht 48 Routen mit dem [nativen Rust-Programm](../crates/earth-sim/examples/globe.rs). Für einen abweichenden Serverport vorher `EARTH_URL` setzen. Die Tests verwenden drei Radien, unterschiedliche Startwinkel, Vorwärts- und Rückwärtsschritte und Zielbefehle. Die Rechenfunktionen für Sinus, Kosinus und Winkel stammen auf beiden Plattformen aus derselben Rust-Bibliothek. Die Tests betreffen die Bewegung auf hindernisfreier Oberfläche.
+Der Vergleich in `globe-browser.mjs` lädt den ausgelieferten WASM-Kern in Chromium und vergleicht 48 Routen mit dem [nativen Rust-Programm](../crates/earth-sim/examples/globe.rs). Für einen abweichenden Serverport vorher `EARTH_URL` setzen. Die Tests verwenden drei Radien, unterschiedliche Startwinkel, Vorwärts- und Rückwärtsschritte und Zielbefehle. Die Rechenfunktionen für Sinus, Kosinus und Winkel stammen auf beiden Plattformen aus derselben Rust-Bibliothek. [144 weitere Vergleichsfälle](../crates/earth-sim/examples/surface.rs) prüfen Höhen und Landwege an Polen, Sektorgrenzen und Datumsgrenze. In Chromium stimmten alle Ergebnisse mit der nativen Berechnung überein.
+
+Bei Startwert 42 endete die 623,70 m lange direkte Strecke der abgebildeten Vorschau nach 390,96 m an der Küste. Die Rotation erreichte in 120 angeforderten Bildern 60 FPS auf Ryzen 7 7800X3D und RTX 5070 Ti mit Chromium/Vulkan, Browserfenster 1.440 × 900 und Zeichenfläche 1.072 × 882. Die Messung gilt ausschließlich für die Vorschau. Mit `GPU=1 node tests/planet-atlas.mjs` nachmessen. Die mobile Bedienung wurde mit emuliertem Touch bei 390 × 844 geprüft.

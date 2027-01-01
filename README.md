@@ -19,7 +19,7 @@ Im Projektordner starten.
 docker compose up -d --build --wait
 ```
 
-[Spiel öffnen](http://127.0.0.1:8080/) · [Kartenatlas](http://127.0.0.1:8080/atlas.html) · [Server prüfen](http://127.0.0.1:8080/health)
+[Spiel öffnen](http://127.0.0.1:8080/) · [Kartenatlas](http://127.0.0.1:8080/atlas.html) · [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) · [Server prüfen](http://127.0.0.1:8080/health)
 
 - **Port 8080 belegt?** Mit `EARTH_PORT=8090 docker compose up -d --build --wait` starten und [Port 8090](http://127.0.0.1:8090/) öffnen.
 - **Testpartie zu zweit** – Erstelle einen Raum und öffne den Einladungslink in einem zweiten Browserprofil. Compose bindet den Server nur lokal.
@@ -30,7 +30,7 @@ docker compose up -d --build --wait
 
 **Heute spielbar** sind rechteckige Karten. Wähle im Raumdialog **Zufallskarte** und eine von sieben Landschaften. Die Standardgröße **Kontinental** misst 2.048 × 2.048 m. **Welt** bietet 3.072 × 3.072 m. Der Atlas zeigt die Startabstände.
 
-**Für Release 1 geplant** sind [Kugelplaneten](docs/planeten.md) als Standard für neue freie Partien. Vor dem Start bleibt die rechteckige Karte wählbar. In den letzten Epochen sollen mehrere Planeten und Monde gleichzeitig bespielbar sein. Die Geometrie ist in Rust getestet. Im Spiel ist diese Wahl noch nicht verfügbar.
+**Für Release 1 geplant** sind [Kugelplaneten](docs/planeten.md) als Standard für neue freie Partien. Vor dem Start bleibt die rechteckige Karte wählbar. In den letzten Epochen sollen mehrere Planeten und Monde gleichzeitig bespielbar sein. Im [Atlas](docs/planeten.md#gelände-erkunden) kannst du bereits einen Planeten drehen und mit zwei Klicks Landwege bis zur Küste prüfen. Im Spiel ist diese Wahl noch nicht verfügbar.
 
 [Steuerung](docs/steuerung.md) · [Startoptionen](docs/startoptionen.md) · [Teamspiel](docs/teamspiel.md) · [Tipps für freie Partien](docs/spieluebersicht.md#tipps-für-freie-partien) · [Völker](docs/voelker.md) · [Kampagnen](docs/kampagnen.md) · [Szenarioeditor](docs/szenarien.md)
 
