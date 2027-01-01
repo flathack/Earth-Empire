@@ -14,6 +14,7 @@ import {wonderModel} from './wonder-models.js'
 import {templeModel} from './temple.js'
 import {hospitalModel} from './hospital.js'
 import {universityModel} from './university.js'
+import {archeryModel} from './continental-archery.js'
 import {barracksModel} from './barracks.js'
 import {houseModel} from './house.js'
 import {civicModel} from './civic-models.js'
@@ -73,6 +74,7 @@ export async function models(benchmark=false){
     if(e.type==='soldier'&&gear==='siege-tower')return siegeTowerModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='ram')return ramModel(e.unit,colors[e.owner])
     if(e.type==='university')return (e.housing===2?continentalUniversity:universityModel)(colors[e.owner],epoch)
+    if(e.type==='archery'&&e.housing===2)return archeryModel(colors[e.owner],epoch)
     if(e.type==='barracks'&&e.housing===2)return barracksModel(colors[e.owner],epoch)
     if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch,e.housing)
     if(e.housing===2&&['settlement','town','capital'].includes(e.type))return continentalTown(e.type,colors[e.owner],epoch)

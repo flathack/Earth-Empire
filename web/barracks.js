@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {hallParts} from './hall-parts.js'
 import {finish} from './house.js'
 import {epochStyle} from './epoch-style.js'
 
@@ -14,32 +14,7 @@ function build(style){
   const timber=[0x69402a,0x493122,0x583a2a,0x39464d][style]
   const glass=style<2?0x201c17:0x263e49
   const ridge=[4.75,4.55,4.2,3.25][style]
-  let seed=2831
-  const parts={clay:[],wood:[],reed:[],door:[],team:[]}
-  function add(g,x,y,z,color,kind){
-    g.translate(x,y,z)
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0
-    const c=new T.Color(color).multiplyScalar(.87+.25*seed/4294967296)
-    const rgb=new Float32Array(g.attributes.position.count*3)
-    for(let i=0;i<rgb.length;i+=3)c.toArray(rgb,i)
-    g.setAttribute('color',new T.BufferAttribute(rgb,3))
-    parts[kind].push(g.index?g.toNonIndexed():g)
-  }
-  function box(x,y,z,w,h,d,color,kind='wood',pitch=0,roll=0){
-    const g=new T.BoxGeometry(w,h,d)
-    const {uv,normal}=g.attributes
-    for(let i=0;i<uv.count;i++){
-      const u=uv.getX(i)*(normal.getX(i)?d:w),v=uv.getY(i)*(normal.getY(i)?d:h)
-      if(kind==='wood'&&w>h)uv.setXY(i,v,u)
-      else uv.setXY(i,u,v)
-    }
-    add(g.rotateX(pitch).rotateZ(roll),x,y,z,color,kind)
-  }
-  const block=(...args)=>box(...args,'clay')
-  const stripe=(...args)=>box(...args,0xffffff,'team')
-  function disc(x,y,z,r,d,color,kind='wood'){
-    add(new T.CylinderGeometry(r,r,d,20).rotateX(Math.PI/2),x,y,z,color,kind)
-  }
+  const {add,box,block,stripe,disc,assemble}=hallParts('barracks')
   block(0,.06,0,8,.16,5,stone)
   block(0,.06,2.75,2.4,.16,.5,stone)
   block(0,1.52,-2.375,8,2.76,.25,wall)
@@ -174,16 +149,7 @@ function build(style){
     for(let i=0;i<4;i++)box(3.35,4.27+i*.32,1.5,1.23-i*.15,.039,.045,iron)
     box(3.35,4.22,1.5,.076,2.45,.076,iron)
   }
-  const root=new T.Group()
-  for(const [kind,batch] of Object.entries(parts)){
-    if(!batch.length)continue
-    const material=finish(kind==='door'||kind==='team'?'wood':kind)
-    const mesh=new T.Mesh(mergeGeometries(batch),material)
-    mesh.name='barracks-'+kind
-    mesh.castShadow=mesh.receiveShadow=true
-    root.add(mesh)
-  }
-  return root
+  return assemble()
 }
 
 export function barracksModel(team,epoch=3){

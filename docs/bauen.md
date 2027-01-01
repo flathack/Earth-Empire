@@ -340,7 +340,7 @@ Der [Bautest](../tests/continental-arena.mjs) platziert das Gebäude frei mit vi
 
 ## Wohnhaus auf Kontinentalkarten
 
-Die Spielversionen `housing:1` bis `housing:6` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
+Die Spielversionen `housing:1` bis `housing:7` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
 
 | Maß | Bisher | Kontinental |
 | --- | ---: | ---: |
@@ -378,6 +378,16 @@ Auf der ebenen Startfläche liegen die Mittelpunkte von Stadtzentrum und Kaserne
 EARTH_URL=http://127.0.0.1:8081 BARRACKS=1 PROFILE=AoC node tests/continental-house.mjs
 EARTH_URL=http://127.0.0.1:8081 SCALE_BARRACKS=3 node tests/settlement-scale.mjs
 ```
+
+## Schießplatz auf Kontinentalkarten
+
+Neue freie Partien auf der 2.048-m-Karte verwenden `housing:7`. Der [Bogenschießplatz neben vier Bürgern](bilder/schiessplatz-kontinental-nah.jpg) hat mit der Kennung `housing:2` einen Bauradius von 6 m. Frühere Partien behalten das kompakte Modell mit 2 m Radius. Die Bauposition bleibt frei. Die [beiden Schießbahnen](bilder/schiessplatz-kontinental-fern.jpg) sind Teil des Modells. Ihre Länge bestimmt keine Kampfreichweite.
+
+Die geschlossene Doppeltür misst 1,80 × 2,20 m. Der Zugang in der Mitte bleibt zwischen den beiden Scheiben frei. Die Scheibenmitten liegen 1,31 m über der Platte. [Messstrahlen](../tests/continental-archery.test.js) prüfen die Tür, die freie Annäherung und die Zielflächen. Alle vier Baustile passen auf das 8,64 × 7,08 m große Fundament.
+
+Mit `EARTH_URL`, `GPU=1` und `HALL=archery` erzeugt `SCALE_BARRACKS=3 node tests/settlement-scale.mjs` die Vergleichsbilder. In Chromium mit Docker bei 1.920 × 1.080 auf einer GeForce RTX 5070 Ti erreichten die Aufstellungen der Epochen III, VI, IX und XII in der Nähe 62 und in der Strategieansicht 60 bis 61 Bilder pro Sekunde. Die Figuren maßen 1,65 bis 1,88 m. Das ist eine Einzelaufstellung mit Wohnhaus. In regulären Partien endet das Ausbildungsangebot in Epoche VI.
+
+Mit denselben Umgebungsvariablen prüfen `PROFILE=EE node tests/continental-house.mjs` und `PROFILE=AoC node tests/continental-house.mjs` die freie Platzierung, den abgewiesenen zweiten Bau bei 6 m Abstand, den Kriegsnebel und den Wiederbeitritt. Je zwei Clients erreichten im aktiven Fenster 60,3 bzw. 60,7 FPS. Die Szenen enthalten zwei fertige Schießplätze.
 
 ## Tempel, Hospital und Universität
 
@@ -423,7 +433,7 @@ Das Tor misst 1,80 × 2,20 m. Der Baukörper misst 8 × 5 m. Die Siedlung hat ei
 
 ## Felder auf Kontinentalkarten
 
-Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:6`. Ein Feld ist ein kleiner Nutzgarten mit 4 m Bauradius. Zwei mindestens 1,20 m breite Wege teilen das Getreide in vier Beete. In der Mitte bleiben 0,80 m Radius für einen Bürger frei. Die Wege sind Teil des Modells. Die Wegfindung erlaubt weiterhin das Durchqueren der Beete.
+Auf 2.048 × 2.048 m gelten die großen Felder ab `housing:6`. Ein Feld ist ein kleiner Nutzgarten mit 4 m Bauradius. Zwei mindestens 1,20 m breite Wege teilen das Getreide in vier Beete. In der Mitte bleiben 0,80 m Radius für einen Bürger frei. Die Wege sind Teil des Modells. Die Wegfindung erlaubt weiterhin das Durchqueren der Beete.
 
 | Nahaufnahme | Getreidehöhe bis | Gesamthöhe mit Ausstattung |
 | --- | ---: | ---: |

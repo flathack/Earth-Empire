@@ -43,7 +43,7 @@ async function join(){
   })
   await page.goto(url)
   await wait(()=>client.game?.tick>0,'first state')
-  assert.equal(client.game.housing,6)
+  assert.equal(client.game.housing,7)
   return client
 }
 try{
@@ -200,7 +200,7 @@ try{
   const {tick}=host.game,ids=sites(host.game).map(e=>e.id),previous=host.source
   await page.reload()
   await wait(()=>host.source!==previous&&host.game.tick>tick,'reconnect')
-  assert.equal(host.game.housing,6)
+  assert.equal(host.game.housing,7)
   assert.deepEqual(sites(host.game).map(e=>[e.id,e.housing]),ids.map(id=>[id,tag]))
   if(kind==='settlement')assert.ok(host.game.entities.some(e=>e.id===town.id&&e.type==='capital'&&e.housing===2&&e.staff===15))
   if(kind==='granary')assert.ok(host.game.entities.some(e=>e.granary===site.id&&e.housing===1&&!e.buildLeft))

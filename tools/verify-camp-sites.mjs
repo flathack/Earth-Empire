@@ -7,11 +7,11 @@ import {farmOrder} from '../src/bot-farms.js'
 // Probe independent projects on fresh camps. Only the planner's inputs
 // simulate a returned miner or exhausted berries. The server sees all
 // original resources, including obstacles outside the player's vision.
-const results={stable:0,settlement:0,barracks:0,granary:0,pair:0}
+const results={stable:0,settlement:0,barracks:0,archery:0,granary:0,pair:0}
 for(let terrainKind=0;terrainKind<7;terrainKind++){
   for(const profile of ['EE','AoC'])for(const kind of Object.keys(results)){
-    const game=createGame(8,{mapType:'generated',terrainKind,mapSize:8,seed:42,startEpoch:9,profile})
-    assert.equal(game.housing,6)
+    const game=createGame(8,{mapType:'generated',terrainKind,mapSize:8,seed:42,startEpoch:kind==='archery'?3:9,profile})
+    assert.equal(game.housing,7)
     assert.equal(game.settings.terrainVersion,5)
     const fog=updateVision(game)
     for(let player=0;player<8;player++){
@@ -51,4 +51,4 @@ for(let terrainKind=0;terrainKind<7;terrainKind++){
   }
 }
 for(const accepted of Object.values(results))assert.equal(accepted,112)
-console.log('Continental camp sites, 448 single projects and 112 reserved pairs',results)
+console.log('Continental camp sites, 560 single projects and 112 reserved pairs',results)
