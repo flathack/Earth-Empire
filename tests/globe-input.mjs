@@ -28,6 +28,14 @@ try{
     await page.waitForTimeout(185)
     await page.keyboard.up(key)
   }
+  // Slow software rendering can draw no frame within a short press.
+  const holdUntil=async(key,moved)=>{
+    const limit=Date.now()+8000
+    await page.keyboard.down(key)
+    while(!await moved()&&Date.now()<limit)await page.waitForTimeout(40)
+    await page.keyboard.up(key)
+    assert.ok(await moved(),'Camera did not follow '+key)
+  }
   const pos=async node=>{
     const box=await node.boundingBox()
     return [box.x+box.width/2,box.y+box.height/2]
@@ -35,13 +43,10 @@ try{
   const origin=await pos(town)
   await hold('a')
   assert.deepEqual(await pos(town),origin)
-  await hold('j')
-  assert.ok((await pos(town))[0]>origin[0]+5)
-  await hold('s')
-  assert.ok((await pos(town))[1]<origin[1]-5)
+  await holdUntil('j',async()=>(await pos(town))[0]>origin[0]+5)
+  await holdUntil('s',async()=>(await pos(town))[1]<origin[1]-5)
   const before=await pos(town)
-  await hold('q')
-  assert.notDeepEqual(await pos(town),before)
+  await holdUntil('q',async()=>(await pos(town)).some((v,i)=>v!==before[i]))
   await page.click('#centreUnit')
   const beforeSelection=await world.boundingBox()
   await page.mouse.dblclick(...await pos(villager))
