@@ -67,6 +67,11 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 .spatial #travelError:not(:empty){position:absolute;left:1rem;bottom:7.5rem;z-index:2}
 #travelError:empty{display:none}
 #localMap{height:auto;aspect-ratio:1;cursor:crosshair;border:1px solid #485d61}
+#construction{border-left:2px solid #d5b16b;padding:.25rem .55rem;background:#112128}
+#buildName{color:#ffe1a3}
+#buildProgress{display:block;width:100%;height:.55rem;accent-color:#e6c58d;margin:.2rem 0}
+#match #cancelBuild{font-size:.85rem;background:#293639;border-color:#805a46;color:#ffccab}
+#match #cancelBuild:hover{background:#52382f}
 #orders{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem}
 #unitPicker{gap:6px}
 #unitPicker select{min-width:0;flex:1}
@@ -192,6 +197,11 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
       <small id="remaining"></small>
     </div>
     <small id="routeInfo" hidden></small>
+    <div id="construction" hidden>
+      <label><span id="buildName"></span><progress id="buildProgress"></progress></label>
+      <small id="buildRefund"></small>
+      <button id="cancelBuild" type="button"></button>
+    </div>
     <div class="pair" id="orders"><select id="action"></select><button id="execute"></button></div>
     <fieldset id="boarding" hidden><legend></legend><div></div><small></small><output></output></fieldset>
     <p id="tip"></p>

@@ -252,6 +252,24 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     const materials={food:t('Nahrung','food'),iron:kinds.Iron,wood:t('Holz','wood'),gold:'Gold',stone:kinds.Stone}
     const art=kind=>commandArt(kind.toLowerCase(),kind==='Soldier'?'spearman':kind.toLowerCase())
     const boarding=boardingPanel({panel:$('boarding'),execute:$('execute'),t,kinds,materials,art})
+    const cancelBuild=$('cancelBuild')
+    cancelBuild.textContent=t('Bau abbrechen','Cancel construction')
+    cancelBuild.onclick=()=>{
+      const worker=current(),job=worker?.order?.FoundBuilding
+      if(!worker?.construction||!job||extra.size||finished)return
+      send({CancelBuilding:{builder_id:worker.id,kind:job.kind,seen_tick:frame.tick}})
+    }
+    function construction(worker){
+      const job=worker?.order?.FoundBuilding,quote=worker?.construction
+      $('construction').hidden=!job||!quote||!!extra.size
+      if($('construction').hidden)return
+      const {total,refund}=quote,done=total-job.ticks_left
+      $('buildProgress').max=total
+      $('buildProgress').value=done
+      $('buildName').textContent=kinds[job.kind]+' · '+Math.floor(100*done/total)+' %'
+      const amounts=Object.entries(refund).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id])
+      $('buildRefund').textContent=t('Bei Abbruch · ','Cancel to recover · ')+(amounts.join(' + ')||'0')
+    }
     function updateBoarding(){
       const active=$('action').value.startsWith('fly')&&mobile(current())&&config.boarding
       if(active)boarding.sync(current(),own(),config.boarding,frame.player.stock)
@@ -534,6 +552,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       }else if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
       updateBoarding()
+      construction(e)
       const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
       contacts.sync(frame,body,selected,labels,resources,globePick,extra,config.formationLimit&&!finished?selectBox:null)

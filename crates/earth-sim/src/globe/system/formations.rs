@@ -57,6 +57,7 @@ impl System {
             *path = route;
         }
         for (idx, target_up, waypoints) in plans {
+            self.release_site(idx);
             self.entities[idx].waypoints = waypoints;
             self.entities[idx].order = EntityOrder::MoveTo { target_up };
         }

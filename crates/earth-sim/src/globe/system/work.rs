@@ -177,6 +177,7 @@ impl System {
             plans.push((index, plan));
         }
         for (index, (order, path)) in plans {
+            self.release_site(index);
             let worker = &mut self.entities[index];
             if let (EntityOrder::ReturnResource { .. }, Some((_, next))) =
                 (&order, &mut worker.cargo)
@@ -222,6 +223,7 @@ impl System {
     }
 
     pub(super) fn stop_order(&mut self, index: usize) {
+        self.release_site(index);
         self.entities[index].waypoints.clear();
         self.entities[index].order = EntityOrder::Idle;
     }

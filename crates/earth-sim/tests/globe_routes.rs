@@ -876,3 +876,127 @@ fn crew_delivers_old_cargo_then_shares_finite_tree_and_replays() {
         replay(initial, &log, game.tick()).unwrap().snapshot()
     );
 }
+
+#[test]
+fn abandoned_foundation_returns_only_unused_material_and_replays() {
+    let (mut game, id, gather, end) = logging_site(false);
+    let initial = game.snapshot();
+    let site = end.advance(12.).unwrap();
+    let kind = EntityKind::Barracks;
+    let build = Command::FoundBuilding {
+        builder_id: id,
+        kind,
+        body_id: 1,
+        target_up: site.up(),
+        target_forward: site.forward(),
+    };
+    let cancel = |seen_tick| Command::CancelBuilding {
+        builder_id: id,
+        kind,
+        seen_tick,
+    };
+    let wood = game.players()[0].stock.wood;
+    game.command(0, build.clone()).unwrap();
+    let pending = game.snapshot();
+    assert_eq!(game.players()[0].stock.wood, wood - 225);
+    assert!(game.command(0, build.clone()).is_err());
+    assert!(game.command(1, cancel(0)).is_err());
+    assert!(game.command(0, cancel(1)).is_err());
+    assert_eq!(game.snapshot(), pending);
+    for cmd in [cancel(0), go(id, end), gather] {
+        let mut copy = System::restore(pending.clone()).unwrap();
+        copy.command(0, cmd).unwrap();
+        assert_eq!(copy.players()[0].stock.wood, wood);
+        assert!(copy.command(0, cancel(0)).is_err());
+        assert_eq!(copy.players()[0].stock.wood, wood);
+        copy.command(0, build.clone()).unwrap();
+    }
+    let mut legacy = pending;
+    legacy.navigation = Some(4);
+    let mut old = System::restore(legacy).unwrap();
+    assert!(old.command(0, cancel(0)).is_err());
+    old.command(0, go(id, end)).unwrap();
+    assert_eq!(old.players()[0].stock.wood, wood - 225);
+
+    for _ in 0..2500 {
+        game.step();
+        if matches!(
+            game.entity(id).unwrap().order,
+            EntityOrder::FoundBuilding { ticks_left: 45, .. }
+        ) {
+            break;
+        }
+    }
+    let mut game = System::from_json(&game.to_json().unwrap()).unwrap();
+    assert_eq!(
+        game.construction_refund(game.entity(id).unwrap())
+            .unwrap()
+            .wood,
+        112
+    );
+    let tick = game.tick();
+    game.command(0, cancel(tick)).unwrap();
+    assert_eq!(game.players()[0].stock.wood, wood - 113);
+    assert_eq!(game.entity(id).unwrap().order, EntityOrder::Idle);
+    assert!(game.entity(id).unwrap().waypoints.is_empty());
+    let log = [
+        RecordedCommand {
+            tick: 0,
+            player: 0,
+            command: build,
+        },
+        RecordedCommand {
+            tick,
+            player: 0,
+            command: cancel(tick),
+        },
+    ];
+    game.step();
+    assert_eq!(
+        game.snapshot(),
+        replay(initial, &log, tick + 1).unwrap().snapshot()
+    );
+}
+
+#[test]
+fn group_releases_two_foundations_only_after_all_routes_succeed() {
+    use earth_sim::globe::field::Formation;
+    let (mut game, ids, dest) = squad();
+    let before = game.players()[0].stock;
+    for (builder_id, kind, distance) in [
+        (ids[0], EntityKind::Barracks, 10.),
+        (ids[1], EntityKind::TownCentre, 26.),
+    ] {
+        let site = dest.advance(distance).unwrap();
+        game.command(
+            0,
+            Command::FoundBuilding {
+                builder_id,
+                kind,
+                body_id: 1,
+                target_up: site.up(),
+                target_forward: site.forward(),
+            },
+        )
+        .unwrap();
+    }
+    let pending = game.snapshot();
+    assert_eq!(game.players()[0].stock.wood, before.wood - 425);
+    assert_eq!(game.players()[0].stock.stone, before.stone - 100);
+    let march = |unit_ids| Command::MoveGroup {
+        unit_ids,
+        body_id: 1,
+        target_up: dest.up(),
+        target_forward: dest.forward(),
+        formation: Formation::Line,
+    };
+    assert!(
+        game.command(0, march(vec![ids[0], ids[1], u32::MAX]))
+            .is_err()
+    );
+    assert_eq!(game.snapshot(), pending);
+    for _ in 0..2 {
+        game.command(0, march(ids.clone())).unwrap();
+        assert_eq!(game.players()[0].stock, before);
+    }
+}

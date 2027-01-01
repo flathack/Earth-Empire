@@ -370,6 +370,11 @@ fn view(game: &System, seat: u8) -> Value {
                 }
                 row["queue"] = json!(e.queue);
                 row["carry"] = json!(e.carry);
+                if let Some(refund) = game.construction_refund(e)
+                    && let EntityOrder::FoundBuilding { kind, .. } = e.order
+                {
+                    row["construction"] = json!({"refund":refund,"total":kind.build_ticks()});
+                }
             }
             row
         })
@@ -393,6 +398,15 @@ fn view(game: &System, seat: u8) -> Value {
 // in Rust simulation, but a subsequent purchase can restore the same length
 // and kind. Reject edits based on the old frame even in that case.
 fn current_queue(cmd: &Command, orders: &[RecordedCommand]) -> bool {
+    if let Command::CancelBuilding {
+        builder_id,
+        seen_tick,
+        ..
+    } = cmd
+    {
+        return !orders.iter().rev().take_while(|entry|entry.tick>*seen_tick).any(|entry|
+            matches!(&entry.command,Command::FoundBuilding{builder_id:id,..} if id==builder_id));
+    }
     let Command::CancelJob {
         building_id,
         seen_tick,
@@ -457,6 +471,7 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
             unit_id,
             resource_id,
         } => own(unit_id) && ids.contains(resource_id),
+        Command::CancelBuilding { builder_id, .. } => own(builder_id),
         Command::FoundBuilding {
             body_id,
             builder_id,
@@ -948,6 +963,28 @@ mod tests {
     use earth_sim::globe::system::EntityKind;
     use std::os::unix::fs::PermissionsExt;
     use tempfile::tempdir;
+
+    #[test]
+    fn stale_cancel_cannot_hit_a_new_foundation() {
+        let cancel = |seen_tick| Command::CancelBuilding {
+            builder_id: 7,
+            kind: EntityKind::TownCentre,
+            seen_tick,
+        };
+        let log = [RecordedCommand {
+            tick: 4,
+            player: 0,
+            command: Command::FoundBuilding {
+                builder_id: 7,
+                kind: EntityKind::TownCentre,
+                body_id: 0,
+                target_up: [1., 0., 0.],
+                target_forward: [0., 1., 0.],
+            },
+        }];
+        assert!(!current_queue(&cancel(3), &log));
+        assert!(current_queue(&cancel(4), &log));
+    }
 
     #[test]
     fn stale_cancel_cannot_hit_an_identical_replacement() {

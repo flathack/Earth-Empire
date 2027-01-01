@@ -186,6 +186,14 @@ pub struct Stock {
 }
 
 impl Stock {
+    fn credit(&mut self, amount: Self) {
+        self.food = self.food.saturating_add(amount.food);
+        self.wood = self.wood.saturating_add(amount.wood);
+        self.gold = self.gold.saturating_add(amount.gold);
+        self.iron = self.iron.saturating_add(amount.iron);
+        self.stone = self.stone.saturating_add(amount.stone);
+    }
+
     pub fn can_afford(self, cost: Self) -> bool {
         self.food >= cost.food
             && self.wood >= cost.wood
@@ -371,6 +379,11 @@ pub enum Command {
     Attack {
         unit_id: u32,
         target_id: u32,
+    },
+    CancelBuilding {
+        builder_id: u32,
+        kind: EntityKind,
+        seen_tick: u64,
     },
     FoundBuilding {
         builder_id: u32,
@@ -560,7 +573,7 @@ impl System {
             .collect();
 
         let mut system = Self {
-            navigation: Some(4),
+            navigation: Some(5),
             version: if epoch < 15 { VERSION } else { 2 },
             seed,
             tick: 0,
@@ -641,7 +654,7 @@ impl System {
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
-        if !matches!(snapshot.navigation, None | Some(1..=4))
+        if !matches!(snapshot.navigation, None | Some(1..=5))
             || !(1..=VERSION).contains(&snapshot.version)
             || snapshot.bodies.is_empty()
             || !(2..=8).contains(&snapshot.players.len())
@@ -1061,12 +1074,51 @@ impl System {
         })
     }
 
+    /// Revision 5 uses the same per-material rounding as rectangular maps.
+    /// Older replays consumed the entire price on reassignment.
+    pub fn construction_refund(&self, worker: &Entity) -> Option<Stock> {
+        let EntityOrder::FoundBuilding {
+            kind, ticks_left, ..
+        } = worker.order
+        else {
+            return None;
+        };
+        if self.navigation < Some(5) || worker.kind != EntityKind::Villager || !kind.is_building() {
+            return None;
+        }
+        let total = kind.build_ticks();
+        let refund = |cost: u32| {
+            crate::construction::building_refund(
+                cost.into(),
+                ticks_left.min(total).into(),
+                total.into(),
+            ) as u32
+        };
+        let price = kind.cost();
+        Some(Stock {
+            food: refund(price.food),
+            wood: refund(price.wood),
+            gold: refund(price.gold),
+            iron: refund(price.iron),
+            stone: refund(price.stone),
+        })
+    }
+
+    // Only call after every route and the complete group have been validated.
+    fn release_site(&mut self, index: usize) {
+        let e = &self.entities[index];
+        if let (Some(owner), Some(amount)) = (e.owner, self.construction_refund(e)) {
+            self.players[usize::from(owner)].stock.credit(amount);
+        }
+    }
+
     fn march(&mut self, index: usize, target_up: Vector) -> Result<(), CommandError> {
         let (target_up, waypoints) = if self.navigation.is_some() {
             self.route(index, target_up, 0.)?
         } else {
             (target_up, Vec::new())
         };
+        self.release_site(index);
         let e = &mut self.entities[index];
         e.waypoints = waypoints;
         e.order = EntityOrder::MoveTo { target_up };
@@ -1202,6 +1254,29 @@ impl System {
                 }
                 self.attack_units(player, &unit_ids, target_id)
             }
+            Command::CancelBuilding {
+                builder_id,
+                kind,
+                seen_tick,
+            } => {
+                let index = self
+                    .entities
+                    .iter()
+                    .position(|e| e.id == builder_id && e.hp > 0)
+                    .ok_or(CommandError::UnknownEntity)?;
+                let e = &self.entities[index];
+                if e.owner != Some(player) {
+                    return Err(CommandError::NotOwned);
+                }
+                if seen_tick > self.tick
+                    || self.construction_refund(e).is_none()
+                    || !matches!(e.order,EntityOrder::FoundBuilding{kind:current,..} if current==kind)
+                {
+                    return Err(CommandError::InvalidTarget);
+                }
+                self.stop_order(index);
+                Ok(())
+            }
             Command::FoundBuilding {
                 builder_id,
                 kind,
@@ -1244,9 +1319,14 @@ impl System {
                 }
                 let path =
                     self.route_within_range(u_idx, site_pose.up(), kind.footprint() + 1.5)?;
-                if !self.players[usize::from(player)].stock.deduct(kind.cost()) {
+                let mut stock = self.players[usize::from(player)].stock;
+                if let Some(amount) = self.construction_refund(&self.entities[u_idx]) {
+                    stock.credit(amount);
+                }
+                if !stock.deduct(kind.cost()) {
                     return Err(CommandError::InsufficientResources);
                 }
+                self.players[usize::from(player)].stock = stock;
                 self.entities[u_idx].waypoints = path;
                 self.entities[u_idx].order = EntityOrder::FoundBuilding {
                     kind,
@@ -1372,6 +1452,7 @@ impl System {
                 let mut passengers = Vec::with_capacity(passenger_ids.len());
                 for &pid in &passenger_ids {
                     let pos = self.entities.iter().position(|e| e.id == pid).unwrap();
+                    self.release_site(pos);
                     let mut passenger = self.entities.remove(pos);
                     passenger.waypoints.clear();
                     passenger.order = EntityOrder::Idle;
