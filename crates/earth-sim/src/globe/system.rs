@@ -220,6 +220,9 @@ pub struct Stock {
 #[serde(deny_unknown_fields)]
 pub struct Setup {
     pub deathmatch: bool,
+    /// Earlier River Watch starts reused the smaller Deathmatch orchards.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub extra_groves: bool,
     pub speed: f64,
 }
 
@@ -790,6 +793,41 @@ impl System {
                     gold: amount(3),
                     iron: amount(4),
                 };
+            }
+            if options.extra_groves {
+                // Both clusters are inside the guaranteed dry camp and visible
+                // from the town. Leave the approaches to the main deposits clear.
+                let home = self.body(0)?;
+                for camp in camps(home, self.seed, self.players.len() as u32)? {
+                    for (kind, positions) in [
+                        (
+                            EntityKind::Berries,
+                            [
+                                (-24., -5.),
+                                (-22., -7.),
+                                (-19., -8.),
+                                (-22., -10.),
+                                (-18., -11.),
+                                (-20., -13.),
+                            ],
+                        ),
+                        (
+                            EntityKind::Tree,
+                            [
+                                (-13., 10.),
+                                (-11., 12.),
+                                (-14., 13.),
+                                (-9., 14.),
+                                (-12., 15.),
+                                (-15., 16.),
+                            ],
+                        ),
+                    ] {
+                        for (x, z) in positions {
+                            self.spawn(None, kind, settlement::offset(camp.centre, x, z));
+                        }
+                    }
+                }
             }
             self.setup = setup;
         }
@@ -2184,6 +2222,9 @@ impl System {
             if let Some(setup) = self.setup {
                 mix_u64(u64::from(setup.deathmatch));
                 mix_u64(f64_bits(setup.speed));
+                if setup.extra_groves {
+                    mix_u64(0x47524f5645);
+                }
             }
         }
         if self.expedition_ai {

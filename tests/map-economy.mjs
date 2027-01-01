@@ -38,6 +38,8 @@ ws.onmessage=({data})=>{
   const get=kind=>msg.entities.find(e=>e.kind===kind)
   if(!site){
     assert.deepEqual(msg.player.stock,stock)
+    assert.equal(msg.entities.filter(e=>e.kind==="Berries").length,12)
+    assert.equal(msg.entities.filter(e=>e.kind==="Tree").length,18)
     site=get('TownCentre').id
     id=get('Villager').id
     send({Train:{kind:'Villager',building_id:site}})
