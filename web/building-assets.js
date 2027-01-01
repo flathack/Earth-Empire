@@ -20,7 +20,11 @@ export const assetIds=Array.from({length:assetStyles},(_,style)=>styleIds(style)
 const yards=['archery','stable','siege']
 const wonders=['alexandria','babel','ishtar','pharos','zeus']
 const fixed=['wall','gate','tower','dock',...wonders]
-export const previewIds=[...assetIds,...Array.from({length:assetStyles},(_,s)=>[
+// These exports have no matching entity in the browser simulation yet.
+export const conceptIds=['market','garrison','palisade','palisade-ecke','palisade-tor','palisade-zerstoert',
+  'tank-works','fixed-flak','radar-flak','missile-base','robot-lab','robot-works','automated-farm',
+  'space-dock','orbital-station','orbital-cannon','orbital-flak']
+export const previewIds=[...conceptIds,...assetIds,...Array.from({length:assetStyles},(_,s)=>[
   ...yards.map(type=>type+'-s'+s+'-continental'),
   ...fixed.map(type=>type+'-s'+s),
   ...(s>=2?['airfield-s'+s+'-continental','navalYard-s'+s]:[])

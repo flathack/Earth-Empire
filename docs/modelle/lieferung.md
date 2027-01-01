@@ -61,9 +61,17 @@ In einem zweiten Terminal nach dem ersten Packlauf starten.
 EARTH_MODEL_DIR=./local/modelle/_vorschau EARTH_PORT=32944 docker compose -f compose.yaml -f compose.models.yaml up -d --build --wait
 ```
 
-Der Beobachter prüft alle fünf Sekunden die 104 bekannten [Varianten](../../web/building-assets.js). Unter `local/modelle/<id>/export/` müssen `<id>.glb`, `lod1.glb`, `lod2.glb` und `lod3.glb` bei zwei Prüfungen unverändert vorliegen. Neue Gebäudetypen benötigen eine Zuordnung im Renderer. Nur aktualisierte Sätze werden neu gepackt. Bei fehlerhaften oder entfernten Quellen bleibt die bisherige Kopie bestehen. Nach Behebung eines Werkzeugfehlers den Beobachter neu starten. Für eine vollständige Neuerstellung den Beobachter stoppen und ein frisches Ausgabeverzeichnis wählen. Die automatische Ausgabe getrennt von manuellen Paketen halten.
+Der Beobachter prüft alle fünf Sekunden die 121 bekannten [Varianten](../../web/building-assets.js). Unter `local/modelle/<id>/export/` müssen `<id>.glb`, `lod1.glb`, `lod2.glb` und `lod3.glb` bei zwei Prüfungen unverändert vorliegen. Neue Gebäudetypen benötigen eine Zuordnung im Renderer. Nur aktualisierte Sätze werden neu gepackt. Bei fehlerhaften oder entfernten Quellen bleibt die bisherige Kopie bestehen. Nach Behebung eines Werkzeugfehlers den Beobachter neu starten. Für eine vollständige Neuerstellung den Beobachter stoppen und ein frisches Ausgabeverzeichnis wählen. Die automatische Ausgabe getrennt von manuellen Paketen halten.
 
 Die Testszene `EARTH_URL=http://127.0.0.1:32944 node tests/preview-extensions.mjs` prüft die zusätzlichen 52 Varianten in vier Epochen mit Bauphasen und schreibt Ansichten nach `build/extensions/`. Die Gebäude stehen dafür frei auf Testgelände, auch Häfen. Die Prüfung deckt keine spielbare Küstenplatzierung ab.
+
+### Gebäudewerkstatt
+
+Die [lokale Werkstatt](http://127.0.0.1:32944/modelle.html?id=market) zeigt alle erfolgreich importierten Varianten. Mit der Maus drehen und zoomen, die vier Detailstufen bei unveränderter Kamera vergleichen. Die Maße stammen von den transformierten Eckpunkten in Metern. Das Raster hat einen Meter Abstand. Nach einem neuen Export die Seite neu laden. Die Adresse mit `?id=space-dock` öffnet direkt den Raumhafen.
+
+104 Varianten haben Zuordnungen zu Spielobjekten. 17 weitere Einträge aus `conceptIds` sind als Entwurf gekennzeichnet. Die Werkstatt macht diese Modelle für die Prüfung zugänglich, ohne ihnen fremde Baukosten, Kollisionen oder Fähigkeiten zuzuweisen. Die Abnahme erfordert zusätzlich den Test der jeweiligen Spielfunktion auf der Karte. Neue Entwürfe mit vollständigem Export in `conceptIds` aufnehmen, Beobachter und Docker-Image aktualisieren. Bei Übernahme ins Spiel die ID aus dieser Liste entfernen und die Zuordnung in `assetId` testen.
+
+`GPU=1 EARTH_URL=http://127.0.0.1:32944 node tests/model-workshop.mjs` prüft alle 17 Entwürfe und ein Wohnhaus in vier Detailstufen sowie eine schmale Ansicht. Die Screenshots liegen in `build/workshop/`.
 
 ### Automatische Docker-Vorschau
 
