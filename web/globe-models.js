@@ -11,7 +11,7 @@ import {releaseRig} from './rig.js'
 const types={Launchpad:'launchpad',TownCentre:'town',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
-export function surfaceModels(renderer,scene,camera,sphere,software=false){
+export function surfaceModels(renderer,scene,camera,sphere,software,submit){
   const sun=new T.DirectionalLight(0xffefd7,2.4)
   const sky=new T.HemisphereLight(0xf1f6ff,0xa69578,1.35)
   sky.position.set(0,0,1)
@@ -32,8 +32,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software=false){
   const arrivals=globeArrivals(sphere,colors)
   const entries=new Map(),normal=new T.Vector3(),forward=new T.Vector3(),side=new T.Vector3()
   const basis=new T.Matrix4(),localEye=new T.Vector3()
-  let factory,loading,radius,raf,previous=0,frameFence
-  const gl=software?renderer.getContext():null
+  let factory,loading,radius,raf,previous=0
   function remove(entry){
     entry.effects?.dispose()
     entry.root.removeFromParent()
@@ -157,23 +156,13 @@ export function surfaceModels(renderer,scene,camera,sphere,software=false){
     if(!count&&raf){
       cancelAnimationFrame(raf)
       raf=previous=0
-      renderer.render(scene,camera)
+      submit()
     }
   }
   function animate(now){
     if(software&&previous&&now-previous<1000/12){
       raf=requestAnimationFrame(animate)
       return
-    }
-    // Poll without blocking input. On slow CPU rasterizers only one
-    // animation frame may be outstanding while network updates arrive.
-    if(frameFence){
-      if(gl.clientWaitSync(frameFence,0,0)===gl.TIMEOUT_EXPIRED){
-        raf=requestAnimationFrame(animate)
-        return
-      }
-      gl.deleteSync(frameFence)
-      frameFence=null
     }
     const blend=1-Math.exp((previous-now)/55)
     previous=now
@@ -187,8 +176,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software=false){
       root.position.lerp(normal,blend).normalize()
       pose(node,e,now,moving)
     }
-    renderer.render(scene,camera)
-    if(software)frameFence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+    submit()
     raf=requestAnimationFrame(animate)
   }
   function pick(ray){
@@ -201,8 +189,6 @@ export function surfaceModels(renderer,scene,camera,sphere,software=false){
     return best
   }
   function clear(){
-    if(frameFence)gl.deleteSync(frameFence)
-    frameFence=null
     arrivals.clear()
     for(const entry of entries.values())remove(entry)
     update(new Map(),Infinity)
