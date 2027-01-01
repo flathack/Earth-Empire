@@ -10,7 +10,7 @@ impl System {
     ) -> Result<(), CommandError> {
         // Plan before replacing a pending order. An inaccessible target must
         // not interrupt a march, a delivery or a previous attack.
-        let aim_up = (self.navigation == Some(3)).then_some(up);
+        let aim_up = (self.navigation >= Some(3)).then_some(up);
         let path = if aim_up.is_some() {
             self.route_within_range(index, up, range)?
         } else {
@@ -71,6 +71,6 @@ impl System {
                 return;
             }
         }
-        self.follow_route(index, body, Surface::new(body, self.seed), aim, range * 0.5);
+        self.follow_route(index, body, Surface::new(body, self.seed), aim, range);
     }
 }
