@@ -18,6 +18,10 @@ Im Atlas sind 384 und 1.024 m reine Vorschaugrößen. Wird von dort eine Partie 
 
 Beim Erstellen akzeptiert das Protokoll v1 auf `/planet-match` das optionale Feld `radius` in Metern. Die gespeicherten Himmelskörper enthalten bereits ihre Radien. Beim Laden baut der Server das Startsystem aus dem Heimatplanetenradius auf, spielt alle Befehle nach und vergleicht den vollständigen Zustand. Mit `PLANET_RADIUS=12000 node tests/planet-match-reconnect.mjs` lässt sich die größte Stufe einschließlich Serverneustart prüfen.
 
+## Bildschirmfüllende Spielansicht (#615)
+
+Im laufenden Spiel nutzt der Globus das ganze Browserfenster. Oben stehen Partieaktionen, Epoche und Himmelskörper. Unten links siehst du die Auswahl und ihre Trefferpunkte, in der Mitte Befehle, Vorräte und Gruppen, rechts die Minikarte und untätige Bürger. Die Gebäudesymbole aktivieren die freie Platzierung. Ein zweiter Klick auf das Symbol oder Esc bricht sie ab. Das schmalere Layout bleibt im Atlas und beim Warten auf Mitspieler erhalten.
+
 ## Kugelpartie gegen den Computer
 
 Wähle **Einzelspieler → Kartenform → Kugelplanet · gegen KI**. Lege Startwert, Startepoche und Planetenradius fest und klicke **Gegen Computer starten**. Du spielst auf denselben drei Himmelskörpern wie im Duell. Die Partie beginnt sofort. Über **Hauptmenü → Kugelpartie fortsetzen** kehrst du im selben Tab zurück. Sobald die einzige Verbindung getrennt ist, pausiert die Simulation.

@@ -24,7 +24,8 @@ const client=async url=>{
 // Read the composited globe, including its fog pass. A WebGL canvas may
 // have already discarded the drawing buffer when the test gets control.
 async function litFraction(page){
-  const image=await page.locator('#world').screenshot()
+  // The full-screen globe now has HUD overlays. Exclude only those from the fog measurement.
+  const image=await page.locator('#world').screenshot({style:'#controls,#globeTools{visibility:hidden!important}'})
   return page.evaluate(async data=>{
     const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))]))
     const ctx=new OffscreenCanvas(100,100).getContext('2d')

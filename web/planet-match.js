@@ -1,3 +1,4 @@
+import {globeHud} from './globe-hud.js'
 import {gameKey} from './controls.js'
 import {soloCheats} from './solo-cheats.js'
 import {portrait} from './portraits.js'
@@ -17,6 +18,7 @@ const vec=a=>new Vector3(...a)
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
 export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
+  const hud=globeHud(t)
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
   for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
@@ -175,6 +177,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       assign.ariaPressed=String(assigning)
       buttons.forEach((button,i)=>{
         const ids=slots[i]?.ids,n=groupKeys[i]
+        button.dataset.count=ids?.length??0
         button.textContent=ids?n+'·'+ids.length:String(n)
         button.disabled=assigning?!canSave:!ids&&!canSave
         button.ariaPressed=String(!!ids&&ids[0]===selected&&ids.length===extra.size+1&&ids.slice(1).every(id=>extra.has(id)))
@@ -337,6 +340,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       $('buildRefund').textContent=t('Bei Abbruch · ','Cancel to recover · ')+(amounts.join(' + ')||'0')
     }
     function updateBoarding(){
+      hud.markAction()
       const active=$('action').value.startsWith('fly')&&mobile(current())&&config.boarding
       if(active)boarding.sync(current(),own(),config.boarding,frame.player.stock)
       else{
@@ -561,6 +565,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         }
         if(frame.player.space_flight)names.forEach((name,i)=>{if(i!==body.id)add('fly'+i,'↗ '+name)})
       }
+      hud.buildings()
       $('orders').hidden=!mobile(e)
       for(const [index,{sites=['TownCentre']}] of config.training.entries())
         recruits.children[index].hidden=!sites.includes(e?.kind)
@@ -607,6 +612,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       $('agePrice').textContent=remaining!==null?
         t('Aufstieg im Stadtzentrum','Advancing at town centre'):
         [t('Kasernen ','Barracks ')+built+'/'+required,price.food+t(' Nahrung',' food'),price.gold+' Gold',price.iron+t(' Eisen',' iron')].join(' · ')
+      button.title=$('agePrice').textContent
       button.textContent=remaining!==null?epochName(target)+' · '+(remaining/10).toFixed(1)+' s':
         !town()?t('Freies Stadtzentrum nötig','Available town centre required'):t('Aufstieg · ','Advance · ')+epochName(target)
     }
@@ -784,8 +790,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       }
       if(!$('training').hidden)training(e,p.stock)
       progression(p)
-      $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Nahrung ','Food ')+p.stock.food,'Gold '+p.stock.gold,t('Stein ','Stone ')+p.stock.stone,t('Holz ','Wood ')+p.stock.wood,
-        t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+(f.count>1?' ×'+f.count:'')+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
+      hud.update(p,current(),$('intro').textContent,frame.flights,names)
       if(frame.victory!=='Ongoing'){
         finished=true
         contacts.clear()
@@ -793,7 +798,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         clearSession(activeRoom)
         $('status').textContent=frame.victory==='Draw'?t('Unentschieden','Draw'):
           frame.victory.TeamWon===p.team?t('Sieg','Victory'):t('Niederlage','Defeat')
-        $('controls').hidden=true
+        hud.show(false)
         $('reconnectMatch').hidden=true
       }
     }
@@ -961,7 +966,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
           history.replaceState(null,'',url)
         }
         frame=msg
-        $('controls').hidden=false
+        hud.show(true)
         render()
       }
     }
@@ -976,7 +981,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         $('reconnectMatch').hidden=!(activeRoom&&activeToken)
       }
       clearInvitation()
-      $('controls').hidden=true
+      hud.show(false)
     }
   }
 }
