@@ -11,7 +11,7 @@ import {releaseRig} from './rig.js'
 const types={Launchpad:'launchpad',TownCentre:'town',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
-export function surfaceModels(renderer,scene,camera,sphere,software,submit){
+export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear){
   renderer.localClippingEnabled=true
   const sun=new T.DirectionalLight(0xffefd7,2.4)
   const sky=new T.HemisphereLight(0xf1f6ff,0xa69578,1.35)
@@ -41,7 +41,10 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
     if(entry.person&&entry.node)releaseRig(entry.node)
     entries.delete(entry.e.id)
   }
+  let world,sites=[]
   function sync(frame,body,refresh){
+    world=body
+    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks'].includes(e.kind))
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
       loading=models().then(make=>{factory=make;refresh()}).catch(error=>console.warn('Globe models',error))
@@ -112,6 +115,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       .multiply(sphere.matrix))
     localEye.copy(camera.position).applyQuaternion(sphere.quaternion.clone().invert())
+    if(world)wear?.globe(sites,world,new T.Vector3(0,0,1).applyQuaternion(sphere.quaternion.clone().invert()))
     for(const {node:pin,row} of marks.values()){
       const entry=entries.get(row.id)
       // A roof or crown can remain on screen after its base has left it.
