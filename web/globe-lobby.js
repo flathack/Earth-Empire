@@ -1,11 +1,12 @@
+import {mapDrafts} from './map-drafts.js'
+import {planetRadii} from './planet-sessions.js'
 import {epochs} from './epochs.js'
 import {kernel,floatView} from './kernel.js'
 import {say,localized} from './locale.js'
 
 // Orthographic relief centred on the first camp. Use the same positions and
-// height function as the Rust server, including its 2048 m home planet.
-function preview(canvas,seed){
-  const radius=2048
+// height function as the Rust server at the selected radius.
+function preview(canvas,seed,radius){
   const ptr=kernel.globe_camps(0,radius,seed,2)
   if(!ptr)return false
   const pose=floatView(ptr,6).slice()
@@ -39,12 +40,18 @@ function preview(canvas,seed){
 
 export function globeLobby(lobby,submit){
   const form=lobby.querySelector('form')
-  const {mapShape,seed,room,count,mapType}=form.elements
-  const label=mapShape.closest('label'),original=label.nextElementSibling
-  const globe=mapShape.querySelector('[value=globe]'),oldText=globe.textContent
+  const {mapShape,seed,room,count}=form.elements
+  const label=mapShape.closest('label')
+  const globe=mapShape.querySelector('[value=globe]')
   const flat=form.querySelector('fieldset'),atlas=form.querySelector('#open-atlas')
   const hostText=submit.textContent
-  const panel=form.querySelector('#planet-settings'),age=panel.querySelector('select')
+  const panel=form.querySelector('#planet-settings'),age=panel.querySelector('#planet-age')
+  const size=panel.querySelector('#planet-radius')
+  const format=new Intl.NumberFormat(document.documentElement.lang)
+  for(const r of planetRadii){
+    const area=Math.round(4*Math.PI*r*r/1e6)
+    size.add(new Option(format.format(r)+' m · '+format.format(area)+' km²',r))
+  }
   const number=panel.querySelector('input'),canvas=panel.querySelector('canvas')
   const note=panel.querySelector('output')
   const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]
@@ -54,11 +61,12 @@ export function globeLobby(lobby,submit){
   function redraw(){
     clearTimeout(timer)
     const value=number.valueAsNumber
-    if(!number.validity.valid||last===value)return
-    const ok=preview(canvas,value)
+    const key=value+'/'+size.value
+    if(!number.validity.valid||last===key)return
+    const ok=preview(canvas,value,+size.value)
     number.setCustomValidity(ok?'':say('Startwert ohne Baufläche','No building sites at this seed'))
     canvas.hidden=!ok
-    last=ok?value:null
+    last=ok?key:null
   }
   function changed(){
     number.setCustomValidity('')
@@ -66,19 +74,22 @@ export function globeLobby(lobby,submit){
     timer=setTimeout(redraw,180)
   }
   number.oninput=changed
-  panel.querySelector('button').onclick=()=>{number.value=random();changed();redraw()}
+  size.onchange=()=>{number.setCustomValidity('');redraw()}
+  panel.querySelector('button').onclick=()=>{number.value=random();changed();redraw();drafts.save()}
   age.onchange=()=>{
     note.textContent=age.value==='15'?say('Direktstart mit Raumfahrt','Start with space flight'):
       say('Deathmatch-Vorräte · Aufstieg bis Epoche XV','Deathmatch stock · Advance through age XV')
   }
   age.onchange()
+  const drafts=mapDrafts(form,number,size,age)
   function update(){
-    const active=lobby.dataset.mode==='multi'&&mapShape.value==='globe'
+    const active=mapShape.value==='globe',solo=lobby.dataset.mode==='solo'
     lobby.toggleAttribute('data-globe',active)
     form.querySelector('#planet-rules').hidden=!active
     panel.hidden=panel.disabled=!active
     flat.hidden=flat.disabled=room.disabled=count.disabled=atlas.hidden=active
-    submit.textContent=active?say('Einladungslink erstellen','Create invitation link'):hostText
+    submit.textContent=!active?hostText:solo?say('Gegen Computer starten','Play against computer'):
+      say('Einladungslink erstellen','Create invitation link')
     if(active){
       if(!number.value)number.value=seed.value||random()
       number.setCustomValidity('')
@@ -91,18 +102,25 @@ export function globeLobby(lobby,submit){
     event.preventDefault()
     redraw()
     if(number.reportValidity()){
-      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&startEpoch='+age.value+'#host'))
+      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&radius='+size.value+'&startEpoch='+age.value+(lobby.dataset.mode==='solo'?'#solo':'#host')))
     }
   })
   return mode=>{
     const multi=mode==='multi'
-    if(multi)flat.before(label)
-    else original.before(label)
-    label.classList.toggle('shape-picker',multi)
-    globe.textContent=multi?say('Kugelplanet · 2 Spieler','Globe · 2 players'):oldText
-    globe.disabled=!multi
-    mapShape.value='rectangle'
-    label.hidden=mapShape.disabled=!multi&&mapType.value!=='generated'
+    flat.before(label)
+    label.classList.add('shape-picker')
+    globe.textContent=multi?say('Kugelplanet · 2 Spieler','Globe · 2 players'):say('Kugelplanet · gegen KI','Globe · vs AI')
+    const rules=form.querySelector('#planet-rules')
+    rules.querySelector('h3').textContent=multi?say('Zwei Spieler · Drei Welten','Two players · Three worlds'):
+      say('Gegen KI · Drei Welten','Against AI · Three worlds')
+    rules.querySelector('p:last-child').textContent=multi?
+      say('Teile den einmaligen Link innerhalb von fünf Minuten. Die Partie beginnt beim Beitritt des zweiten Spielers.',
+        'Share the one-use link within five minutes. The match starts when the second player joins.'):
+      say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen und erforscht neue Epochen. In XV schickt sie eine Expedition zum Mond.',
+        'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks and advances through the ages. In XV it sends an expedition to the Moon.')
+    globe.disabled=false
+    drafts.restore(mode)
+    label.hidden=mapShape.disabled=false
     update()
   }
 }

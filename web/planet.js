@@ -1,8 +1,12 @@
+import {settlementWear,wearShader} from './settlement-wear.js'
+import {terrainBand} from './globe-band.js'
 import {surfaceModels} from "./globe-models.js"
 import {globeVision} from './globe-vision.js'
 import {globeContacts} from './globe-contacts.js'
+import {gameKey,keyCode,readControls} from './controls.js'
 import {setupMatch} from "./planet-match.js"
-const hosting=location.hash==='#host'
+const solo=location.hash==='#solo'
+const hosting=solo||location.hash==='#host'
 const joinKey=location.hash.match(/^#join=([A-Za-z0-9_-]{32})$/)?.[1]
 const matchRoom=location.hash.match(/^#match=([A-Za-z0-9_-]{1,48})$/)?.[1]
 import {openDistrict} from './district.js'
@@ -57,8 +61,9 @@ const w=1536,h=w/2,data=new Uint8Array(w*h*4)
 const relief=new T.DataTexture(data,w,h)
 relief.wrapS=T.RepeatWrapping
 relief.magFilter=relief.minFilter=T.LinearFilter
+const wear=settlementWear()
 const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
-  uniforms:{relief:{value:relief},grass:{value:null},stone:{value:null},metres:{value:0},moon:{value:false}},
+  uniforms:{...wear.uniforms,relief:{value:relief},grass:{value:null},stone:{value:null},metres:{value:0},moon:{value:false}},
   vertexShader:`
     varying vec2 coord;
     varying vec3 local,normalEye,eye;
@@ -70,7 +75,7 @@ const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
       eye=-view.xyz;
       gl_Position=projectionMatrix*view;
     }`,
-  fragmentShader:`
+  fragmentShader:wearShader+`
     uniform sampler2D relief,grass,stone,vision;
     uniform vec2 viewport;
     uniform float metres;
@@ -113,6 +118,11 @@ const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
         vec3 meadow=detail*vec3(.86,1.12,.78);
         vec3 ground=mix(meadow,gravel,.08+.42*smoothstep(.55,.95,blend));
         if(moon)ground=gravel*vec3(.79,.82,.96);
+        vec3 wear=settlementMask(p);
+        vec3 chips=surfaceColor(stone,p/3.2,weight);
+        float scuff=dot(detail,vec3(.8,1.3,.7))-.31+.18*sin(dot(p,vec3(2.4,1.1,3.8)));
+        vec3 yard=trodden(ground,wear,chips,gravel,scuff);
+        ground=moon?mix(ground,yard.bgr*.7,.65):yard;
         land=mix(land,ground,nearView);
       }
       vec3 c=mix(ocean,land,smoothstep(-.001,.001,level));
@@ -141,11 +151,16 @@ scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
-const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere,software,submit))
+const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere,software,submit,wear))
 const vision=globeVision(renderer,camera,sphere)
 // Camera gestures, visibility changes and animation all submit through
 // one queue. Retain the newest scene while a software frame is in flight.
-let pending=0,fence,dirtyVision=false
+let pending=0,fence,submittedAt,dirtyVision=false
+function renderWorld(){
+  renderer.render(scene,camera)
+  // Contact labels can switch bodies before the software queue paints.
+  if(canvas.dataset.renderedBody!==String(id))canvas.dataset.renderedBody=id
+}
 function flush(){
   pending=0
   if(fence){
@@ -155,14 +170,22 @@ function flush(){
     }
     context.deleteSync(fence)
     fence=null
+    // A slow software frame can monopolise the compositor. Leave a paint
+    // opportunity for HUD changes and input before starting another draw.
+    const elapsed=performance.now()-submittedAt
+    if(elapsed>100){
+      pending=setTimeout(()=>{pending=requestAnimationFrame(flush)},Math.min(250,elapsed/2))
+      return
+    }
   }
+  submittedAt=performance.now()
   if(dirtyVision)vision.render()
   dirtyVision=false
-  renderer.render(scene,camera)
+  renderWorld()
   fence=context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE,0)
 }
 function submit(){
-  if(!software||$('match').hidden)return renderer.render(scene,camera)
+  if(!software||$('match').hidden)return renderWorld()
   if(!pending)pending=requestAnimationFrame(flush)
 }
 const draw=()=>{
@@ -174,6 +197,7 @@ const draw=()=>{
   camera.near=$('match').hidden?.01:.001
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
+  if(software)terrainBand(sphere.geometry,camera.position.clone().applyQuaternion(sphere.quaternion.clone().invert()))
   if(software&&!$('match').hidden)dirtyVision=true
   else vision.render()
   contacts.update()
@@ -316,7 +340,7 @@ function chooseDestination(worker,send){
   canvas.focus()
 }
 const ray=new T.Raycaster()
-function pick(x,y,extend=false){
+function pick(x,y,extend=false,button='tap'){
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
   if(!$('match').hidden){
@@ -325,7 +349,7 @@ function pick(x,y,extend=false){
     const inverse=sphere.quaternion.clone().invert()
     const up=hit.applyQuaternion(inverse).normalize()
     const forward=new T.Vector3(0,1,0).applyQuaternion(inverse).projectOnPlane(up).normalize()
-    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray,extend)
+    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray,extend,button)
     return
   }
   const hit=ray.intersectObject(sphere,false)[0]
@@ -382,12 +406,44 @@ function rotate(x,y){
   sphere.rotateOnWorldAxis(new T.Vector3(1,0,0),y)
   draw()
 }
+const {bindings}=readControls()
+const held=new Set()
+const axis=(a,b)=>Number(held.has(bindings[a]))-Number(held.has(bindings[b]))
+let panFrame,lastPan
+function pan(now){
+  panFrame=null
+  if(!held.size||$('match').hidden||document.querySelector('dialog[open]'))return
+  const dt=Math.min(.08,(now-lastPan)/1000)
+  lastPan=now
+  const speed=(camera.position.z-1)*dt*.65
+  sphere.rotateOnWorldAxis(new T.Vector3(0,0,1),axis('turnRight','turnLeft')*dt*1.6)
+  rotate(axis('left','right')*speed,axis('up','down')*speed)
+  panFrame=requestAnimationFrame(pan)
+}
+window.addEventListener('keydown',e=>{
+  if($('match').hidden||!radius||document.querySelector('dialog[open]'))return
+  const key=gameKey(e)
+  if(!key||!['up','down','left','right','turnLeft','turnRight'].some(action=>bindings[action]===key))return
+  e.preventDefault()
+  held.add(key)
+  if(!panFrame){
+    lastPan=performance.now()
+    panFrame=requestAnimationFrame(pan)
+  }
+},true)
+window.addEventListener('keyup',e=>held.delete(keyCode(e)),true)
+for(const event of ['blur','focusin','visibilitychange'])window.addEventListener(event,()=>held.clear(),true)
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.ondblclick=e=>{
+  if(!$('match').hidden&&e.button===0)pick(e.clientX,e.clientY,false,'same')
+}
 canvas.onpointerdown=e=>{
+  canvas.focus({preventScroll:true})
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
   click=pointers.size===1?pointers.get(e.pointerId).clone():null
   box?.cancel()
-  box=click&&e.button===0&&e.shiftKey?contacts.beginBox(click):null
+  box=click&&e.button===0&&e.pointerType!=='touch'?contacts.beginBox(click,e.ctrlKey):null
 }
 canvas.onpointermove=e=>{
   const last=pointers.get(e.pointerId)
@@ -399,7 +455,7 @@ canvas.onpointermove=e=>{
     zoom(last.distanceTo(other)/Math.max(1,now.distanceTo(other)))
   }else if(!click&&box){
     box.move(now)
-  }else if(!click){
+  }else if(!click&&($('match').hidden||e.pointerType==='touch'||e.buttons===4)){
     const factor=(camera.position.z-1)/canvas.clientHeight
     rotate((now.x-last.x)*factor,(now.y-last.y)*factor)
   }
@@ -409,7 +465,10 @@ canvas.onpointerup=e=>{
   if(!pointers.has(e.pointerId))return
   const end=new T.Vector2(e.clientX,e.clientY)
   if(box&&(!click||click.distanceTo(end)>4))box.move(end,true)
-  else if(click)pick(e.clientX,e.clientY,e.shiftKey)
+  else if(click&&click.distanceTo(end)<=4&&e.button!==1){
+    box?.cancel()
+    pick(e.clientX,e.clientY,e.ctrlKey?'add':e.shiftKey,e.pointerType==='touch'?'tap':e.button)
+  }
   box=null
   pointers.delete(e.pointerId)
   click=null
@@ -431,8 +490,11 @@ window.addEventListener('keydown',e=>{
 },true)
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(.001*e.deltaY))}
 canvas.onkeydown=e=>{
+  // With Num Lock off, group keys also report ArrowLeft etc. Let the match handle them.
+  if(!$('match').hidden&&/^Numpad[0-9]$/.test(e.code))return
   const step=Math.min(.12,(camera.position.z-1)*.12)
   const moves={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}
+  if(e.defaultPrevented)return
   if(moves[e.key])rotate(...moves[e.key])
   else if(e.key==='+'||e.key==='-')zoom(e.key==='+'?.9:1.1)
   else if(e.key==='Enter')pick(...['left','top'].map((side,i)=>canvas.getBoundingClientRect()[side]+(i?canvas.clientHeight:canvas.clientWidth)/2))
@@ -440,7 +502,7 @@ canvas.onkeydown=e=>{
   e.preventDefault()
 }
 new ResizeObserver(resize).observe(canvas)
-setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
+setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
   $('body').value=body.id
   $('radius').value=body.radius
   $('seed').value=worldSeed
@@ -465,8 +527,8 @@ setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(visi
     new T.Vector3().crossVectors(north,up),north,up)).invert()
   camera.position.z=closeZoom(metres)
   $('globeTools').hidden=false
-  $('hint').textContent=t('Umschalt + Ziehen zum Auswählen · Ziehen zum Drehen · Mausrad zum Zoomen',
-    'Shift + drag to select · Drag to rotate · Scroll to zoom')
+  $('hint').textContent=t('Links auswählen · Rechts befehlen · Mitteltaste ziehen zum Schwenken · Mausrad zum Zoomen',
+    'Left to select · Right to order · Middle drag to pan · Scroll to zoom')
   resize()
 }})
 

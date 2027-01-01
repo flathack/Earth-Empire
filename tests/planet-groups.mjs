@@ -47,7 +47,6 @@ try{
   const point=(x,y)=>[world.x+x*world.width,world.y+y*world.height]
   const start=point(.18,.18),end=point(.82,.82)
   const drag=async(from,to,cancel=false,capture=false)=>{
-    await a.keyboard.down('Shift')
     await a.mouse.move(...from)
     await a.mouse.down()
     await a.mouse.move(...to)
@@ -62,7 +61,6 @@ try{
     }
     if(cancel)await a.keyboard.press('Escape')
     await a.mouse.up()
-    await a.keyboard.up('Shift')
     assert.equal(await a.locator('.selectionBox,.inBox').count(),0)
   }
   const picked=()=>a.locator(selected).evaluateAll(nodes=>nodes.map(n=>n.dataset.contact))
@@ -88,6 +86,13 @@ try{
   await a.keyboard.press('Digit1')
   assert.equal(await a.inputValue('#action'),'Box')
   assert.deepEqual(await a.locator(selected).evaluateAll(nodes=>nodes.map(n=>n.dataset.contact)),ids)
+  for(const key of '67890'){
+    await a.keyboard.press('Shift+Digit'+key)
+    assert.equal(await a.locator('#groups button').nth(key==='0'?9:Number(key)-1).innerText(),key+'·'+ids.length)
+    await a.keyboard.press('Escape')
+    await a.keyboard.press('Numpad'+key)
+    assert.deepEqual(await picked(),ids)
+  }
   await a.click('#overview')
   assert.equal(await a.locator('#contacts .modelled').count(),0)
   await a.keyboard.press('Digit1')
@@ -102,10 +107,20 @@ try{
   await a.waitForFunction(()=>frameData.player.viewed_body===0)
   await a.reload()
   await a.waitForSelector(first)
+  await a.keyboard.press('Digit0')
+  assert.deepEqual(await picked(),ids)
+  await a.keyboard.press('Escape')
   await a.click(first)
   assert.deepEqual(await a.locator(selected).evaluateAll(nodes=>nodes.map(n=>n.dataset.contact)),ids)
   assert.equal(await a.inputValue('#action'),'Box')
+  await b.setViewportSize({width:360,height:800})
+  const buttons=b.locator('#groups button')
+  assert.equal(await buttons.count(),11)
+  assert.ok(await buttons.evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth&&n.getBoundingClientRect().right<=innerWidth)))
+  await buttons.last().click()
+  await buttons.nth(9).click()
+  assert.equal(await buttons.nth(9).innerText(),'0·1')
   assert.deepEqual(orders,[])
   assert.deepEqual(errors,[])
-  console.log('Control groups passed: two seats, five slots, formation, moon, reconnect, no movement')
+  console.log('Control groups passed: two seats, ten slots, formation, moon, reconnect, no movement')
 }finally{await browser.close()}

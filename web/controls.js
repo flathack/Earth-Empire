@@ -57,7 +57,7 @@ function label(code,t){
 }
 export const shortcut=(action,t)=>label(bindings[action],t)
 
-function readControls(){
+export function readControls(){
   try{return preferences(JSON.parse(localStorage.getItem(storageKey)))}catch{return preferences()}
 }
 

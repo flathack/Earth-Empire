@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {buildStage} from './globe-sites.js'
 import {launchEffects} from './launch-effects.js'
 import {globeArrivals} from './globe-arrivals.js'
 import {lunarSupply,supplyModel} from './lunar-supplies.js'
@@ -10,7 +11,8 @@ import {releaseRig} from './rig.js'
 const types={Launchpad:'launchpad',TownCentre:'town',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
-export function surfaceModels(renderer,scene,camera,sphere,software,submit){
+export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear){
+  renderer.localClippingEnabled=true
   const sun=new T.DirectionalLight(0xffefd7,2.4)
   const sky=new T.HemisphereLight(0xf1f6ff,0xa69578,1.35)
   sky.position.set(0,0,1)
@@ -33,12 +35,16 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
   const basis=new T.Matrix4(),localEye=new T.Vector3()
   let factory,loading,radius,raf,previous=0
   function remove(entry){
+    entry.stage?.dispose()
     entry.effects?.dispose()
     entry.root.removeFromParent()
     if(entry.person&&entry.node)releaseRig(entry.node)
     entries.delete(entry.e.id)
   }
+  let world,sites=[]
   function sync(frame,body,refresh){
+    world=body
+    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks'].includes(e.kind))
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
       loading=models().then(make=>{factory=make;refresh()}).catch(error=>console.warn('Globe models',error))
@@ -89,7 +95,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
         entries.set(row.id,entry)
       }
       entry.row=row
-      if(type==='launchpad'){
+      if(type==='launchpad'&&!row.builder){
         const elapsed=launches.get(row.id)
         if(elapsed!==entry.elapsed){
           entry.elapsed=elapsed
@@ -109,6 +115,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       .multiply(sphere.matrix))
     localEye.copy(camera.position).applyQuaternion(sphere.quaternion.clone().invert())
+    if(world)wear?.globe(sites,world,new T.Vector3(0,0,1).applyQuaternion(sphere.quaternion.clone().invert()))
     for(const {node:pin,row} of marks.values()){
       const entry=entries.get(row.id)
       // A roof or crown can remain on screen after its base has left it.
@@ -123,7 +130,14 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
       if(!entry.node){
         entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):factory(e,undefined,entry.epoch)
         root.add(entry.node)
-        if(e.type==='launchpad')entry.effects=launchEffects(entry.node)
+        if(e.type==='launchpad'&&!row.builder)entry.effects=launchEffects(entry.node)
+      }
+      if(row.builder){
+        if(entry.stage?.node!==entry.node){
+          entry.stage?.dispose()
+          entry.stage=buildStage(root,entry.node,e.type)
+        }
+        entry.stage.update(row.up,sphere.quaternion,radius,row.progress)
       }
       normal.fromArray(row.up)
       if(!root.visible||!entry.person)root.position.copy(normal)
@@ -166,9 +180,10 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
   }
   function pick(ray){
     let best,distance=Infinity
-    for(const {root,row} of entries.values()){
+    for(const {root,row,stage} of entries.values()){
       if(!root.visible)continue
-      const hit=ray.intersectObject(root,true)[0]
+      const hits=ray.intersectObject(root,true)
+      const hit=stage?hits.find(stage.accepts):hits[0]
       if(hit&&hit.distance<distance){distance=hit.distance;best=row}
     }
     return best

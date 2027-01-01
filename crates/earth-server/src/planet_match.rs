@@ -48,7 +48,10 @@ static ACTIVE: LazyLock<Mutex<HashMap<String, mpsc::Sender<RoomEvent>>>> =
 struct Open {
     v: u8,
     seed: Option<u32>,
+    radius: Option<u32>,
     epoch: Option<u8>,
+    #[serde(default)]
+    solo: bool,
     join: Option<String>,
     room: Option<String>,
     token: Option<String>,
@@ -137,12 +140,15 @@ fn random_key(len: usize) -> Option<String> {
     Some(URL_SAFE_NO_PAD.encode(bytes))
 }
 
-fn authenticate(digests: &[String; 2], token: &str) -> Option<usize> {
+fn authenticate(game: &System, digests: &[String; 2], token: &str) -> Option<usize> {
     if token.is_empty() || token.len() > 128 {
         return None;
     }
     let digest = sha256_hex(token.as_bytes());
-    digests.iter().position(|d| d == &digest)
+    digests
+        .iter()
+        .position(|d| d == &digest)
+        .filter(|&seat| !game.players()[seat].ai)
 }
 
 fn save_match(
@@ -160,7 +166,7 @@ fn save_match(
         room: room.to_owned(),
         seed: game.seed(),
         seats: 2,
-        ai_mask: 0,
+        ai_mask: if game.players()[1].ai { 2 } else { 0 },
         epoch: game.players()[0].start_epoch.unwrap_or(15),
         seat_digests: seat_digests.clone(),
         snapshot: game.snapshot(),
@@ -196,7 +202,10 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     if p.version != SAVE_VERSION
         || p.room != room
         || p.seats != 2
-        || p.ai_mask != 0
+        || !matches!(p.ai_mask, 0 | 2)
+        || p.replay
+            .iter()
+            .any(|entry| entry.player > 1 || (entry.player == 1 && p.ai_mask == 2))
         || !(1..=15).contains(&p.epoch)
         || (p.epoch < 15) != (p.snapshot.version >= 3)
         || p.replay.len() > MAX_REPLAY_ORDERS
@@ -216,11 +225,15 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     if format!("{:016x}", game.sim_hash()) != p.sim_hash {
         return Err(io::ErrorKind::InvalidData.into());
     }
-    let mut initial = System::standard(p.seed, p.seats, p.ai_mask, p.epoch)
+    // The original snapshot already carries the complete body specs.
+    // Reconstruct from the home radius, then compare every body below.
+    let radius = game.bodies()[0].radius as u32;
+    let mut initial = System::with_radius(p.seed, p.seats, p.ai_mask, p.epoch, radius)
         .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
         .snapshot();
     initial.version = p.snapshot.version;
     initial.navigation = p.snapshot.navigation;
+    initial.expedition_ai = p.snapshot.expedition_ai;
     let mut exploration = Exploration::default();
     let replayed = replay_observed(initial, &p.replay, game.tick(), |state| {
         exploration.observe(state)
@@ -286,6 +299,7 @@ fn config_packet(
         "bodies": game.bodies(),
         "landings": landings(game, seat),
         "formationLimit":game.formation_limit(),
+        "canStop":game.can_stop(),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "training": (RECRUITS.map(|kind| json!({
             "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
@@ -293,6 +307,7 @@ fn config_packet(
                 .filter(|&site| game.can_train(site,kind)).collect::<Vec<_>>()),
         }))),
         "seat": seat,
+        "solo":game.players()[1].ai,
     });
     if let Some(tok) = token {
         msg["token"] = json!(tok);
@@ -370,6 +385,21 @@ fn view(game: &System, seat: u8) -> Value {
                 }
                 row["queue"] = json!(e.queue);
                 row["carry"] = json!(e.carry);
+                if e.carry > 0 {
+                    row["material"] = json!(match e.cargo.map(|c| c.0) {
+                        Some(EntityKind::Tree) => "wood",
+                        Some(EntityKind::Berries) => "food",
+                        Some(EntityKind::Gold) => "gold",
+                        Some(EntityKind::Stone) => "stone",
+                        None if e.carry_wood => "wood",
+                        _ => "iron",
+                    });
+                }
+                if let Some(refund) = game.construction_refund(e)
+                    && let EntityOrder::FoundBuilding { kind, .. } = e.order
+                {
+                    row["construction"] = json!({"refund":refund,"total":kind.build_ticks()});
+                }
             }
             row
         })
@@ -393,6 +423,15 @@ fn view(game: &System, seat: u8) -> Value {
 // in Rust simulation, but a subsequent purchase can restore the same length
 // and kind. Reject edits based on the old frame even in that case.
 fn current_queue(cmd: &Command, orders: &[RecordedCommand]) -> bool {
+    if let Command::CancelBuilding {
+        builder_id,
+        seen_tick,
+        ..
+    } = cmd
+    {
+        return !orders.iter().rev().take_while(|entry|entry.tick>*seen_tick).any(|entry|
+            matches!(&entry.command,Command::FoundBuilding{builder_id:id,..} if id==builder_id));
+    }
     let Command::CancelJob {
         building_id,
         seen_tick,
@@ -427,8 +466,20 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
     let own =
         |id: &u32| ids.contains(id) && game.entity(*id).is_some_and(|e| e.owner == Some(seat));
     let allowed = match &cmd {
+        Command::Cheat(_) => seat == 0 && game.players()[1].ai,
         Command::SetCamera { .. } | Command::Resign => true,
-        Command::MoveGroup {
+        Command::Deliver {
+            unit_ids,
+            body_id,
+            depot_id,
+        } => {
+            *body_id == body
+                && depot_id.as_ref().is_none_or(own)
+                && unit_ids.len() <= game.formation_limit()
+                && unit_ids.iter().all(own)
+        }
+        Command::Stop { unit_ids, body_id }
+        | Command::MoveGroup {
             unit_ids, body_id, ..
         } => {
             *body_id == body && unit_ids.len() <= game.formation_limit() && unit_ids.iter().all(own)
@@ -457,6 +508,7 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
             unit_id,
             resource_id,
         } => own(unit_id) && ids.contains(resource_id),
+        Command::CancelBuilding { builder_id, .. } => own(builder_id),
         Command::FoundBuilding {
             body_id,
             builder_id,
@@ -589,7 +641,7 @@ async fn run_room(
                 }
             }
             Step::Event(Some(RoomEvent::Attach { token, mut ws })) => {
-                let Some(seat) = authenticate(&seat_digests, &token) else {
+                let Some(seat) = authenticate(&game, &seat_digests, &token) else {
                     continue;
                 };
                 let mut cursor = Cursor::default();
@@ -751,7 +803,9 @@ pub async fn run(mut host: WebSocket) {
     let Ok(Open {
         v: 1,
         seed,
+        radius,
         epoch,
+        solo,
         join,
         room,
         token,
@@ -760,6 +814,12 @@ pub async fn run(mut host: WebSocket) {
         return;
     };
 
+    if radius.is_some_and(|r| seed.is_none() || !System::playable_radius(r)) {
+        return;
+    }
+    if solo && (seed.is_none() || room.is_some() || token.is_some() || join.is_some()) {
+        return;
+    }
     if epoch.is_some() && (seed.is_none() || !matches!(epoch, Some(1..=15))) {
         return;
     }
@@ -785,7 +845,7 @@ pub async fn run(mut host: WebSocket) {
         else {
             return;
         };
-        let Some(seat) = authenticate(&loaded.seat_digests, &tok) else {
+        let Some(seat) = authenticate(&loaded.game, &loaded.seat_digests, &tok) else {
             return;
         };
         let mut cursors: [Cursor; 2] = Default::default();
@@ -876,23 +936,36 @@ pub async fn run(mut host: WebSocket) {
     let Ok(permit) = ROOMS.clone().try_acquire_owned() else {
         return;
     };
-    let Some(key) = random_key(24) else {
-        return;
-    };
-    let (tx, rx) = oneshot::channel();
-    WAITING.lock().unwrap().insert(key.clone(), tx);
-    let guest = if send(&mut host, json!({"v":1,"invite":key})).await {
-        tokio::select! {
-            result = timeout(Duration::from_secs(300), rx) => result.ok().and_then(Result::ok),
-            _ = host.recv() => None,
-        }
-    } else {
+    let mut guest = if solo {
         None
+    } else {
+        let Some(key) = random_key(24) else {
+            return;
+        };
+        let (tx, rx) = oneshot::channel();
+        WAITING.lock().unwrap().insert(key.clone(), tx);
+        let guest = if send(&mut host, json!({"v":1,"invite":key})).await {
+            tokio::select! {
+                result = timeout(Duration::from_secs(300), rx) => result.ok().and_then(Result::ok),
+                _ = host.recv() => None,
+            }
+        } else {
+            None
+        };
+        WAITING.lock().unwrap().remove(&key);
+        let Some(guest) = guest else { return };
+        Some(guest)
     };
-    WAITING.lock().unwrap().remove(&key);
-    let Some(mut guest) = guest else { return };
-    let Ok(Some(game)) =
-        task::spawn_blocking(move || System::standard(seed, 2, 0, epoch.unwrap_or(15))).await
+    let Ok(Some(game)) = task::spawn_blocking(move || {
+        System::with_radius(
+            seed,
+            2,
+            if solo { 2 } else { 0 },
+            epoch.unwrap_or(15),
+            radius.unwrap_or(2048),
+        )
+    })
+    .await
     else {
         return;
     };
@@ -914,10 +987,14 @@ pub async fn run(mut host: WebSocket) {
     {
         return;
     }
-    for (seat, (ws, tok)) in [(&mut host, tok0.as_str()), (&mut guest, tok1.as_str())]
-        .into_iter()
-        .enumerate()
+    for (seat, (ws, tok)) in [
+        (Some(&mut host), tok0.as_str()),
+        (guest.as_mut(), tok1.as_str()),
+    ]
+    .into_iter()
+    .enumerate()
     {
+        let Some(ws) = ws else { continue };
         if !send(ws, config_packet(&game, &room_id, seat, Some(tok), false)).await {
             return;
         }
@@ -937,7 +1014,7 @@ pub async fn run(mut host: WebSocket) {
             game,
             orders: Vec::new(),
         },
-        [Some(host), Some(guest)],
+        [Some(host), guest],
         ev_rx,
     ));
 }
@@ -948,6 +1025,28 @@ mod tests {
     use earth_sim::globe::system::EntityKind;
     use std::os::unix::fs::PermissionsExt;
     use tempfile::tempdir;
+
+    #[test]
+    fn stale_cancel_cannot_hit_a_new_foundation() {
+        let cancel = |seen_tick| Command::CancelBuilding {
+            builder_id: 7,
+            kind: EntityKind::TownCentre,
+            seen_tick,
+        };
+        let log = [RecordedCommand {
+            tick: 4,
+            player: 0,
+            command: Command::FoundBuilding {
+                builder_id: 7,
+                kind: EntityKind::TownCentre,
+                body_id: 0,
+                target_up: [1., 0., 0.],
+                target_forward: [0., 1., 0.],
+            },
+        }];
+        assert!(!current_queue(&cancel(3), &log));
+        assert!(current_queue(&cancel(4), &log));
+    }
 
     #[test]
     fn stale_cancel_cannot_hit_an_identical_replacement() {
@@ -1167,6 +1266,63 @@ mod tests {
     }
 
     #[test]
+    fn delivery_keeps_material_private_and_checks_target_and_view() {
+        let mut initial = System::standard(42, 2, 0, 14).unwrap().snapshot();
+        let town = initial
+            .entities
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+            .unwrap()
+            .clone();
+        let worker = initial
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+            .unwrap();
+        let id = worker.id;
+        worker.carry = 4;
+        worker.cargo = Some((EntityKind::Gold, 0));
+        worker.carry_wood = false;
+        worker.up = town.up;
+        worker.forward = town.forward;
+        let other = initial
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(1) && e.kind == EntityKind::TownCentre)
+            .unwrap();
+        other.up = town.up;
+        other.forward = town.forward;
+        let foreign = other.id;
+        let mut game = System::restore(initial).unwrap();
+        let row = |seat| {
+            view(&game, seat)["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["id"] == id)
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(row(0)["material"], "gold");
+        assert!(row(1).get("material").is_none());
+        assert!(row(1).get("carry").is_none());
+        let deliver = |depot_id| Command::Deliver {
+            unit_ids: vec![id],
+            body_id: 0,
+            depot_id: Some(depot_id),
+        };
+        assert!(!submit(&mut game, 0, deliver(foreign)));
+        assert!(!submit(&mut game, 1, deliver(foreign)));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 1 }));
+        assert!(!submit(&mut game, 0, deliver(town.id)));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 0 }));
+        assert!(submit(&mut game, 0, deliver(town.id)));
+        let gold = game.players()[0].stock.gold;
+        game.step();
+        assert_eq!(game.players()[0].stock.gold, gold + 4);
+    }
+
+    #[test]
     fn only_observed_targets_and_same_body_orders() {
         let mut game = System::standard(42, 2, 0, 15).unwrap();
         let villager = game
@@ -1176,6 +1332,14 @@ mod tests {
             .unwrap();
         let unit_id = villager.id;
         let target_up = villager.up;
+        let stop = Command::Stop {
+            unit_ids: vec![unit_id],
+            body_id: 0,
+        };
+        assert!(submit(&mut game, 0, stop.clone()));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 1 }));
+        assert!(!submit(&mut game, 0, stop));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 0 }));
         let other = game
             .entities()
             .iter()
@@ -1261,6 +1425,103 @@ mod tests {
         ));
         assert_eq!(view(&game, 0)["entities"], json!([]));
         assert_eq!(view(&game, 1)["player"]["viewed_body"], 0);
+    }
+
+    #[test]
+    fn planet_size_roundtrips_with_replay() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"guest")];
+        for radius in [2048, 4096, 12000] {
+            for (ai, epoch) in [(0, 15), (2, 14)] {
+                let mut game = System::with_radius(42, 2, ai, epoch, radius).unwrap();
+                let r = f64::from(radius);
+                assert_eq!(
+                    game.bodies().iter().map(|b| b.radius).collect::<Vec<_>>(),
+                    [r, 384., r]
+                );
+                let standard = System::standard(42, 2, ai, epoch).unwrap();
+                assert_eq!(game.sim_hash() == standard.sim_hash(), radius == 2048);
+                let cmd = Command::SetCamera { body_id: 2 };
+                assert!(submit(&mut game, 0, cmd.clone()));
+                let order = RecordedCommand {
+                    tick: 0,
+                    player: 0,
+                    command: cmd,
+                };
+                for _ in 0..50 {
+                    game.step();
+                }
+                save_match(dir.path(), "size", &keys, &game, &[order]).unwrap();
+                let loaded = load_match(dir.path(), "size").unwrap();
+                assert_eq!(loaded.game.snapshot(), game.snapshot());
+            }
+        }
+        for r in [0, 384, 2049, 12001, u32::MAX] {
+            assert!(System::with_radius(42, 2, 0, 15, r).is_none());
+        }
+    }
+
+    #[test]
+    fn cheats_require_solo_and_survive_replay() {
+        use earth_sim::globe::system::Cheat;
+        let mut duel = System::standard(42, 2, 0, 15).unwrap();
+        let mut game = System::standard(42, 2, 2, 15).unwrap();
+        let mut orders = Vec::new();
+        let stock = game.players()[0].stock.food;
+        for action in [Cheat::FastBuild, Cheat::Resources] {
+            let cmd = Command::Cheat(action);
+            assert!(!submit(&mut duel, 0, cmd.clone()));
+            assert!(!submit(&mut game, 1, cmd.clone()));
+            assert!(submit(&mut game, 0, cmd.clone()));
+            orders.push(RecordedCommand {
+                tick: game.tick(),
+                player: 0,
+                command: cmd,
+            });
+            game.step();
+        }
+        assert_eq!(game.players()[0].stock.food, stock + 5000);
+        assert_eq!(game.players()[0].fast_build, Some(true));
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        save_match(dir.path(), "cheats", &keys, &game, &orders).unwrap();
+        let loaded = load_match(dir.path(), "cheats").unwrap();
+        assert_eq!(loaded.game.snapshot(), game.snapshot());
+    }
+
+    #[test]
+    fn solo_ai_replays_without_a_human_socket_or_external_orders() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        for epoch in [1, 14, 15] {
+            let mut game = System::standard(42, 2, 2, epoch).unwrap();
+            let defenders = |g: &System| {
+                g.entities()
+                    .iter()
+                    .filter(|e| e.owner == Some(1) && e.kind == EntityKind::Soldier)
+                    .count()
+            };
+            let before = defenders(&game);
+            for _ in 0..200 {
+                game.step();
+            }
+            assert!(defenders(&game) > before);
+            save_match(dir.path(), "solo", &keys, &game, &[]).unwrap();
+            let loaded = load_match(dir.path(), "solo").unwrap();
+            assert_eq!(loaded.game.snapshot(), game.snapshot());
+            assert_eq!(authenticate(&loaded.game, &keys, "host"), Some(0));
+            assert_eq!(authenticate(&loaded.game, &keys, "computer"), None);
+
+            // Even a replay consistent with its snapshot must not drive the AI seat.
+            let order = RecordedCommand {
+                tick: game.tick(),
+                player: 1,
+                command: Command::SetCamera { body_id: 1 },
+            };
+            game.command(1, order.command.clone()).unwrap();
+            save_match(dir.path(), "solo", &keys, &game, &[order]).unwrap();
+            assert!(load_match(dir.path(), "solo").is_err());
+        }
     }
 
     #[test]
@@ -1386,9 +1647,18 @@ mod tests {
         assert_eq!(approach["entities"], json!([]));
         assert_eq!(approach["flights"][0], *f);
         let transfer = loaded.game.transfers()[0].id;
-        assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-0"), Some(0));
-        assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-1"), Some(1));
-        assert_eq!(authenticate(&loaded.seat_digests, "wrong-token"), None);
+        assert_eq!(
+            authenticate(&loaded.game, &loaded.seat_digests, "secret-seat-0"),
+            Some(0)
+        );
+        assert_eq!(
+            authenticate(&loaded.game, &loaded.seat_digests, "secret-seat-1"),
+            Some(1)
+        );
+        assert_eq!(
+            authenticate(&loaded.game, &loaded.seat_digests, "wrong-token"),
+            None
+        );
 
         // Continue simulation after reload until landing on Moon and verify parity.
         while !loaded.game.transfers().is_empty() {

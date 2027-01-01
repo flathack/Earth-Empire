@@ -124,7 +124,13 @@ fn age_cost_priority_and_replay_survive_a_restart() {
 
 #[test]
 fn prehistoric_to_moon_with_only_normal_commands() {
-    let mut s = System::standard(42, 2, 0, 1).unwrap();
+    for radius in [2048, 4096, 12000] {
+        play_to_moon(radius);
+    }
+}
+
+fn play_to_moon(radius: u32) {
+    let mut s = System::with_radius(42, 2, 0, 1, radius).unwrap();
     let start = s.snapshot();
     let mut log = vec![];
     let town = own(&s, TownCentre);

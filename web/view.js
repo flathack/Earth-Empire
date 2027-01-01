@@ -146,6 +146,7 @@ export async function view(canvas,map,onRecovered,measure){
     part.traverse(mesh=>mesh.layers.enable(1))
     mask.apply(part)
   }):null
+  let yards=[],wearCell
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100,climate=0
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
@@ -452,8 +453,13 @@ export async function view(canvas,map,onRecovered,measure){
     let resourceCount=0,resourcesChanged=false
     animated.length=actors.length=0
     const {byId}=catalogue(game.settings.profile)
+    yards=[]
+    wearCell=null
     for(const e of state.entities){
       const id=e.id,type=e.type
+      if(isBuilding(type)&&!e.planned&&!e.buildLeft&&!isFort(type)&&!isShoreBuilding(type)&&type!=='farm'&&type!=='airfield'){
+        yards.push({id,owner:e.owner,x:e.x,z:e.z,r:Math.max(1.7,footprint(e)),angle:0})
+      }
       if(id===singleId)focus=e
       const resource=type==='tree'||minerals.has(type)
       const cached=resource?resources[resourceCount]:undefined
@@ -1261,7 +1267,7 @@ export async function view(canvas,map,onRecovered,measure){
       drawPreview()
       eruptions(game,visualTick)
       traces(nodes,world,visualTick)
-      damage(game,world)
+      damage(game,world,nodes)
       siteWrecks.update(world)
       siteBodies.update(world)
       measure?.hud?.('bars',health,ring.geometry)
@@ -1293,6 +1299,8 @@ export async function view(canvas,map,onRecovered,measure){
     }
     nextRender=ms+frameMs
     measure?.('terrain')
+    const cell=Math.round(center.x/48)+1000*Math.round(center.z/48)
+    if(terrain&&wearCell!==cell){terrain.wear.flat(yards,center);wearCell=cell}
     animals?.(world*.001,camera);terrain?.(world*.001,renderer,camera,center)
     measure?.('occlusion')
     sightMode.update(camera,actors,renderer)

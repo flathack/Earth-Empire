@@ -45,6 +45,7 @@ impl System {
             plans.push((u_idx, order, waypoints));
         }
         for (index, order, waypoints) in plans {
+            self.release_site(index);
             self.entities[index].order = order;
             self.entities[index].waypoints = waypoints;
         }

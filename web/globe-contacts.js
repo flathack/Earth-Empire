@@ -69,11 +69,16 @@ export function globeContacts(layer,sphere,camera,models){
     }
     for(const row of frame.entities){
       let entry=marks.get(row.id)
+      if(entry&&entry.node.dataset.kind!==row.kind){
+        entry.node.remove()
+        entry=null
+      }
       if(!entry){
         const node=document.createElement('span')
-        node.dataset.contact=row.id
+        if(row.builder)node.dataset.builder=row.builder
+        else node.dataset.contact=row.id
         node.dataset.kind=row.kind
-        node.className=row.owner===null?'deposit':row.owner===frame.player.seat?'ally':'enemy'
+        node.className=row.builder?'site':row.owner===null?'deposit':row.owner===frame.player.seat?'ally':'enemy'
         node.style.setProperty('--pin',colors[row.kind]??'#beaf9c')
         if(images[row.kind])node.style.setProperty('--art',portrait(images[row.kind]))
         if(row.kind==='Launchpad')node.style.setProperty('--art',"url('/launchpad.svg') center / contain no-repeat")
@@ -83,6 +88,11 @@ export function globeContacts(layer,sphere,camera,models){
         marks.set(row.id,entry)
       }
       entry.row=row
+      if(row.builder){
+        const percent=Math.floor(row.progress*100)
+        entry.node.dataset.progress=percent+'%'
+        entry.node.ariaLabel=kinds[row.kind]+' · '+percent+' %'
+      }
       const selected=row.id===id||!!extra?.has(row.id)
       entry.node.classList.toggle('selected',selected)
       entry.node.classList.toggle('workTarget',work.has(row.id))
@@ -100,16 +110,23 @@ export function globeContacts(layer,sphere,camera,models){
     }
     update()
   }
-  function pick(x,y,up,forward,ray,extend){
+  function pick(x,y,up,forward,ray,extend,button){
     let best,distance=Infinity
     for(const {node,row,x:cx,y:cy,hit} of marks.values()){
       if(node.hidden)continue
       const d=Math.hypot(cx-x,cy-y)
       if(d<=hit&&d<distance){best=row;distance=d}
     }
-    act?.(up,forward,best??models.pick(ray),extend)
+    const hit=best??models.pick(ray)
+    if(button==='same'){
+      if(!hit||!marks.get(hit.id)?.node.classList.contains('ally'))return
+      const visible=[]
+      for(const {node,row} of marks.values())if(!node.hidden&&row.kind===hit.kind)visible.push(row)
+      return selectBox?.(visible,true)
+    }
+    act?.(up,forward,hit,extend,button)
   }
-  function beginBox(start){
+  function beginBox(start,add){
     if(!selectBox)return null
     const box=document.createElement('i'),origin=bodyId
     box.className='selectionBox'
@@ -129,7 +146,7 @@ export function globeContacts(layer,sphere,camera,models){
       for(const {node,row,x,y} of marks.values()){
         if(!node.hidden&&x>=left&&x<=left+width&&y>=top&&y<=top+height)rows.push(row)
       }
-      const {units,total}=selectBox(rows,false)
+      const {units,total}=selectBox(rows,false,add)
       const targets=new Set(units.map(row=>marks.get(row.id).node))
       for(const node of highlighted)if(!targets.has(node)){
         node.classList.remove('inBox')
@@ -158,7 +175,7 @@ export function globeContacts(layer,sphere,camera,models){
       }
       const rows=refresh()
       cancel()
-      if(rows)selectBox(rows,true)
+      if(rows)selectBox(rows,true,add)
     }
     return {move,cancel}
   }

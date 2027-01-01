@@ -21,3 +21,12 @@ test('group slots filter casualties, invalid ids and duplicates, preserving othe
   clearSession('abc')
   assert.equal(data.size,0)
 })
+
+test('five-slot sessions keep their key assignments when expanded',t=>{
+  const fifth={ids:[7],formation:'Wedge'}
+  const saved={seat:0,bodies:{0:[null,null,null,null,fifth]}}
+  globalThis.sessionStorage={getItem:()=>JSON.stringify(saved)}
+  t.after(()=>delete globalThis.sessionStorage)
+  const slots=groupSlots('legacy',0).visit(0,[7],12)
+  assert.deepEqual(slots,[...saved.bodies[0],null,null,null,null,null])
+})

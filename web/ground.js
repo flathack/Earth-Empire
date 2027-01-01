@@ -1,3 +1,4 @@
+import {settlementWear,wearShader} from './settlement-wear.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
 
@@ -37,10 +38,12 @@ export async function prepareGround(grain,lite){
 
 function materialFor(uniforms,lite,dry,climate,coast,region){
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
+  const wear=settlementWear()
+  material.userData.wear=wear
   material.userData.opaqueGround=true
   material.customProgramCacheKey=()=>(dry?'meadow':'bank')+(lite?'-lite':'-pbr')+climate+(coast?'-coast':'')+(region?'-valley':'')
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,uniforms)
+    Object.assign(shader.uniforms,uniforms,wear.uniforms)
     if(region)shader.uniforms.valley={value:region}
     // The dry map has no gravel shore. Reuse that third sample budget
     // for a rotated, larger turf layer and rotate its tangent slopes back.
@@ -48,7 +51,7 @@ function materialFor(uniforms,lite,dry,climate,coast,region){
     const inputs=(region?'uniform vec2 valley;':'')+'varying vec2 worldXZ; varying vec2 blendZone;\n'
     shader.vertexShader=inputs+'attribute vec2 terrainZone;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\nworldXZ=position.xz;blendZone=terrainZone;')
-    shader.fragmentShader=inputs+Object.keys(uniforms).map(name=>'uniform sampler2D '+name+';\n').join('')+
+    shader.fragmentShader=wearShader+inputs+Object.keys(uniforms).map(name=>'uniform sampler2D '+name+';\n').join('')+
       shader.fragmentShader.replace('#include <normal_fragment_maps>',`
         vec2 st=worldXZ*vec2(1.,-1.);
         vec3 breakup=texture2D(grain,st*.071).rgb-.5;
@@ -125,6 +128,11 @@ function materialFor(uniforms,lite,dry,climate,coast,region){
         diffuseColor.rgb*=1.+.23*shade+.14*breakup.g;
         ${climate===1?'diffuseColor.rgb*=1.-.52*track;':''}
         `:''}
+        vec3 worn=settlementMask(vec3(worldXZ.x,0.,worldXZ.y))*(1.-wet);
+        ${region?'worn*=1.-cliff;':''}
+        vec2 gritUV=st/3.3+breakup.rg*.035;
+        vec3 chips=texture2D(gravel_diff,gritUV).rgb;
+        diffuseColor.rgb=trodden(diffuseColor.rgb,worn,chips,sand,scatter);
         ${lite?'':`
         vec3 surface=texture2D(turf_arm,fieldUV).rgb*weights.x+
           texture2D(dirt_arm,roadUV).rgb*weights.y+texture2D(${third}_arm,bankUV).rgb*weights.z;
@@ -134,6 +142,9 @@ function materialFor(uniforms,lite,dry,climate,coast,region){
         ${dry?'fine.xy=vec2(fine.y,1.-fine.x);':''}
         vec3 bumps=texture2D(turf_nor_gl,fieldUV).xyz*weights.x+
           texture2D(dirt_nor_gl,roadUV).xyz*weights.y+fine*weights.z;
+        float abrasion=smoothstep(.12,.75,max(worn.r,worn.g));
+        bumps=mix(bumps,mix(texture2D(dirt_nor_gl,roadUV).xyz,texture2D(gravel_nor_gl,gritUV).xyz,worn.b*.75),abrasion);
+        roughnessFactor=mix(roughnessFactor,.91,abrasion);
         vec2 slope=(bumps.xy*2.-1.)*.86;
         normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,-slope.y));
         `}

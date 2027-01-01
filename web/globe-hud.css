@@ -1,0 +1,100 @@
+/* Only the live match takes over the viewport. Keep atlas and invitation layout. */
+body:has(#controls:not([hidden])){overflow:hidden}
+main:has(#controls:not([hidden])){display:block;width:100%;min-height:0}
+main:has(#controls:not([hidden])) :is(aside,#match){display:contents}
+main:has(#controls:not([hidden])) :is(.atlas-brand,#title,#intro,#status,#hint){display:none}
+main:has(#controls:not([hidden])) figure{position:fixed;inset:0;width:100%;height:100%}
+main:has(#controls:not([hidden])) #world{width:100%;height:100%;outline:none}
+main:has(#controls:not([hidden])) #globeTools{top:calc(var(--bar,48px) + 10px)}
+#match #status{white-space:normal}
+#controls{position:fixed;inset:0;z-index:4;pointer-events:none;color:#f9edd4;font:14px/1.5 system-ui}
+#controls :is(header,footer){position:absolute;inset-inline:0;zoom:var(--hud,1);user-select:none}
+#controls header{top:0;border-bottom:1px solid #bca26a;letter-spacing:normal;color:inherit;pointer-events:auto}
+#controls footer{bottom:0}
+#controls :is(button,select){margin:0;width:auto;font:inherit;white-space:nowrap;cursor:pointer}
+#controls button:disabled{cursor:default}
+#controls header :is(button,select),#matchLinks a{color:#f4dfb5;font-size:13px;border:1px solid #8a7959;background:#243330;padding:5px 10px;border-radius:2px;text-decoration:none}
+#matchLinks{gap:5px}
+#controls header :is(button,a,select):hover{background:#465449;border-color:#ffeab3}
+#controls #solo-cheats{position:relative;margin:0;padding:5px;font-size:12px}
+#controls #solo-cheats[open]{position:absolute;top:3px;left:8px;max-width:min(360px,92vw);box-shadow:0 6px 15px #0009;z-index:5}
+#controls #solo-cheats button{margin:4px;white-space:normal}
+#flight,#notice{position:absolute;top:14%;left:50%;transform:translateX(-50%);padding:6px 12px;color:#ffe5ac;background:#141e1bf0;border:1px solid #ab9468}
+#flight{top:7%;pointer-events:auto}
+#flight:has(button[hidden]):has(span:empty),#notice:empty{display:none}
+#flight span{margin-left:6px}
+#selection,#actions{overflow:auto;scrollbar-width:thin}
+#selection #unitPicker{min-width:0;flex:1}
+#selection #unit{width:100%;font:17px Georgia;color:#ffe5ac;background:#1a2927;border-color:#887852}
+#selection #tip,#selection #routeInfo{font-size:12px;color:#d9d3be}
+#selection .identity{padding-bottom:5px}
+#controls #actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#actions>*{min-width:0;max-width:100%}
+#actions #orders{flex:1 1 235px;max-width:390px}
+#actions #action{min-width:0;width:100%;color:#f5eace;background:#243330}
+#actions #squad{width:auto}
+#actions #nextAge{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-left:1px solid #887852;background:transparent;padding:3px 6px}
+#actions #agePrice{font-size:12px;margin:0}
+#actions #advance{width:auto}
+#actions #training{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:none;border:0;padding:0}
+#actions #training #jobs:empty,#remaining:empty{display:none}
+#actions #training :is(#recruits,#rallyTools) button{width:42px}
+#actions :is(button,select){font-size:13px}
+#stock{display:flex;flex:1}
+#controls #groups button{padding:0 3px;width:auto;font-size:12px}
+#controls #groups button:last-child{padding:0 5px}
+#groups button:last-child:after{display:none}
+#controls #localMap{height:calc(100% - 28px);width:auto;max-width:100%;border:1px solid #897957}
+#navigation #idle{width:100%;padding:1px;font-size:12px}
+#navigation #legend{display:none;position:absolute;bottom:100%;right:0;background:#101b1cfa;padding:5px 10px;gap:6px;width:max-content;max-width:80vw}
+#navigation:hover #legend:not(:empty){display:flex}
+@media(max-width:1100px){
+  #seat,#controls #exitMatch{display:none}
+  #controls header{grid-template-columns:1fr auto auto}
+  #controls header :is(button,select,a){font-size:12px;padding:4px}
+  #controls #age{font-size:15px}
+  #controls #groups button{font-size:11px;padding:0 1px}
+}
+@media(max-width:810px){
+  #controls header{grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:3px}
+  #controls .menus{grid-column:1/-1;justify-content:center;flex-wrap:wrap}
+  #controls #era{grid-area:2/1;text-align:left}
+  #controls .network{grid-area:2/2}
+  main:has(#controls:not([hidden])) #globeTools{top:80px}
+  #controls #commands{height:var(--side)}
+  #controls #groups button{min-width:0;flex:auto}
+  #controls #groups{overflow-x:auto}
+  #controls #localMap{height:auto;width:100%}
+  #controls #actions{padding:2px}
+  #controls #actions :is(button,select){font-size:11px;padding:3px}
+  #controls #selection #unit{font-size:14px;padding:3px}
+  #controls #tip{margin:1px 0;font-size:11px}
+  #controls #nextAge{margin:0}
+  #flight,#notice{top:28%}
+}
+#controls #selection{width:100%;margin:0;order:0}
+#health{width:100%;height:6px;display:block;margin-top:5px;accent-color:#83bd79}
+#buildShortcuts{display:flex;gap:4px}
+#buildShortcuts:empty{display:none}
+#controls #buildShortcuts button{padding:3px}
+#buildShortcuts button[aria-pressed=true]{outline:2px solid #f5cc78}
+#controls #actions #advance{white-space:normal}
+#controls #actions #nextAge{flex-direction:column;align-items:flex-start}
+@media(max-width:1100px){
+  #controls #actions #nextAge{flex-direction:row}
+  #actions #agePrice{max-width:170px}
+}
+@media(max-width:810px){
+  #controls #selection{max-height:96px}
+  #controls #selection #info{margin:2px 0}
+  #controls #actions{gap:3px}
+  #controls #actions #nextAge{padding:0;border:0}
+  #controls #commands{height:clamp(170px,26dvh,215px)}
+  #controls #actions #agePrice{font-size:10px;max-width:none}
+  #controls #actions #advance:before{width:16px}
+  #controls #actions #stopUnits{width:28px;height:28px}
+  #controls #actions #squad{white-space:normal}
+  #controls #actions #buildShortcuts button:before{width:18px}
+  #controls #groups button{padding:0;font-size:10px}
+  #controls #navigation{height:auto}
+}
