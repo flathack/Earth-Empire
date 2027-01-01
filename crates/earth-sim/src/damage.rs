@@ -152,6 +152,10 @@ pub enum Rounding {
 }
 
 impl Rounding {
+    pub fn after_morale(self, direct: f64, levels: f64) -> f64 {
+        direct - self.apply(direct * levels / 10.)
+    }
+
     fn apply(self, value: f64) -> f64 {
         match self {
             Self::Nearest => value.round_ties_even(),
@@ -216,7 +220,7 @@ impl Hit {
         }
         let direct = self.rounding.apply(hit).max(1.);
         let levels = self.morale.min(self.morale_limit).clamp(0., 10.).trunc();
-        direct - self.rounding.apply(direct * levels / 10.)
+        self.rounding.after_morale(direct, levels)
     }
 }
 

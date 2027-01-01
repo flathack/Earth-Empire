@@ -44,7 +44,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
   const validAge=Array.from(age.options).some(option=>option.value===first)
   age.value=validAge?first:age.options[age.length-1].value
   const kinds={
-    Barracks:t('Kaserne','Barracks'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
+    House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
     TownCentre:t('Siedlung','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
@@ -62,9 +62,11 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     const limit=Number(params.get('worldLimit'))
     const last=Number(params.get('endEpoch'))
     const end_epoch=Number.isInteger(last)&&last>=+age.value&&last<=age.length?last:age.length
-    connect({setup,end_epoch,world_limit:worldLimits.includes(limit)?limit:undefined,seed:+$('seed').value,epoch:+age.value,profile:profile.value,
+    const morale_mode=['standard','tournament'].includes(params.get('moraleMode'))?params.get('moraleMode'):'scenario'
+    connect({setup,end_epoch,morale_mode,world_limit:worldLimits.includes(limit)?limit:undefined,seed:+$('seed').value,epoch:+age.value,profile:profile.value,
       radius:planetRadii.includes(radius)?radius:2048,...(solo?{solo:true}:{})})
   }
+  $('duel').disabled=false
   if(hosting&&validAge)$('duel').click()
   else if(joinKey)connect({join:joinKey})
   else if(matchRoom){
@@ -417,7 +419,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         if(action.value===job.kind)action.value='move'
         pendingSite=null
       }
-      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&['Barracks','TownCentre','Launchpad'].includes(action.value)
+      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&['Barracks','TownCentre','Launchpad','House'].includes(action.value)
       placement.select(placing?action.value:null,body,frame.player,selected)
       if(placing)$('tip').textContent=rotateHint
       else if($('tip').textContent===rotateHint)$('tip').textContent=t('Rechtsklick zum Gehen, Sammeln oder Angreifen.','Right-click to move, gather or attack.')
@@ -454,6 +456,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     const shortcuts=new Map()
     for(const [kind,key,image] of [
       ['TownCentre','H',portrait('town')],
+      ['House','U',portrait('house')],
       ['Barracks','B',portrait('barracks')],
       ['Launchpad','L',"url('/launchpad.svg') center / contain no-repeat"]
     ]){
@@ -661,10 +664,11 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         if(e.kind==='Villager'){
           const building=kind=>{
             const quote=config.buildings?.find(row=>row.kind===kind)
-            const details=quote?[...Object.entries(quote.cost).filter(([,n])=>n).map(([k,n])=>n+' '+materials[k]),
+            const details=quote?[...Object.keys(materials).filter(k=>quote.cost[k]).map(k=>quote.cost[k]+' '+materials[k]),
               seconds(quote.ticks)+' s']:[]
             add(kind,[kinds[kind],...details].join(' · '))
           }
+          if(config.buildings?.some(row=>row.kind==='House'))building('House')
           if(config.buildings?.some(row=>row.kind==='Barracks')??frame.player.start_epoch)building('Barracks')
           if(frame.player.start_epoch||body.kind==='Moon'){
             for(const kind of Object.keys(resources)){
@@ -697,7 +701,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       }
       if(!$('training').hidden)return describe()
       if(!mobile(e)){
-        $('tip').textContent=e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):
+        $('tip').textContent=e.kind==='House'?t('Wohnhäuser im Umkreis des Stadtzentrums schützen Bürger und Soldaten durch Moral.',
+          'Houses near a town centre protect villagers and soldiers through morale.'):e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):
           t('Zum Start eine Einheit in der Nähe auswählen.','Select a nearby unit to launch.')
         return
       }
@@ -926,7 +931,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':resources[row.kind]??'#beaf9c'
         ctx.beginPath()
         if(row.kind==='Barracks')ctx.rect(x-31,y-21,62,42)
-        else if(row.kind==='TownCentre'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
+        else if(row.kind==='TownCentre'||row.kind==='House'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
         else ctx.arc(x,y,mobile(row)?9:6,0,Math.PI*2)
         ctx.fill()
         if(row.id===selected||extra.has(row.id)){
@@ -1106,6 +1111,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         url.searchParams.set('radius',open.radius)
         url.searchParams.set('startEpoch',open.epoch)
         url.searchParams.set('endEpoch',open.end_epoch)
+        url.searchParams.set('moraleMode',open.morale_mode)
         url.searchParams.set('profile',open.profile)
         url.hash='join='+msg.invite
         invite.href=url.href
@@ -1141,6 +1147,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           url.searchParams.set('seed',config.seed)
           url.searchParams.set('startEpoch',msg.player.start_epoch??15)
           url.searchParams.set('endEpoch',config.endEpoch)
+          if(config.moraleMode)url.searchParams.set('moraleMode',config.moraleMode)
           url.searchParams.set('profile',msg.player.profile??'AoC')
           history.replaceState(null,'',url)
         }

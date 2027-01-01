@@ -6,7 +6,7 @@ export function routeAtlas(shape){
   const destination=new URL('/',location.href)
   const setup=new URLSearchParams({setup:'solo',mapShape:shape})
   for(const key of ['lang','lite','fps'])if(params.has(key))destination.searchParams.set(key,params.get(key))
-  for(const key of ['seed','radius','kind','size','profile','startEpoch','endEpoch','stock','worldLimit','speed']){
+  for(const key of ['seed','radius','kind','size','profile','startEpoch','endEpoch','stock','worldLimit','moraleMode','speed']){
     if(params.has(key))setup.set(key,params.get(key))
   }
   destination.hash=setup
@@ -31,6 +31,6 @@ export function atlasSetup(){
     if(p.has('seed'))setup.planetSeed=p.get('seed')
     if(p.has('radius'))setup.radius=p.get('radius')
   }
-  for(const key of ['profile','startEpoch','endEpoch','stock','worldLimit','speed'])if(p.has(key))setup[key]=p.get(key)
+  for(const key of ['profile','startEpoch','endEpoch','stock','worldLimit','moraleMode','speed'])if(p.has(key))setup[key]=p.get(key)
   return setup
 }

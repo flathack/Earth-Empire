@@ -15,7 +15,7 @@ export const buildings={
   airfield:{wood:kernel.airfield_stat(3),ticks:kernel.airfield_stat(4),hp:kernel.airfield_stat(2)},
   navalYard:{wood:kernel.yard_wood(),ticks:kernel.yard_ticks(),hp:kernel.yard_hp(false)},
   dock:{wood:kernel.dock_wood(),ticks:kernel.dock_ticks(),hp:kernel.dock_hp()},
-  house:{wood:50,stone:40,ticks:70,hp:500},
+  house:{wood:kernel.house_stat(0),stone:kernel.house_stat(1),ticks:kernel.house_stat(2),hp:kernel.house_stat(3)},
   settlement:{wood:kernel.civic_build_wood(false),ticks:kernel.civic_build_ticks()},
   stable,
   siege:workshop,

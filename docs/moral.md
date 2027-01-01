@@ -59,3 +59,11 @@ Für beide lokalen Programmversionen wurden die x86-Routinen für die Kachelgren
 Der Emulator ersetzte die externe Betragsfunktion durch den mathematischen Betrag und setzte die AoC-Kartenbereichskennung auf 0. Die Tests erfassten keine vollständige Originalpartie. Bei einer von null verschiedenen Kennung prüft AoC zusätzlich die Zugehörigkeit zum Kartenbereich. Die Flusskarte besitzt bisher keine solche Unterteilung.
 
 Die Originalroutine lässt auch beidseitig befreundete Empfänger zu. Für die Häuserzahl bleibt der Eigentümer maßgeblich. Flusswacht beschränkt den Schutz derzeit auf eigene Einheiten. Bündnisse, besondere Reichweitenmodifikatoren sowie weitere Moralquellen wie Helden oder Orbitalstationen sind durch diesen Abgleich nicht abgedeckt.
+
+## Wohnhäuser auf Kugelkarten
+
+In neuen Kugelpartien kannst du im Hauptmenü die Moralgrenzen wählen. Wähle einen Bürger, dann das Wohnhaus, drehe die Vorschau mit Komma oder Punkt und platziere es frei. Ein Bürger benötigt am Bauplatz 70 Takte, bei 1× auf Hermes also 35 Sekunden. Das Haus hat 500 Trefferpunkte, vier Meter Bauflächenradius und kostet 50 Holz und 40 Stein. Mit U wechselst du zwischen eigenen Wohnhäusern. Die Bevölkerungsgrenze bleibt unverändert.
+
+Der Gebäudetyp TownCentre übernimmt auf der Kugel die Rolle des Stadtzentrums. Sein lokaler Schutzbereich dreht sich mit dem Gebäude. Haus und Einheit müssen auf demselben Himmelskörper liegen wie das Zentrum und dürfen entlang jeder seiner beiden Bodenachsen höchstens zehn Meter entfernt sein. Die Kugel nutzt dafür kontinuierliche Oberflächenabstände. Die Kachelgrenzen der Rechteckkarte für die Haussuche entfallen. Jedes fertige eigene Wohnhaus darin erhöht die Moral um eine Stufe, höchstens auf zwei im Szenario- und Turniermodus oder vier im Standardmodus. Bei Überlappungen gilt nur die stärkste Zone. Die Anzeige unter der Lebensleiste zeigt die Stufe am Zentrum und an geschützten Einheiten. Nur Bürger und Soldaten erhalten den Schadensschutz.
+
+Frühere Kugelspielstände und deren Replays behalten die alten Bauoptionen. Hauptstädte und Moral durch Helden sind auf der Kugel noch offen. Der Browsertest `node tests/globe-house.mjs` prüft Bau, Auswahl, Moralanzeige und Wiederbeitritt.
