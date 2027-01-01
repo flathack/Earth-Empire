@@ -2,6 +2,12 @@
 
 [Aufträge koordinieren in #366](https://github.com/flathack/Earth-Empire/issues/366) · [CSV mit Bildadressen und Briefings](modelle.csv) · [Lieferung und Prüfung](lieferung.md)
 
+## Gebäude nach Epoche
+
+[Gebäudeliste für alle 15 Epochen](gebaeude.md) · [CSV](gebaeude.csv) · [Lokale Galerie](gebaeude.html)
+
+Für die Galerie `gebaeude.html` im Projektordner öffnen. Die Unterordner `live` und `needs` müssen daneben liegen. Nach einem Katalogexport im Projektstamm mit gebautem WASM-Kern `python3 tools/building-list.py` ausführen. Das Skript gleicht die Gebäudeliste mit beiden Regelprofilen ab und aktualisiert CSV und Galerie.
+
 [Handelsmarkt](../../assets/models/market/README.md) · [Vollständiges Modell für Blender (GLB)](../../assets/models/market/market.glb)
 
 | Wohnhaus | Reiter | Baum | Abfangjäger |

@@ -51,6 +51,7 @@ Für einen schnellen Einstieg öffne nach dem Docker-Start die [Testsiedlung mit
 | --- | --- |
 | Spielregeln ändern | [Rust-Simulation](crates/earth-sim/src/lib.rs) und [Tests](docs/rust.md) |
 | Die 3D-Siedlung verbessern | [Renderer](web/district-view.js) und [Bildvergleich](AGENTS.md#änderungen-prüfen) |
+| Gebäude für alle 15 Epochen planen | [Gebäudeliste mit Bildern](docs/modelle/gebaeude.md) und [CSV für die Produktion](docs/modelle/gebaeude.csv) |
 | Neue Modelle beisteuern | [Modellkatalog](docs/modelle/README.md) und [Lieferumfang](docs/modelle/lieferung.md) |
 
 ## Entwicklung
