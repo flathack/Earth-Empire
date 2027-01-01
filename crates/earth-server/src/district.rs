@@ -349,7 +349,7 @@ pub async fn run(mut ws: WebSocket) {
         }
         if let Ok(job) = serde_json::from_str::<Patrol>(&raw) {
             let mut accepted = false;
-            if open.live && !active && job.id == open.id && job.seat == open.seat {
+            if open.live && job.id == open.id && job.seat == open.seat {
                 let Ok((updated, ok)) = tokio::task::spawn_blocking(move || {
                     let ok = game.patrol_for(body, job.worker, job.patrol);
                     (game, ok)
@@ -362,7 +362,9 @@ pub async fn run(mut ws: WebSocket) {
                 accepted = ok;
             }
             if accepted {
-                timer.reset()
+                if !active {
+                    timer.reset()
+                }
             } else if !send(&mut ws, r#"{"rejected":true}"#.into()).await {
                 return;
             }

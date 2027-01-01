@@ -54,7 +54,8 @@ try{
   await select(0)
   await phase('Idle')
   for(const {frames} of [owner,other]){
-    const crossing=frames.find(g=>g[0].walk&&g[1].walk&&g[3].phase==='Outbound')
+    assert.ok(frames.some(g=>g[3].phase==='Outbound'))
+    const crossing=frames.find(g=>g[0].walk&&g[1].walk&&['Outbound','Cutting'].includes(g[3].phase))
     assert.ok(crossing)
     for(const i of [0,1]){
       const [x,z]=crossing[i].walk

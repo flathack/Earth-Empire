@@ -236,8 +236,8 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   function groundOrder(x,z){
     if(watch||!ready||marching()||worker.journey||ws.readyState!==WebSocket.OPEN)return
     if(Math.hypot(x,z)>=19){
-      if(workers.some(w=>w.phase!=='Idle')||worker.load){
-        notice.textContent=t('Erkundung ab 19 m erfordert freie Bürger und eine leere Traglast.','Scouting from 19 m requires all citizens idle and the scout unloaded.')
+      if(worker.phase!=='Idle'||worker.load){
+        notice.textContent=t('Für die Erkundung muss der gewählte Bürger frei und unbeladen sein.','Select an idle, unloaded citizen to scout.')
         return
       }
       return patrol(x,z)
@@ -248,7 +248,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
     ws.send(JSON.stringify({id,seat,worker:selected+2,walk:[x,z]}))
   }
   function patrol(x,z){
-    if(workers.some(w=>w.phase!=='Idle')||watch||!ready||worker.phase!=='Idle'||ws.readyState!==WebSocket.OPEN)return
+    if(worker.load||watch||!ready||worker.phase!=='Idle'||ws.readyState!==WebSocket.OPEN)return
     if(Math.hypot(x,z)<19||Math.hypot(x,z)>100){
       info.textContent=t('Wähle ein Ziel 19–100 m vom Zentrum.','Choose a destination 19–100 m from the centre.')
       return
@@ -289,7 +289,6 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   }
   function present(){
     view?.update(worker,placed,workers,selected)
-    const solo=workers.every((w,i)=>i===selected||w.phase==='Idle')
     picker.disabled=!!worker.journey||!!marching()
     workers.forEach((w,i)=>{
       if(!picker.options[i])picker.add(new Option('',String(i)))
@@ -297,10 +296,10 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
       if(picker.options[i].text!==title)picker.options[i].text=title
     })
     picker.selectedIndex=selected
-    travel.disabled=!solo||worker.load>0||worker.phase!=='Idle'&&!worker.journey
+    travel.disabled=worker.load>0||worker.phase!=='Idle'&&!worker.journey
     recall.hidden=!!watch||!worker.journey
     recall.disabled=worker.phase==='Recalling'
-    $('north').disabled=$('south').disabled=!solo||worker.load>0||worker.phase!=='Idle'
+    $('north').disabled=$('south').disabled=worker.load>0||worker.phase!=='Idle'
     $('buildTools').hidden=!!watch||!!marching()
     stop.hidden=!!watch||!worker.load&&!['Walking','Outbound','Cutting','Returning','Blocked'].includes(worker.phase)
     stop.textContent=worker.walk?t('Anhalten','Halt'):worker.load?t('Abliefern und stoppen','Deliver and stop'):t('Arbeit stoppen','Stop work')
@@ -321,6 +320,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
       t(' · Sektor ',' · Sector ')+worker.location.sector.join('/')
     if(worker.journey)info.textContent=labels[worker.phase]+' · '+worker.journey.remaining.toFixed(1)+
       t(' m verbleibend · ',' m remaining · ')+worker.journey.travelled.toFixed(1)+t(' m gelaufen · Sektor ',' m walked · Sector ')+worker.location.sector.join('/')
+    if(worker.journey||marching())info.textContent+=t(' · Holz im Lager ',' · Wood stored ')+worker.wood
     if(!spatial)render()
   }
   ws.onmessage=({data})=>{

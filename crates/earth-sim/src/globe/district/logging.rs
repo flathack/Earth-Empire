@@ -200,9 +200,6 @@ impl Logging {
             .iter()
             .any(|w| !matches!(w.phase, Phase::Idle | Phase::Stationed | Phase::Blocked))
     }
-    fn helpers_idle(&self) -> bool {
-        self.helpers.iter().all(|h| h.state.phase == Phase::Idle)
-    }
     // The local path solver sees one actor and three stationary obstacles
     // per substep. Keep original spawn positions for the construction ABI.
     fn actor(&self, j: usize) -> &Worker {
@@ -459,18 +456,31 @@ impl Logging {
         }
     }
     pub fn tick(&mut self) {
-        if self.march.is_some() || self.state.journey.is_some() {
-            self.step();
-            self.release_scout();
-            return;
+        // Step the scout first. Restore canonical slot order for camp work,
+        // skipping the scout even on the exact tick of returning home.
+        let scout = (self.march.is_some() || self.state.journey.is_some()).then_some(self.slot);
+        if let Some(slot) = scout {
+            self.step(None);
+            if slot != 2 {
+                self.swap_hand(slot);
+            }
         }
-        self.step();
-        for slot in 3..=5 {
-            if matches!(self.actor(slot).phase, Phase::Idle | Phase::Blocked) {
+        for slot in 2..=5 {
+            if Some(slot) == scout || matches!(self.actor(slot).phase, Phase::Idle | Phase::Blocked)
+            {
                 continue;
             }
-            self.swap_hand(slot);
-            self.step();
+            if slot != 2 {
+                self.swap_hand(slot);
+            }
+            self.step(scout);
+            if slot != 2 {
+                self.swap_hand(slot);
+            }
+        }
+        if let Some(slot) = scout.filter(|&s| s != 2)
+            && (self.march.is_some() || self.actor(slot).journey.is_some())
+        {
             self.swap_hand(slot);
         }
         for h in &mut self.helpers {
@@ -478,7 +488,7 @@ impl Logging {
             h.state.wood = self.state.wood;
         }
     }
-    fn advance_local(&mut self, target: &Target) {
+    fn advance_local(&mut self, target: &Target, scout: Option<usize>) {
         if self.path.is_empty() {
             let Some(path) = self.plan(target) else {
                 self.state.phase = Phase::Blocked;
@@ -499,6 +509,20 @@ impl Logging {
             self.path.clear();
             return;
         }
+        // The global route is certified against the positions at dispatch.
+        // Leave its remaining segments clear until the scout passes.
+        if let Some(id) = scout {
+            let hand = &self.helpers[(if id == 2 { self.slot } else { id }) - 3];
+            if let Some(march) = &self.march {
+                if !march.allows(&hand.state, &hand.path, at, self.clearance_scale()) {
+                    return;
+                }
+            } else if let Some(journey) = hand.state.journey
+                && !self.allows_camp_step(journey, at)
+            {
+                return;
+            }
+        }
         self.state.location = self.address(at);
         self.state.at = self.state.location.local(self.district.centre).unwrap();
         if pop {
@@ -508,7 +532,7 @@ impl Logging {
             self.state.phase = Phase::Idle;
         }
     }
-    fn step(&mut self) {
+    fn step(&mut self, scout: Option<usize>) {
         use Phase::*;
         if matches!(self.state.phase, Idle | Stationed | Blocked) {
             return;
@@ -518,12 +542,12 @@ impl Logging {
             self.travel_tick();
             return;
         }
-        if self.march.is_some() {
+        if self.march.is_some() && scout.is_none() {
             self.patrol_tick();
             return;
         }
         if let Some(point) = self.state.walk {
-            self.advance_local(&Target { point, reach: 0. });
+            self.advance_local(&Target { point, reach: 0. }, scout);
             return;
         }
         let returning = self.state.phase == Returning;
@@ -552,7 +576,7 @@ impl Logging {
             reach: r + if returning { 0.4 } else { 0.7 },
         };
         if self.state.location.distance(destination).unwrap() > target.reach + 1e-8 {
-            self.advance_local(&target);
+            self.advance_local(&target, scout);
             return;
         }
         self.path.clear();
@@ -964,6 +988,76 @@ mod crew_tests {
         assert_eq!(game.state.wood, 3);
         assert!(!game.active());
         assert!(!game.assign(body, 3, Some(11)));
+    }
+
+    #[test]
+    fn local_walk_finishes_while_another_citizen_is_away() {
+        let body = Body::new(0, 2048.).unwrap();
+        let mut game = Logging::new(District::new(body, 42, 0).unwrap());
+        let target = [-4.625, -14.75];
+        assert!(game.walk(body, 2, target));
+        assert!(game.patrol_for(body, 5, [0., 83.]));
+        for _ in 0..160 {
+            game.tick();
+        }
+        assert_eq!(game.worker().phase, Phase::Idle);
+        assert!(dist(game.worker().at, target) < 1e-7);
+        assert_eq!(game.workers()[3].phase, Phase::Exploring);
+    }
+
+    #[test]
+    fn harvesting_while_scouting() {
+        let body = Body::new(0, 2048.).unwrap();
+        for scout in 2..=5 {
+            for patrol in [true, false] {
+                let mut g = Logging::new(District::new(body, 42, 0).unwrap());
+                for (id, tree) in (2..=5).zip([11, 10, 8, 6]) {
+                    if id != scout {
+                        assert!(g.assign(body, id, Some(tree)));
+                    }
+                }
+                for _ in 0..15 {
+                    g.tick()
+                }
+                if patrol {
+                    assert!(g.patrol_for(body, scout, [0., 83.]));
+                } else {
+                    let goal = g.district.centre.advance(550.).unwrap().up();
+                    assert!(finish(g.travel_sliced(body, scout, Some(goal))));
+                }
+                let mut delivered = false;
+                for t in 0..1000 {
+                    if !patrol && t == 400 {
+                        assert!(finish(g.travel_sliced(body, scout, None)))
+                    }
+                    g.tick();
+                    let workers = g.workers();
+                    for (i, w) in workers.iter().enumerate() {
+                        assert_eq!(w.stock, workers[0].stock);
+                        assert_eq!(w.wood, workers[0].wood);
+                        for other in &workers[..i] {
+                            assert!(
+                                w.location.distance(other.location).unwrap() >= 2. * PERSON - 1e-6
+                            );
+                        }
+                    }
+                    assert_eq!(
+                        workers.iter().map(|w| w.load).sum::<u32>()
+                            + workers[0].wood
+                            + workers[0].stock.iter().sum::<u32>(),
+                        6000
+                    );
+                    if workers[scout as usize - 2].phase == Phase::Idle {
+                        break;
+                    }
+                    delivered |= workers[0].wood >= 10;
+                }
+                assert!(delivered, "slot {scout} patrol {patrol}");
+                assert_eq!(g.slot, 2);
+                assert_eq!(g.workers()[scout as usize - 2].phase, Phase::Idle);
+                assert!(g.assign(body, scout, Some(11)));
+            }
+        }
     }
 
     #[test]

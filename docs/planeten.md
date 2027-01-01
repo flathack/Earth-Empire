@@ -1,6 +1,6 @@
 # Planeten und Monde im ersten Release
 
-**Spielstand heute.** Die aktuell spielbaren Landschaften haben weiterhin rechteckige Grenzen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) einen Bürger beim Holztransport. Das ist eine eigene temporäre Serversitzung. Reguläre Partien verwenden weiterhin die bisherigen Karten.
+**Spielstand heute.** Die aktuell spielbaren Landschaften haben weiterhin rechteckige Grenzen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Reguläre Partien verwenden weiterhin die bisherigen Karten.
 
 ## Gelände erkunden
 
@@ -63,7 +63,7 @@ Für den Server ist `{"id":0,"seat":0,"worker":3,"walk":[-4.25,-8.5]}` ein Befeh
 
 Klicke im Bauplan oder in der 3D-Ansicht auf einen Bürger oder wähle ihn in der Liste. Mit **Holz sammeln** schickst du ihn zum Wald. Wiederhole das für alle vier Bürger. Ein Rechtsklick auf einen Baum gibt dem ausgewählten Bürger ein bestimmtes Ziel. In der Liste siehst du, wer gerade arbeitet oder zurückläuft. Die Anzeige trennt persönliche Ladung, gemeinsames Lager und Restholz im Baum.
 
-**Arbeit stoppen** beendet einen Auftrag ohne Ladung sofort. **Abliefern und stoppen** bringt das bereits gefällte Holz zuerst ins Lager. Für Erkundungen und Fernziele müssen alle vier bereit sein. Wähle dafür einen beliebigen Bürger ohne Ladung.
+**Arbeit stoppen** beendet einen Auftrag ohne Ladung sofort. **Abliefern und stoppen** bringt das bereits gefällte Holz zuerst ins Lager. Für Erkundungen und Fernziele reicht ein freier Bürger ohne Ladung. Die übrigen arbeiten weiter.
 
 [Auswahl in der 3D-Ansicht](bilder/buerger-508.jpg) · [Test mit vier Bürgern](../tests/district-crew.mjs)
 
@@ -146,7 +146,7 @@ Das sind Bildintervalle der kleinen Siedlung am 60-Hz-Limit. Sie messen weder di
 | [Südpol](http://127.0.0.1:8080/planet.html?seed=22&body=1&radius=384&seats=8) | 3 | Nach Süden | 94,09 m |
 | [Würfelkante](http://127.0.0.1:8080/planet.html?seed=0&body=1&radius=384&seats=8) | 3 | Nach Süden | 83 m |
 
-Ein Rechtsklick auf freien Boden in 19 bis 100 m Entfernung vom Zentrum startet die Erkundung für den ausgewählten Bürger, wenn alle vier bereit sind und der ausgewählte Bürger keine Ladung trägt. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung ruhen Bau und Holzaufträge. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
+Ein Rechtsklick auf freien Boden in 19 bis 100 m Entfernung vom Zentrum startet die Erkundung für den ausgewählten Bürger, wenn er frei ist und keine Ladung trägt. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung ruhen Bau und Holzaufträge. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
 
 [Aufnahme am Nordpol](bilder/patrouille-nord.jpg) · [Aufnahme am Südpol](bilder/patrouille-sued.jpg) · [Zuschaueransicht auf dem Rückweg](bilder/patrouille-kante.jpg)
 
@@ -154,7 +154,7 @@ Mit gesetzter `EARTH_URL` startet `GPU=1 node tests/district-patrol.mjs` die Nor
 
 ## Fernziel und Rückruf
 
-Öffne den [Heimatplaneten mit Startwert 42](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8) und wähle **Startplätze erkunden → Baufläche planen → 3D-Ansicht**. Wähle einen der vier Bürger im Bild oder in der Liste. Für den Aufbruch müssen alle vier bereit sein. Der Reisende darf kein Holz tragen.
+Öffne den [Heimatplaneten mit Startwert 42](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8) und wähle **Startplätze erkunden → Baufläche planen → 3D-Ansicht**. Wähle einen der vier Bürger im Bild oder in der Liste. Der Reisende muss frei sein und darf kein Holz tragen.
 
 1. Wähle **Fernziel**. Die türkisfarbene Markierung zeigt, wo der Bürger beim Öffnen der Karte stand. Drehe den Globus und klicke auf Land. Mit **Abbrechen** bleibt der aktuelle Auftrag erhalten.
 2. Die Kamera folgt dem Bürger. Die Anzeige nennt Restweg, zurückgelegte Entfernung und Sektor. Wähle unterwegs erneut **Fernziel**, um die Richtung zu ändern. Bei einem abgelehnten Ziel bleibt die bisherige Route erhalten.
@@ -165,7 +165,11 @@ Mit gesetzter `EARTH_URL` startet `GPU=1 node tests/district-patrol.mjs` die Nor
 
 ### Auswahl während der Reise
 
-Pro Siedlung kann zurzeit ein Bürger außerhalb des Lagers unterwegs sein. Während einer Erkundung oder Fernreise folgt die Auswahl in beiden Browsern dem Reisenden. Auch beim Wechsel vom Bauplan zurück zur 3D-Ansicht folgt die Kamera wieder diesem Bürger. Erst nach der Rückkehr lässt sich die Auswahl ändern und die Holzernte fortsetzen.
+Pro Siedlung kann zurzeit ein Bürger außerhalb des Lagers unterwegs sein. Während einer Erkundung oder Fernreise folgt die Auswahl in beiden Browsern dem Reisenden. Auch beim Wechsel vom Bauplan zurück zur 3D-Ansicht folgt die Kamera wieder diesem Bürger. Bereits erteilte Lauf- und Ernteaufträge laufen im Lager weiter. Den aktuellen Holzbestand siehst du auch unterwegs. Erst nach der Rückkehr lässt sich ein anderer Bürger auswählen.
+
+**[Parallelbetrieb testen](bilder/parallel-515.jpg)** – Schicke drei Bürger zum Holzfällen und wähle für den vierten **Fernziel** oder **Nach Norden**. Beim Aufbruch erhält der Reisende Vorrang. Würde der nächste Schritt eines Kollegen die geplante Strecke blockieren, wartet der Kollege, bis die Strecke wieder frei ist. Bei einer Erkundung bleibt der radiale Rückweg bis zur Heimkehr reserviert. Bei der Suche nach einem neuen Fernweg oder der erneuten Prüfung nach einem Bau pausiert die Simulation noch kurz.
+
+Mit gesetzter `EARTH_URL` prüft `node tests/district-parallel.mjs` die Holzlieferung während einer Fernreise und den Rückruf auf dem Mond. `PATROL=1 GPU=1 node tests/district-parallel.mjs` prüft die Nordroute. Beide vergleichen die gemeinsame Lieferung in zwei Browserprofilen und kontrollieren die Summe aus Waldvorräten, Traglasten und Lagerholz.
 
 Die Serverbefehle `patrol` und `destination` nutzen wie `walk` die sichtbare Bürgernummer plus eins. Bürger 4 hat also die Kennung `worker: 5`. Während der Planung darf nur ein Auftrag desselben Bürgers das Ziel ersetzen. Die Reihenfolge in `workers` bleibt konstant. Für ältere Clients enthält `worker` im Antwortpaket weiterhin den ersten Bürger.
 

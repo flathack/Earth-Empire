@@ -56,6 +56,18 @@ fn facing(start: Pose, end: Pose) -> Pose {
     let dir = end.up();
     start.body().pose(start.up(), dir).unwrap_or(start)
 }
+fn arc_clear(course: Pose, d: f64, n: Vector, limit: f64) -> bool {
+    let (s, c) = libm::sincos(d / course.body().radius());
+    let a = dot(n, course.up());
+    let b = dot(n, course.forward());
+    let end = a * c + b * s;
+    let peak = if b > 0. && b * c - a * s < 0. {
+        (a * a + b * b).sqrt()
+    } else {
+        a.max(end)
+    };
+    peak < limit
+}
 impl Field {
     // Closest point on a short great-circle arc maximizes the dot
     // product with the obstacle centre, including both endpoints.
@@ -64,19 +76,11 @@ impl Field {
     }
     fn check(&self, course: Pose, d: f64, probes: &mut usize) -> bool {
         let r = course.body().radius();
-        let angle = d / r;
-        let (s, c) = libm::sincos(angle);
-        if !self.obstacles.iter().all(|&(n, limit)| {
-            let a = dot(n, course.up());
-            let b = dot(n, course.forward());
-            let end = a * c + b * s;
-            let peak = if b > 0. && b * c - a * s < 0. {
-                (a * a + b * b).sqrt()
-            } else {
-                a.max(end)
-            };
-            peak < limit
-        }) {
+        if !self
+            .obstacles
+            .iter()
+            .all(|&(n, limit)| arc_clear(course, d, n, limit))
+        {
             return false;
         }
         // A failing sample can reject an arc early. Passing these
@@ -183,6 +187,20 @@ impl Field {
     }
 }
 impl Logging {
+    pub(super) fn allows_camp_step(&self, j: Journey, at: Point) -> bool {
+        let body = self.district.centre.body();
+        let limit = libm::cos(2. * PERSON / body.radius());
+        let n = self.district.position(at).unwrap().up();
+        let mut start = body.pose(j.up, j.forward).unwrap();
+        for &end in self.route.iter().rev() {
+            if !arc_clear(facing(start, end), start.distance(end).unwrap(), n, limit) {
+                return false;
+            }
+            start = end;
+        }
+        true
+    }
+
     fn field(&self) -> Field {
         let centre = self.district.centre;
         let r = centre.body().radius();
@@ -221,8 +239,7 @@ impl Logging {
         accepted
     }
     async fn plan_trip(&mut self, body: Body, goal: Option<Vector>) -> bool {
-        if !self.helpers_idle()
-            || self.district.centre.body() != body
+        if self.district.centre.body() != body
             || self.march.is_some()
             || self.state.load != 0
             || (self.state.phase != Phase::Idle && self.state.journey.is_none())

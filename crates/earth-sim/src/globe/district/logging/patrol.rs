@@ -19,6 +19,26 @@ pub(super) struct March {
     distance: f64,
     limit: f64,
     obstacles: Vec<Obstacle>,
+    gate: Point,
+    goal: Point,
+    scale: f64,
+}
+
+impl March {
+    pub(super) fn allows(&self, scout: &Worker, path: &[Point], [x, z]: Point, scale: f64) -> bool {
+        let open = |a, b, k| navigation::clear(a, b, &[[x, z, 2. * PERSON * k - PERSON]], false);
+        if !open(self.gate, self.goal, self.scale) {
+            return false;
+        }
+        let mut start = scout.at;
+        for &end in path.iter().rev() {
+            if !open(start, end, scale) {
+                return false;
+            }
+            start = end;
+        }
+        true
+    }
 }
 
 impl Logging {
@@ -34,8 +54,7 @@ impl Logging {
         accepted
     }
     fn begin_patrol(&mut self, body: Body, goal: Point) -> bool {
-        if !self.helpers_idle()
-            || self.state.phase != Phase::Idle
+        if self.state.phase != Phase::Idle
             || self.state.load != 0
             || body != self.district.centre.body()
         {
@@ -68,6 +87,9 @@ impl Logging {
             distance: GATE,
             limit,
             obstacles,
+            gate: point,
+            goal,
+            scale: theta / libm::sin(theta),
         });
         self.state.patrol = Some(Report {
             target,
