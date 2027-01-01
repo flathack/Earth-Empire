@@ -1347,3 +1347,46 @@ fn continuous_harvest_keeps_the_search_local() {
     game.step();
     assert_eq!(game.entity(worker).unwrap().cargo, Some((Tree, 0)));
 }
+
+#[test]
+fn reference_walk_is_faster_without_overshooting_or_altering_old_replays() {
+    for kind in [EntityKind::Villager, EntityKind::Soldier] {
+        let (slow, id, start, _, _) = coast(kind);
+        let target = start.advance(6.).unwrap();
+        for brisk in [false, true] {
+            let mut s = slow.clone().with_brisk_walk(brisk);
+            let stock = s.players()[0].stock;
+            let initial = s.snapshot();
+            let command = go(id, target);
+            s.command(0, command.clone()).unwrap();
+            s.step();
+            let unit = s.entity(id).unwrap();
+            let distance = start.distance(unit.pose(start.body()).unwrap()).unwrap();
+            let expected = match kind {
+                EntityKind::Villager => 0.36,
+                _ => 0.45,
+            } * if brisk { 2. } else { 1. };
+            assert!(
+                (distance - expected).abs() < 0.001,
+                "{distance}, {expected}"
+            );
+            let mut s = System::from_json(&s.to_json().unwrap()).unwrap();
+            for _ in 0..20 {
+                s.step()
+            }
+            let unit = s.entity(id).unwrap();
+            assert_eq!(unit.order, EntityOrder::Idle);
+            assert!(target.distance(unit.pose(start.body()).unwrap()).unwrap() < 0.1);
+            assert_eq!(s.players()[0].stock, stock);
+            let orders = [RecordedCommand {
+                tick: 0,
+                player: 0,
+                command,
+            }];
+            assert_eq!(
+                s.snapshot(),
+                replay(initial, &orders, s.tick()).unwrap().snapshot()
+            );
+        }
+    }
+}
