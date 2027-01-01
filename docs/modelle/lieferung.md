@@ -45,6 +45,18 @@ node tests/building-intake.mjs
 
 Der [Handelsmarkt](../../assets/models/market/README.md) misst im Export rund 0,977 × 0,950 × 1,000 m bei 503.070 Dreiecken. Die Unterkante liegt bei −0,475 m. Vor dem Einbau Maßstab und Bodenbezug festlegen, die fehlende AO-Zuordnung prüfen und die Geometrie für den Browser optimieren.
 
+## Gebäude im Spiel ausprobieren
+
+Zum Vergleich lassen sich lokale GLB-Gebäude im Spielrenderer anzeigen (#366). Kopiere sie zuerst aus `local/modelle/` nach `web/modelle/`. Dieser Ordner wird nicht eingecheckt.
+
+```sh
+node tools/assets/install-buildings.mjs
+```
+
+Öffne danach eine Partie mit dem Zusatz `modelle=1` in der Adresse, zum Beispiel `http://127.0.0.1:8081/?room=Probe&modelle=1`. Ohne den Zusatz oder bei einer fehlenden Datei bleibt das vorhandene Modell sichtbar. Der Schalter wirkt nur auf die eigene Ansicht. Welche IDs das Spiel kennt, steht in [building-assets.js](../../web/building-assets.js). Die Detailstufe wechselt bei 18, 45 und 90 m Abstand zur Kamera.
+
+`GPU=1 node tests/building-assets.mjs` vergleicht mit gesetzter `EARTH_URL` beide Darstellungen aus denselben Kamerapositionen. `ONLY=nachher` lässt den Vergleichslauf weg. `GPU=1 node tests/building-assets-live.mjs` prüft Bau, Fertigstellung und Wiederbeitritt mit zwei getrennten Browserprofilen. Beide Tests brauchen die lokalen Modelle und laufen deshalb nicht in der CI.
+
 ## Statische GLB mit Blender vorbereiten
 
 Der [Blender-Helfer](../../tools/assets/prepare-building.py) für [#514](https://github.com/flathack/Earth-Empire/issues/514) verarbeitet vertrauenswürdige lokale GLB mit statischen Gebäuden. Er liest den Modellnamen aus dem Katalog, übernimmt die Welttransformationen und skaliert alle Achsen mit demselben Faktor. Die horizontale Lage zum Baupunkt bleibt erhalten. Der Exportordner `build/prepared/<id>/` wird bei Wiederholung aktualisiert. Quellen und handbearbeitete Modelle getrennt aufbewahren. Die Ableitungen bleiben lokal.
