@@ -4,16 +4,30 @@ import * as T from 'three'
 // direction, never a snapped grid centre or an entity from an older frame.
 export function exploration(){
   const bodies=new Map()
-  let previous
-  return (rows,body)=>{
+  let previous,lastPacket
+  return (rows,body,packet)=>{
+    // Rendering a selection can reuse the same frame. Consume each delta once.
+    const changed=packet&&packet!==lastPacket
+    if(changed)lastPacket=packet
     const live=rows.filter(e=>e.sight>0).map(({up,sight})=>({up,sight}))
-    if(previous?.body===body&&previous.live.length===live.length&&live.every(({up,sight},i)=>{
+    if(!changed&&previous?.body===body&&previous.live.length===live.length&&live.every(({up,sight},i)=>{
       const old=previous.live[i]
       return sight===old.sight&&up.every((x,j)=>x===old.up[j])
     }))return previous
     if(!bodies.has(body.id))bodies.set(body.id,new Map())
     const history=bodies.get(body.id)
-    for(const stamp of live){
+    if(changed){
+      if(packet.reset)history.clear()
+      for(const [x,y,z,cm] of packet.cm){
+        const length=Math.hypot(x,y,z)
+        const up=[x/length,y/length,z/length]
+        const key=[x,y,z].map(n=>Math.round(n/100)).join(',')
+        const sight=cm/100
+        if((history.get(key)?.sight??0)<sight)history.set(key,{up,sight})
+      }
+    }
+    // Older servers only supply live circles.
+    if(!lastPacket)for(const stamp of live){
       const key=stamp.up.map(x=>Math.round(x*body.radius)).join(',')
       if((history.get(key)?.sight??0)<stamp.sight)history.set(key,stamp)
     }

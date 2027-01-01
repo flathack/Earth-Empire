@@ -32,3 +32,20 @@ test('crossing the longitude seam or a pole does not snap or duplicate a station
     assert.equal([...history.values()][0].sight,24)
   }
 })
+
+test('reconnect restores centimetre stamps and applies new off-camera sightings without stale units',()=>{
+  const earth={id:0,radius:2048},moon={id:1,radius:384}
+  const remember=exploration()
+  const reset={reset:true,cm:[[204800,0,0,1400]]}
+  const start=remember([],earth,reset)
+  assert.deepEqual([...start.history.values()],[{up:[1,0,0],sight:14}])
+  assert.equal(remember([],earth,reset),start)
+  const next=remember([],earth,{reset:false,cm:[[0,204800,0,1800]]})
+  assert.notEqual(start,next)
+  assert.equal(next.history.size,2)
+  assert.deepEqual(next.live,[])
+  assert.equal(remember([],moon,{reset:true,cm:[]}).history.size,0)
+  assert.equal(remember([],earth,{reset:true,cm:[[204800,0,0,1400]]}).history.size,1)
+  assert.equal(remember([],earth,{reset:false,cm:[[204800,0,0,2400]]}).history.size,1)
+  assert.equal([...remember([],earth).history.values()][0].sight,24)
+})

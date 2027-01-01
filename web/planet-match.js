@@ -252,7 +252,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       const e=current(),site=config.landings[body.id]
       if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
-      const vision=remember(frame.entities,body)
+      const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
       contacts.sync(frame,body,selected,kinds,deposits,globePick)
       ctx.putImageData(ground,0,0)

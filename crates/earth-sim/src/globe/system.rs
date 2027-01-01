@@ -1764,6 +1764,17 @@ pub fn replay(
     orders: &[RecordedCommand],
     target_tick: u64,
 ) -> Option<System> {
+    replay_observed(initial, orders, target_tick, |_| {})
+}
+
+/// Observe the initial state and each completed tick during the normal replay
+/// validation pass. Callers must discard derived data if validation fails.
+pub fn replay_observed(
+    initial: SystemSnapshot,
+    orders: &[RecordedCommand],
+    target_tick: u64,
+    mut observe: impl FnMut(&System),
+) -> Option<System> {
     if target_tick < initial.tick
         || orders
             .first()
@@ -1775,6 +1786,7 @@ pub fn replay(
     let mut sim = System::restore(initial)?;
     let mut cursor = 0usize;
     loop {
+        observe(&sim);
         while cursor < orders.len() && orders[cursor].tick == sim.tick() {
             let entry = &orders[cursor];
             sim.command(entry.player, entry.command.clone()).ok()?;
