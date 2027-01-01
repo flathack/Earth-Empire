@@ -146,7 +146,8 @@ def pack(model, level):
     return out.stat().st_size
 
 
-models = sorted(p.parent.parent.name for p in source.glob('*/export/lod1.glb'))
+# Einheiten packt pack-units.py.
+models = sorted(p.parent.parent.name for p in source.glob('*/export/lod1.glb') if not (p.parent / 'einheit.json').exists())
 if not models:
     raise ValueError('Keine Gebäudeexporte gefunden')
 (target / 'textures').mkdir(parents=True, exist_ok=True)

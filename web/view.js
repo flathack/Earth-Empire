@@ -1,6 +1,8 @@
 import {townStyle} from './modern-town.js'
 import {reconSight} from './recon.js'
 import {buildingAssets} from './building-assets.js'
+import {figureAssets} from './figure-assets.js'
+import {unitAssets} from './unit-assets.js'
 import {yardDetail} from './continental-yard.js'
 import {groundRing} from './ground-ring.js'
 import {metalPrice} from './metallurgy.js'
@@ -47,7 +49,7 @@ import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
 import {workshopDetail} from './siege-workshop.js'
 import {roofDetail} from './lodge.js'
-import {pose,detail,nearQueue} from './people.js'
+import {pose,detail,nearQueue,useFigures} from './people.js'
 import {releaseRig} from './rig.js'
 import {fighterLayer} from './fighter-model.js'
 import {airfieldModel,airfieldProgress,markAirfield} from './airfield.js'
@@ -131,15 +133,22 @@ export async function view(canvas,map,onRecovered,measure){
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
   const external=new URLSearchParams(location.search).get('modelle')==='1'
   const [buildTerrain,procedural]=await Promise.all([prepareLandscape(lite),models()]),assets=external?buildingAssets(renderer):null
+  useFigures(external?figureAssets(renderer):null)
   const model=(e,rules,gear,epoch,heritage,climate)=>{
     const team=colors[e.owner]
-    return assets?.create(e,team,epoch,rules)??specialModel(e,team,epoch,rules.aviation,rules.submarines)??procedural(e,gear,epoch,heritage,climate)
+    const node=assets?.create(e,team,epoch,rules)??specialModel(e,team,epoch,rules.aviation,rules.submarines)??procedural(e,gear,epoch,heritage,climate)
+    units?.attach(node,e,team,epoch)
+    return node
   }
   const mask=fog()
+  const units=external?unitAssets(renderer,part=>{
+    part.traverse(mesh=>mesh.layers.enable(1))
+    mask.apply(part)
+  }):null
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100,climate=0
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
-  const flights=fighterLayer(height,colors,level=>kernel.fighter_stat(level,2))
+  const flights=fighterLayer(height,colors,level=>kernel.fighter_stat(level,2),units)
   scene.add(flights.root)
   const eruptions=volcanoes(scene,mask,height)
   const siteRuins=ruins(scene,height),siteWrecks=wrecks(scene,32,mask),siteBodies=bodies(scene)
@@ -610,9 +619,9 @@ export async function view(canvas,map,onRecovered,measure){
       }else if(e.type==='airfield'){
         node.rotation.y=e.runway?.yaw??0
         airfieldProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
-      }else if(e.type==='stable'&&!e.housing){
+      }else if(e.type==='stable'&&!e.housing&&!node.userData.external){
         stableProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
-      }else if((e.type==='university'&&!node.userData.external)||(e.type==='siege'&&!e.housing)){
+      }else if(!node.userData.external&&(e.type==='university'||e.type==='siege'&&!e.housing)){
         const progress=e.buildLeft?1-e.buildLeft/e.buildTotal:1
         for(const child of node.children){
           const phase=child.userData.phase
@@ -633,7 +642,7 @@ export async function view(canvas,map,onRecovered,measure){
         fortProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(isWonder(e.type)){
         wonderProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
-      }else if(node.userData.townStage||e.housing||e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
+      }else if(node.userData.sinkDepth||node.userData.townStage||e.housing||e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
         const depth=Math.max(node.userData.sinkDepth??0,node.userData.townStage?9:constructionDepth(e.type,e.housing))
         for(const child of node.children){
           if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
@@ -712,6 +721,7 @@ export async function view(canvas,map,onRecovered,measure){
           setBoneAutoUpdate(n,true)
           const skin=(n.userData.rider??n).children.find(part=>part.isSkinnedMesh)
           if(skin)skin.visible=true
+          if(skin?.userData.extra)skin.userData.extra.visible=true
           const mark=n.children.at(-1)
           if(mark)mark.visible=false
           siteBodies.add(n)
@@ -1124,7 +1134,7 @@ export async function view(canvas,map,onRecovered,measure){
       const elapsedTicks=(ms-tickAt)*(game.settings.speed??1)*liveRate/100
       const fraction=T.MathUtils.clamp(elapsedTicks,0,1)
       const visualTick=recording?world/100:game.tick+fraction
-      flights.animate(visualTick)
+      flights.animate(visualTick,camera,lite)
       const prepare=crowded&&nearby.begin(distance,lite)
       figures.length=0
       mounts.length=0
@@ -1175,6 +1185,7 @@ export async function view(canvas,map,onRecovered,measure){
           const distance=camera.position.distanceTo(node.position)
           if(e.hunter)hunterPose(node,e,world*.001,distance,lite,node.userData.underway)
           else fishingPose(node,e,world*.001,distance,lite,visualTick)
+          units?.detail(node,distance,lite,e,world*.001,e.hunter?node.userData.underway:moving||e.order?.type==='move')
           continue
         }
         // Detached skeletons retain interpolation, orders and minimap icons.
@@ -1200,6 +1211,7 @@ export async function view(canvas,map,onRecovered,measure){
           }
         }
         const range=camera.position.distanceTo(node.position)
+        units?.detail(node,range,lite,e,world*.001,moving)
         if(node.userData.poseTower){
           const deploy=!moving&&node.userData.bridgeYaw!==undefined
           if(deploy)node.rotation.y=node.userData.bridgeYaw
@@ -1218,11 +1230,18 @@ export async function view(canvas,map,onRecovered,measure){
         const working=e.type==='villager'&&['gather','build','repair'].includes(e.order?.type)
         pose(node,e,working&&!recording?world*liveRate:world,moving,terrain?.groundAt)
         if(node.userData.mount&&node.visible)mounts.push(node.userData.mount)
-        const skin=node.userData.skin??=(node.userData.rider??node).children.find(part=>part.isSkinnedMesh)
+        let skin=node.userData.skin
+        // External figures arrive later and bring a new mesh.
+        if(!skin?.parent)skin=node.userData.skin=(node.userData.rider??node).children.find(part=>part.isSkinnedMesh)
         if(skin){
           skin.visible=true
           setBoneAutoUpdate(node,!crowded)
           if(crowded)figures.push(skin)
+          const extra=skin.userData.extra
+          if(extra){
+            extra.visible=true
+            if(crowded)figures.push(extra)
+          }
           if(prepare&&node.visible)nearby.consider(node,center)
         }
       }

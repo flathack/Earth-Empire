@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {figureGeometry,jointSlots} from './figure-rig.js'
 
 // Bake the joint-local meshes into their shared rest pose. Blend the
 // lower tunic across the hips so it follows the supporting and swinging leg.
@@ -180,6 +181,77 @@ export function prepareRig(root,key,source,data){
   nearReady.add(key)
   return true
 }
+// External figures keep the joints and the animation of the procedural
+// template and only replace its skin. Bows and work tools stay procedural and
+// follow the same skeleton as a second mesh.
+const shells=new WeakMap(),restPoses=new WeakMap()
+function rest(source){
+  let pose=restPoses.get(source)
+  if(!pose){
+    const parts=joints(source)
+    restPoses.set(source,pose={parts,slots:jointSlots(parts),inverses:parts.map(p=>p.matrixWorld.clone().invert())})
+  }
+  return pose
+}
+function carried(pose,pieces){
+  const geometry=mergeGeometries(pieces.map(({slot,geometry,matrix})=>{
+    const copy=geometry.clone().applyMatrix4(matrix??pose.parts[slot].matrixWorld)
+    const count=copy.attributes.position.count,skinIndex=new Uint8Array(count*4),skinWeight=new Uint8Array(count*4)
+    for(let i=0;i<count;i++){
+      skinIndex[i*4]=slot
+      skinWeight[i*4]=255
+    }
+    copy.setAttribute('skinIndex',new T.BufferAttribute(skinIndex,4))
+    copy.setAttribute('skinWeight',new T.BufferAttribute(skinWeight,4,true))
+    return copy
+  }))
+  return geometry
+}
+export function renderShell(root,source,model,level,{team,tints,pieces,piecesKey,material}){
+  releaseProcedural(root)
+  const pose=rest(source)
+  let shell=shells.get(root)
+  if(!shell){
+    const bones=joints(root),skeleton=new T.Skeleton(bones,pose.inverses)
+    const mesh=(name,geometry,surface)=>{
+      const skin=new T.SkinnedMesh(geometry,surface)
+      skin.name=name
+      skin.castShadow=skin.receiveShadow=true
+      skin.layers.enable(1)
+      skin.bind(skeleton,new T.Matrix4())
+      skin.boundingSphere=new T.Sphere(new T.Vector3(0,1.12,0),2.75)
+      root.add(skin)
+      return skin
+    }
+    for(const bone of bones)bone.visible=false
+    shell={skeleton,mesh,skin:mesh('figure',figureGeometry(model,level,pose.slots,team,tints),model.material)}
+    shells.set(root,shell)
+  }
+  shell.skin.geometry=figureGeometry(model,level,pose.slots,team,tints)
+  shell.skin.material=model.material
+  if(!pieces){
+    if(shell.extra)shell.extra.visible=false
+    shell.skin.userData.extra=null
+    return
+  }
+  const key='teile|'+piecesKey+'|'+level
+  let geometry=model.views.get(key)
+  if(!geometry)model.views.set(key,geometry=carried(pose,pieces(pose)))
+  shell.extra??=shell.mesh('figure-tool',geometry,material)
+  shell.extra.geometry=geometry
+  shell.extra.visible=true
+  // The crowd batches the carried part like a figure of its own.
+  shell.skin.userData.extra=shell.extra
+}
+function releaseProcedural(root){
+  const rig=rigs.get(root)
+  if(!rig)return
+  drop(rig)
+  releaseGroup(rig.key)
+  rig.skin.skeleton.dispose()
+  root.remove(rig.skin)
+  rigs.delete(root)
+}
 export function renderRig(root,source,level,material){
   let rig=rigs.get(root)
   if(rig?.source===source)return
@@ -223,11 +295,11 @@ export function renderRig(root,source,level,material){
 
 export function releaseRig(root){
   if(root.userData?.rider){releaseRig(root.userData.rider);return}
-  const rig=rigs.get(root)
-  if(!rig)return
-  drop(rig)
-  releaseGroup(rig.key)
-  rig.skin.skeleton.dispose()
-  root.remove(rig.skin)
-  rigs.delete(root)
+  releaseProcedural(root)
+  const shell=shells.get(root)
+  if(!shell)return
+  shell.skeleton.dispose()
+  root.remove(shell.skin)
+  if(shell.extra)root.remove(shell.extra)
+  shells.delete(root)
 }

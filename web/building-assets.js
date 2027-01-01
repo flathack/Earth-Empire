@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
+import {textureLoader} from './asset-textures.js'
 import {epochStyle} from './epoch-style.js'
 import {stageTriangles} from './wonder-models.js'
 import {stallHorse} from './continental-yard.js'
+import {kernel} from './kernel.js'
 
 // Trial import of external buildings (#366). The GLB files are local and never
 // committed: tools/assets/pack-buildings.py compresses them, and
@@ -22,7 +23,16 @@ export const soloIds=style=>[
   ...[...forts,'dock',...wonders].map(type=>`${type}-s${style}`),
   ...(style>1?[`navalYard-s${style}`,`airfield-s${style}-continental`]:[])
 ]
-export const assetIds=Array.from({length:assetStyles},(_,style)=>[...styleIds(style),...soloIds(style)]).flat()
+// Matches from before the continental sizes keep their small foundations. The
+// compact models fit them and also load one by one.
+const compactStyles={archery:2,stable:3,siege:6}
+export const compactIds=[
+  ...Array.from({length:assetStyles},(_,style)=>[1,2,3].map(n=>`house-s${style}-v${n}`)).flat(),
+  ...[...halls,'farm','colosseum'].flatMap(type=>
+    Array.from({length:compactStyles[type]??assetStyles},(_,style)=>`${type}-s${style}`)),
+  ...[2,3].flatMap(style=>[`airfield-s${style}`,`airfield-s${style}-legacy`])
+]
+export const assetIds=[...Array.from({length:assetStyles},(_,style)=>[...styleIds(style),...soloIds(style)]).flat(),...compactIds]
 // Parts that the game moves or reveals separately. The jetty hangs from the
 // deck, because dockPose stretches the last child of the deck.
 const assemblies={
@@ -40,8 +50,11 @@ export function assetId({type,id=0,housing,arena:revision},epoch=3,{aviation}={}
   if(type==='farm'&&housing===1||type==='colosseum'&&revision===2||housing===2&&halls.includes(type))return `${type}-s${style}-continental`
   if(type==='dock'||forts.includes(type)||wonders.includes(type))return `${type}-s${style}`
   if(type==='navalYard')return `navalYard-s${Math.max(2,style)}`
-  // Only the long runway has an external model.
-  if(type==='airfield'&&aviation===4)return `airfield-s${Math.max(2,style)}-continental`
+  if(type==='airfield')return `airfield-s${Math.max(2,style)}${aviation===4?'-continental':aviation>=2?'':'-legacy'}`
+  if(type==='house')return `house-s${style}-v${Math.abs(id)%3+1}`
+  // The workshop changes more often than the other halls.
+  if(type==='siege')return `siege-s${Math.min(5,kernel.workshop_style(epoch))}`
+  if(type==='farm'||type==='colosseum'||halls.includes(type))return `${type}-s${Math.min((compactStyles[type]??assetStyles)-1,style)}`
   return null
 }
 
@@ -55,17 +68,17 @@ export function assetLevel(distance,current=0,lite=false){
 // The packed GLB files name shared textures by URL. Transcode each one once and
 // hand the same object to every building.
 function sharedTextures(renderer,pool){
-  const ktx=new KTX2Loader().setTranscoderPath('/vendor/three/examples/jsm/libs/basis/').detectSupport(renderer)
+  const ktx=textureLoader(renderer)
   return {
     load(url,done,progress,fail){
       const key=new URL(url,location.href).href
-      if(!pool.has(key))pool.set(key,ktx.loadAsync(key).then(texture=>{
+      if(!pool.has(key))pool.set(key,ktx.loader.loadAsync(key).then(texture=>{
         texture.anisotropy=4
         return texture
       }))
       pool.get(key).then(done,fail)
     },
-    dispose:()=>ktx.dispose()
+    dispose:()=>ktx.release()
   }
 }
 
@@ -154,12 +167,12 @@ export function buildingAssets(renderer,base='/modelle/'){
     node.userData.assetId=id
     const height=levels[0].userData.height
     if(forts.includes(e.type))groups[0].name='fort-masonry'
-    if(e.type==='stable')node.add(stallHorse())
+    if(e.type==='stable')node.add(...e.housing?[stallHorse()]:[-.56,.56].map(x=>stallHorse(false,x,.17,.02)))
     if(e.type==='navalYard')node.userData.oceanYard=rules.submarines===4
     if(e.type==='airfield')node.userData.mountRadius=3.23
     if(!e.housing)node.userData.barHeight=height+.4
     // The roof has to start below the ground, whatever the procedural depth is.
-    else node.userData.sinkDepth=height+.2
+    if(e.type==='house'||e.type==='farm'||halls.includes(e.type))node.userData.sinkDepth=height+.2
     // The arena is three times as wide, so its levels last longer.
     views.set(node,{parts,level:0,scale:e.type==='colosseum'?2.2:1})
     return node

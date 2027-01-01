@@ -6,26 +6,28 @@ import assert from 'node:assert/strict'
 import {createGame} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
 import {epochStyle} from '../web/epoch-style.js'
-import {soloIds,styleIds} from '../web/building-assets.js'
+import {assetId,soloIds,styleIds} from '../web/building-assets.js'
 
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 const dir=process.env.OUT||'build/building-assets'
 await mkdir(dir,{recursive:true})
 // REST=1 shows yards, coastal buildings, the airfield, walls and wonders instead.
 const rest=!!process.env.REST
-const at=rest?{archery:[[-38,2]],stable:[[-26,2]],siege:[[-14,2]],dock:[[-4,2]],navalYard:[[4,2]],tower:[[-40,15],[-22.2,15]],wall:[-38.1,-36.3,-34.5,-29.1,-27.3,-25.5,-23.9].map(x=>[x,15]),gate:[[-31.8,15]],
+// COMPACT=1 shows the small foundations of matches from before the continental sizes.
+const compact=!!process.env.COMPACT
+const at=compact?{house:[[-38,2],[-33,2],[-28,2]],farm:[[-22,2]],granary:[[-16,2]],barracks:[[-10,2]],stable:[[-38,11]],siege:[[-32,11]],archery:[[-26,11]],hospital:[[-19,11]],temple:[[-12,11]],university:[[-5,11]],settlement:[[-37,21]],town:[[-27,21]],capital:[[-17,21]],colosseum:[[-5,21]],airfield:[[-22,32]]}:rest?{archery:[[-38,2]],stable:[[-26,2]],siege:[[-14,2]],dock:[[-4,2]],navalYard:[[4,2]],tower:[[-40,15],[-22.2,15]],wall:[-38.1,-36.3,-34.5,-29.1,-27.3,-25.5,-23.9].map(x=>[x,15]),gate:[[-31.8,15]],
   babel:[[-38,28]],ishtar:[[-26,28]],zeus:[[-15,28]],alexandria:[[-4,28]],pharos:[[8,28]],airfield:[[-15,42]]}:{house:[[-38,2],[-28,2],[-18,2]],settlement:[[-4,2]],granary:[[-38,16]],barracks:[[-24,16]],temple:[[-10,16]],hospital:[[-31,31]],university:[[-16,31]],town:[[10,16]],capital:[[0,31]],farm:[[10,0]],colosseum:[[34,20]]}
 // EPOCH=7 compares the models for epochs VI to VIII.
-const epoch=+(process.env.EPOCH||3),style=epochStyle(epoch),ids=rest?[...styleIds(style).filter(id=>/^(archery|stable|siege)/.test(id)),...soloIds(style).filter(id=>!/^(naval|air)/.test(id)),...soloIds(Math.max(2,style)).filter(id=>/^(naval|air)/.test(id))]:styleIds(style).filter(id=>!/^(archery|stable|siege)/.test(id)),otherEpoch=epochStyle(epoch)?3:7
+const epoch=+(process.env.EPOCH||3),style=epochStyle(epoch),ids=compact?Object.entries(at).flatMap(([type,spots])=>spots.map((_,id)=>assetId({type,id},epoch,{aviation:3}))):rest?[...styleIds(style).filter(id=>/^(archery|stable|siege)/.test(id)),...soloIds(style).filter(id=>!/^(naval|air)/.test(id)),...soloIds(Math.max(2,style)).filter(id=>/^(naval|air)/.test(id))]:styleIds(style).filter(id=>!/^(archery|stable|siege)/.test(id)),otherEpoch=epochStyle(epoch)?3:7
 const game=createGame(2,{profile:'AoC',startEpoch:epoch,mapType:'generated',mapSize:8,terrainKind:3,seed:42})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 ;[[-24.9,20.6],[-37.1,20.4],[-9.3,21],[-16,35.4]].forEach((p,i)=>{[citizens[i].x,citizens[i].z]=p})
 game.entities=[...citizens]
 let id=300
 for(const [type,spots] of Object.entries(at))for(const [x,z] of spots)
-  game.entities.push({type,id:id++,x,z,owner:0,hp:450,maxHp:450,queue:[],housing:type==='house'||type==='farm'?1:type==='colosseum'||rest&&!['archery','stable','siege'].includes(type)?undefined:2,arena:type==='colosseum'?2:undefined})
+  game.entities.push({type,id:id++,x,z,owner:0,hp:450,maxHp:450,queue:[],housing:compact?undefined:type==='house'||type==='farm'?1:type==='colosseum'||rest&&!['archery','stable','siege'].includes(type)?undefined:2,arena:type==='colosseum'&&!compact?2:undefined})
 const state=playerView(game,0,updateVision(game)[0])
-if(rest)state.aviation=4
+if(rest||compact)state.aviation=compact?3:4
 const built=e=>e.type!=='villager'
 const browser=await chromium.launch({args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
@@ -122,7 +124,7 @@ try{
       return Math.round(performance.now()-start)
     },{state,external:mode==='nachher'})
     const out=report[mode]={load,views:{}}
-    for(const [name,x,z,distance] of (rest?[['dorf',-15,17,62],['nah-hoefe',-26,4,30],['nah-mauer',-31,15,22],['nah-hafen',0,3,16],['nah-babel',-38,28,20],['nah-ischtar',-26,28,18],['nah-zeus',-15,28,18],['nah-alexandria',-4,28,18],['nah-pharos',8,28,26],['nah-flugplatz',-15,44,22],['fern',-15,22,110]]:[['dorf',-22,17,62],['strategie',-22,14,38],['nah-tempel',-10,18,17],['nah-haus',-28,3,14],['nah-kaserne',-24,18,17],['nah-stadt',10,15,27],['nah-hauptstadt',0,30,27],['nah-feld',10,0,13],['nah-kolosseum',34,22,38],['arena',34,20,24],['fern',-22,17,110]]).filter(v=>!smoke||['dorf','nah-tempel','nah-hoefe'].includes(v[0]))){
+    for(const [name,x,z,distance] of (compact?[['dorf',-22,15,44],['nah-hoefe',-32,10,18],['nah-haus',-33,2,14],['nah-halle',-12,3,16],['nah-tempel',-9,11,16],['nah-stadt',-27,21,20],['nah-hauptstadt',-17,21,17],['nah-kolosseum',-5,21,18],['nah-flugplatz',-22,31,18],['fern',-22,15,110]]:rest?[['dorf',-15,17,62],['nah-hoefe',-26,4,30],['nah-mauer',-31,15,22],['nah-hafen',0,3,16],['nah-babel',-38,28,20],['nah-ischtar',-26,28,18],['nah-zeus',-15,28,18],['nah-alexandria',-4,28,18],['nah-pharos',8,28,26],['nah-flugplatz',-15,44,22],['fern',-15,22,110]]:[['dorf',-22,17,62],['strategie',-22,14,38],['nah-tempel',-10,18,17],['nah-haus',-28,3,14],['nah-kaserne',-24,18,17],['nah-stadt',10,15,27],['nah-hauptstadt',0,30,27],['nah-feld',10,0,13],['nah-kolosseum',34,22,38],['arena',34,20,24],['fern',-22,17,110]]).filter(v=>!smoke||['dorf','nah-tempel','nah-hoefe'].includes(v[0]))){
       out.views[name]=await page.evaluate(([x,z,d])=>window.look(x,z,d),[x,z,distance])
       await page.screenshot({path:`${dir}/${name}-${mode}.jpg`,quality:94})
     }
@@ -139,7 +141,7 @@ try{
     }
     await page.evaluate(()=>window.change({owner:1}))
     await page.screenshot({path:`${dir}/rot-${mode}.jpg`,quality:94})
-    if(mode==='nachher'&&!smoke&&!(rest&&epochStyle(epoch)>1))out.aged=await page.evaluate(epoch=>window.age(epoch),otherEpoch)
+    if(mode==='nachher'&&!smoke&&!compact&&!(rest&&epochStyle(epoch)>1))out.aged=await page.evaluate(epoch=>window.age(epoch),otherEpoch)
     out.problems=[...new Set(problems)]
     await page.close()
   }
@@ -159,6 +161,6 @@ try{
     for(const b of v.buildings)assert.ok(b.bottom>(rest?-1.2:-.06)&&b.bottom<.06,JSON.stringify(b))
   }
   if(!rest)assert.deepEqual(after.picks,state.entities.filter(built).map(e=>e.id))
-  for(const b of after.start.filter(b=>!rest||['archery','stable','siege'].includes(b.type)))assert.ok(b.top<=.02,'Dach vor Baubeginn sichtbar: '+JSON.stringify(b))
+  for(const b of after.start.filter(b=>compact?!['colosseum','airfield'].includes(b.type):!rest||['archery','stable','siege'].includes(b.type)))assert.ok(b.top<=.02,'Dach vor Baubeginn sichtbar: '+JSON.stringify(b))
   assert.deepEqual(after.problems.filter(p=>!report.vorher?.problems.includes(p)),[])
 }finally{await browser.close()}
