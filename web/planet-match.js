@@ -1,3 +1,4 @@
+import {gameKey} from './controls.js'
 import {soloCheats} from './solo-cheats.js'
 import {portrait} from './portraits.js'
 import {exploration,tacticalMask} from './globe-vision.js'
@@ -15,7 +16,7 @@ const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
+export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
   for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
@@ -205,8 +206,13 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
         render()
       }
     }
-    function selectBox(rows,commit){
-      const units=rows.filter(row=>row.owner===config.seat&&mobile(row)).sort((a,b)=>a.id-b.id)
+    function selectBox(rows,commit,add=false){
+      const ids=new Set(rows.map(row=>row.id))
+      if(add&&mobile(current())){
+        ids.add(selected)
+        for(const id of extra)ids.add(id)
+      }
+      const units=own().filter(row=>ids.has(row.id)).filter(row=>row.owner===config.seat&&mobile(row)).sort((a,b)=>a.id-b.id)
       if(!commit)return {units:units.slice(0,config.formationLimit),total:units.length}
       if(finished||!units.length)return
       watching=null
@@ -263,7 +269,9 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
     const boarding=boardingPanel({panel:$('boarding'),execute:$('execute'),t,kinds,materials,art})
     const stop=$('stopUnits')
     stop.style.setProperty('--art',commandArt('stop'))
-    stop.title=stop.ariaLabel=t('Anhalten (S) · Beendet auch laufende Bauaufträge','Stop (S) · Also cancels construction')
+    const stopKey=bindings.stop.replace(/^Key/,'')
+    stop.setAttribute('aria-keyshortcuts',stopKey)
+    stop.title=stop.ariaLabel=t('Anhalten','Stop')+' ('+stopKey+')'+t(' · Beendet auch laufende Bauaufträge',' · Also cancels construction')
     stop.onclick=()=>{
       if(!config?.canStop||!mobile(current())||finished||stop.disabled)return
       $('notice').textContent=''
@@ -394,14 +402,30 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
     const escape=event=>{
       if(!frame||finished||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return
       if(event.target.matches?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return
+      if(event.defaultPrevented)return
+      const code=gameKey(event)
+      if(code===bindings.town){
+        event.preventDefault()
+        return shortcuts.get('KeyH').button.click()
+      }
+      if(code===bindings.stop&&!stop.hidden){
+        event.preventDefault()
+        return stop.click()
+      }
+      if(code===bindings.formation&&extra.size){
+        event.preventDefault()
+        $('action').focus()
+        $('action').showPicker?.()
+        return
+      }
+      if(code===bindings.trainVillager&&!panel.hidden)return recruits.querySelector('[data-train=Villager]:not([hidden])')?.click()
+      if(code===bindings.advanceAge&&!$('nextAge').hidden)return $('advance').click()
+      if(code===bindings.cancelJob&&!panel.hidden)return jobs.querySelector('button')?.click()
+      if(code===bindings.abandon&&!$('construction').hidden)return cancelBuild.click()
       const shortcut=shortcuts.get(event.code)
       if(shortcut&&!shortcut.button.hidden&&!event.shiftKey&&event.target.tagName!=='SELECT'){
         event.preventDefault()
         return shortcut.button.click()
-      }
-      if(event.code==='KeyS'&&!event.shiftKey&&event.target.tagName!=='SELECT'&&!stop.hidden){
-        event.preventDefault()
-        return stop.click()
       }
       if(event.code==='Period'&&event.target.tagName!=='SELECT'){
         event.preventDefault()
@@ -415,6 +439,7 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
       if(assigning){assigning=false;paintSlots();return}
       if(picking)aimRally(false)
       else if(extra.size)clearGroup()
+      else if(mobile(current())){$('action').value='move';updateBoarding()}
     }
     document.addEventListener('keydown',escape)
     rally.onclick=()=>aimRally(!picking)
@@ -542,12 +567,13 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
       $('training').hidden=!recruits.querySelector('button:not([hidden])')
       $('execute').disabled=!box.length
       if(!e){
+        if(selected===null){$('tip').textContent=t('Einheit auswählen.','Select a unit.');return}
         $('tip').textContent=t('Keine eigenen Einheiten auf diesem Himmelskörper.','No units of yours on this body.')
         return
       }
       if(extra.size){
-        $('tip').textContent=t('Boden für Marsch, Gegner für Angriff oder Rohstoff zum Sammeln mit Bürgern anklicken. Umschalt + Klick ändert die Gruppe.',
-          'Click ground to march, an enemy to attack or a resource for villagers to gather. Shift + click toggles members.')
+        $('tip').textContent=t('Rechtsklick für Marsch, Angriff oder Sammeln. Strg + Klick fügt Einheiten hinzu.',
+          'Right-click to move, attack or gather. Ctrl + click adds units.')
         return
       }
       if(!$('training').hidden)return describe()
@@ -557,12 +583,12 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
         return
       }
       if(!frame.player.space_flight){
-        $('tip').textContent=t('Karte anklicken zum Bauen und Bewegen. Zum Sammeln einen Rohstoff auswählen und bestätigen.',
-          'Click the map to build or move. To gather, select a resource and confirm.')
+        $('tip').textContent=t('Rechtsklick zum Gehen, Sammeln oder Angreifen. Gebäude mit Linksklick platzieren.',
+          'Right-click to move, gather or attack. Left-click to place buildings.')
         return
       }
-      $('tip').textContent=t('Karte anklicken zum Gehen, Bauen, Sammeln oder Angreifen. Für Reisen bis 12 m an die Rampe gehen.',
-        'Click map to move, build, gather or attack. For flights, move within 12 m of a pad.')
+      $('tip').textContent=t('Rechtsklick für Befehle, Linksklick zum Bauen. Für Reisen bis 12 m an die Rampe gehen.',
+        'Right-click to give orders, left-click to build. For flights, move within 12 m of a pad.')
     }
     const town=()=>own().find(e=>e.kind==='TownCentre'&&e.queue.length<8)
     $('advance').onclick=()=>{
@@ -632,7 +658,7 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
         $('unit').replaceChildren(...units.map(e=>new Option(kinds[e.kind]+' · '+e.id,e.id)))
         if(change)extra.clear()
         for(const id of extra)if(!units.some(row=>row.id===id&&mobile(row)))extra.delete(id)
-        if(!current()){
+        if(!current()&&(selected!==null||change)){
           selected=extra.values().next().value??units.find(mobile)?.id??units[0]?.id
           extra.delete(selected)
         }
@@ -790,12 +816,33 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
       centreOn(current()??{up:site.landing_up,forward:site.landing_forward})
       render()
     }
-    function globePick(up,forward,hit,extend){
-      if(picking)return placeRally(up)
+    function globePick(up,forward,hit,extend,button){
+      if(finished)return
+      if(picking)return button===2?aimRally(false):placeRally(up)
+      if(button===2){
+        if(!panel.hidden)return placeRally(up)
+        if(!extra.size&&mobile(current())&&$('action').value!=='move'){
+          $('action').value='move'
+          return updateBoarding()
+        }
+        if(hit?.owner===config.seat)return
+        return order(up,forward,hit)
+      }
       if(hit?.owner===config.seat&&(extra.size||!mobile(current())||$('action').value==='move')){
         if(hit.builder)return selectEntity(own().find(row=>row.id===hit.builder),false)
+        if(extend==='add'&&(selected===hit.id||extra.has(hit.id)))return
         if(extend&&config.formationLimit&&mobile(hit)&&mobile(current()))return groupSelection(hit)
         return selectEntity(hit,false)
+      }
+      if(button===0&&(extra.size||!mobile(current())||$('action').value==='move')){
+        if(!extend&&!hit){
+          selected=null
+          extra.clear()
+          $('unit').selectedIndex=-1
+          choices()
+          render()
+        }
+        return
       }
       order(up,forward,hit)
     }
@@ -838,6 +885,13 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
       send({Move:{unit_id:e.id,body_id:body.id,target_up}})
     }
     $('execute').onclick=()=>order()
+    canvas.oncontextmenu=ev=>{
+      ev.preventDefault()
+      if(!frame||finished)return
+      const rect=canvas.getBoundingClientRect()
+      const up=unproject((ev.clientX-rect.left)*600/rect.width,(ev.clientY-rect.top)*600/rect.height)
+      globePick(up,north.toArray(),null,false,2)
+    }
     canvas.onclick=ev=>{
       const point=[ev.offsetX*600/canvas.clientWidth,ev.offsetY*600/canvas.clientHeight]
       if(picking)return placeRally(unproject(...point))
@@ -851,12 +905,18 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
         }).filter(item=>item.inside).sort((a,b)=>a.distance-b.distance)[0]
         if(hit){
           if(hit.row.builder)return selectEntity(own().find(row=>row.id===hit.row.builder))
-          if(hit.row.owner!==config.seat)return order(hit.row.up,north.toArray(),hit.row)
-          if(ev.shiftKey&&config.formationLimit&&mobile(hit.row)&&mobile(current()))return groupSelection(hit.row)
+          if(hit.row.owner!==config.seat)return ev.pointerType==='touch'?order(hit.row.up,north.toArray(),hit.row):undefined
+          if(ev.ctrlKey&&(selected===hit.row.id||extra.has(hit.row.id)))return
+          if((ev.ctrlKey||ev.shiftKey)&&config.formationLimit&&mobile(hit.row)&&mobile(current()))return groupSelection(hit.row)
           return selectEntity(hit.row)
         }
       }
-      order(unproject(...point),north.toArray())
+      const up=unproject(...point)
+      if(ev.pointerType!=='touch'&&(extra.size||!mobile(current())||$('action').value==='move')){
+        focus(body,config.seed,up,north.toArray())
+        return
+      }
+      order(up,north.toArray())
     }
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data)

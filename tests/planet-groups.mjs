@@ -47,7 +47,6 @@ try{
   const point=(x,y)=>[world.x+x*world.width,world.y+y*world.height]
   const start=point(.18,.18),end=point(.82,.82)
   const drag=async(from,to,cancel=false,capture=false)=>{
-    await a.keyboard.down('Shift')
     await a.mouse.move(...from)
     await a.mouse.down()
     await a.mouse.move(...to)
@@ -62,7 +61,6 @@ try{
     }
     if(cancel)await a.keyboard.press('Escape')
     await a.mouse.up()
-    await a.keyboard.up('Shift')
     assert.equal(await a.locator('.selectionBox,.inBox').count(),0)
   }
   const picked=()=>a.locator(selected).evaluateAll(nodes=>nodes.map(n=>n.dataset.contact))

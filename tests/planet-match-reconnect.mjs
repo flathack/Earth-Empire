@@ -167,7 +167,7 @@ try{
   const original=await b.evaluate(()=>baseline)
   assert.ok(original.length>0)
   const field=await b.locator('#localMap').boundingBox()
-  await b.mouse.click(field.x+field.width*.16,field.y+field.height*.5)
+  await b.mouse.click(field.x+field.width*.16,field.y+field.height*.5,{button:'right'})
   await b.selectOption('#orbit','2')
   await b.waitForFunction(()=>frameData?.player?.viewed_body===2&&!frameData.entities.length)
   assert.equal(await b.evaluate(()=>location.hash),'#match='+infoB.room)

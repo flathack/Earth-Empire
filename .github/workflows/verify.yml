@@ -150,6 +150,7 @@ jobs:
       - run: node tests/globe-lobby.mjs
       - run: node tests/planet-match.mjs
       - run: node tests/globe-controls.mjs
+      - run: node tests/globe-input.mjs
       - run: node tests/globe-formations.mjs
       - run: node tests/planet-groups.mjs
       - run: node tests/globe-attack.mjs

@@ -3,6 +3,7 @@ import {terrainBand} from './globe-band.js'
 import {surfaceModels} from "./globe-models.js"
 import {globeVision} from './globe-vision.js'
 import {globeContacts} from './globe-contacts.js'
+import {gameKey,keyCode,readControls} from './controls.js'
 import {setupMatch} from "./planet-match.js"
 const solo=location.hash==='#solo'
 const hosting=solo||location.hash==='#host'
@@ -339,7 +340,7 @@ function chooseDestination(worker,send){
   canvas.focus()
 }
 const ray=new T.Raycaster()
-function pick(x,y,extend=false){
+function pick(x,y,extend=false,button='tap'){
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
   if(!$('match').hidden){
@@ -348,7 +349,7 @@ function pick(x,y,extend=false){
     const inverse=sphere.quaternion.clone().invert()
     const up=hit.applyQuaternion(inverse).normalize()
     const forward=new T.Vector3(0,1,0).applyQuaternion(inverse).projectOnPlane(up).normalize()
-    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray,extend)
+    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray,extend,button)
     return
   }
   const hit=ray.intersectObject(sphere,false)[0]
@@ -405,12 +406,44 @@ function rotate(x,y){
   sphere.rotateOnWorldAxis(new T.Vector3(1,0,0),y)
   draw()
 }
+const {bindings}=readControls()
+const held=new Set()
+const axis=(a,b)=>Number(held.has(bindings[a]))-Number(held.has(bindings[b]))
+let panFrame,lastPan
+function pan(now){
+  panFrame=null
+  if(!held.size||$('match').hidden||document.querySelector('dialog[open]'))return
+  const dt=Math.min(.08,(now-lastPan)/1000)
+  lastPan=now
+  const speed=(camera.position.z-1)*dt*.65
+  sphere.rotateOnWorldAxis(new T.Vector3(0,0,1),axis('turnRight','turnLeft')*dt*1.6)
+  rotate(axis('left','right')*speed,axis('up','down')*speed)
+  panFrame=requestAnimationFrame(pan)
+}
+window.addEventListener('keydown',e=>{
+  if($('match').hidden||!radius||document.querySelector('dialog[open]'))return
+  const key=gameKey(e)
+  if(!key||!['up','down','left','right','turnLeft','turnRight'].some(action=>bindings[action]===key))return
+  e.preventDefault()
+  held.add(key)
+  if(!panFrame){
+    lastPan=performance.now()
+    panFrame=requestAnimationFrame(pan)
+  }
+},true)
+window.addEventListener('keyup',e=>held.delete(keyCode(e)),true)
+for(const event of ['blur','focusin','visibilitychange'])window.addEventListener(event,()=>held.clear(),true)
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.ondblclick=e=>{
+  if(!$('match').hidden&&e.button===0)pick(e.clientX,e.clientY,false,'same')
+}
 canvas.onpointerdown=e=>{
+  canvas.focus({preventScroll:true})
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
   click=pointers.size===1?pointers.get(e.pointerId).clone():null
   box?.cancel()
-  box=click&&e.button===0&&e.shiftKey?contacts.beginBox(click):null
+  box=click&&e.button===0&&e.pointerType!=='touch'?contacts.beginBox(click,e.ctrlKey):null
 }
 canvas.onpointermove=e=>{
   const last=pointers.get(e.pointerId)
@@ -422,7 +455,7 @@ canvas.onpointermove=e=>{
     zoom(last.distanceTo(other)/Math.max(1,now.distanceTo(other)))
   }else if(!click&&box){
     box.move(now)
-  }else if(!click){
+  }else if(!click&&($('match').hidden||e.pointerType==='touch'||e.buttons===4)){
     const factor=(camera.position.z-1)/canvas.clientHeight
     rotate((now.x-last.x)*factor,(now.y-last.y)*factor)
   }
@@ -432,7 +465,10 @@ canvas.onpointerup=e=>{
   if(!pointers.has(e.pointerId))return
   const end=new T.Vector2(e.clientX,e.clientY)
   if(box&&(!click||click.distanceTo(end)>4))box.move(end,true)
-  else if(click)pick(e.clientX,e.clientY,e.shiftKey)
+  else if(click&&click.distanceTo(end)<=4&&e.button!==1){
+    box?.cancel()
+    pick(e.clientX,e.clientY,e.ctrlKey?'add':e.shiftKey,e.pointerType==='touch'?'tap':e.button)
+  }
   box=null
   pointers.delete(e.pointerId)
   click=null
@@ -456,6 +492,7 @@ canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(.001*e.deltaY))}
 canvas.onkeydown=e=>{
   const step=Math.min(.12,(camera.position.z-1)*.12)
   const moves={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}
+  if(e.defaultPrevented)return
   if(moves[e.key])rotate(...moves[e.key])
   else if(e.key==='+'||e.key==='-')zoom(e.key==='+'?.9:1.1)
   else if(e.key==='Enter')pick(...['left','top'].map((side,i)=>canvas.getBoundingClientRect()[side]+(i?canvas.clientHeight:canvas.clientWidth)/2))
@@ -463,7 +500,7 @@ canvas.onkeydown=e=>{
   e.preventDefault()
 }
 new ResizeObserver(resize).observe(canvas)
-setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
+setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
   $('body').value=body.id
   $('radius').value=body.radius
   $('seed').value=worldSeed
@@ -488,8 +525,8 @@ setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision(
     new T.Vector3().crossVectors(north,up),north,up)).invert()
   camera.position.z=closeZoom(metres)
   $('globeTools').hidden=false
-  $('hint').textContent=t('Umschalt + Ziehen zum Auswählen · Ziehen zum Drehen · Mausrad zum Zoomen',
-    'Shift + drag to select · Drag to rotate · Scroll to zoom')
+  $('hint').textContent=t('Links auswählen · Rechts befehlen · Mitteltaste ziehen zum Schwenken · Mausrad zum Zoomen',
+    'Left to select · Right to order · Middle drag to pan · Scroll to zoom')
   resize()
 }})
 
