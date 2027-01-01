@@ -23,3 +23,17 @@ test('granary and healing rings follow slopes independently without resampling s
   }
   assert.deepEqual(shape.attributes.position.array,flat)
 })
+
+test('traveller ring resamples when the terrain window changes under the same local point',()=>{
+  const shape=new RingGeometry(.48,.54,48).rotateX(-Math.PI/2)
+  const mesh=new Mesh(shape)
+  let slope=.45
+  const height=(x,z)=>slope*x-.3*z
+  for(const window of [0,1,2,0]){
+    const p=groundRing(mesh,shape,0,0,1,height,window).attributes.position
+    for(let i=0;i<p.count;i++){
+      assert.ok(Math.abs(p.getY(i)-height(p.getX(i),p.getZ(i)))<1e-6)
+    }
+    slope*=-1
+  }
+})

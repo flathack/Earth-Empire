@@ -2,6 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {kernel as k,floatView} from './kernel.js'
 import {planetCover} from './planet-cover.js'
+import {groundRing} from './ground-ring.js'
 import {travelLand} from './travel-land.js'
 import {prepareDistrictLand} from './landscape.js'
 import {models,colors} from './models.js'
@@ -137,10 +138,9 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
     actor.carrier.add(actor.bundle)
     actor.node.add(actor.carrier)
   }
-  const ring=new T.Mesh(new T.RingGeometry(.48,.54,48),new T.MeshBasicMaterial({color:0xffdd85,side:T.DoubleSide}))
-  ring.rotation.x=-PI/2
-  const endpoint=new T.Mesh(ring.geometry,new T.MeshBasicMaterial({color:0x75e4c4,side:T.DoubleSide}))
-  endpoint.rotation.x=-PI/2
+  const band=new T.RingGeometry(.48,.54,48).rotateX(-PI/2)
+  const marker=color=>new T.Mesh(band,new T.MeshBasicMaterial({color,side:T.DoubleSide}))
+  const ring=marker(0xffdd85),endpoint=marker(0x75e4c4)
   scene.add(ring,endpoint)
   let selected=0
   let renderedAt
@@ -312,12 +312,14 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
       actor.e.resource='wood'
     }
     const p=crew[selected].node.position
+    ring.geometry=groundRing(ring,band,p.x,p.z,1,ground,travel.land.visible?travel.loads:0)
     ring.position.copy(p).y+=.046
     ring.visible=true
     const order=crew[selected].state
     endpoint.visible=!!order?.walk&&!travel.land.visible
     if(endpoint.visible){
       const [x,z]=order.walk
+      endpoint.geometry=groundRing(endpoint,band,x,z,1,ground)
       endpoint.position.set(x,ground(x,z)+.06,z)
       endpoint.material.color.setHex(order.phase==='Blocked'?0xff8b67:0x75e4c4)
     }
@@ -387,8 +389,10 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
     canvas.removeEventListener('pointerdown',press)
     canvas.removeEventListener('click',pick)
     canvas.removeEventListener('contextmenu',pick)
-    ring.geometry.dispose()
+    band.dispose()
+    ring.userData.groundRing?.dispose()
     ring.material.dispose()
+    endpoint.userData.groundRing?.dispose()
     endpoint.material.dispose()
     canvas.removeEventListener('keydown',key)
     sun.shadow.dispose()

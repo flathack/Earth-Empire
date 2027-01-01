@@ -187,7 +187,7 @@ Mit gesetzter `EARTH_URL` prüft `node tests/district-multi.mjs` vier getrennte 
 | --- | --- |
 | [![Bürger 4 mit einem zweiten Reisenden am Hang](bilder/multi-519-owner.jpg)](bilder/multi-519-owner.jpg) | [![Bürger 1 im Wald](bilder/multi-519-watch.jpg)](bilder/multi-519-watch.jpg) |
 
-Der Auswahlring verschwindet am Hang teilweise im Boden ([#520](https://github.com/flathack/Earth-Empire/issues/520)).
+Die Ringe für Auswahl und Laufziel folgen dem Gefälle. Beim Wechsel des Geländeausschnitts wird der Ring auch bei unveränderten lokalen Koordinaten neu an den Boden angepasst ([#520](https://github.com/flathack/Earth-Empire/issues/520)).
 
 Die Kamera des Zuschauers folgt dem Aufbruch automatisch, bis er selbst einen Bürger wählt. Die Auswahl bleibt dann unabhängig vom Besitzer, auch beim Rückruf. Der Zuschauer kann weiterhin keine Aufträge erteilen. Beide sehen denselben Holzbestand.
 
