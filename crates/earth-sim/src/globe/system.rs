@@ -5,6 +5,7 @@
 //! victory evaluation, and lossless JSON snapshot/replay parity.
 use super::{
     Body, Pose, Vector, cross,
+    field::{Footprint, Structure, discs_collide, foundations_overlap},
     sector::Address,
     settlement::{self, camps},
     surface::Surface,
@@ -776,6 +777,11 @@ impl System {
         let Some(probe) = body.pose(up, default_tangent(up)) else {
             return false;
         };
+        let candidate = Structure {
+            id: 0,
+            pose: probe,
+            footprint: Footprint::Circle { radius },
+        };
         !self.entities.iter().any(|e| {
             if e.body_id != body_id || e.hp <= 0 {
                 return false;
@@ -792,8 +798,21 @@ impl System {
                 _ if e.kind.is_building() || e.kind.is_resource() => (e.pose(body), e.kind),
                 _ => return false,
             };
-            site.and_then(|p| p.distance(probe))
-                .is_some_and(|d| d < radius + kind.footprint())
+            site.is_some_and(|pose| {
+                if kind.is_resource() {
+                    return discs_collide(probe, radius, pose, kind.footprint());
+                }
+                foundations_overlap(
+                    candidate,
+                    Structure {
+                        id: e.id,
+                        pose,
+                        footprint: Footprint::Circle {
+                            radius: kind.footprint(),
+                        },
+                    },
+                )
+            })
         })
     }
 

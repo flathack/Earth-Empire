@@ -426,3 +426,48 @@ fn restore_requires_unique_ids_and_fresh_counters() {
     state.next_entity_id = state.entities[0].id;
     assert!(System::restore(state).is_none());
 }
+
+#[test]
+fn live_builds_respect_field_clearance_on_built_and_reserved_sites() {
+    let mut snapshot = System::standard(42, 2, 0, 15).unwrap().snapshot();
+    snapshot.entities.retain(|e| !e.kind.is_resource());
+    let sim = System::restore(snapshot).unwrap();
+    let centre = sim
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+        .unwrap()
+        .pose(sim.body(0).unwrap())
+        .unwrap();
+    let ids: Vec<_> = sim
+        .entities()
+        .iter()
+        .filter(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+        .map(|e| e.id)
+        .collect();
+    let at = |builder_id, metres| {
+        let p = centre.advance(metres).unwrap();
+        Command::FoundBuilding {
+            builder_id,
+            kind: EntityKind::Launchpad,
+            body_id: 0,
+            target_up: p.up(),
+            target_forward: p.forward(),
+        }
+    };
+    let mut s = sim.clone();
+    assert_eq!(
+        s.command(0, at(ids[0], 8.749)),
+        Err(CommandError::BlockedSite)
+    );
+    assert_eq!(s.snapshot(), sim.snapshot());
+    s.command(0, at(ids[0], 8.751)).unwrap();
+    let mut s = System::from_json(&s.to_json().unwrap()).unwrap();
+    let before = s.snapshot();
+    assert_eq!(
+        s.command(0, at(ids[1], 18.0)),
+        Err(CommandError::BlockedSite)
+    );
+    assert_eq!(s.snapshot(), before);
+    s.command(0, at(ids[1], 18.002)).unwrap();
+}

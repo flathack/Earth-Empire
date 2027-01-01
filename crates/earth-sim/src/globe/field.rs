@@ -297,6 +297,23 @@ pub fn road_sectors(road: Road) -> Vec<[u32; 3]> {
     sectors
 }
 
+/// Shared by free placement and the active and reserved sites in System.
+pub(super) fn foundations_overlap(candidate: Structure, other: Structure) -> bool {
+    const GAP: f64 = 0.25;
+    if candidate.pose.body() != other.pose.body() {
+        return false;
+    }
+    match (candidate.footprint, other.footprint) {
+        (Footprint::Circle { radius }, _) => {
+            disc_hits_structure(candidate.pose, radius + GAP, other)
+        }
+        (_, Footprint::Circle { radius }) => {
+            disc_hits_structure(other.pose, radius + GAP, candidate)
+        }
+        _ => foundation::boxes_overlap(candidate, other, GAP),
+    }
+}
+
 /// Continuous free-placement validation for an oriented building or circle anywhere on `body`,
 /// including across sector boundaries, cube edges, poles, and the 180-degree dateline.
 pub fn validate_structure(
@@ -337,22 +354,11 @@ pub fn validate_structure(
         pose,
         footprint,
     };
-    for &other in existing_structures {
-        if other.pose.body() != body {
-            continue;
-        }
-        // A circular foundation is independent of its heading. Keep the
-        // same 25 cm building clearance for either placement order.
-        let occupied = match (footprint, other.footprint) {
-            (Footprint::Circle { radius }, _) => disc_hits_structure(pose, radius + 0.25, other),
-            (_, Footprint::Circle { radius }) => {
-                disc_hits_structure(other.pose, radius + 0.25, candidate)
-            }
-            _ => foundation::boxes_overlap(candidate, other, 0.25),
-        };
-        if occupied {
-            return Err(PlacementError::Occupied);
-        }
+    if existing_structures
+        .iter()
+        .any(|&other| foundations_overlap(candidate, other))
+    {
+        return Err(PlacementError::Occupied);
     }
     if existing_roads
         .iter()
