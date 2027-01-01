@@ -11,7 +11,7 @@ const color=value=>new T.Color(value)
 // the seam. Adjacent patches retain their own normals at anatomical creases.
 function surface(){
   const xyz=[],rgb=[],indices=[],expression=[]
-  function patch(columns,rows,point,wrap=false,flip=false){
+  function patch(columns,rows,point,wrap=false,flip=false,cap=null){
     const first=xyz.length/3, stride=columns+(wrap?0:1)
     for(let j=0;j<=rows;j++)for(let i=0;i<stride;i++){
       const [x,y,z,c,weight]=point(i/columns,j/rows,i,j)
@@ -22,6 +22,17 @@ function surface(){
       const a=first+(j-1)*stride+i,b=first+(j-1)*stride+(i+1)%stride
       if(flip)indices.push(a,b+stride,b,a,a+stride,b+stride)
       else indices.push(a,b,b+stride,a,b+stride,a+stride)
+    }
+    if(cap){
+      // A fan closes the distal ring without a collapsed strip at the pole.
+      const [x,y,z,c]=cap.point,center=xyz.length/3,start=first+cap.row*stride
+      xyz.push(x*.001,y*.001,z*.001)
+      rgb.push(c.r,c.g,c.b)
+      for(let i=0;i<stride;i++){
+        const a=start+i,b=start+(i+1)%stride
+        if(flip===!!cap.row)indices.push(b,a,center)
+        else indices.push(a,b,center)
+      }
     }
   }
   function finish(){
@@ -272,13 +283,22 @@ export function head(skin,hair,id=0,helmet=false,style=Math.abs(id)%6){
   return finish()
 }
 
+// Millimetres in the forearm frame. The oval haft narrows towards the blade.
+export function haftRadii(z){
+  const u=(z+105)/195
+  return [blend(23,17,u),blend(20,16,u)]
+}
+
 // Hand length runs down the forearm's local -Y axis. The thumb is on the
 // forward (+Z) side. Mirroring X swaps left and right including winding.
 export function hand(skin,side,grip=false){
   const {patch,finish}=surface()
   const tone=color(skin),nail=tone.clone().lerp(color(0xe4b39b),.61)
   const mirror=side<0?-1:1
-  const palm=grip?
+  const tool=grip==='tool'
+  const palm=tool?
+    [[-355,24,7,30],[-347,29,12,39],[-334,33.4,14,45],[-308,33,17,46],[-288,20,21,44],[-271,6,26,38],[-252,0,29,35]]:
+    grip?
     [[-356,30,9,20],[-347,29,14,39],[-334,28,16,45],[-308,23,19,46],[-288,13,22,44],[-271,5,26,38],[-252,0,29,35]]:
     [[-354,0,10,30],[-346,0,14,41],[-328,0,17,45],[-308,0,19,44],[-285,0,22,43],[-268,0,25,38],[-252,0,29,35]]
   patch(20,palm.length-1,(u,v,i,j)=>{
@@ -288,30 +308,46 @@ export function hand(skin,side,grip=false){
     const crease=sin(a)<0 ? .14*bell(y+310-.34*z,4) : 0
     const light=.94+.085*sin(a)-.11*bell(y+269,4)-crease
     return [mirror*(center+rx*sin(a)+tendons),y,z,tone.clone().multiplyScalar(light)]
-  },true,mirror<0)
+  },true,mirror<0,{row:0,point:[mirror*palm[0][1],palm[0][0]-2,0,tone]})
 
   function finger(joints,isThumb){
     // A tangent frame follows each knuckle. The nail occupies the distal
     // dorsal surface. Each profile is inset slightly at the flexion creases.
     const n=joints.length-1
+    const [tx,ty,tz]=joints[n]
     patch(10,n,(u,v,i,j)=>{
       const [x,y,z,r]=joints[j],a=TAU*u
       const before=joints[max(0,j-1)],after=joints[min(n,j+1)]
-      const dx=after[0]-before[0],dy=after[1]-before[1],scale=Math.hypot(dx,dy)
-      const outside=sin(a)
-      const f=r*(isThumb ? .89 : .96)*outside/scale
-      const nailArea=(j>=n-3&&j<n&&outside>.56)
-      const c=(nailArea?nail:tone).clone()
+      const dx=after[0]-before[0],dy=after[1]-before[1],dz=after[2]-before[2]
+      const flat=Math.hypot(dx,dy),length=Math.hypot(flat,dz)
+      // Bend the cross section with the thumb towards the other fingers.
+      // Its nail faces away from the fingertips in opposition.
+      const outside=sin(a),dorsal=isThumb?-outside:outside
+      const nailArea=j>=n-3&&j<n&&dorsal>.56
       const crease=j===3||j===6
-      c.multiplyScalar(.94+.08*outside-(crease ? .095 : 0))
-      return [mirror*(x-f*dy),y+f*dx,z+r*cos(a),c]
-    },true,mirror>0)
+      const f=r*(isThumb?.89:.96)*outside/flat
+      const lateral=r*cos(a)/length,tilt=lateral*dz/flat
+      const c=(nailArea?nail:tone).clone()
+      c.multiplyScalar(.94+.08*dorsal-(crease?.095:0))
+      return [mirror*(x-f*dy-tilt*dx),y+f*dx-tilt*dy,z+lateral*flat,c]
+    },true,mirror>0,{row:n,point:[mirror*tx,ty,tz,tone]})
   }
   for(let i=0;i<4;i++){
     const z=31-20.6*i, r=[10.2,10.48,9.93,8.53][i]
     const len=[73,82,76,61][i],splay=[5,2,-2,-6][i]
     const y=[-341,-345,-343,-337][i]
-    if(grip){
+    if(tool){
+      // Four different flexion arcs. The palm side follows the tapered haft,
+      // with slight compression of the pads at contact.
+      const [rx,ry]=haftRadii(z)
+      const sweep=[3.04,3.24,3.12,2.88][i]
+      const sizes=[1,1.04,.98,1.02,.92,.93,.95,.85,.85,.78,.56,.18]
+      finger([-.09,.06,.17,.29,.4,.52,.62,.73,.83,.91,.97,1].map((t,j)=>{
+        const a=t*sweep,radius=r*sizes[j]
+        const pad=.96*max(radius,r*.76)-.28
+        return [(rx+pad)*cos(a),-329-(ry+pad)*sin(a),z,radius]
+      }),false)
+    }else if(grip){
       const h=i===3?4:0
       finger([[28,-327,z,r],[30,-341+h,z,1.1*r],[27,-348+h,z,r],
         [21,-355+h,z,.96*r],[11,-359+h,z,r],[-1,-360+h,z,.94*r],
@@ -324,7 +360,11 @@ export function hand(skin,side,grip=false){
       finger(ts.map((t,j)=>[3-curl*t*t,y-t*len,z+t*splay,r*sizes[j]]),false)
     }
   }
-  finger(grip?[
+  finger(tool?[
+    [17,-285,22,16],[9,-292,29,16],[-3,-299,35,15],[-14,-303,38,13],
+    [-25,-310,37,12],[-34,-319,34,11],[-40,-327,30,11],[-42,-334,26,10],
+    [-42,-340,20,9],[-41,-343,15,6],[-40,-344,12,2]
+  ]:grip?[
     [12,-284,24,16],[7,-289,31,16],[-6,-296,35,15],[-14,-304,36,13],
     [-21,-313,36,12],[-24,-322,35,11],[-25,-329,33,11],[-25,-336,31,10],
     [-23,-343,28,9],[-21,-347,26,6],[-20,-349,25,2]

@@ -16,6 +16,7 @@ const origin=new URL(process.env.EARTH_URL||'http://127.0.0.1:8080').origin
 const viewport={width:1600,height:900}
 const lite=Boolean(process.env.LITE)
 const hill=process.env.PEOPLE_HILL==='1',woven=process.env.PEOPLE_WOVEN==='1'
+const tools=process.env.PEOPLE_TOOLS==='1'
 const warmup=12,frames=60
 await mkdir(directory,{recursive:true})
 const angle=process.env.PEOPLE_ANGLE
@@ -36,7 +37,7 @@ try {
   const page=await browser.newPage({viewport,deviceScaleFactor:1})
   probe=await graphicsProbe(browser,page,args)
   const {report,check}=probe
-  Object.assign(report,{stage:'setup',pair,readback,lite,hill,woven,warmup,frames,results:[]})
+  Object.assign(report,{stage:'setup',pair,readback,lite,hill,woven,tools,warmup,frames,results:[]})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -47,6 +48,9 @@ try {
   assert.ok(imports)
   const source=await page.request.get(origin+'/people.js')
   assert.ok(source.ok())
+  const anatomy=await page.request.get(origin+'/anatomy.js')
+  assert.ok(anatomy.ok())
+  report.anatomyHash=createHash('sha256').update(await anatomy.body()).digest('hex')
   const model=await source.body()
   const hash=createHash('sha256').update(model).digest('hex')
   await page.route(origin+'/__people-benchmark',route=>route.fulfill({
@@ -55,7 +59,7 @@ try {
       '<body style="margin:0"><canvas style="display:block;width:100vw;height:100vh"></canvas>',
   }))
   await page.goto(origin+'/__people-benchmark')
-  const info=await page.evaluate(async ({lite,frames,warmup,readback,hill,woven})=>{
+  const info=await page.evaluate(async ({lite,frames,warmup,readback,hill,woven,tools})=>{
     const T=await import('three')
     const people=await import('/people.js')
     const {cameraPitch}=await import('/camera.js')
@@ -105,10 +109,14 @@ try {
       camera.position.set(s*Math.cos(pitch),Math.sin(pitch),c*Math.cos(pitch)).multiplyScalar(distance).add(center)
       camera.lookAt(center)
       const units=Array.from({length:count},(_,i)=>{
-        const id=i+1,soldier=i%2===1,moving=i%4<2
+        const id=i+1,soldier=i%2===1,moving=i%4<2&&(soldier||!tools)
         const e={id,type:soldier?'soldier':'villager',unit:soldier?'spearman':'',
           order:{type:moving?'move':soldier?'attack':'gather'}}
         const pair=Math.floor(i/2)
+        if(tools&&!soldier){
+          if(pair%3===2)e.order.type='build'
+          else e.resource=pair%3===0?'wood':'stone'
+        }
         const [nation,age]=textiles[pair%textiles.length]
         const node=woven?people.person(soldier,0x4398cc,(pair+Math.floor(pair/textiles.length))%12,'spear',e.unit,age,nation):hill?people.person(soldier,0x4398cc,Math.floor(i/2),'spear',e.unit,4,1):
           people.person(soldier,0x4398cc,id,'spear',e.unit)
@@ -152,10 +160,19 @@ try {
       draw(15)
       // Historical #39 control only. Keep the readback in the same frame.
       if(readback&&!canvas.toDataURL('image/png').startsWith('data:image/png;base64,'))throw Error('Readback failed')
-      return {count,distance,fps,p50:p(.5),p95:p(.95),calls:Math.max(...calls),triangles:Math.max(...triangles),intervals}
+      // Count shared figure vertex/index buffers once. Exclude textures,
+      // shadow targets and JS object overhead from this geometry metric.
+      const buffers=new Set()
+      actors.traverseVisible(node=>{
+        if(!node.isSkinnedMesh)return
+        const {index,attributes}=node.geometry
+        for(const a of [index,...Object.values(attributes)])if(a)buffers.add(a.array.buffer)
+      })
+      const geometryBytes=[...buffers].reduce((sum,b)=>sum+b.byteLength,0)
+      return {count,distance,geometryBytes,fps,p50:p(.5),p95:p(.95),calls:Math.max(...calls),triangles:Math.max(...triangles),intervals}
     }
     return {device,three:T.REVISION,lod:typeof people.detail==='function',width:canvas.width,height:canvas.height,exposure:renderer.toneMappingExposure}
-  },{lite,warmup,frames,readback,hill,woven})
+  },{lite,warmup,frames,readback,hill,woven,tools})
   assert.ok(info.device&&!/swiftshader|llvmpipe/i.test(info.device),'Hardware WebGL2 required, got '+info.device)
   Object.assign(report,info,{hash})
   await check('canvas')
@@ -165,7 +182,7 @@ try {
     report.stage=count+'@'+distance
     const {intervals,...row}=await page.evaluate(([n,d])=>window.runPeople(n,d),[count,distance])
     assert.deepEqual(errors,[])
-    assert.ok(row.calls>1&&row.triangles>2&&row.fps>0&&row.p95>0)
+    assert.ok(row.geometryBytes>0&&row.calls>1&&row.triangles>2&&row.fps>0&&row.p95>0)
     // Native canvas readback can lose the WebGL context on RADV (#39).
     if(count===20&&!readback)await page.screenshot({path:resolve(directory,'people-'+distance+'.png')})
     await check('canvas')

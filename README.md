@@ -26,7 +26,7 @@ Mit `docker compose down` beenden. [Spielstände und Replays](docs/spielserver.m
 
 - [Spielübersicht](docs/spieluebersicht.md) · [Steuerung](docs/steuerung.md) · [Lobby und Anzeigegröße](docs/steuerung.md#lobby-kampagnen-und-editor) · [Befehlssymbole](docs/steuerung.md#befehlssymbole-und-zielwahl) · [Flugplatz](docs/luftfahrt.md) · [Marinewerft und Jagd-U-Boote](docs/ernte.md#marinewerft) · [Völker](docs/voelker.md) · [Teamspiel](docs/teamspiel.md)
 - [Karten](docs/kartengenerator.md) · [Kampagnen](docs/kampagnen.md) · [Erweiterungskampagnen](docs/erweiterungskampagnen.md) · [Szenarioeditor](docs/szenarien.md)
-- [Modellkatalog mit Einzelbildern](docs/modelle/README.md) · [Externe Modelle einreichen](docs/modelle/lieferung.md)
+- [Modellkatalog mit Einzelbildern](docs/modelle/README.md) · [Externe Modelle einreichen](docs/modelle/lieferung.md) · [Hände und Werkzeuggriff](docs/figuren.md#hände-und-werkzeuggriff)
 
 Für die Rust-Migration gibt es einen [separaten Compose-Start mit WASM-Versionsprüfung, lokalem TLS und Anleitung zur Rückkehr](deploy/README.md).
 

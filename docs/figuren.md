@@ -170,9 +170,39 @@ Beide Ausschnitte stammen aus `work.png` von `node tests/portrait.mjs` bei 1500 
 
 Das 95. Perzentil lag in allen Fällen zwischen 16,7 und 16,8 ms. Dreieckszahlen und Zeichenaufrufe blieben gleich. Am Bildratenlimit lässt sich daraus keine Aussage über freie GPU-Kapazität ableiten.
 
+## Hände und Werkzeuggriff
+
+Bei Axt, Spitzhacke und Hammer umschließen vier Finger den ovalen Holzstiel. Der Daumen liegt gegenüber. Die Lederbänder folgen der Verjüngung des Stiels von 46 × 40 auf 34 × 32 mm. Handballen und Finger haben geschlossene Enden. Die Nahaufnahmen zeigen den Unterarm aus drei Richtungen in Ruhe und mit Axt bei identischem Licht und gleicher Kameraposition.
+
+| Vorher (06afde4) | Neuer Griff |
+|---|---|
+| ![Bisherige Hand](bilder/figuren/haende-vorher.jpg) | ![Hand mit gegenüberliegendem Daumen](bilder/figuren/haende-nachher.jpg) |
+
+[20 Figuren aus 12 m mit allen drei Werkzeugen](bilder/figuren/werkzeuge-12m.jpg)
+
+Der Geometrietest misst für Handballen und jeden Finger den kleinsten radialen Abstand der Eckpunkte zum elliptischen Stiel. Die Toleranz beträgt −0,1 bis +0,8 mm. Innerhalb der Dreiecke erlauben die Stichproben bis zu 1,1 mm Überschneidung. Der Bewegungstest prüft 288 Kombinationen aus Werkzeug, Körpervariante, Animationszeit und Kamerawechsel (4 → 38 → 78 → 4 m).
+
+### Messung mit Werkzeugen
+
+200 Figuren, je zur Hälfte Bürger und Soldaten, 1600 × 900, Chromium 161, RTX 5070 Ti, ANGLE/Vulkan. Je 12 Aufwärmbilder und 60 Messbilder. Beide Durchläufe erreichten rund 60 FPS bei 16,7 ms p95 und 401 Zeichenaufrufen in jeder Entfernung. Der Test misst die Bildfolge einer isolierten Gruppe ohne Siedlung. Die Puffergröße zählt die gemeinsam genutzten Vertex- und Indexpuffer sichtbarer Skelettmodelle je einmal und schließt Texturen und Treiberkosten aus.
+
+| Abstand | Dreiecke vorher → nachher | Puffer in Byte vorher → nachher |
+|---|---:|---:|
+| 12 m | 11.784.274 → 11.872.274 | 12.591.792 → 12.647.448 |
+| 38 m | 1.617.794 unverändert | 1.851.600 unverändert |
+| 78 m | 747.962 unverändert | 852.552 unverändert |
+
+Mit laufendem Server und gesetzter EARTH_URL unter Linux reproduzieren. Der GL-Versuch fiel auf Software zurück, die andere Vulkan-Konfiguration mit VulkanFromANGLE verlor beim Start den Kontext. Die Tabelle verwendet ausschließlich die erfolgreichen Läufe mit den folgenden Einstellungen.
+
+```sh
+node --test tests/anatomy.test.js tests/tool-grip.test.js
+node tests/hand-detail.mjs hands
+GPU=1 NO_COMPOSITOR=1 GPU_ICD=/usr/share/vulkan/icd.d/nvidia_icd.json PEOPLE_ANGLE=vulkan PEOPLE_TOOLS=1 node tools/bench-people.mjs tools
+```
+
 ## Offene Bildarbeit
 
-Die Nahaufnahme zeigt weiterhin starre Schultern, glatte Haut, vereinfachte Haarflächen und sichtbare Gelenkansätze. Finger und Gesicht bleiben in festen Posen. Werkzeuge folgen der Hand, der Auftreffpunkt hängt noch nicht von der Oberfläche des jeweiligen Ziels ab. Die endgültige visuelle Abnahme für [#93](https://github.com/flathack/Earth-Empire/issues/93) steht aus.
+Die Nahaufnahme zeigt weiterhin starre Schultern, glatte Haut, vereinfachte Haarflächen und sichtbare Gelenkansätze. Die Hand wechselt zwischen festen Griffen. Einzelne Finger und Mimik sind noch nicht animiert. Werkzeuge folgen der Hand, der Auftreffpunkt hängt noch nicht von der Oberfläche des jeweiligen Ziels ab. Die endgültige visuelle Abnahme für [#93](https://github.com/flathack/Earth-Empire/issues/93) steht aus.
 
 ## Integrierte AMD-Grafik und Bildaufnahme
 

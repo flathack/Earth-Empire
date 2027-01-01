@@ -118,7 +118,7 @@ In Chromium liefen die Flugdeckprüfung, die Epochenwechsel von Tempel, Hospital
 
 | Bereich | Geprüfte Änderung | Noch zu klären |
 |---|---|---|
-| Modelle | [Bestandsprüfung je Epoche](https://github.com/flathack/Earth-Empire/pull/431), [Bogengriff und Sitz](https://github.com/flathack/Earth-Empire/pull/432), [Ellenbogen bei Bewegung](https://github.com/flathack/Earth-Empire/pull/435) | Externe Modelllieferungen und visuelle Abnahme |
+| Modelle | [Bestandsprüfung je Epoche](https://github.com/flathack/Earth-Empire/pull/431), [Bogengriff und Sitz](https://github.com/flathack/Earth-Empire/pull/432), [Ellenbogen bei Bewegung](https://github.com/flathack/Earth-Empire/pull/435), [Werkzeuggriff im Bildvergleich](docs/figuren.md#hände-und-werkzeuggriff) | Externe Modelllieferungen und visuelle Abnahme |
 | Gebäude | [Universität in 25 Profil- und Epochenkombinationen](https://github.com/flathack/Earth-Empire/pull/433), [Torumbau in zwei Zoomstufen](https://github.com/flathack/Earth-Empire/pull/441) | Aktueller Docker-Vergleich und Materialabnahme |
 | See und Luft | [Uferanfahrt in Rust](https://github.com/flathack/Earth-Empire/pull/434), [bewegliches Flugdeck](https://github.com/flathack/Earth-Empire/pull/437) | Flugdeck im Freispiel, echte Vergleichspartien für Jäger und Jagd-U-Boote |
 | Flussgrafik | [Bewegte Figuren im Rust-Renderer](https://github.com/flathack/Earth-Empire/pull/436) | Alle 16 historischen Bildvergleiche weichen bereits im Kontrolllauf ab. Ursachen vor einer Änderung der Vergleichsbilder klären. |

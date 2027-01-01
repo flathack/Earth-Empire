@@ -1,5 +1,5 @@
 import {tailor,dress,cuts} from './costume.js'
-import {head,hand as palm} from './anatomy.js'
+import {head,hand as palm,haftRadii} from './anatomy.js'
 import {gait} from './gait.js'
 import {renderRig,prepareRig,pendingNear,preparedCount,rigData} from './rig.js'
 import {surface,finishFor,finishes,decorate,shieldFace} from './garment.js'
@@ -31,7 +31,7 @@ function cachedHead(skin,hair,profile,covered,haircut){
   return geo
 }
 function cachedPalm(skin,side,grip){
-  const key=`${skin}-${side}-${grip?1:0}`
+  const key=`${skin}-${side}-${grip}`
   let geo=palms.get(key)
   if(!geo){
     geo=palm(skin,side,grip)
@@ -93,14 +93,19 @@ function sectionBuilder(level,skin,hair){
 
 // Shaft follows the palm through the fist. The cutting edge points away
 // from the wrist along the forearm, so both move with a single joint.
-function implement(parts,kind,makeParts){
+function implement(parts,kind,makeParts,level){
   const shaft=makeParts()
   const z=kind==='hammer'?.34:.46
-  shaft.profile(0x875332,[[-.124,0,0],[-.12,.024,.021],[-.105,.023,.02],
-    [.09,.017,.016],[z,.021,.018],[z+.045,.02,.018],[z+.046,0,0]],12,0,finishes.wood)
-  for(const y of [-.087,-.071,.074,.09])
-    shaft.profile(0x503321,[[y,.022,.021],[y+.011,.022,.021]],10)
-  parts.add(shaft.finish().geometry.rotateX(Math.PI/2).translate(0,-.329,0),finishes.wood)
+  const section=mm=>[mm*.001,...haftRadii(mm).map(r=>r*.001)]
+  shaft.profile(0x875332,[[-.124,0,0],[-.12,.024,.021],section(-105),
+    section(90),[z,.021,.018],[z+.045,.02,.018],[z+.046,0,0]],12,0,finishes.wood)
+  for(const y of [-87,-71,74,90]){
+    const [x,d]=haftRadii(Math.min(y,90))
+    const band=(offset,r)=>[(y+offset)*.001,(x+r)*.001,(d+r)*.001]
+    const rings=level===0?[band(0,-1),band(1,3),band(10,3),band(11,-1)]:[band(0,3),band(11,3)]
+    shaft.profile(0x503321,rings,10,0,finishes.leather)
+  }
+  parts.reuse(shaft.finish().geometry.rotateX(Math.PI/2).translate(0,-.329,0))
   const blade=kind==='axe'?
     [[-.165,.002,.095,.03],[-.145,.01,.083,.024],[-.088,.018,.047,.013],[-.04,.032,.037],[.035,.035,.038],[.057,.029,.035],[.058,0,0]]:
     kind==='hammer'?
@@ -307,7 +312,7 @@ function template(spec,level){
     arm.profile(team,[[-.201,.063,.069],[-.182,.062,.068]],16,.045)
     if(level===0){
       forearm.profile(skin,[[-.265,.029,.035],[-.182,.034,.038],[-.112,.043,.045,0,.004],[-.069,.046,.047,0,.004],[-.027,.04,.043],elbow])
-      forearm.reuse(cachedPalm(skin,s,soldier||s>0&&!!tool))
+      forearm.reuse(cachedPalm(skin,s,soldier?true:s>0&&tool?'tool':false))
       arm.profile(0x604733,[[-.204,.064,.07],[-.196,.064,.07]],16,.034)
     }else forearm.profile(skin,[[-.388,.027,.035],[-.323,.042,.054],[-.26,.032,.038],[-.092,.046,.048],elbow])
     forearm.profile(leather,[[-.265,.033,.039],[-.22,.036,.041]])
@@ -325,7 +330,7 @@ function template(spec,level){
     if(level===0&&!ranged&&!style.plated){
       for(const y of [-.26,-.228])forearm.profile(0x76604a,[[y,.037,.042],[y+.004,.038,.043]])
     }
-    if(tool&&s>0)implement(forearm,tool,makeParts)
+    if(tool&&s>0)implement(forearm,tool,makeParts,level)
     const upper=arm.finish(),lower=forearm.finish()
     if(fit)upper.geometry.scale(fit[5],1,fit[5])
     upper.position.set(s*(soldier?.189:.178*(fit?.[6]??1)),.392,0);upper.rotation.z=s*.12

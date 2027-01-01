@@ -92,3 +92,25 @@ test('relaxed and gripping hands mirror around the wrist without moving the join
     if(grip)assert.ok(r.min.y<-.329&&r.min.x<-.021&&r.max.x>.021)
   }
 })
+
+test('palm and five digits have only their proximal edge open, with consistent winding',()=>{
+  for(const side of [-1,1])for(const grip of [false,true,'tool']){
+    const geo=hand(skin,side,grip),edges=new Set()
+    validate(geo,1600)
+    const ix=geo.index.array
+    for(let i=0;i<ix.length;i+=3)for(let k=0;k<3;k++){
+      const a=ix[i+k],b=ix[i+(k+1)%3]
+      assert.notEqual(a,b)
+      if(!edges.delete(b+','+a)){
+        assert.ok(!edges.has(a+','+b))
+        edges.add(a+','+b)
+      }
+    }
+    const p=geo.attributes.position
+    assert.equal(edges.size,20+5*10)
+    for(const edge of edges){
+      const a=Number(edge.split(',')[0])
+      assert.ok(p.getY(a)>-.349,'no open ends at the fingertips')
+    }
+  }
+})
