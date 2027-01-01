@@ -10,7 +10,7 @@ import {releaseRig} from './rig.js'
 const types={Launchpad:'launchpad',TownCentre:'town',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
-export function surfaceModels(renderer,scene,camera,sphere){
+export function surfaceModels(renderer,scene,camera,sphere,software,submit){
   const sun=new T.DirectionalLight(0xffefd7,2.4)
   const sky=new T.HemisphereLight(0xf1f6ff,0xa69578,1.35)
   sky.position.set(0,0,1)
@@ -47,9 +47,14 @@ export function surfaceModels(renderer,scene,camera,sphere){
     const rows=new Map(frame.entities.map(row=>[row.id,row]))
     for(const entry of entries.values()){
       const row=rows.get(entry.e.id)
-      if(!row||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
+      if(!row||entry.e.owner!==(row.owner??-1)||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
     }
-    function epoch(row){return row.owner===frame.player.seat?frame.player.epoch:3}
+    function epoch(row){
+      if(row.owner===frame.player.seat)return frame.player.epoch
+      // Representatives of the four building styles. Older packets and
+      // non-building contacts retain the original neutral appearance.
+      return [3,6,9,12][row.building_style]??3
+    }
     if(radius!==body.radius){
       radius=body.radius
       const vertices=cap.attributes.position
@@ -126,20 +131,24 @@ export function surfaceModels(renderer,scene,camera,sphere){
       forward.fromArray(row.forward).projectOnPlane(normal).normalize()
       root.quaternion.setFromRotationMatrix(basis.makeBasis(side.crossVectors(normal,forward),normal,forward))
       const distance=normal.distanceTo(localEye)*radius
-      if(entry.person)detail(entry.node,distance)
-      if(e.type==='tree')treeDetail(entry.node,distance,false)
+      if(entry.person)detail(entry.node,distance,software)
+      if(e.type==='tree')treeDetail(entry.node,distance,software)
       count++
     }
     count+=arrivals.update(metres,radius,localEye,frustum)
-    shade.visible=renderer.shadowMap.enabled=count>0
+    shade.visible=renderer.shadowMap.enabled=count>0&&!software
     if(count&&!raf)raf=requestAnimationFrame(animate)
     if(!count&&raf){
       cancelAnimationFrame(raf)
       raf=previous=0
-      renderer.render(scene,camera)
+      submit()
     }
   }
   function animate(now){
+    if(software&&previous&&now-previous<1000/12){
+      raf=requestAnimationFrame(animate)
+      return
+    }
     const blend=1-Math.exp((previous-now)/55)
     previous=now
     arrivals.animate(now)
@@ -152,7 +161,7 @@ export function surfaceModels(renderer,scene,camera,sphere){
       root.position.lerp(normal,blend).normalize()
       pose(node,e,now,moving)
     }
-    renderer.render(scene,camera)
+    submit()
     raf=requestAnimationFrame(animate)
   }
   function pick(ray){

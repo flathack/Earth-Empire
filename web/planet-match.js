@@ -4,6 +4,7 @@ import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
 import {readSession,writeSession,clearSession} from './planet-sessions.js'
+import {groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
 import {kernel} from './kernel.js'
 
@@ -117,6 +118,111 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     }
     const own=()=>frame.entities.filter(e=>e.owner===config.seat)
     const current=()=>own().find(e=>e.id===selected)
+    const extra=new Set(),squad=$('squad')
+    const forms={Line:t('Linie','Line'),Wedge:t('Keil','Wedge'),Box:t('Block','Box')}
+    let formation='Line'
+    const groups=$('groups'),assign=document.createElement('button')
+    let bank,slots=[],assigning=false
+    const buttons=Array.from({length:5},(_,i)=>{
+      const button=document.createElement('button')
+      button.onclick=event=>useSlot(i,assigning||event.shiftKey||!slots[i])
+      return button
+    })
+    assign.textContent=t('Belegen','Assign')
+    assign.title=t('Umschalt + 1–5 zum Speichern','Shift + 1–5 to save')
+    assign.onclick=()=>{assigning=!assigning;paintSlots()}
+    groups.ariaLabel=t('Einheitengruppen','Unit groups')
+    groups.replaceChildren(...buttons,assign)
+    function paintSlots(){
+      const canSave=mobile(current())
+      groups.hidden=!config.formationLimit||(!canSave&&!slots.some(Boolean))
+      assign.disabled=!canSave
+      assign.ariaPressed=String(assigning)
+      buttons.forEach((button,i)=>{
+        const ids=slots[i]?.ids,n=i+1
+        button.textContent=ids?n+'·'+ids.length:String(n)
+        button.disabled=assigning?!canSave:!ids&&!canSave
+        button.ariaPressed=String(!!ids&&ids[0]===selected&&ids.length===extra.size+1&&ids.slice(1).every(id=>extra.has(id)))
+        button.title=button.ariaLabel=t('Gruppe ','Group ')+n+(assigning||!ids?
+          t(' · Auswahl speichern',' · Save selection'):
+          t(' · Aufrufen, erneut zum Zentrieren',' · Recall, again to centre'))+' · '+assign.title
+      })
+    }
+    function useSlot(i,save){
+      const slot=slots[i]
+      if(save){
+        if(!mobile(current()))return
+        slots[i]={ids:[selected,...extra],formation}
+        bank.persist()
+        assigning=false
+        paintSlots()
+        $('notice').textContent=t('Gruppe '+(i+1)+' gespeichert.','Group '+(i+1)+' saved.')
+      }else if(slot){
+        const align=buttons[i].ariaPressed==='true'
+        watching=null
+        selected=slot.ids[0]
+        extra.clear()
+        for(const id of slot.ids.slice(1))extra.add(id)
+        formation=slot.formation
+        $('unit').value=selected
+        $('notice').textContent=''
+        centreOn(current(),align)
+        choices()
+        render()
+      }
+    }
+    function selectBox(rows,commit){
+      const units=rows.filter(row=>row.owner===config.seat&&mobile(row)).sort((a,b)=>a.id-b.id)
+      if(!commit)return {units:units.slice(0,config.formationLimit),total:units.length}
+      if(finished||!units.length)return
+      watching=null
+      selected=units[0].id
+      extra.clear()
+      for(const row of units.slice(1,config.formationLimit))extra.add(row.id)
+      $('unit').value=selected
+      $('notice').textContent=units.length>config.formationLimit?
+        t('Gruppenlimit erreicht.','Group limit reached.'):''
+      if(picking)aimRally(false)
+      centreOn(units[0],false)
+      choices()
+      render()
+    }
+    function groupSelection(row){
+      if(!config.formationLimit||!mobile(row)||!mobile(current()))return
+      if(row.id===selected){
+        if(!extra.size)return
+        selected=extra.values().next().value
+        extra.delete(selected)
+        $('unit').value=selected
+      }else if(!extra.delete(row.id)){
+        if(extra.size+1>=config.formationLimit){
+          $('notice').textContent=t('Gruppenlimit erreicht.','Group limit reached.')
+          return
+        }
+        extra.add(row.id)
+      }
+      $('notice').textContent=''
+      choices()
+      render()
+    }
+    function clearGroup(){
+      extra.clear()
+      choices()
+      render()
+    }
+    squad.onclick=()=>{
+      if(extra.size)return clearGroup()
+      const e=current()
+      if(!mobile(e))return
+      const origin=vec(e.up)
+      const nearby=own().filter(row=>row.kind===e.kind&&row.id!==selected)
+        .map(row=>({id:row.id,d:vec(row.up).distanceTo(origin)*body.radius}))
+        .filter(row=>row.d<=30).sort((a,b)=>a.d-b.d||a.id-b.id)
+      for(const row of nearby.slice(0,config.formationLimit-1))extra.add(row.id)
+      $('notice').textContent=extra.size?'':t('Keine weiteren Einheiten dieses Typs im Umkreis von 30 m.','No other units of this type within 30 m.')
+      choices()
+      render()
+    }
     const trainingHint=t('Symbol anklicken, um die Einheit auszubilden.','Click an icon to train the unit.')
     const materials={food:t('Nahrung','food'),iron:kinds.Iron,wood:t('Holz','wood'),gold:'Gold',stone:kinds.Stone}
     const art=kind=>commandArt(kind.toLowerCase(),kind==='Soldier'?'spearman':kind.toLowerCase())
@@ -130,13 +236,51 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       }
       $('tip').hidden=!!active
     }
-    $('action').onchange=updateBoarding
-    const recruits=$('recruits')
+    $('action').onchange=()=>{
+      if(extra.size)formation=$('action').value
+      updateBoarding()
+    }
+    const recruits=$('recruits'),jobs=$('jobs'),panel=$('training')
+    const rally=$('rally'),clearRally=$('clearRally')
+    rally.ariaPressed='false'
+    let picking
+    const prompt=t('Auf Karte oder Globus klicken · Esc zum Abbrechen.','Click the map or globe · Esc to cancel.')
+    function aimRally(active){
+      picking=active?selected:null
+      rally.ariaPressed=String(active)
+      describe()
+    }
+    function placeRally(target_up){
+      $('notice').textContent=''
+      send({SetRally:{building_id:selected,body_id:body.id,target_up}})
+      aimRally(false)
+    }
+    const escape=event=>{
+      if(!frame||finished||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return
+      if(event.target.matches?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return
+      if(config.formationLimit&&/^(Digit|Numpad)[1-5]$/.test(event.code)){
+        event.preventDefault()
+        return useSlot(Number(event.code.at(-1))-1,event.shiftKey||assigning)
+      }
+      if(event.key!=='Escape')return
+      if(assigning){assigning=false;paintSlots();return}
+      if(picking)aimRally(false)
+      else if(extra.size)clearGroup()
+    }
+    document.addEventListener('keydown',escape)
+    rally.onclick=()=>aimRally(!picking)
+    clearRally.onclick=()=>placeRally(null)
+    for(const [button,kind,label] of [[rally,'rally',t('Sammelpunkt setzen','Set rally point')],
+      [clearRally,'cancel',t('Sammelpunkt löschen','Clear rally point')]]){
+      button.style.setProperty('--art',commandArt(kind))
+      button.ariaLabel=label
+      button.onfocus=button.onblur=event=>describe(event)
+    }
     const describe=event=>{
       if($('training').hidden)return
-      const focus=recruits.querySelector('button:focus-visible')
-      const button=event?.type==='focus'?event.target:recruits.querySelector('button:hover')??focus
-      $('tip').textContent=button?.ariaLabel??trainingHint
+      const focus=panel.querySelector('button:focus-visible')
+      const button=event?.type==='focus'?event.target:panel.querySelector('button:hover')??focus
+      $('tip').textContent=picking?prompt:button?.ariaLabel??trainingHint
     }
     function setupTraining(){
       recruits.replaceChildren(...config.training.map(({kind,sites=['TownCentre']})=>{
@@ -145,18 +289,19 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         button.dataset.train=kind
         button.onfocus=button.onblur=describe
         button.style.setProperty('--art',art(kind))
-        button.onclick=()=>{
+        button.onclick=event=>{
           const site=current()
           if(!sites.includes(site?.kind)||button.ariaDisabled==='true')return
           $('notice').textContent=''
-          send({Train:{building_id:site.id,kind}})
+          send({[event.shiftKey?'TrainFive':'Train']:{building_id:site.id,kind}})
         }
         return button
       }))
-      recruits.onpointerover=recruits.onpointerleave=describe
+      panel.onpointerover=panel.onpointerleave=describe
+      jobs.setAttribute('aria-label',t('Warteschlange','Production queue'))
     }
     let queueKey
-    function training(queue,stock){
+    function training({queue,batch},stock){
       const full=productionOrder(queue.length).reason==='queue'
       config.training.forEach(({kind,cost,ticks},index)=>{
         const button=recruits.children[index]
@@ -164,24 +309,49 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         const missing=price.filter(([key,n])=>stock[key]<n)
         const reason=full?t('Warteschlange voll','Queue full'):missing.length?
           t('Es fehlen ','Missing ')+missing.map(([key,n])=>(n-stock[key])+' '+materials[key]).join(' + '):''
-        const label=[kinds[kind],price.map(([key,n])=>n+' '+materials[key]).join(' + '),ticks/10+' s',reason].filter(Boolean).join(' · ')
+        const costLabel=count=>price.map(([key,n])=>n*count+' '+materials[key]).join(' + ')
+        const count=batch?.[index]
+        const multi=count?t('Umschalt + Klick oder Eingabe','Shift + click or Enter')+' · '+count+' × '+kinds[kind]+' · '+costLabel(count):''
+        const label=[kinds[kind],costLabel(1),ticks/10+' s',reason,multi].filter(Boolean).join(' · ')
         if(button.ariaLabel!==label){
           button.ariaLabel=label
           button.ariaDisabled=String(!!reason)
           describe()
         }
       })
-      const key=queue.map(job=>job.kind).join(',')
+      const building_id=selected,length=queue.length
+      const key=building_id+':'+queue.map(job=>job.kind).join(',')
       if(key!==queueKey){
         queueKey=key
-        $('jobs').replaceChildren(...queue.map(({kind})=>{
-          const icon=document.createElement('span')
+        // Keep focus and hover on unchanged slots while the queue advances.
+        // Never reuse a pressed button for another building or unit type.
+        while(jobs.childElementCount>length)jobs.lastElementChild.remove()
+        queue.forEach(({kind},index)=>{
+          const slot=building_id+':'+kind
+          let icon=jobs.children[index]
+          if(icon?.dataset.slot!==slot){
+            const next=document.createElement('button')
+            next.type='button'
+            next.dataset.slot=slot
+            if(icon)icon.replaceWith(next)
+            else jobs.append(next)
+            icon=next
+          }
           icon.style.setProperty('--art',art(kind))
-          icon.title=kinds[kind]??t('Aufstieg','Advance')
-          icon.setAttribute('role','img')
-          icon.setAttribute('aria-label',icon.title)
-          return icon
-        }))
+          const price=kind==='Advance'?frame.advance.price:config.training.find(item=>item.kind===kind).cost
+          const refund=Object.entries(price).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id]).join(' + ')
+          const name=kinds[kind]??t('Aufstieg','Advance')
+          icon.ariaLabel=t('Abbrechen','Cancel')+' · '+(index+1)+' · '+name+t(' · Erstattung ',' · Refund ')+refund
+          icon.onfocus=icon.onblur=describe
+          const cancel=()=>{
+            if(selected!==building_id||queueKey!==key)return
+            $('notice').textContent=''
+            send({CancelJob:{building_id,index,length,kind,seen_tick:frame.tick}})
+          }
+          icon.onclick=cancel
+          icon.oncontextmenu=event=>{event.preventDefault();cancel()}
+        })
+        describe()
       }
       const job=queue[0]
       $('remaining').textContent=job?(kinds[job.kind]??t('Aufstieg','Advance'))+' · '+
@@ -189,9 +359,19 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     }
     function choices(){
       const e=current(),box=$('action')
+      if(picking&&picking!==e?.id)aimRally(false)
       box.replaceChildren()
       const add=(id,name)=>box.add(new Option(name,id))
-      if(mobile(e)){
+      assigning=false
+      paintSlots()
+      squad.hidden=!mobile(e)||!config.formationLimit
+      squad.textContent=extra.size?(extra.size+1)+t(' ausgewählt · Gruppe lösen',' selected · Ungroup'):
+        t('Gleiche im Umkreis · 30 m','Same type nearby · 30 m')
+      squad.title=t('Umschalt + Klick für einzelne Gruppenmitglieder','Shift + click to toggle individual members')
+      if(extra.size){
+        for(const [id,label] of Object.entries(forms))add(id,label)
+        box.value=formation
+      }else if(mobile(e)){
         add('move',t('Gehen','Move'))
         if(e.kind==='Villager'){
           if(frame.player.start_epoch)add('Barracks',kinds.Barracks+t(' · 225 Holz',' · 225 wood'))
@@ -214,6 +394,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       $('execute').disabled=!box.length
       if(!e){
         $('tip').textContent=t('Keine eigenen Einheiten auf diesem Himmelskörper.','No units of yours on this body.')
+        return
+      }
+      if(extra.size){
+        $('tip').textContent=t('Boden für Marsch, Gegner für Angriff oder Rohstoff zum Sammeln mit Bürgern anklicken. Umschalt + Klick ändert die Gruppe.',
+          'Click ground to march, an enemy to attack or a resource for villagers to gather. Shift + click toggles members.')
         return
       }
       if(!$('training').hidden)return describe()
@@ -281,8 +466,16 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           return label
         }))
         signature=key
+        bank??=groupSlots(activeRoom,config.seat)
+        slots=bank.visit(body.id,units.filter(mobile).map(row=>row.id),config.formationLimit)
+        if(config.formationLimit)bank.persist()
         $('unit').replaceChildren(...units.map(e=>new Option(kinds[e.kind]+' · '+e.id,e.id)))
-        if(!current())selected=units.find(mobile)?.id??units[0]?.id
+        if(change)extra.clear()
+        for(const id of extra)if(!units.some(row=>row.id===id&&mobile(row)))extra.delete(id)
+        if(!current()){
+          selected=extra.values().next().value??units.find(mobile)?.id??units[0]?.id
+          extra.delete(selected)
+        }
         $('unit').value=selected
         choices()
         if(flight)$('action').value=flight
@@ -294,6 +487,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         const landed=units.find(row=>row.id===watching.passenger)
         if(landed){
           e=landed
+          extra.clear()
           selected=landed.id
           $('unit').value=selected
           choices()
@@ -304,19 +498,50 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       updateBoarding()
       const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
-      contacts.sync(frame,body,selected,labels,resources,globePick)
+      contacts.sync(frame,body,selected,labels,resources,globePick,extra,config.formationLimit&&!finished?selectBox:null)
       ctx.putImageData(ground,0,0)
       shade(ctx,vision,centre,project,scale)
+      const point=e?.order?.Rally?.target_up
+      clearRally.hidden=!point
+      const attack=e?.order?.Attack
+      const targetId=attack?.target_id??e?.order?.Gather?.resource_id??e?.order?.ReturnResource?.depot_id
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
-      if(target){
-        const [x,y]=project(target)
-        ctx.strokeStyle='#ffda88'
+        ??(targetId!=null?frame.entities.find(row=>row.id===targetId)?.up:null)
+      const routeInfo=$('routeInfo')
+      routeInfo.hidden=!target||!e?.via?.length
+      if(!routeInfo.hidden){
+        let metres=0,last=vec(e.up)
+        for(const up of [...e.via,target]){
+          const next=vec(up)
+          metres+=last.angleTo(next)*body.radius
+          last=next
+        }
+        routeInfo.textContent=(attack?t('Angriffsweg · ','Attack route · '):t('Landweg · noch ','Land route · '))+Math.ceil(metres)+t(' m',' m left')
+      }
+      const paths=[]
+      if(target)paths.push([e,target])
+      for(const row of units){
+        if(!extra.has(row.id))continue
+        const goalId=row.order?.Attack?.target_id??row.order?.Gather?.resource_id??row.order?.ReturnResource?.depot_id
+        const destination=row.order?.MoveTo?.target_up??(goalId!=null&&frame.entities.find(other=>other.id===goalId)?.up)
+        if(destination)paths.push([row,destination])
+      }
+      for(const [member,goal] of paths){
+        if(vec(member.up).dot(centre)<=0)continue
+        const [x,y]=project(goal)
+        ctx.strokeStyle=member.order?.Attack?'#fa7868':member.order?.Gather||member.order?.ReturnResource?'#93e7ac':'#ffda88'
         ctx.lineWidth=2
         ctx.beginPath()
-        ctx.moveTo(...project(e.up))
-        ctx.lineTo(x,y)
+        ctx.moveTo(...project(member.up))
+        // The small map shows only the front hemisphere. Stop the line
+        // at the horizon rather than projecting the far side onto the camp.
+        for(const up of [...(member.via??[]),goal]){
+          ctx.lineTo(...project(up))
+          if(vec(up).dot(centre)<=0)break
+        }
         ctx.stroke()
-        ctx.strokeRect(x-14,y-14,28,28)
+        const r=extra.size?5:14
+        if(vec(goal).dot(centre)>0)ctx.strokeRect(x-r,y-r,2*r,2*r)
       }
       for(const row of frame.entities){
         const [x,y]=project(row.up)
@@ -328,12 +553,26 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         else if(row.kind==='TownCentre'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
         else ctx.arc(x,y,mobile(row)?9:6,0,Math.PI*2)
         ctx.fill()
-        if(row.id===selected){
+        if(row.id===selected||extra.has(row.id)){
           ctx.strokeStyle='#fff';ctx.lineWidth=3
-          ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke()
+          ctx.beginPath();ctx.arc(x,y,extra.size?12:26,0,Math.PI*2);ctx.stroke()
         }
       }
-      if(!$('training').hidden)training(e.queue,p.stock)
+      if(point&&vec(point).dot(centre)>0){
+        const [x,y]=project(point)
+        ctx.save()
+        ctx.strokeStyle='#ffdf91'
+        ctx.lineWidth=3
+        ctx.setLineDash([9,6])
+        ctx.beginPath();ctx.moveTo(...project(e.up));ctx.lineTo(x,y);ctx.stroke()
+        ctx.setLineDash([])
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-48);ctx.stroke()
+        ctx.fillStyle='#ffbf40'
+        ctx.beginPath();ctx.moveTo(x,y-48);ctx.lineTo(x+34,y-48);ctx.lineTo(x+24,y-36)
+        ctx.lineTo(x+34,y-24);ctx.lineTo(x,y-24);ctx.fill()
+        ctx.restore()
+      }
+      if(!$('training').hidden)training(e,p.stock)
       progression(p)
       $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Nahrung ','Food ')+p.stock.food,'Gold '+p.stock.gold,t('Stein ','Stone ')+p.stock.stone,t('Holz ','Wood ')+p.stock.wood,
         t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+(f.count>1?' ×'+f.count:'')+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
@@ -351,6 +590,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     function selectEntity(row,align=true){
       if(!row)return
       watching=null
+      extra.clear()
       selected=row.id
       $('unit').value=selected
       centreOn(row,align)
@@ -365,8 +605,12 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       centreOn(current()??{up:site.landing_up,forward:site.landing_forward})
       render()
     }
-    function globePick(up,forward,hit){
-      if(hit?.owner===config.seat&&(!mobile(current())||$('action').value==='move'))return selectEntity(hit,false)
+    function globePick(up,forward,hit,extend){
+      if(picking)return placeRally(up)
+      if(hit?.owner===config.seat&&(extra.size||!mobile(current())||$('action').value==='move')){
+        if(extend&&config.formationLimit&&mobile(hit)&&mobile(current()))return groupSelection(hit)
+        return selectEntity(hit,false)
+      }
       order(up,forward,hit)
     }
     function order(target_up,target_forward,hit){
@@ -388,10 +632,21 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         return
       }
       if(!target_up){$('notice').textContent=t('Ziel auf der Karte oder dem Globus anklicken.','Click a target on the map or globe.');return}
-      if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward}})
+      if(!extra.size&&action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward}})
       const target=hit??frame.entities.filter(row=>row.owner!==config.seat)
         .map(row=>({row,distance:vec(row.up).distanceTo(vec(target_up))*body.radius}))
         .filter(item=>item.distance<1.6).sort((a,b)=>a.distance-b.distance)[0]?.row
+      if(extra.size){
+        const unit_ids=[selected,...extra]
+        if(target?.owner===null){
+          const workers=unit_ids.filter(id=>frame.entities.some(row=>row.id===id&&row.kind==='Villager'))
+          if(workers.length===1)return send({Gather:{unit_id:workers[0],resource_id:target.id}})
+          if(workers.length>1)return send({GatherGroup:{unit_ids:workers,resource_id:target.id}})
+        }
+        if(target?.owner!=null&&target.owner!==config.seat)
+          return send({AttackGroup:{unit_ids,target_id:target.id}})
+        return send({MoveGroup:{unit_ids,body_id:body.id,target_up,target_forward,formation:action}})
+      }
       if(target?.owner===null)return send({Gather:{unit_id:e.id,resource_id:target.id}})
       if(target)return send({Attack:{unit_id:e.id,target_id:target.id}})
       send({Move:{unit_id:e.id,body_id:body.id,target_up}})
@@ -399,15 +654,20 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     $('execute').onclick=()=>order()
     canvas.onclick=ev=>{
       const point=[ev.offsetX*600/canvas.clientWidth,ev.offsetY*600/canvas.clientHeight]
+      if(picking)return placeRally(unproject(...point))
       // Explicit placement and targeting modes take precedence over selection.
-      if(!mobile(current())||$('action').value==='move'){
-        const hit=own().filter(row=>vec(row.up).dot(centre)>0).map(row=>{
+      if(extra.size||!mobile(current())||$('action').value==='move'){
+        const hit=frame.entities.filter(row=>row.owner!=null&&vec(row.up).dot(centre)>0).map(row=>{
           const [x,y]=project(row.up),dx=Math.abs(point[0]-x),dy=Math.abs(point[1]-y)
           const distance=Math.hypot(dx,dy)
           const inside=mobile(row)?distance<=12:row.kind==='Barracks'?dx<=31&&dy<=21:dx<=21&&dy<=21
           return {row,distance,inside}
         }).filter(item=>item.inside).sort((a,b)=>a.distance-b.distance)[0]
-        if(hit)return selectEntity(hit.row)
+        if(hit){
+          if(hit.row.owner!==config.seat)return order(hit.row.up,north.toArray(),hit.row)
+          if(ev.shiftKey&&config.formationLimit&&mobile(hit.row)&&mobile(current()))return groupSelection(hit.row)
+          return selectEntity(hit.row)
+        }
       }
       order(unproject(...point),north.toArray())
     }
@@ -442,7 +702,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         $('notice').textContent=t(
           `Gespeichert · Takt ${msg.tick} · Replay ${msg.replay_orders}`,
           `Saved · tick ${msg.tick} · replay ${msg.replay_orders}`)
-      }else if(msg.rejected)$('notice').textContent=t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
+      }else if(msg.rejected)$('notice').textContent=msg.move?
+        t('Marsch nicht möglich. Prüfe, ob das Ziel über Land erreichbar ist.','Cannot move. Check whether the destination is reachable by land.'):t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
       else{
         if(!frame&&activeRoom){
           const url=new URL(location.href)
@@ -456,6 +717,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       }
     }
     socket.onclose=()=>{
+      document.removeEventListener('keydown',escape)
       contacts.clear()
       $('globeTools').hidden=true
       if(!finished){

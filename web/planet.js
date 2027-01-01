@@ -45,7 +45,13 @@ $('body').onchange=()=>{$('radius').value=radii[+$('body').value]}
 const canvas=$('world')
 canvas.setAttribute('aria-label',$('title').textContent)
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
-renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+// A CPU rasterizer can queue seconds of globe draws while the network
+// continues to deliver input. Keep CSS coordinates and picking unchanged.
+const context=renderer.getContext()
+const info=context.getExtension('WEBGL_debug_renderer_info')
+const software=!!info&&/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL))
+const density=Math.min(2,devicePixelRatio)
+renderer.setPixelRatio(density)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.01,20)
 const w=1536,h=w/2,data=new Uint8Array(w*h*4)
 const relief=new T.DataTexture(data,w,h)
@@ -135,9 +141,32 @@ scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
-const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere))
+const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere,software,submit))
 const vision=globeVision(renderer,camera,sphere)
+// Camera gestures, visibility changes and animation all submit through
+// one queue. Retain the newest scene while a software frame is in flight.
+let pending=0,fence,dirtyVision=false
+function flush(){
+  pending=0
+  if(fence){
+    if(context.clientWaitSync(fence,0,0)===context.TIMEOUT_EXPIRED){
+      pending=requestAnimationFrame(flush)
+      return
+    }
+    context.deleteSync(fence)
+    fence=null
+  }
+  if(dirtyVision)vision.render()
+  dirtyVision=false
+  renderer.render(scene,camera)
+  fence=context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE,0)
+}
+function submit(){
+  if(!software||$('match').hidden)return renderer.render(scene,camera)
+  if(!pending)pending=requestAnimationFrame(flush)
+}
 const draw=()=>{
+  if(id===undefined)return
   const altitude=camera.position.z-1
   const tilt=$('match').hidden?0:.88*(1-T.MathUtils.smoothstep(altitude*radius,24,105))
   camera.position.y=-altitude*Math.tan(tilt)
@@ -145,9 +174,10 @@ const draw=()=>{
   camera.near=$('match').hidden?.01:.001
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
-  vision.render()
+  if(software&&!$('match').hidden)dirtyVision=true
+  else vision.render()
   contacts.update()
-  renderer.render(scene,camera)
+  submit()
 }
 const surface=new T.Sphere(new T.Vector3(),1)
 const closeZoom=(metres=80)=>1+metres/(radius*2*Math.tan(camera.fov*Math.PI/360))
@@ -156,6 +186,8 @@ $('centreUnit').textContent=t('Zur Auswahl','Centre selection')
 $('overview').onclick=()=>{camera.position.z=3.72;draw()}
 function resize(){
   const {clientWidth:x,clientHeight:y}=canvas
+  const ratio=software&&!$('match').hidden?Math.min(density,640/Math.max(1,x,y)):density
+  if(ratio!==renderer.getPixelRatio())renderer.setPixelRatio(ratio)
   renderer.setSize(x,y,false)
   camera.aspect=x/y
   camera.updateProjectionMatrix()
@@ -176,7 +208,7 @@ function reset(){
   camera.position.z=3.72
   sphere.rotation.set(.16,-.48,0)
   $('result').textContent=prompt
-  resize()
+  if($('match').hidden)resize()
 }
 $('reset').onclick=reset
 function apply(){
@@ -284,7 +316,7 @@ function chooseDestination(worker,send){
   canvas.focus()
 }
 const ray=new T.Raycaster()
-function pick(x,y){
+function pick(x,y,extend=false){
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
   if(!$('match').hidden){
@@ -293,7 +325,7 @@ function pick(x,y){
     const inverse=sphere.quaternion.clone().invert()
     const up=hit.applyQuaternion(inverse).normalize()
     const forward=new T.Vector3(0,1,0).applyQuaternion(inverse).projectOnPlane(up).normalize()
-    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray)
+    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray,extend)
     return
   }
   const hit=ray.intersectObject(sphere,false)[0]
@@ -338,8 +370,9 @@ function pick(x,y){
   draw()
 }
 const pointers=new Map()
-let click
+let click,box
 function zoom(scale){
+  if(id===undefined)return
   camera.position.z=$('match').hidden?T.MathUtils.clamp(camera.position.z*scale,1.26,5):
     T.MathUtils.clamp(1+(camera.position.z-1)*scale,1+12/radius,5)
   draw()
@@ -353,6 +386,8 @@ canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
   click=pointers.size===1?pointers.get(e.pointerId).clone():null
+  box?.cancel()
+  box=click&&e.button===0&&e.shiftKey?contacts.beginBox(click):null
 }
 canvas.onpointermove=e=>{
   const last=pointers.get(e.pointerId)
@@ -362,6 +397,8 @@ canvas.onpointermove=e=>{
   if(pointers.size===2){
     const other=[...pointers.values()].find(p=>p!==last)
     zoom(last.distanceTo(other)/Math.max(1,now.distanceTo(other)))
+  }else if(!click&&box){
+    box.move(now)
   }else if(!click){
     const factor=(camera.position.z-1)/canvas.clientHeight
     rotate((now.x-last.x)*factor,(now.y-last.y)*factor)
@@ -369,11 +406,29 @@ canvas.onpointermove=e=>{
   last.copy(now)
 }
 canvas.onpointerup=e=>{
-  if(click)pick(e.clientX,e.clientY)
+  if(!pointers.has(e.pointerId))return
+  const end=new T.Vector2(e.clientX,e.clientY)
+  if(box&&(!click||click.distanceTo(end)>4))box.move(end,true)
+  else if(click)pick(e.clientX,e.clientY,e.shiftKey)
+  box=null
   pointers.delete(e.pointerId)
   click=null
 }
-canvas.onpointercancel=e=>{pointers.delete(e.pointerId);click=null}
+function cancelGesture(){
+  box?.cancel()
+  box=click=null
+  pointers.clear()
+}
+canvas.onpointercancel=cancelGesture
+canvas.onlostpointercapture=e=>{if(pointers.has(e.pointerId))cancelGesture()}
+window.addEventListener('blur',cancelGesture)
+window.addEventListener('keydown',e=>{
+  if(box&&e.key==='Escape'){
+    cancelGesture()
+    e.preventDefault()
+    e.stopPropagation()
+  }
+},true)
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(.001*e.deltaY))}
 canvas.onkeydown=e=>{
   const step=Math.min(.12,(camera.position.z-1)*.12)
@@ -385,19 +440,6 @@ canvas.onkeydown=e=>{
   e.preventDefault()
 }
 new ResizeObserver(resize).observe(canvas)
-apply()
-
-if(invitation&&Number(invitation[2])<seats){
-  site=Number(invitation[2])
-  $('camp').click()
-  if(!$('plan').hidden){
-    const ptr=k.globe_camps(id,radius,seed,seats)
-    const seat=Number(invitation[2]),base=seat*175
-    const rows=floatView(ptr,seats*175)
-    openDistrict({id,radius,seed,seat},rows.slice(base,base+6),rows[base+6],t,invitation[1])
-  }
-}
-
 setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
   $('body').value=body.id
   $('radius').value=body.radius
@@ -423,7 +465,23 @@ setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(visi
     new T.Vector3().crossVectors(north,up),north,up)).invert()
   camera.position.z=closeZoom(metres)
   $('globeTools').hidden=false
-  $('hint').textContent=t('Klicken zum Auswählen oder Befehlen · Ziehen zum Drehen · Mausrad zum Zoomen',
-    'Click to select or give orders · Drag to rotate · Scroll to zoom')
-  draw()
+  $('hint').textContent=t('Umschalt + Ziehen zum Auswählen · Ziehen zum Drehen · Mausrad zum Zoomen',
+    'Shift + drag to select · Drag to rotate · Scroll to zoom')
+  resize()
 }})
+
+// A join URL can contain a different seed or body. Wait for the first
+// authoritative focus before sampling the globe or drawing any terrain.
+if($('match').hidden)apply()
+else if(joinKey||hosting)history.replaceState(null,'',location.pathname+location.search)
+
+if(invitation&&Number(invitation[2])<seats){
+  site=Number(invitation[2])
+  $('camp').click()
+  if(!$('plan').hidden){
+    const ptr=k.globe_camps(id,radius,seed,seats)
+    const seat=Number(invitation[2]),base=seat*175
+    const rows=floatView(ptr,seats*175)
+    openDistrict({id,radius,seed,seat},rows.slice(base,base+6),rows[base+6],t,invitation[1])
+  }
+}

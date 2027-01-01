@@ -17,7 +17,7 @@ export function writeSession(room,token,seat,seed){
 
 export function clearSession(room){
   if(!room)return
-  try{sessionStorage.removeItem(storageKey(room))}catch{}
+  try{sessionStorage.removeItem(storageKey(room));sessionStorage.removeItem('earth-planet-groups:'+room)}catch{}
 }
 
 
