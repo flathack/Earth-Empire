@@ -32,6 +32,8 @@ Originalspieldateien, private Extrakte aus `local/`, Zugangsdaten und Schlüssel
 
 ## Änderungen prüfen
 
+GitHub Actions prüft Pull Requests, Pushes auf `main` und Tags automatisch. Bei neuen PR-Commits ersetzt der aktuelle Lauf den vorherigen. Auf `main` läuft die aktive Prüfung zu Ende, danach folgt der neueste wartende Stand. Für einen veröffentlichten Feature-Branch vor dem PR kannst du die fünf Jobs mit `gh workflow run verify.yml --ref <branch>` starten, sofern der Branch diesen Workflow enthält. Manuelle Läufe und Tags laufen unabhängig.
+
 Im Projektordner mit Rustup und Node.js 24 arbeiten. Die [Toolchain](rust-toolchain.toml) legt Rust-Version, Komponenten und WASM-Ziel fest.
 
 ```sh
