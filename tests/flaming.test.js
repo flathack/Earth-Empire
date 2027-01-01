@@ -90,3 +90,20 @@ test('a failed ignition still deals arrow damage, protection and fire contact us
     assert.equal(!!neighbour.burning,scenario==='spread')
   }
 })
+
+test('impact applies splash once and does not reset a burning or destroyed target',()=>{
+  let tick=1
+  while(tick<1000&&!kernel.flaming_ignites(42,tick,3,4))tick++
+  assert.ok(tick<1000)
+  function apply(hp,points,divisor,arrow=true,burning=false,kind=1){
+    const ptr=kernel.impact_apply(hp,points,divisor,arrow,burning,kind,42,tick,3,4)
+    return ptr?[...new Uint32Array(kernel.memory.buffer,ptr,2)]:null
+  }
+  assert.equal(apply(65,0,1),null)
+  assert.equal(apply(65,30,0),null)
+  assert.deepEqual(apply(65,31,2,false),[49,0])
+  assert.deepEqual(apply(65,31,1),[34,kernel.fire_clock()])
+  assert.deepEqual(apply(65,31,1,true,true),[34,0])
+  assert.deepEqual(apply(65,31,1,true,false,3),[34,0])
+  assert.deepEqual(apply(31,31,1),[0,0])
+})

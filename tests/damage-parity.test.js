@@ -5,7 +5,7 @@ import {roster} from '../web/infantry.js'
 import {roster as archers} from '../web/archery.js'
 import {catalogue} from '../web/army.js'
 import {equip} from '../src/army.js'
-import {damage} from '../src/damage.js'
+import {damage,targetFamily} from '../src/damage.js'
 import {command,createGame,step} from '../src/sim.js'
 import {updateVision} from '../src/visibility.js'
 import {checksum,recordFrom,recordOrder,replay} from '../src/replay.js'
@@ -90,3 +90,39 @@ for(const profile of ['EE','AoC']){
     assert.equal(hash.digest('hex'),matrix[profile])
   })
 }
+
+// Captured before moving profile lookup and bonuses into Rust (06fedd9).
+function digest(profile){
+  const ids=[...objects,8,65,66,72,77,131,132,210,250,330].sort((a,b)=>a-b)
+  const hash=createHash('sha256')
+  const mask=[0xffffffff,0xffffffff,0xffffffff,15]
+  const ranks={attackLevels:2,defenseLevels:0x3900}
+  const probes=[{},ranks,{...ranks,attackMask:mask,defenseMask:mask,extraArmor:2,morale:3},
+    {attack:32.75,armor:3.25,rounding:'up',computerDifficulty:'hard',aocStatus:true},
+    {attackMask:mask,computerDifficulty:'easy',morale:4,moraleLimit:2},
+    {defenseMask:mask,objectClass:5,heightDifference:0.82}]
+  for(const a of ids){
+    hash.update(JSON.stringify([a,targetFamily(a)]))
+    for(const b of ids)hash.update(JSON.stringify(probes.map(opts=>damage(profile,a,b,opts))))
+  }
+  return [ids.length,hash.digest('hex')]
+}
+
+for(const [profile,hash] of [
+  ['EE','24c28cb5d01503607df72219041af9d6ddebef2fcb392dba7881868373051293'],
+  ['AoC','012e67db665a41912e6517c35eb99f5062d896bc0a2dc63cf75a5b26ebddd9b5']
+]){
+  test(profile+' combat profile families, armor, ranks and four bonus words match 06fedd9',()=>{
+    assert.deepEqual(digest(profile),[149,hash])
+  })
+}
+
+test('invalid object IDs and overrides cannot turn into valid damage through WASM coercion',()=>{
+  for(const id of [24.5,'24',2**32+24,24-2**32,NaN,null,undefined]){
+    assert.equal(targetFamily(id),undefined)
+    assert.equal(damage('EE',id,20,{attack:15}),0)
+    assert.equal(damage('EE',20,id),0)
+  }
+  for(const armor of [NaN,Infinity,null,'2'])assert.equal(damage('EE',24,20,{armor}),0)
+  assert.equal(damage('EE',24,20,{armor:undefined}),22)
+})

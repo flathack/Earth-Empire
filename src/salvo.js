@@ -52,9 +52,16 @@ export function impacts(game,byId,zones,hostile,hit,retaliate){
       if(!divisor)continue
       const points=hit(game,shot,target,zones)
       if(!points)continue
-      target.hp=kernel.after_blast(target.hp,points,divisor)
-      if(shot.flaming&&!target.burning&&fireClass(target)===1&&
-        kernel.flaming_ignites(game.settings.seed,shot.tick,shot.id,target.id))target.burning=kernel.fire_clock()
+      // Regular shells return a single value without a per-hit result view.
+      if(!shot.flaming)target.hp=kernel.after_blast(target.hp,points,divisor)
+      else{
+        const effect=kernel.impact_apply(target.hp,points,divisor,true,!!target.burning,
+          fireClass(target),game.settings.seed,shot.tick,shot.id,target.id)
+        if(!effect)continue
+        const [hp,fire]=new Uint32Array(kernel.memory.buffer,effect,2)
+        target.hp=hp
+        if(fire)target.burning=fire
+      }
       retaliate(game,target,byId.get(shot.id))
     }
   }

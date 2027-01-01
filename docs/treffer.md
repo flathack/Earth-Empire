@@ -1,14 +1,35 @@
 # Direkte Treffer in Rust
 
-Die [Serveranbindung](../src/damage.js) wählt die Einträge beider Objekte für das aktuelle Profil. [earth-sim](../crates/earth-sim/src/damage.rs) bestimmt mit `damage_percent` den Prozentwert aus Angriffsklasse, Zielfamilie, Zielobjekt und der Kennzeichnung als Feldgeschütz. Die Sonderregeln für Reiterei und Geschütze haben Vorrang. Anschließend berechnet Rust den Schaden aus diesem Wert, Waffenklassen, Angriff, Rüstung und Moral. Die [isolierten Messungen](recherche/laufzeit.md) sind die Grundlage der Rechenfolge.
+Die [Serveranbindung](../src/damage.js) liefert Objekt-IDs, Grundangriff aus den Einheitenlisten, gekaufte Stufen, Zivilisationsboni und den aktuellen Kampfzustand. Der [Rust-Katalog](../crates/earth-sim/src/damage/profile.rs) bestimmt Angriffsklasse, Zielfamilie, Waffen und Rüstung für 149 Kampfobjekte. Geschütze, Reiterei, Helden und Schiffe verwenden die vorhandenen Rust-Daten ihrer jeweiligen Reihe. Angriffsklasse 0 ist gültig. Objekte ohne Angriffsklasse können nur als Ziel dienen.
+
+[earth-sim](../crates/earth-sim/src/damage.rs) bestimmt mit `damage_percent` den Prozentwert aus Angriffsklasse, Zielfamilie, Zielobjekt und der Kennzeichnung als Feldgeschütz. Die Sonderregeln für Reiterei und Geschütze haben Vorrang. Die [isolierten Messungen](recherche/laufzeit.md) sind die Grundlage der Rechenfolge.
 
 1. Unbekannte oder nicht angreifbare Ziele, unzulässige Kombinationen und fehlender Angriff ergeben null.
-2. Angriff mit Waffenfaktor und Familienprozent multiplizieren. Der ungeklärte AoC-Status ist nur über den lokalen Prüfaufruf zugänglich. Ein Spielbefehl kann ihn nicht setzen.
+2. Angriff und Rüstung zunächst um gekaufte Stufen verbessern, dann die jeweiligen Zivilisationsboni anwenden. Rüstungsstufen gibt es nur gegen Schlag-, Pfeil- und Stichwaffen. Danach kommt zusätzlicher Schutz etwa durch Palisaden hinzu. Angriff mit Waffenfaktor und Familienprozent multiplizieren. Der ungeklärte AoC-Status ist nur über den lokalen Prüfaufruf zugänglich. Ein Spielbefehl kann ihn nicht setzen.
 3. Rüstung abziehen. Im Höhenversuch der Objektklasse 5 gilt ab +0,82 der Faktor 1,5 und bis einschließlich −0,41 der Faktor 0,8. Eine Zuordnung zur sichtbaren Landschaft ist offen.
 4. Im AoC-Szenario bei Computergegnern die Schwierigkeitsstufe berücksichtigen. Den direkten Treffer runden und mindestens einen Punkt anrechnen.
 5. Die Moral auf die erlaubte Stufe von 0 bis 10 begrenzen und den separat gerundeten Abzug von 10 Prozent je Stufe anwenden. Dadurch kann der Endwert null sein.
 
 Bei Gleichstand wird zur geraden Zahl gerundet. Ein Speerträger trifft den Keulenkämpfer mit 15 × 1,5 × 1 − 0 = 22,5 und zieht 22 Lebenspunkte ab. Die Rundung in einer vollständigen Gold-Edition-Partie bleibt offen.
+
+## Kampfprofile und Brandwirkung
+
+[Vergleich mit 06fedd9](../tests/damage-parity.test.js) prüft 149 × 149 geordnete Paarungen mit jeweils sechs Einstellungen in beiden Profilen. Alle 266.412 Schadenswerte und die Zuordnungen der Zielfamilien stimmen mit dem bisherigen Stand überein. Das prüft die Portierung. Der separate Abgleich über `node tools/check-damage.mjs` mit privaten Tabellen umfasst 6.035 Paarungen in EE und 6.192 in AoC sowie 81 direkte Treffer und 224 Moralwerte.
+
+Bei einem [Geschosseinschlag](../crates/earth-sim/src/ballistics/impact.rs) wendet Rust den Flächenschaden einmal an. Bei halbem Schaden rundet der Kern auf ganze Punkte auf. Nur ein überlebendes, brennbares und bisher nicht brennendes Ziel kann durch einen Brandpfeil einen neuen Brand erhalten. Der Zufallswert hängt von Karten-Seed, Abschusstakt, Schütze und Ziel ab. Ein weiterer Treffer verlängert einen laufenden Brand nicht. Die [Tests](../tests/flaming.test.js) prüfen auch den Abschuss vor dem Speichern und die Fortsetzung nach dem Laden.
+
+Die [Spielanbindung](../src/salvo.js) ermittelt die Kandidaten mit dem Rust-Index, prüft aktuelle Feindschaft und Entfernung, liefert die Gebäudeklasse und führt die Reaktion aus. Die Wahrscheinlichkeit der Entzündung ist vorläufig. Weitere Vergleichspartien sind in [#359](https://github.com/flathack/Earth-Empire/issues/359) offen.
+
+### Laufzeit nach dem Profilwechsel
+
+[Salventest](../tools/bench-salvo.mjs) mit 2.048 Soldaten, acht Plätzen und 1.024 Einschlägen auf dem Ryzen 7 7800X3D unter Docker mit Node 24.24.0. Drei Durchläufe je Stand in wechselnder Reihenfolge. Die Werte sind die Mediane der drei p50- und p95-Zeiten eines vollständigen Simulationstakts in Millisekunden. Jeder Durchlauf nutzt fünf Aufwärmrunden und 20 Messungen.
+
+| Profil | 06fedd9 p50 / p95 | Erster Rust-Port | Mit verkürztem Rechenweg |
+| --- | ---: | ---: | ---: |
+| EE | 6,73 / 8,16 | 7,67 / 8,35 | 7,11 / 7,82 |
+| AoC | 6,75 / 8,80 | 8,10 / 10,04 | 7,03 / 9,11 |
+
+Bei fehlenden Verbesserungen oder Boni überspringt Rust deren Berechnung. Für Geschosse ohne Brandwirkung liefert `after_blast` die Restlebenspunkte direkt. Der Median liegt damit noch 0,38 ms (EE) bzw. 0,28 ms (AoC) über dem Stand vor der Portierung. Die zwölf Prüfsummen je Durchlauf einschließlich gemischter Flugzeiten stimmen überein. Diese Messung erfasst weder Rendering noch Netzwerk.
 
 ## Gegenklassen je Epoche
 

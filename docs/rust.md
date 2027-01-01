@@ -71,6 +71,7 @@ Der [Versuch zu Helden, Priestern und Propheten](faehigkeiten.md) vergleicht ein
 
 | Rust-Modul | Zuständigkeit |
 | --- | --- |
+| [damage::profile](../crates/earth-sim/src/damage/profile.rs) und [ballistics::impact](../crates/earth-sim/src/ballistics/impact.rs) | [Kampfprofile, Rüstungsstufen und Brandwirkung](treffer.md#kampfprofile-und-brandwirkung) |
 | [ballistics::salvo](../crates/earth-sim/src/ballistics/salvo.rs) | [Flugwarteschlange und räumliche Vorauswahl bei Einschlägen](treffer.md#gleichzeitige-einschläge) |
 | [ballistics::volley](../crates/earth-sim/src/ballistics/volley.rs) | [Gleichzeitige Landtreffer](treffer.md#gemeinsame-schadensberechnung-in-rust), Verluste und Auswahl des Gegenangriffsziels |
 | [construction](../crates/earth-sim/src/construction.rs) | Beitrag pro Bürger, Korrektur bei Personalwechsel, Restbauzeit, Erstattung, Materialbedarf für Reparaturen sowie [Gruppentakte und Bauwarteschlangen](../crates/earth-sim/src/construction/crew.rs) (Bauabschluss, Farmübergabe, Reparaturabbruch, Metallurgie und Auftragswechsel) |

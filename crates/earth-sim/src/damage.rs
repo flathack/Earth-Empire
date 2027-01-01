@@ -1,5 +1,6 @@
-//! Direct-hit arithmetic. Catalogue lookups and visibility stay on the host.
+//! Combat profiles and direct-hit arithmetic. The host supplies roster power and visibility.
 //! The default tie rule is provisional until a complete match is measured.
+pub mod profile;
 
 /// Select the percentage before armor, morale and rounding. Mounted and
 /// artillery profiles have their own rules, including target-specific overrides.

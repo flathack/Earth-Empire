@@ -1,17 +1,16 @@
 import {hunters} from '../web/submarine.js'
 import {cavalry} from '../web/stable.js'
 import {isGenerated,terrainHeight} from '../web/terrain-rules.js'
-import {thirdWord,hasBonus,troopStat} from '../web/civilizations.js'
-import {warriors,strategists,heroes} from '../web/warriors.js'
+import {lowWord,highWord,thirdWord,fourthWord,hasBonus} from '../web/civilizations.js'
+import {heroes} from '../web/warriors.js'
 import { kernel } from '../web/kernel.js'
 import {frigates} from '../web/navy.js'
 import {siege} from '../web/siege.js'
 import { roster } from '../web/infantry.js'
 import { roster as archers } from '../web/archery.js'
 
-// River scenario, direct hits only. IDs are Kampf.ObjektID, not training IDs.
-// Equal for both profiles except the expansion's Watchman. This is the subset
-// of combat properties used here, not a general-purpose unit catalogue.
+// The host maps simulation types to combat objects, distinct from training
+// IDs. Weapon classes, armor, target families and profile gates live in Rust.
 import {wonders} from '../web/wonders.js'
 const structures = new Map([
   ['wall',kernel.fort_object(1)],['tower',kernel.fort_object(3)],['gate',kernel.fort_object(2)],
@@ -30,82 +29,7 @@ for(const w of heroes)power.set(w.object,w.attack)
 for(const ship of frigates)power.set(ship.object,ship.attack)
 power.set(32, 5)
 for(const u of cavalry)power.set(u.object,u.attack)
-const combat = new Map()
-const shock = 0, arrow = 1, pierce = 2, gun = 3, laser = 4, missile = 5
-function register(ids, attackClass, family, weapon, armor = {}) {
-  for (const id of ids) combat.set(id, { power:power.get(id), attackClass, family, weapon, armor })
-}
-for(const w of strategists)register([w.object],55,8,missile,{0:w.shock,2:w.pierce})
-for(const w of warriors)register([w.object],55,8,missile,{0:kernel.warrior_shock(w.from),2:kernel.warrior_pierce(w.from)})
-register([102,287],19,30,shock)
-register([103,308],null,30,shock)
-register([14],10,39,missile,{1:5,2:4})
-register([144],10,39,missile,{1:5,2:4,3:12})
-register([104],6,31,gun,{1:8,2:6,5:4})
-register([105],6,31,gun,{1:13,2:4,3:17,5:4})
-for(const {object,gear,attack} of siege){
-  if(gear!=='field-gun')continue
-  const attackClass=kernel.gun_class(object),family=kernel.gun_family(object)
-  if(!attackClass||!family)throw new Error('Missing gun combat profile '+object)
-  const armor=Array.from({length:6},(_,weapon)=>kernel.gun_armour(object,weapon))
-  combat.set(object,{power:attack,attackClass,family,weapon:gun,armor,fieldGun:true})
-}
-register([32], 38, 36, missile)
-register([1], null, 6, missile)
-register([216], null, 23, missile)
-register([108], null, 9, missile)
-for(const sub of hunters){
-  power.set(sub.object,sub.attack)
-  register([sub.object],18,7,missile,{1:sub.armor,2:sub.armor})
-}
-for(const [level,ship] of frigates.entries()){
-  const armor=Array.from({length:6},(_,weapon)=>kernel.frigate_armour(level,weapon))
-  register([ship.object],kernel.frigate_class(level),kernel.frigate_family(level),kernel.frigate_weapon(level),armor)
-}
-register([0x10001,0x10002,0x10003,275,266,245,658,59,58,34,35,36,37,41,42,43,52,54,60,62,63,64,65,kernel.airfield_stat(0),39], null, 3, gun)
-register([170], 0, 23, shock, {1:2, 2:2})
-register([20], 48, 13, shock, {1:1})
-register([21], 48, 13, shock, {1:4})
-register([22,23], 48, 13, shock, {1:6})
-register([24], 53, 40, pierce, {0:2})
-register([25], 53, 40, pierce, {0:3})
-register([26], 53, 40, pierce, {0:6, 2:4})
-register([368], 17, 40, pierce, {0:4})
-register([262], 19, 31, gun)
-register([677], 46, 45, missile)
-register([678], 43, 13, shock, {0:2, 1:4, 2:2})
-register([28,29,30], 14, 12, gun, {2:10})
-register([676], 56, 23, gun)
-register([673,674], 39, 23, gun)
-register([512], 25, 52, gun, {3:10})
-register([679], 50, 23, gun, {2:10})
-register([152,219], 57, 23, gun)
-register([657,92], 52, 23, missile)
-register([121], 2, 38, gun, {3:9})
-register([204,31], 32, 12, gun)
-register([149], 45, 23, gun)
-register([19], 7, 32, missile, {3:8})
-register([150,151], 32, 12, laser)
-register([788], 32, 12, laser, {3:5, 4:5, 5:5})
-// The range trains both arrow and piercing units. Mounted archers use a
-// separate attack class even when firing the same type of weapon.
-register([207], 21, 29, arrow, {2:2})
-register([10], 21, 29, arrow, {1:1, 2:3})
-register([15], 21, 29, arrow, {1:2, 2:7})
-register([17], 21, 29, arrow, {1:3, 2:7})
-register([296], 21, 10, pierce, {0:4})
-register([96], 21, 10, pierce, {0:5})
-register([12], 54, 54, arrow, {1:1, 2:4})
-register([11], 54, 54, arrow, {0:6, 2:4})
-register([277], 21, 49, arrow, {1:3, 2:5})
-register([16], 39, 29, arrow)
-// Additional targets and attackers in the isolated runtime measurements.
-for(const {object} of cavalry){
-  const field=i=>kernel.stable_field(object,i)
-  register([object],field(13),field(14),field(15),Array.from({length:6},(_,w)=>kernel.stable_armour(object,w)))
-}
-register([261], null, 17, shock)
-register([72,5,77,8,210,330], null, 5, missile) // aircraft target only
+for(const sub of hunters)power.set(sub.object,sub.attack)
 
 function roundingMode(mode) {
   return mode==='up'?1:mode==='down'?2:mode==='truncate'?3:0
@@ -117,34 +41,23 @@ export function round(value, mode) {
 
 export function damage(profile, attackerObjectID, targetObjectID, options = {}) {
   if (profile !== 'EE' && profile !== 'AoC') return 0
-  if (profile === 'EE' && ([788,818].includes(attackerObjectID) || [788,818].includes(targetObjectID))) return 0
-  const attacker = combat.get(attackerObjectID), target = combat.get(targetObjectID)
-  if (!attacker || !target || attacker.attackClass === null) return 0
-  const { attack = attacker.power, armor = target.armor[attacker.weapon] ?? 0,
-    rounding = 'nearest', morale = 0, moraleLimit = 10 } = options
-  const percent=kernel.damage_percent(attacker.attackClass,target.family,targetObjectID,!!attacker.fieldGun,profile==='AoC')
-  if (!percent || attack <= 0 || ![attack, armor, morale, moraleLimit].every(Number.isFinite)) return 0
-  // The host chooses the profile. Status and height are explicit probes,
-  // never taken from a player's order or inferred from the terrain.
-  const expansion=profile==='AoC'
-  const difficulty=expansion&&options.computerDifficulty
-  const improved=options.attackLevels?kernel.attribute_value(attackerObjectID,options.attackLevels,0,attack):attack
-  const strength=options.attackMask?troopStat(options.attackMask,attackerObjectID,0,improved):improved
-  const protection=options.defenseLevels&&attacker.weapon<3?
-    kernel.attribute_value(targetObjectID,options.defenseLevels,4+attacker.weapon,armor):armor
-  // Only the first three weapons have purchased ranks. The civilization
-  // armor multiplier also applies to an existing gun, laser or missile shield.
-  const shield=(options.defenseMask?
-    troopStat(options.defenseMask,targetObjectID,4,protection):protection)+(options.extraArmor??0)
-  return kernel.direct_damage(strength,shield,attacker.weapon,target.weapon,percent,
-    morale,moraleLimit,roundingMode(rounding),
-    options.objectClass===5?options.heightDifference:NaN,
-    expansion&&!!options.aocStatus,difficulty==='easy'?66:difficulty==='hard'?150:100)
+  if(!Number.isSafeInteger(attackerObjectID)||!Number.isSafeInteger(targetObjectID)||
+    attackerObjectID<0||targetObjectID<0||attackerObjectID>0xffffffff||targetObjectID>0xffffffff)return 0
+  const {attack=power.get(attackerObjectID),armor,extraArmor=0,morale=0,moraleLimit=10,
+    attackMask:a=0,defenseMask:b=0,computerDifficulty:difficulty}=options
+  if(![attack,morale,moraleLimit].every(Number.isFinite)||armor!==undefined&&!Number.isFinite(armor))return 0
+  // Only private rule probes supply status, height or an armor override.
+  return kernel.combat_damage(profile==='AoC',attackerObjectID,targetObjectID,attack,armor??NaN,extraArmor,
+    options.attackLevels??0,options.defenseLevels??0,
+    lowWord(a),highWord(a),thirdWord(a),fourthWord(a),
+    lowWord(b),highWord(b),thirdWord(b),fourthWord(b),
+    morale,moraleLimit,roundingMode(options.rounding),
+    options.objectClass===5?options.heightDifference:NaN,!!options.aocStatus,
+    difficulty==='easy'?66:difficulty==='hard'?150:100)
 }
 
-// Expose only the classification of an existing project object to rule audits.
 export function targetFamily(object){
-  return combat.get(object)?.family
+  if(Number.isInteger(object)&&object>=0&&object<=0xffffffff)return kernel.combat_family(object)||undefined
 }
 
 // Shots store the launch point even after the attacker has moved or died.
