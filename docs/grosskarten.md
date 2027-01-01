@@ -188,3 +188,30 @@ Die Wegsuche bearbeitet pro Abschnitt bis zu 8.192 Knoten. Der Kern leitet die O
 | 3.072 m | 26.458 | 75,5 ms | 3,4 ms | 13,5 / 18,3 ms | 18,2 MiB | 267 MiB |
 
 `MAP_SIZE=9 node tests/generated-match.mjs` prüft die Partie auf dem Docker-Server mit zwei Browsern einschließlich Sicht, Forschung und Wiederbeitritt. `FOREST_SIZE=9 GPU=1 node tests/forest-large-live.mjs` misst den Beobachter auf Mittelmeer, Startwert 42. Chromium 161, Vulkan, RTX 5070 Ti, 1920 × 1080. Bei 19.204 geladenen Bäumen waren es 60,3 FPS im Hain und 48 FPS in der Gesamtansicht. Die Verbesserung der Übersicht bleibt unter [#482](https://github.com/flathack/Earth-Empire/issues/482) offen.
+
+### Gesamtansicht auf Welt (#482)
+
+Der Client trennt beim Empfang des Spielstands Bäume und Erzvorkommen von beweglichen Objekten und Gebäuden. Bei unveränderter Kameramatrix verwendet er die Zeichengruppen fester Rohstoffe erneut. Ein neuer Spielstand, eine Änderung der Baumtransparenz oder eine Kamerabewegung löst eine neue Prüfung aus. Nach dem Zeichnen sind die Einzelobjekte für die Auswahl wieder verfügbar. Geometrie, Schatten und Detailstufen bleiben erhalten.
+
+Zum Nachmessen mit laufendem Docker-Server und gesetzter Umgebungsvariable `EARTH_URL` im Projektordner ausführen.
+
+```sh
+for seed in 42 7 2; do
+  GPU=1 FOREST_SIZE=9 FOREST_MEMORY=1 FOREST_CHECK=1 FOREST_PAN=1 \
+    FOREST_SEED=$seed FOREST_RUN=world-$seed node tests/forest-large-live.mjs
+done
+```
+
+Der Test vergleicht die eingereichten Baumteile und Vorkommen mit der Einzelprüfung im Sichtfeld. Nach jeder Messung erfasst er über Chromium den JavaScript-Heap und die separat verwalteten Puffer nach der Speicherbereinigung. Beide Werte schließen den Grafikspeicher aus.
+
+Mittelmeer, 1920 × 1080, Chromium 161 Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D. Vergleich mit `fbb3c0d` für die ruhende Gesamtansicht. Jeweils vorher → nachher. Während der zweiten Serie liefen weitere CPU-intensive Prozesse. Die Werte zeigen die Streuung unter Last und erlauben keine isolierte Aussage zum Geschwindigkeitsgewinn.
+
+| Startwert | FPS | Bildzeit p95 in ms | Heap in MiB | Puffer in MiB |
+| --- | ---: | ---: | ---: | ---: |
+| 42 | 55,8 → 51,9 | 23,1 → 31,5 | 167,67 → 166,55 | 73,62 → 73,62 |
+| 7 | 51,6 → 58,8 | 24,2 → 25,9 | 165,92 → 164,43 | 73,12 → 73,13 |
+| 2 | 56,4 → 57,6 | 24,3 → 27,5 | 167,77 → 166,61 | 73,66 → 73,67 |
+
+Alle sechs JPEG-Bildpaare von Hain und Übersicht waren bytegleich. Auswahl, Abbau und Wiedererscheinen eines Goldvorkommens bestanden bei allen drei Startwerten. Im Hain erreichten beide Versionen jeweils 60,3 FPS. Beim Schwenk über 1.290 m lagen die Messwerte bei 59,1–60,2 und unter höherer Last bei 27,3–49,0 FPS. Die bewegte Kamera benötigt weiterhin eine neue Sichtprüfung pro Bild.
+
+Im anschließenden direkten Vergleich beider Docker-Images für Startwert 42 ohne parallele Projekttests stieg die Bildrate in der Gesamtansicht von 41,0 auf 58,3 FPS. Die Bildzeit p95 sank von 31,6 auf 22,4 ms. Beide Versionen zeichneten 15.751 Bäume, 5.860 Vorkommen und 7.053.056 Baumdreiecke. Die Hintergrundlast schwankte weiterhin. Stabile 60 FPS sind noch offen.

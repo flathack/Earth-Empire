@@ -30,6 +30,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage({viewport:{width:1920,height:1080}})
+  const memory=process.env.FOREST_MEMORY?await page.context().newCDPSession(page):null
   const cpuRate=Number(process.env.FOREST_CPU_RATE??1)
   if(cpuRate!==1){
     const cdp=await page.context().newCDPSession(page)
@@ -280,6 +281,12 @@ try{
   for(const [name,x,z,distance] of views){
     const travel=name==='pan'?distance*.3:name==='crossing'?100:0
     const sample=await page.evaluate(args=>window.measure(...args),[x,z,distance,travel])
+    if(memory){
+      await memory.send('HeapProfiler.collectGarbage')
+      const heap=await memory.send('Runtime.getHeapUsage')
+      sample.heapMiB=+(heap.usedSize/1048576).toFixed(2)
+      sample.buffersMiB=+(heap.backingStorageSize/1048576).toFixed(2)
+    }
     console.log(JSON.stringify({browser:browser.version(),name,seed,width,trees,cpuRate,...sample}))
     assert.equal(sample.loaded,trees)
     assert.ok(sample.fps>0)

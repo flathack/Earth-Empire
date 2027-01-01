@@ -8,11 +8,16 @@ export function mountCrowd(scene){
   return batches(scene,false)
 }
 
-export function forestCrowd(scene){
-  return batches(scene,true)
+export function forestCrowd(scene,cacheFixed=false){
+  return batches(scene,true,cacheFixed)
 }
 
-function batches(scene,forest){
+function batches(scene,forest,cacheFixed){
+  // Only the view can guarantee fixed roots and notify us about snapshot
+  // and cutaway changes. Other callers always get a fresh visibility pass.
+  let previousRoots
+  const previousProjection=new T.Matrix4()
+  function invalidate(){previousRoots=undefined}
   const groups=new Map(),keys=new WeakMap(),hidden=[]
   const frustum=new T.Frustum(),projection=new T.Matrix4(),extent=new T.Sphere(new T.Vector3(),4)
   function collect(part){
@@ -32,7 +37,18 @@ function batches(scene,forest){
     // Leave distant offscreen mounts to normal per-part culling. Otherwise
     // a single visible horse can submit a whole map of matching instances.
     if(roots.length>=4){
-      frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      if(cacheFixed&&previousRoots===roots&&projection.equals(previousProjection)){
+        for(const {mesh,previous} of groups.values())if(mesh){
+          mesh.visible=true
+          for(const part of previous){
+            part.visible=false
+            hidden.push(part)
+          }
+        }
+        return
+      }
+      frustum.setFromProjectionMatrix(projection)
       for(const mount of roots){
         if(forest){
           // Retain original offscreen parts for the light's shadow frustum.
@@ -93,6 +109,11 @@ function batches(scene,forest){
       }
       parts.length=0
     }
+    invalidate()
+    if(cacheFixed&&roots.length>=4&&[...groups.values()].every(g=>!g.mesh||g.previous.length===g.mesh.count)){
+      previousRoots=roots
+      previousProjection.copy(projection)
+    }
   }
   function restore(){
     // Mirrors, ray picking and the next sight update use individual parts.
@@ -100,7 +121,7 @@ function batches(scene,forest){
     for(const part of hidden)part.visible=true
     hidden.length=0
   }
-  return {prepare,restore}
+  return {prepare,restore,invalidate}
 }
 
 // Natural deposits do not move after placement. Geometry, visibility,

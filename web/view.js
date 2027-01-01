@@ -107,13 +107,14 @@ export async function view(canvas,map,onRecovered,measure){
     }
   }
   const mounted=mountCrowd(scene),mounts=[]
-  const forest=forestCrowd(scene),trees=[],cells=resourceCells(scene)
+  const forest=forestCrowd(scene,true),resources=[],animated=[],actors=[],cells=resourceCells(scene)
   const minerals=new Set(['stone','iron','gold'])
   scene.onBeforeRender=(_,world,eye)=>{
     cells.prepare(eye,eye===camera?sun:null)
     if(eye!==camera)return
     drawCrowd(figures)
     mounted.prepare(mounts,camera)
+    const trees=distance>=80?resources:[]
     forest.prepare(trees,camera)
   }
   scene.background=new T.Color(0xdce6e6)
@@ -163,7 +164,7 @@ export async function view(canvas,map,onRecovered,measure){
   }
   const morale=moraleView(scene,height)
   const traces=fireEffects(scene,height),damage=damageEffects(scene,height)
-  const sightMode=occlusion()
+  const sightMode=occlusion(forest.invalidate)
   const nodes=new Map(),center=new T.Vector3(),keys=new Set()
   let yaw=-.38,distance=38,game,selected=[]
   const ring=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffe09b,side:T.DoubleSide}))
@@ -250,7 +251,8 @@ export async function view(canvas,map,onRecovered,measure){
   function reset(){
     // Frames can run before the next room or replay snapshot arrives.
     game=undefined
-    trees.length=0
+    forest.invalidate()
+    resources.length=animated.length=actors.length=0
     selected=[]
     stopPreload()
     nearby.reset()
@@ -465,6 +467,8 @@ export async function view(canvas,map,onRecovered,measure){
         (isShoreBuilding(e.type)||e.type==='boat'||e.type==='fish')&&e.z>0&&Math.abs(e.x+11.2)<4.2)
       for(const prop of moored)prop.visible=!occupied
     }
+    forest.invalidate()
+    resources.length=animated.length=actors.length=0
     const live=new Set()
     const {byId}=catalogue(game.settings.profile)
     for(const e of state.entities){
@@ -521,6 +525,12 @@ export async function view(canvas,map,onRecovered,measure){
         if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
       }
       const node=nodes.get(e.id)
+      // Fixed deposits only need indexing when the snapshot changes.
+      if(e.type==='tree'||minerals.has(e.type))resources.push(node)
+      else{
+        animated.push(e)
+        actors.push(node)
+      }
       if(advanced&&state.liveRate&&!recording&&continuous){
         node.userData.fromX=node.position.x
         node.userData.fromZ=node.position.z
@@ -1043,26 +1053,18 @@ export async function view(canvas,map,onRecovered,measure){
       const prepare=crowded&&nearby.begin(distance,lite)
       figures.length=0
       mounts.length=0
-      trees.length=0
+      if(width<448)for(const node of resources)if(node.userData.type==='tree')treeDetail(node,camera.position.distanceTo(node.position),lite)
       cells.detail(camera.position,lite)
       if(crowded){
         camera.updateMatrixWorld()
         frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       }
-      for(const e of game.entities){
+      for(const e of animated){
         const node=nodes.get(e.id)
         if(e.housing===2&&(e.type==='stable'||e.type==='siege'))yardDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='stable')stableDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='farm'&&e.housing===1)fieldDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
-        else if(e.type==='tree'){
-          if(width<448)treeDetail(node,camera.position.distanceTo(node.position),lite)
-          if(distance>=80)trees.push(node)
-        }
-        else if(minerals.has(e.type)){
-          if(distance>=80)trees.push(node)
-          continue
-        }
         else if(e.type==='berries')berryDetail(node,camera.position.distanceTo(node.position),lite)
         else if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
         if(e.type==='fish'){
@@ -1186,7 +1188,7 @@ export async function view(canvas,map,onRecovered,measure){
     measure?.('terrain')
     animals?.(world*.001,camera);terrain?.(world*.001,renderer,camera)
     measure?.('occlusion')
-    sightMode.update(camera,nodes,renderer)
+    sightMode.update(camera,actors,renderer)
     measure?.('scene')
     try{renderer.render(scene,camera)}finally{forest.restore();mounted.restore();cells.restore()}
     if(crowded&&!document.hidden)nearby.schedule()

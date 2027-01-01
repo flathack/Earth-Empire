@@ -22,7 +22,7 @@ export function sightButton(button,lang,change){
 
 // Only work with the entities already admitted to the scene. The camera
 // segment ends at the unit, so buildings beyond it stay solid.
-export function occlusion(){
+export function occlusion(onTreeChange){
   const blockers=new Map(),variants=new WeakMap(),original=new WeakMap()
   const frustum=new T.Frustum(),projection=new T.Matrix4(),point=new T.Vector3()
   const line=new T.Line3(),probe=new T.Raycaster()
@@ -57,6 +57,7 @@ export function occlusion(){
   function fade(node,state,on){
     if(on===state.faded)return
     state.faded=on
+    if(node.userData.type==='tree')onTreeChange?.()
     node.traverse(mesh=>{
       if(!mesh.isMesh||mesh===node.children.at(-1))return // selection ring
       const mat=mesh.material
