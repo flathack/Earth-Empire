@@ -27,7 +27,7 @@ ktx = sys.argv[3] if len(sys.argv) > 3 else 'ktx'
 # auf 2 m Kachel sind 4 mm.
 SIZES = [(512, 512, 256, 512), (1024, 512, 512, 512), (512, 256, 256, 256), (256, 128, 128, 128)]
 # Große Bauten bekommen feinere Atlanten, weil sich dieselbe Fläche weiter streckt.
-LARGE = {'colosseum-s0-continental'}
+LARGE = 'colosseum'
 jobs = {}
 
 
