@@ -4,7 +4,7 @@ const {sin,cos,PI,abs,floor,max,min}=Math
 const TAU=2*PI
 const palettes={
   stone:[[143,140,130],[212,205,186],[122,117,105]],
-  iron:[[76,71,68],[138,56,28],[201,103,49]],
+  iron:[[76,71,68],[119,68,42],[177,98,57]],
   gold:[[109,100,86],[194,171,126],[248,177,49]],
 }
 const rocks=new Map(), surfaces=new Map()
@@ -48,12 +48,12 @@ function mineral(type){
   for(let i=0;i<n;i++){
     const u=i%size/size,v=floor(i/size)/size
     const coarse=grain(u,v,4),m=grain(u,v,16),chips=grain(u,v,64),grit=rand()
-    const offset=.29*coarse+.082*m+.046*chips+.017*grit
+    const offset=.48*coarse+.18*m+.075*chips+.017*grit
     const band=abs(sin(TAU*(u+v+offset)))
     const fault=abs(sin(TAU*(2*u-v+.14*m+.031*chips)))
-    const width=.19+.26*grain(u+.28,v,8)+.09*(grit-.5)
+    const width=.06+.24*grain(u+.28,v,8)+.09*(grit-.5)
     const surrounding=1-smooth(band,width,width+.21)
-    const seam=1-smooth(band,width*.45,width)
+    const seam=(1-smooth(band,width*.45,width))*smooth(m+.4*coarse,.33,.79)
     const flecks=smooth(chips+.36*grit,.93,1.14)
     const ore=type==='iron'?max(flecks,seam*.83):max(flecks,seam)
     const crack=(1-smooth(fault,.003,.064))*.4

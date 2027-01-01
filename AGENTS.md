@@ -69,6 +69,8 @@ Für die vollständige Prüfung der 3D-Siedlung mit Besitzer und Zuschauer führ
 
 Für die Erkundung auf dem Mond prüfe mit `GPU=1 node tests/district-patrol.mjs` den Nordpol und eine Würfelkante. `SOUTH=1 GPU=1 node tests/district-patrol.mjs` prüft den Südpol. Siehe [Teststrecken](docs/planeten.md#erkundung-über-den-pol).
 
+Für Änderungen am Erscheinungsbild der Kugelsiedlung mit gesetzter `EARTH_URL` und Vulkan über `GPU=1 node tests/district-materials.mjs` die [vier Referenzansichten](docs/planeten.md#materialien-und-horizont) vergleichen.
+
 Für [Fernziele](docs/planeten.md#fernziel-und-rückruf) bei Standardtempo `GPU=1 node tests/district-travel.mjs` ausführen. Die Messung umfasst Zielwechsel, Halt, Rückruf und erneute Holzernte.
 
 Der Großkartentest läuft standardmäßig mit Software-Rendering und kann länger dauern. Auf einem Rechner mit Vulkan-Unterstützung lässt er sich mit `GPU=1 MAP_SIZE=9 node tests/generated-match.mjs` beschleunigen.

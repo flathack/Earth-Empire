@@ -135,6 +135,9 @@ function surface(scene,ground,terrain,lite) {
   const grass=new THREE.Color(dry?0x918949:0x788047), straw=new THREE.Color(dry?0xc2a75a:0xb09d65)
   const shade=new THREE.Color(0x445431), path=new THREE.Color(0xb7976c)
   const bank=new THREE.Color(0x7c745a), wet=new THREE.Color(0x433e31)
+  if(terrain.planet){
+    grass.setHex(0x687736);straw.setHex(0xba9e55);shade.setHex(0x344526)
+  }
   if(climate===1){
     grass.setHex(0xb7c7c9);straw.setHex(0xe4e6df);shade.setHex(0x899799)
   }else if(climate===2){
@@ -304,19 +307,30 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
       transformed.x+=.105*wind*position.y*position.y;
     `)
   }
+  // Backlit grass transmits some light through the blade.
+  if(terrain.planet){
+    stalks.emissive.setHex(0x444721)
+    stalks.onBeforeCompile=windWithTranslucence(stalks.onBeforeCompile)
+    stalks.customProgramCacheKey=()=>'planet-grass'
+  }
   const grass=batch(tuft,stalks,false)
   const fieldGrass=dry?batch(seedHeads(),stalks,false):null
-  const count=lite?4800:18000
+  const flowers=terrain.planet?batch(meadowFlowers(),stalks,false):null
+  const count=lite?4800:terrain.planet?32000:18000
   for(let i=0;i<count;i++) {
     const radius=terrain.grassRadius??(width?width/2:54)
     const x=range(-radius,radius),z=range(-radius,radius)
     if(terrain.planet&&random()<smooth(20,32,max(abs(x),abs(z))))continue
     if(climate===2||shore(x,z)<1.12||road(x,z)>-.2||noise(x*.42,z*.42)<.37)continue
-    const h=range(.07,.24)
-    const color=new THREE.Color(climate===1?0x9ea398:dry?0x9a904d:0x788047).multiplyScalar(range(.62,1.14))
+    const h=terrain.planet?range(.055,.21):range(.07,.24)
+    const color=new THREE.Color(climate===1?0x9ea398:terrain.planet?0x819048:dry?0x9a904d:0x788047).multiplyScalar(range(.62,1.14))
     if(dry&&h>.16&&noise(x*.15,z*.15)>.56){
       fieldGrass(x,elevation(x,z)-.014,z,1,h*1.95,1,
         new THREE.Color(0xc8ad6b).multiplyScalar(range(.7,1.1)),0,PI*random())
+    }
+    if(flowers&&h>.12&&noise(x*.51,z*.51)>.71&&road(x,z)<-.6){
+      const tone=noise(x*.21,z*.21)>.52?0xffba39:0xfff1d2
+      flowers(x,groundAt(x,z)-.02,z,1,h*2,1,tone,0,x*47)
     }
     grass(x,elevation(x,z)-.028,z,range(.64,1.23),h,1,color,0,PI*random())
   }
@@ -404,6 +418,35 @@ function bridge(grain,batch,range){
     }
     pole(x,.81,0,.083,10,.083,0xc0a37b,PI/2)
   }
+}
+
+function windWithTranslucence(wind){
+  return shader=>{
+    wind(shader)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;')
+  }
+}
+
+// Three small flower clusters in a tuft. Wind bends the heads with their stems.
+function meadowFlowers(){
+  const xyz=[],rgb=[]
+  for(let i=0;i<3;i++){
+    const x=.09*cos(i*2.4),z=.09*sin(i*2.4),y=.74+.13*i
+    xyz.push(x-.006,0,z,x+.006,0,z,x+.026,y,z)
+    rgb.push(.09,.26,.04,.09,.26,.04,.26,.48,.12)
+    for(let j=0;j<7;j++){
+      const a=j*2*PI/7,b=(j+1)*2*PI/7
+      xyz.push(x+.026,y,z,x+.026+.029*cos(a),y-.044,z+.029*sin(a),
+        x+.026+.029*cos(b),y-.044,z+.029*sin(b))
+      rgb.push(1.6,1.3,.77,1.14,1.12,1,1.14,1.12,1)
+    }
+  }
+  const g=new THREE.BufferGeometry()
+  g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3))
+  g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3))
+  g.computeVertexNormals()
+  return g
 }
 
 // Seed-bearing stalks in small bunches, with dangling awns and curved

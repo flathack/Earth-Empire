@@ -21,7 +21,13 @@ export function finish(kind){
   for(let i=0;i<field.length;i++){
     const u=i%n,v=Math.floor(i/n),x=TAU*u/n,y=TAU*v/n
     const fiber=(u+Math.round(.88*sin(y*2+sin(x*4))+.45*sin(y*6+cos(x))))&255
-    if(kind==='clay'){
+    if(kind==='tile'){
+      // Four terracotta channels per repeat. Darken under the overlapping lip.
+      const col=u>>6,row=v>>6,t=(v%64)/64
+      const firing=sin(13*col+47*row+2.7)
+      field[i]=.32+.14*cos(x*4)+.19*t-.43*Math.exp(-32*t)
+        +.095*firing+.14*rand()+.04*sin(x*9+sin(y*4))
+    }else if(kind==='clay'){
       field[i]=.46*rand()+.17*sin(x*3+sin(y*4))+.13*cos(y*6+sin(x*5))
         +.11*sin(x*17+y*12)*cos(y*8)+.065*sin(x*59-y*34)
     }else{

@@ -47,7 +47,14 @@ for(const type of stages)for(const epoch of [3,6,9,12]){
         }
       }
     }
-    assert.equal(root.children.length,4)
+    const tiles=root.getObjectByName(type+'-tile')
+    assert.equal(root.children.length,epoch===3?5:4)
+    if(epoch===3){
+      const plaster=root.getObjectByName(type+'-clay').material
+      assert.notEqual(tiles.material.normalMap,plaster.normalMap)
+      assert.notEqual(tiles.material.map,plaster.map)
+      assert.ok(new Box3().setFromObject(tiles,true).min.y>2.8)
+    }else assert.equal(tiles,undefined)
     let triangles=0
     for(const mesh of root.children){
       assert.ok(mesh.castShadow&&mesh.receiveShadow)

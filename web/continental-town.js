@@ -14,7 +14,7 @@ function council(type,style){
   const roof=[0xbb5532,0x49505d,0x426e67,0x839ba5][style]
   const glass=[0x442d1f,0x463738,0x2d3f4a,0x48677a][style]
   const frame=style===2?ivory:trim
-  const parts={clay:[],wood:[],door:[],team:[]}
+  const parts={clay:[],tile:[],wood:[],door:[],team:[]}
   const top=upper?5.9:3.02
   let seed=3412
   function add(g,x,y,z,tint,kind='clay'){
@@ -25,7 +25,8 @@ function council(type,style){
     const rgb=new Float32Array(position.count*3)
     for(let i=0;i<position.count;i++){
       const a=position.getX(i),b=position.getY(i),d=position.getZ(i)
-      uv.setXY(i,Math.abs(normal.getX(i))>.7?d:a,Math.abs(normal.getY(i))>.7?d:b)
+      if(kind==='tile')uv.setXY(i,(a+.598)/1.196,Math.abs(d)/1.16)
+      else uv.setXY(i,Math.abs(normal.getX(i))>.7?d:a,Math.abs(normal.getY(i))>.7?d:b)
       const shade=.68+.32*T.MathUtils.smoothstep(b,0,.7)
       rgb[3*i]=c.r*shade
       rgb[3*i+1]=c.g*shade
@@ -161,7 +162,7 @@ function council(type,style){
   const run=capital?3.58:2.86,rise=[1.36,2.21,1.5,.25][style]
   const pitch=Math.atan(rise/run),peak=top+rise
   for(const s of sides){
-    const roofMaterial=style===1?'wood':'clay'
+    const roofMaterial=style===0?'tile':style===1?'wood':'clay'
     const slope=Math.hypot(run,rise)
     box(0,top+rise/2,s*run/2,8.65,.124,slope+.02,roof,roofMaterial,s*pitch)
     box(0,top,s*run,8.7,.177,.14,trim)
@@ -236,6 +237,7 @@ function council(type,style){
   }
   const root=new T.Group()
   for(const [kind,batch] of Object.entries(parts)){
+    if(!batch.length)continue
     const mesh=new T.Mesh(mergeGeometries(batch),finish(kind==='team'||kind==='door'?'wood':kind))
     mesh.name=type+'-'+kind
     mesh.castShadow=mesh.receiveShadow=true

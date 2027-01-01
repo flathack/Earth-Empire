@@ -95,7 +95,22 @@ Im Planetenatlas **Startplätze erkunden → Baufläche planen → 3D-Ansicht** 
 | **F** oder **Bürger folgen** | Bürger bei Lauf, Arbeit mit der Axt und Rückweg mit Holz begleiten |
 | **Pos1** oder **Übersicht** | Ausgangskamera wiederherstellen |
 
-Tastenkürzel gelten bei fokussierter 3D-Ansicht. **Holz sammeln** wählt einen Baum automatisch. Die Karte nutzt dieselben Haus-, Hallen-, Figuren- und Rohstoffmodelle wie die rechteckigen Partien. Der [Renderer](../web/district-view.js) fragt die Höhe auf der Kugel in Rust ab und projiziert sie entlang der lokalen Hochachse. Die horizontalen Abstände bleiben die Meterkoordinaten des Planers. Die Fußpositionen folgen den Geländedreiecken. Der gerenderte Ausschnitt hat eine feste Grenze. Die Kamera kann noch nicht nahtlos zum gesamten Planeten herauszoomen. Wege über die [Sektorgrenze #497](https://github.com/flathack/Earth-Empire/issues/497) bleiben offen.
+Tastenkürzel gelten bei fokussierter 3D-Ansicht. **Holz sammeln** wählt einen Baum automatisch. Die Karte nutzt dieselben Haus-, Hallen-, Figuren- und Rohstoffmodelle wie die rechteckigen Partien. Der [Renderer](../web/district-view.js) fragt die Höhe auf der Kugel in Rust ab und projiziert sie entlang der lokalen Hochachse. Die horizontalen Abstände bleiben die Meterkoordinaten des Planers. Die Fußpositionen folgen den Geländedreiecken. Der gerenderte Ausschnitt hat eine feste Grenze. Die Kamera kann noch nicht nahtlos zum gesamten Planeten herauszoomen. Die [Sektortests](#sektorwechsel) prüfen Wege über Sektorgrenzen.
+
+### Materialien und Horizont
+
+Die Kugelsiedlung nutzt einen [prozeduralen Himmel](../web/planet-sky.js). Die Wolken folgen der Blickrichtung, ihre Verteilung hängt vom Startwert ab. Am Horizont geht der Himmel in die Nebelfarbe des Geländes über. Die Wolken bleiben während einer Partie statisch. Die Landschaft besteht weiterhin aus lokalen Ausschnitten. Die Baumgruppen am Waldrand variieren in Höhe, Farbe und Dichte. Dekorative Bäume liefern kein Holz. Das gilt auch für die Wiesenblumen, die abseits der Wege wachsen.
+
+Die großen Verwaltungsgebäude im ersten Baustil haben eine eigene Farbtextur und Normalmap für die Ziegel. Kleinere, unterbrochene Adern ersetzen die breiten Streifen im Erz. Beide Änderungen gelten auch auf den rechteckigen Karten. Die hier verwendeten Materialien entstehen im Browser ohne externe Bilddateien.
+
+Für den [Vergleich](../tests/district-materials.mjs) mit gesetzter `EARTH_URL` den Befehl `GPU=1 node tests/district-materials.mjs` erst gegen den Stand `cc411c4`, dann gegen den neuen Container ausführen. Bilder in `build/planet-atlas/materials-*.jpg` vor dem zweiten Durchlauf sichern. Jeweils Platz 1 von acht, Startwert 42, Radius 2.048 m, 1.920 × 1.080 Pixel. Der Test wartet nach der Kamerabewegung 180 Bilder und misst danach 120 Bildintervalle in Chromium 161 mit Vulkan auf einem Ryzen 7 7800X3D mit RTX 5070 Ti. Die Bildwiederholrate begrenzt die Aussagekraft bei 60 FPS. Diese Messung beschreibt eine ruhende Kamera in der Testsiedlung, keine Großschlacht.
+
+| Kamera | Stand cc411c4 | Neue Ansicht | FPS vorher / nachher | Median vorher / nachher | P95 vorher / nachher |
+| --- | --- | --- | ---: | ---: | ---: |
+| Übersicht | [Vorher](bilder/498-camp-alt.jpg) | [Nachher](bilder/498-camp.jpg) | 60 / 60 | 16,7 / 16,7 ms | 16,7 / 16,7 ms |
+| Wald | [Vorher](bilder/498-grove-alt.jpg) | [Nachher](bilder/498-grove.jpg) | 60 / 60 | 16,7 / 16,7 ms | 16,8 / 16,8 ms |
+| Horizont | [Vorher](bilder/498-horizon-alt.jpg) | [Nachher](bilder/498-horizon.jpg) | 60 / 60 | 16,7 / 16,7 ms | 16,7 / 16,8 ms |
+| Bürger | [Vorher](bilder/498-citizen-alt.jpg) | [Nachher](bilder/498-citizen.jpg) | 60 / 60 | 16,7 / 16,7 ms | 16,8 / 16,7 ms |
 
 ### Full-HD-Vergleich
 
