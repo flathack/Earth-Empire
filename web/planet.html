@@ -68,6 +68,11 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #travelError:empty{display:none}
 #localMap{height:auto;aspect-ratio:1;cursor:crosshair;border:1px solid #485d61}
 #orders{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem}
+#groups{display:grid;grid-template-columns:repeat(5,1fr) auto;gap:4px}
+#groups button{padding:.32rem;background:#21373b;color:#ffe1a3;font-size:.86rem}
+#groups button:disabled{color:#98adae;cursor:default}
+#groups button[aria-pressed=true],#groups button:enabled:hover{background:#e6c58d;color:#182223}
+#squad{width:100%;font-size:.87rem;color:#ffe1a3;background:#21373b;border-color:#587070}#squad:hover{background:#324e52}
 #legend{display:flex;flex-wrap:wrap;gap:0 .6rem;font-size:.8rem}
 #nextAge{padding:.35rem .65rem;background:#172b30;border-left:2px solid #d6b170}
 #nextAge button{width:100%;margin-bottom:.4rem}
@@ -109,15 +114,20 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #contacts{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #contacts span{position:absolute;left:0;top:0;aspect-ratio:1;font-size:0;border-radius:50%;
   border:1px solid #ffdc8a;box-shadow:0 1px 5px #000d;background:var(--art),#15242d}
+#contacts .selectionBox{position:absolute;z-index:2;border:1px solid #ffe3a7;background:#f8cc7326;box-shadow:0 0 0 1px #17242699}
+#contacts .selectionBox b{position:absolute;top:3px;left:3px;padding:2px 6px;white-space:nowrap;font:600 13px system-ui;color:#ffe3a7;background:#132025ed;border-radius:3px}
+#contacts span.inBox{outline:2px solid #ffdb86;outline-offset:1px}
 #contacts .enemy{border:2px solid #ff6c58}
 #contacts .deposit{background:var(--pin);border-color:#182220}
 #contacts .modelled{background:none;box-shadow:none;border-color:transparent}
 #contacts .modelled.enemy{border-color:#ff6c58}
+#contacts .formationGoal{position:absolute;left:0;top:0;width:8px;height:8px;background:#ffe19d88;border:1px solid #fff3c9;box-shadow:0 0 0 1px #201900aa}
 #rallyFlag{position:absolute;left:0;top:0;width:20px;height:29px;z-index:2;
   filter:drop-shadow(0 1px 2px #071116);border-left:2px solid #ffedc0}
 #rallyFlag::before{content:"";position:absolute;inset:0 0 52%;background:#ffbf40;clip-path:polygon(0 0,100% 0,75% 50%,100% 100%,0 100%)}
 #rallyFlag::after{content:"";position:absolute;bottom:-3px;left:-5px;width:8px;height:5px;border:1px solid #ffedc0;border-radius:50%}
 #contacts .selected{z-index:1;outline:2px solid white;outline-offset:3px}
+#contacts:has(.selected~.selected) .selected.modelled{outline-offset:-5px}
 #globeTools{position:absolute;top:12px;right:12px;display:flex;gap:6px}
 #globeTools button{margin:0;width:auto;font-size:.86rem;background:#112128eb;color:#ffdc94}
 #globeTools button:hover{border-color:#ffdc94}
@@ -160,6 +170,8 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
     <canvas id="localMap" width="600" height="600"></canvas>
     <div id="legend"></div>
     <select id="unit"></select>
+    <div id="groups" role="group" hidden></div>
+    <button id="squad" type="button" hidden></button>
     <div id="training" hidden>
       <div class="pair"><div id="recruits"></div><div id="rallyTools">
         <button id="rally" type="button" aria-pressed="false"></button>

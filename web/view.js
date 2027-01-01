@@ -80,13 +80,14 @@ export async function view(canvas,map,onRecovered,measure){
   // The opt-in load probe counts completed render calls only. Skipped
   // animation callbacks, hidden tabs and lost contexts must not count.
   const probe=params.get('frameProbe')==='1'
-  let nextRender=0
+  let nextRender=0,frameFence=null
   const renderer=new T.WebGLRenderer({canvas,antialias:!lite})
   const contextLost=()=>renderer.getContext().isContextLost()
   let recovering=false
   canvas.addEventListener('webglcontextrestored',()=>{
     // Ignore the old frame deadline, even when the software cap is 0.1 Hz.
     nextRender=0
+    frameFence=null
     recovering=true
   })
   renderer.shadowMap.enabled=true
@@ -1268,6 +1269,17 @@ export async function view(canvas,map,onRecovered,measure){
     }
     // Limit expensive 3D passes independently of camera input, picking,
     // minimap updates and the server tick (especially on software WebGL).
+    // A slow software pass may outlive the entire frame interval. Only
+    // submit another capped pass once the previous one has left the GPU.
+    if(frameFence){
+      const gl=renderer.getContext()
+      if(gl.clientWaitSync(frameFence,0,0)===gl.TIMEOUT_EXPIRED){
+        measure?.('end')
+        return
+      }
+      gl.deleteSync(frameFence)
+      frameFence=null
+    }
     if(ms<nextRender){
       measure?.('end')
       return
@@ -1279,6 +1291,12 @@ export async function view(canvas,map,onRecovered,measure){
     sightMode.update(camera,actors,renderer)
     measure?.('scene')
     try{renderer.render(scene,camera)}finally{forest.restore();mounted.restore();cells.restore()}
+    if(frameMs&&!contextLost()){
+      const gl=renderer.getContext()
+      frameFence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+      // Let input and socket handlers run after a long synchronous draw.
+      nextRender=Math.max(nextRender,performance.now()+Math.min(100,frameMs/4))
+    }
     if(crowded&&!document.hidden)nearby.schedule()
     if(probe&&!document.hidden&&!contextLost())canvas.dispatchEvent(new Event('earth-render'))
     if(reportRate){

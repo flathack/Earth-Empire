@@ -285,6 +285,7 @@ fn config_packet(
         "room": room,
         "bodies": game.bodies(),
         "landings": landings(game, seat),
+        "formationLimit":game.formation_limit(),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "training": (RECRUITS.map(|kind| json!({
             "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
@@ -319,6 +320,19 @@ fn view(game: &System, seat: u8) -> Value {
                 .is_some_and(|ally| ally.team == player.team)
             {
                 row["sight"] = json!(e.kind.sight());
+            }
+            // Only already visible buildings disclose their broad visual era.
+            // Never send another player's epoch, research or training queue.
+            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks)
+                && let Some(owner) = e.owner
+                && owner != seat
+            {
+                row["building_style"] = json!(match game.players()[usize::from(owner)].epoch {
+                    1..=5 => 0,
+                    6..=8 => 1,
+                    9..=11 => 2,
+                    _ => 3,
+                });
             }
             if e.owner == Some(seat) {
                 if let Some(pad) = boarding.get(&e.id) {
@@ -414,6 +428,11 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
         |id: &u32| ids.contains(id) && game.entity(*id).is_some_and(|e| e.owner == Some(seat));
     let allowed = match &cmd {
         Command::SetCamera { .. } | Command::Resign => true,
+        Command::MoveGroup {
+            unit_ids, body_id, ..
+        } => {
+            *body_id == body && unit_ids.len() <= game.formation_limit() && unit_ids.iter().all(own)
+        }
         Command::Move {
             unit_id, body_id, ..
         } => *body_id == body && own(unit_id),
@@ -637,7 +656,10 @@ async fn run_room(
                             continue;
                         }
                         let parsed = serde_json::from_str::<Command>(&s).ok();
-                        let movement = matches!(parsed, Some(Command::Move { .. }));
+                        let movement = matches!(
+                            parsed,
+                            Some(Command::Move { .. } | Command::MoveGroup { .. })
+                        );
                         let ok = match parsed {
                             Some(cmd) if orders.len() < MAX_REPLAY_ORDERS => {
                                 let tick = game.tick();
@@ -941,6 +963,93 @@ mod tests {
             },
         };
         assert!(!current_queue(&cancel(9), &[batch]));
+    }
+
+    #[test]
+    fn foreign_building_styles_follow_contact_without_leaking_research() {
+        let game = System::standard(42, 2, 0, 1).unwrap();
+        let town = game
+            .entities()
+            .iter()
+            .find(|e| e.owner == Some(1) && e.kind == EntityKind::TownCentre)
+            .unwrap();
+        let barracks = game
+            .entities()
+            .iter()
+            .find(|e| e.owner == Some(1) && e.kind == EntityKind::Barracks)
+            .unwrap();
+        let scout = game
+            .entities()
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Soldier)
+            .unwrap();
+        let mut snapshot = game.snapshot();
+        snapshot
+            .entities
+            .retain(|e| e.owner != Some(0) || e.id == scout.id);
+        snapshot.players[0].epoch = 7;
+        let mut packets = vec![];
+        for (tick, (epoch, seen, style)) in [
+            (5, true, 0),
+            (6, true, 1),
+            (8, true, 1),
+            (9, true, 2),
+            (11, false, 2),
+            (12, false, 3),
+            (15, true, 3),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            snapshot.tick = tick as u64;
+            snapshot.players[1].epoch = epoch;
+            snapshot.players[1].space_flight = epoch == 15;
+            let unit = snapshot
+                .entities
+                .iter_mut()
+                .find(|e| e.id == scout.id)
+                .unwrap();
+            let point = if seen {
+                town.pose(game.body(0).unwrap())
+                    .unwrap()
+                    .advance(6.)
+                    .unwrap()
+            } else {
+                scout.pose(game.body(0).unwrap()).unwrap()
+            };
+            unit.up = point.up();
+            unit.forward = point.forward();
+            let state = System::restore(snapshot.clone()).unwrap();
+            let packet = view(&state, 0);
+            let rows = packet["entities"].as_array().unwrap();
+            assert_eq!(packet["player"]["epoch"], 7);
+            assert!(packet.get("players").is_none());
+            for id in [town.id, barracks.id] {
+                let contact = rows.iter().find(|row| row["id"] == id);
+                assert_eq!(contact.is_some(), seen);
+                if let Some(row) = contact {
+                    assert_eq!(row["building_style"], style);
+                    for key in ["epoch", "queue", "order", "batch", "sight"] {
+                        assert!(row.get(key).is_none());
+                    }
+                }
+            }
+            assert!(
+                rows.iter()
+                    .filter(|row| row["id"] != town.id && row["id"] != barracks.id)
+                    .all(|row| row.get("building_style").is_none())
+            );
+            packets.push(packet);
+        }
+        // Optional capture for the browser test. No production fixture endpoint.
+        if let Some(path) = std::env::var_os("EARTH_STYLE_FIXTURE") {
+            let config = config_packet(&game, "", 0, None, false);
+            std::fs::write(
+                path,
+                serde_json::to_vec(&json!({"config":config,"frames":packets})).unwrap(),
+            )
+            .unwrap();
+        }
     }
 
     #[test]

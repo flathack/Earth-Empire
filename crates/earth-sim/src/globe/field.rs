@@ -78,7 +78,7 @@ pub enum PlacementError {
     Occupied,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Formation {
     Line,
     Wedge,

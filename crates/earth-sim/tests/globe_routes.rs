@@ -452,3 +452,255 @@ fn unreachable_attack_preserves_march_and_legacy_attacks_remain_direct() {
     invalid.navigation = Some(3);
     assert!(System::restore(invalid).is_none());
 }
+
+// Cross the dry centre of a lunar camp. No other observer is on this moon.
+fn foundation_lane() -> (System, u32, Pose, Pose) {
+    let (_, _, start, _, _) = coast(EntityKind::Villager);
+    let mut snap = System::standard(2, 2, 0, 14).unwrap().snapshot();
+    let unit = snap
+        .entities
+        .iter_mut()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+        .unwrap();
+    unit.body_id = 1;
+    unit.up = start.up();
+    unit.forward = start.forward();
+    let id = unit.id;
+    let game = System::restore(snap).unwrap();
+    let centre = start
+        .turn(std::f64::consts::PI)
+        .unwrap()
+        .advance(25.)
+        .unwrap();
+    let end = centre.advance(18.).unwrap();
+    (game, id, centre, end)
+}
+fn foundation(game: &System, owner: u8, kind: EntityKind, at: Pose) -> System {
+    let mut snap = game.snapshot();
+    let mut site = snap
+        .entities
+        .iter()
+        .find(|e| e.kind == EntityKind::TownCentre)
+        .unwrap()
+        .clone();
+    site.id = snap.next_entity_id;
+    snap.next_entity_id += 1;
+    site.owner = Some(owner);
+    site.kind = kind;
+    site.hp = kind.max_hp();
+    site.max_hp = site.hp;
+    site.order = EntityOrder::Idle;
+    site.up = at.up();
+    site.forward = at.forward();
+    site.body_id = 1;
+    snap.entities.push(site);
+    System::restore(snap).unwrap()
+}
+fn finish_lane(game: &mut System, id: u32, end: Pose, sites: &[(Pose, f64)]) {
+    for _ in 0..250 {
+        game.step();
+        let e = game.entity(id).unwrap();
+        let pose = e.pose(end.body()).unwrap();
+        for &(site, radius) in sites {
+            assert!(pose.distance(site).unwrap() >= radius + 0.35 - 1e-7);
+        }
+        if e.order == EntityOrder::Idle {
+            assert!(pose.distance(end).unwrap() < 0.11);
+            return;
+        }
+    }
+    panic!("failed to reach the far side of the lane");
+}
+
+#[test]
+fn foundations_redirect_and_replay_but_old_marches_are_unchanged() {
+    let (base, id, centre, end) = foundation_lane();
+    for kind in [
+        EntityKind::TownCentre,
+        EntityKind::Barracks,
+        EntityKind::Launchpad,
+    ] {
+        let mut game = foundation(&base, 0, kind, centre);
+        let mut initial = game.snapshot();
+        game.command(0, go(id, end)).unwrap();
+        assert!(!game.entity(id).unwrap().waypoints.is_empty());
+        game.step();
+        game = System::from_json(&game.to_json().unwrap()).unwrap();
+        finish_lane(&mut game, id, end, &[(centre, kind.footprint())]);
+        let log = [RecordedCommand {
+            tick: 0,
+            player: 0,
+            command: go(id, end),
+        }];
+        assert_eq!(
+            game.snapshot(),
+            replay(initial.clone(), &log, game.tick())
+                .unwrap()
+                .snapshot()
+        );
+        game.command(0, go(id, centre)).unwrap();
+        for _ in 0..80 {
+            game.step();
+        }
+        let e = game.entity(id).unwrap();
+        assert_eq!(e.order, EntityOrder::Idle);
+        let gap = e.pose(centre.body()).unwrap().distance(centre).unwrap() - kind.footprint();
+        assert!((0.35..0.45).contains(&gap));
+        initial.navigation = Some(3);
+        let mut legacy = System::restore(initial).unwrap();
+        legacy.command(0, go(id, end)).unwrap();
+        assert!(legacy.entity(id).unwrap().waypoints.is_empty());
+    }
+}
+
+#[test]
+fn invisible_or_new_construction_changes_only_an_approaching_march() {
+    let (mut base, id, centre, end) = foundation_lane();
+    let mut hidden = foundation(&base, 1, EntityKind::TownCentre, centre);
+    base.command(0, go(id, end)).unwrap();
+    hidden.command(0, go(id, end)).unwrap();
+    assert_eq!(base.entity(id), hidden.entity(id));
+    for _ in 0..20 {
+        base.step();
+        hidden.step();
+        assert_eq!(base.entity(id), hidden.entity(id));
+    }
+    let mut late = foundation(&base, 0, EntityKind::TownCentre, centre);
+    for game in [&mut late, &mut hidden] {
+        finish_lane(game, id, end, &[(centre, 4.)]);
+    }
+}
+
+#[test]
+fn a_person_fits_through_an_eighty_centimetre_gap_but_not_sixty() {
+    let (base, id, centre, end) = foundation_lane();
+    for width in [0.8, 0.6] {
+        let side = |sign: f64| {
+            centre
+                .turn(sign * std::f64::consts::FRAC_PI_2)
+                .unwrap()
+                .advance(4. + width / 2.)
+                .unwrap()
+        };
+        let a = side(-1.);
+        let b = side(1.);
+        let mut game = foundation(
+            &foundation(&base, 0, EntityKind::TownCentre, a),
+            0,
+            EntityKind::TownCentre,
+            b,
+        );
+        game.command(0, go(id, end)).unwrap();
+        assert_eq!(game.entity(id).unwrap().waypoints.is_empty(), width > 0.7);
+        finish_lane(&mut game, id, end, &[(a, 4.), (b, 4.)]);
+    }
+}
+
+fn squad() -> (System, Vec<u32>, Pose) {
+    let (game, first, centre, _) = foundation_lane();
+    let mut snap = game.snapshot();
+    let mut ids = vec![first];
+    for e in snap
+        .entities
+        .iter_mut()
+        .filter(|e| e.owner == Some(0) && e.body_id == 0 && e.kind.is_mobile())
+        .take(3)
+    {
+        ids.push(e.id);
+        let start = centre.advance(ids.len() as f64 + 7.).unwrap();
+        e.up = start.up();
+        e.forward = start.forward();
+        e.body_id = 1;
+    }
+    assert_eq!(ids.len(), 4);
+    (System::restore(snap).unwrap(), ids, centre)
+}
+
+#[test]
+fn formation_commands_reach_distinct_slots_and_replay_after_restart() {
+    use earth_sim::globe::field::{Formation, formation_slots};
+    for formation in [Formation::Line, Formation::Wedge, Formation::Box] {
+        let (mut game, ids, dest) = squad();
+        let initial = game.snapshot();
+        let command = Command::MoveGroup {
+            unit_ids: ids.clone(),
+            body_id: 1,
+            target_up: dest.up(),
+            target_forward: dest.forward(),
+            formation,
+        };
+        game.command(0, command.clone()).unwrap();
+        for tick in 0..110 {
+            game.step();
+            if tick == 10 {
+                game = System::from_json(&game.to_json().unwrap()).unwrap();
+            }
+        }
+        let slots = formation_slots(dest, formation, ids.len(), 1.8).unwrap();
+        for (id, slot) in ids.iter().zip(slots) {
+            let e = game.entity(*id).unwrap();
+            assert_eq!(e.order, EntityOrder::Idle);
+            assert!(e.pose(dest.body()).unwrap().distance(slot).unwrap() < 0.11);
+        }
+        let log = [RecordedCommand {
+            tick: 0,
+            player: 0,
+            command,
+        }];
+        assert_eq!(
+            replay(initial, &log, game.tick()).unwrap().snapshot(),
+            game.snapshot()
+        );
+    }
+}
+
+#[test]
+fn group_orders_are_atomic_for_foreign_duplicate_or_obstructed_slots() {
+    use earth_sim::globe::field::{Formation, formation_slots};
+    let (game, ids, dest) = squad();
+    let slots = formation_slots(dest, Formation::Line, 4, 1.8).unwrap();
+    // Only the last slot is inside this foundation.
+    let last = slots[3]
+        .turn(std::f64::consts::FRAC_PI_2)
+        .unwrap()
+        .advance(3.5)
+        .unwrap();
+    let mut game = foundation(&game, 0, EntityKind::TownCentre, last);
+    game.command(0, go(ids[0], dest.advance(5.).unwrap()))
+        .unwrap();
+    let before = game.snapshot();
+    let enemy = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(1) && e.kind.is_mobile())
+        .unwrap()
+        .id;
+    let home = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.body_id == 0 && e.kind.is_mobile())
+        .unwrap()
+        .id;
+    let cmd = |unit_ids| Command::MoveGroup {
+        unit_ids,
+        body_id: 1,
+        target_up: dest.up(),
+        target_forward: dest.forward(),
+        formation: Formation::Line,
+    };
+    for (group, reason) in [
+        (vec![ids[0], enemy], CommandError::NotOwned),
+        (vec![ids[0], home], CommandError::WrongBody),
+        (vec![ids[0]; 2], CommandError::InvalidUnit),
+        (vec![ids[0]; 13], CommandError::InvalidUnit),
+        (ids.clone(), CommandError::BlockedSite),
+    ] {
+        assert_eq!(game.command(0, cmd(group)), Err(reason));
+        assert_eq!(game.snapshot(), before);
+    }
+    let mut legacy = before;
+    legacy.navigation = Some(3);
+    let mut old = System::restore(legacy).unwrap();
+    assert_eq!(old.formation_limit(), 0);
+    assert_eq!(old.command(0, cmd(ids)), Err(CommandError::InvalidUnit));
+}
