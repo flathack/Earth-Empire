@@ -13,7 +13,7 @@ const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
+export function setupMatch({software,t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
   for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
@@ -94,10 +94,10 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       if(activeRoom&&activeToken)connect({room:activeRoom,token:activeToken})
     }
     socket.onopen=()=>send({v:1,...open})
-    const canvas=$('localMap'),ctx=canvas.getContext('2d')
+    const canvas=$('localMap'),ctx=canvas.getContext('2d',{willReadFrequently:software})
     let config,frame,body,centre,right,north,selected,signature,ground,finished
     let labels=kinds,resources=deposits,sites=[]
-    const remember=exploration(),shade=tacticalMask()
+    const remember=exploration(),shade=tacticalMask(software)
     const scale=7.5 // pixels per metre across an 80 m local view
     const project=up=>{
       const delta=vec(up).sub(centre).multiplyScalar(body.radius*scale)
