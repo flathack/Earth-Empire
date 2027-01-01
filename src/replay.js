@@ -15,7 +15,7 @@ export function recordFrom(game,fog){
 export function recordOrder(data,player,seq,cmd){
   const {type,ids,target,kind,x,z,append,heading,engage}=cmd
   const order=type==='build'&&cmd.runway?{type,ids,kind,x,z,append,runway:cmd.runway}:
-    type==='palisades'?{type,ids,version:cmd.version}:
+    type==='palisades'||type==='recon'?{type,ids,version:cmd.version}:
     type==='cancelFlight'?{type,ids,version:cmd.version,upgrade:cmd.upgrade,finish:cmd.finish}:
     type==='dispatch'?{type,ids,x,z,plane:cmd.plane}:
     type==='recall'?{type,ids,plane:cmd.plane}:

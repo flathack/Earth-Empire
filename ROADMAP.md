@@ -22,6 +22,8 @@ Rust prüft [Passagiergruppen](docs/ernte.md#passagiergruppen-in-rust) für Fäh
 
 [Modellkatalog #366](docs/modelle/README.md) erfasst Bestand und offene Motive, darunter [sechs Flugplatzvarianten](docs/modelle/README.md#flugplatz) und [drei Jagd-U-Boote mit Wracks](docs/modelle/README.md#jagd-u-boote). Externe Modelle werden unter [#85](https://github.com/flathack/Earth-Empire/issues/85) einzeln geprüft und integriert.
 
+[Berittene Aufklärung](docs/voelker.md#berittene-aufklärung) funktioniert in neuen AoC-Partien für Vorlage 22 mit geteilter Sicht, Wiederbeitritt und Replay (#83). Die Wirkungsdauer im Original ist offen (#479).
+
 In freien AoC-Partien schützen die Slawen mit [Palisaden](docs/voelker.md#palisaden) ein Zentrum oder einen Wachturm in Epoche I bis VI für 120 Takte (#83).
 
 Die Azteken [tarnen 37 Truppentypen](docs/voelker.md#tarnung) nach zehn Sekunden Ruhe (#354). Die [Zielsuche](docs/bench/README.md#zielwahl-bei-tarnung) prüft verdeckte Kontakte je Spieler (#355). Die genaue Verzögerung ist offen (#356).

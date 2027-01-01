@@ -1,3 +1,4 @@
+import {reconReady,reconSight,validRecon} from '../web/recon.js'
 import {impacts} from './salvo.js'
 import {deferHit,resolveVolley} from './volley.js'
 import {orderHunter,launchHunter,refitHunters} from './hunters.js'
@@ -264,6 +265,12 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
   const target=concealed(game,owner,candidate)?undefined:candidate
   if(type==='cancelFlight'||type==='dispatch'||type==='recall'||kind==='fighter'&&(type==='train'||type==='upgrade'))
     return game.aviation>=2?flightOrder(game,owner,cmd,units):'invalid'
+  if(type==='recon'){
+    if(!validRecon(cmd)||game.settings?.profile!=='AoC'||!reconSight(units[0],p,game.tick)||
+      !reconReady(p.reconCast,game.tick))return 'invalid'
+    p.reconCast={tick:game.tick,id:units[0].id}
+    return null
+  }
   if(type==='palisades'){
     if(!validPalisadesOrder(cmd)||units[0].buildLeft||!palisadesAvailable(game,units[0])||
       !palisadesReady(p.palisadeCasts,game.tick))return 'invalid'

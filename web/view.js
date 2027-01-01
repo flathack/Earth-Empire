@@ -1,3 +1,4 @@
+import {reconSight} from './recon.js'
 import {yardDetail} from './continental-yard.js'
 import {groundRing} from './ground-ring.js'
 import {metalPrice} from './metallurgy.js'
@@ -425,8 +426,9 @@ export async function view(canvas,map,onRecovered,measure){
     const rally=focus?.rally
     // Draw the selected building's own range, excluding shared team vision.
     ranges(state,focus,viewer)
-    if(focus&&game.players[focus.owner]&&isBuilding(focus.type)&&focus.hp>0&&!focus.planned){
-      const {x,z,type,owner}=focus,r=entitySight(focus,sightBonus(game.players[owner]),game.forts,owner===viewer?game.players[owner]:undefined)
+    const mounted=focus&&focus.owner===viewer&&reconSight(focus,game.players[viewer],game.tick)
+    if(focus&&game.players[focus.owner]&&(isBuilding(focus.type)||mounted)&&focus.hp>0&&!focus.planned){
+      const {x,z,type,owner}=focus,r=entitySight(focus,sightBonus(game.players[owner]),game.forts,owner===viewer?game.players[owner]:undefined,game.tick)
       const exact=state.contactVision===1
       if(!sight||sight.exact!==exact||sight.width!==width||sight.x!==x||sight.z!==z||sight.r!==r){
         const path=new Path2D()

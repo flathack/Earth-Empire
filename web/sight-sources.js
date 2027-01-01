@@ -26,6 +26,6 @@ export function sources(game,player,entities,sight,add){
     if(e.owner<0||!(e.hp>0)||e.planned)continue
     if(game.roles&&!isPlayerRole(game.roles[e.owner]))continue
     if(mutual(game,player,e.owner))
-      add(e.x,e.z,entitySight(e,sight[e.owner],game.forts,game.players[e.owner]))
+      add(e.x,e.z,entitySight(e,sight[e.owner],game.forts,game.players[e.owner],game.tick))
   }
 }

@@ -145,3 +145,22 @@ Nach 100 Takten kann der Spieler erneut ein Gebäude schützen. Zwei Gebäude k�
 [Dauer und Abklingzeit](../crates/earth-sim/src/orbit/powers.rs) und [Rüstungswirkung](../crates/earth-sim/src/orbit.rs) stammen aus dem eigenen [AoC-Szenario](weltraum.md). Die Zuordnung zu den Slawen, die Einbeziehung der Siedlung und die Zahlenwerte sind vorläufig. Der Vergleich mit der Gold Edition steht aus. Die Fähigkeit errichtet keine Mauer.
 
 Der Befehl `palisades` in Version 1 setzt die Spielerrevision `palisades: 1` voraus. Alte Partien bleiben ohne diese Fähigkeit. Beim Laden prüft der Server die letzten beiden Aktivierungen gegen die aufgezeichneten Befehle. [Simulationstests](../tests/palisades.test.js) vergleichen direkte Treffer, Rammbock, Katapult und Brand sowie Spielstand und Replay. [Chromium](../tests/palisades.mjs) prüft den gespeicherten Aktivierungszeitpunkt und das Gebäude nach sofortigem Neuladen auf Deutsch und nach Ablauf auf Englisch. Anschließend muss der Schutz verschwinden und erneut auslösbar sein. Das Grundspiel dient als Gegenprobe.
+
+## Berittene Aufklärung
+
+Wähle in einer neuen AoC-Partie **Bergpässe · Tibeter** (Projektvorlage 22). In den Epochen VII bis IX haben königliche und kaiserliche Kürassiere, Karabiniere und Dragoner 22 m Sicht. Kaiserliche Kürassiere und Dragoner sind erst in IX verfügbar. Wähle einen einzelnen Reiter und drücke **Fernblick**. Für 10 Spielsekunden sieht er 32 m weit. Die Aufladung dauert ab Aktivierung 12 Spielsekunden und gilt für alle Reiter des Spielers. Die Auswahl zeigt den Radius in Metern und auf der Minikarte.
+
+Verbündete teilen die Sicht, solange das Bündnis beidseitig gilt. Tod oder Einschiffung des Reiters entfernen seinen Sichtkreis. Die Fähigkeit wirkt weder als Sonar noch als allgemeine Tarnaufdeckung. Bei einer Bekehrung geht die aktive Fähigkeit nicht auf den neuen Besitzer über. Der Spielstand speichert die letzte Aktivierung auf Spielerebene. Der Server prüft Spielerrevision, Profil, Vorlage, Befehl und Zeitabstand beim Laden. Ältere Partien ohne `recon: 1` bleiben unverändert.
+
+### Herkunft und vorläufige Werte
+
+Die lokale AoC-Readme ordnet die Fähigkeit **Spanien** zu und nennt die Epochen VII–IX. In Earth Empire folgt die Zuordnung der eigenen [Vorlagenliste im Rust-Szenario](weltraum.md#alle-23-zivilisationskräfte). Die Kennzahl 22 ist die Projektvorlage, keine Original-ID. Die vier Ziele mit Objektkennungen 236, 311, 312 und 2 stehen in der lokal ausgewerteten Gruppe 156 und beim Zauber 7020. Die Kette 649 zur Technik 1039 enthält unter anderem Effekt 1565 mit Sichtwert 10 und Effekt 1547 mit dem Zauber. Für das Freispiel interpretieren wir 10 als zusätzlichen Radius in Metern zur normalen Sicht von 12 m.
+
+Der zweite Zuschlag von 10 m ist vorläufig. Die 100 Takte Dauer und 120 Takte Abklingzeit stammen aus dem eigenen Szenario. Die Originalwirkung, die Bedeutung des Aufladewerts 4 in Effekt 1546 und die Frage nach getrennter Aufladung einzelner Reiter müssen im laufenden Original geprüft werden. Der isolierte Weltraumversuch verwendet weiterhin eigene Regeln.
+
+### Prüfung
+
+- `node --test tests/recon.test.js` prüft alle vier Reitertypen, Ablauf, erneute Aktivierung, alte Spielstände und Replays. Der Kontinentaltest prüft die exakte Sichtgrenze bei 22 und 32 m sowie jeweils einen Millimeter außerhalb, die gemeinsame Sicht und ihren Verlust.
+- `EARTH_IMAGE=$(docker compose images -q earth) GPU=1 node tests/recon.mjs` startet zwei Chromium-Profile mit einer vorbereiteten Partie. Für die englische Bedienung zusätzlich `LANG_RECON=en` setzen. Der Test stellt einen ausgebildeten Karabinier 26 m von einem Gegner entfernt auf, aktiviert den Fernblick und lädt die Seite während der Wirkung neu. Er prüft Sichtverlust, Aufladung und das gespeicherte Replay.
+
+[Aufnahme mit aktivem Fernblick](bilder/fernblick.jpg). Bei 1.280 × 800 auf der RTX 5070 Ti mit Vulkan erreichten beide Sprachfassungen in der kleinen Szene rund 60 Animationsaufrufe pro Sekunde, gemessen über jeweils eine Sekunde. Die Messung im Original verfolgt [#479](https://github.com/flathack/Earth-Empire/issues/479).

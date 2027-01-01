@@ -1,3 +1,4 @@
+import {reconPreset,reconReady,validRecon} from '../web/recon.js'
 import {createHash} from 'node:crypto'
 import {validFlights,validFlightCancel} from './flights.js'
 import {validHunters} from './hunters.js'
@@ -99,10 +100,11 @@ function validateTimeline(game,replay){
   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(game.tick)||
     !kernel.save_tick(start,start,game.tick,false))throw new IncompatibleSave('Ungültiger Spielzeitpunkt')
   if(!replay){
+    if(game.players.some(p=>p?.reconCast!==undefined))throw new IncompatibleSave('Aufklärung ohne Verlauf')
     if(game.players.some(p=>p?.palisadeCasts!==undefined))throw new IncompatibleSave('Palisaden ohne Verlauf')
     return
   }
-  const casts=new Map()
+  const casts=new Map(),scouts=new Map()
   for(const name of ['orders','checks']){
     const entries=replay[name]
     if(!Array.isArray(entries))throw new IncompatibleSave('Unvollständige Wiederholung')
@@ -129,6 +131,12 @@ function validateTimeline(game,replay){
       if(name==='orders'&&entry.cmd.runway!==undefined&&
         (entry.cmd.type!=='build'||!validRunway(entry.cmd.runway,entry.cmd.kind,game.aviation)))
         throw new IncompatibleSave('Ungültige Ausrichtung der Landebahn')
+      if(name==='orders'&&entry.cmd.type==='recon'){
+        const {player,tick,cmd}=entry
+        if(game.players[player]?.recon!==1||!validRecon(cmd)||!reconReady(scouts.get(player),tick))
+          throw new IncompatibleSave('Ungültiger Aufklärungsbefehl')
+        scouts.set(player,{tick,id:cmd.ids[0]})
+      }
       if(name==='orders'&&entry.cmd.type==='palisades'){
         const {player,tick,cmd}=entry
         if(game.players[player]?.palisades!==1||!validPalisadesOrder(cmd)||!palisadesReady(casts.get(player),tick))
@@ -157,6 +165,9 @@ function validateTimeline(game,replay){
     }
   }
   game.players.forEach((p,seat)=>{
+    if(replay.initial.game.players?.[seat]?.reconCast!==undefined||
+      JSON.stringify(p?.reconCast)!==JSON.stringify(scouts.get(seat)))
+      throw new IncompatibleSave('Ungültiger Aufklärungsverlauf')
     if(replay.initial.game.players?.[seat]?.palisadeCasts!==undefined||
       JSON.stringify(p?.palisadeCasts)!==JSON.stringify(casts.get(seat)))
       throw new IncompatibleSave('Ungültiger Palisadenverlauf')
@@ -604,6 +615,9 @@ export function checkSave(data){
       if(p?.exploration!==game.players[seat]?.exploration||p?.exploration!==undefined&&
         (p.exploration!==1||!explorationPreset(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Erkundung')
+      if(p?.recon!==game.players[seat]?.recon||p?.recon!==undefined&&
+        (p.recon!==1||!reconPreset(snapshot.settings?.profile,p.civilization?.preset)))
+        throw new IncompatibleSave('Ungültige Aufklärung')
       if(p?.palisades!==game.players[seat]?.palisades||p?.palisades!==undefined&&
         (p.palisades!==1||!palisadesPreset(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Palisaden')

@@ -1,3 +1,4 @@
+import {reconHint,reconPreset} from './recon.js'
 import {palisadesPreset,palisadesHint} from './palisades.js'
 import {flamingPreset,flamingHint} from './flaming.js'
 import {camouflageWait,camouflageHint} from './camouflage.js'
@@ -117,6 +118,7 @@ export function civilizationEditor(emit,previewCitizens){
       insurancePreset(choice.profile,choice.preset)?insuranceHint(english?'en':'de'):
       explorationPreset(choice.profile,choice.preset)?explorationHint(english?'en':'de'):
       expansionist(choice.profile,choice.preset,3)?expansionHint(english?'en':'de'):
+      reconPreset(choice.profile,choice.preset)?reconHint(english?'en':'de'):
       palisadesPreset(choice.profile,choice.preset)?palisadesHint(english?'en':'de'):
       advancedMining(choice.profile,choice.preset)?miningHint(english?'en':'de'):
       say('Dieses Volk erhält die angezeigten Boni.','This civilization receives the bonuses shown.')

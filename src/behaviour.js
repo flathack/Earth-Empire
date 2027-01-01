@@ -1,7 +1,7 @@
 import {concealed} from './emissaries.js'
 import {worldSize} from '../web/terrain-rules.js'
 import {footprint} from '../web/construction.js'
-import {sightRadius} from '../web/building-stats.js'
+import {entitySight} from '../web/building-stats.js'
 import {kernel} from '../web/kernel.js'
 import {seesContact} from './visibility.js'
 
@@ -32,7 +32,7 @@ export function validBehaviours(game){
 }
 
 export function retreat(game,e,source,legal){
-  if(!seesContact(e,source,0,game.settings,game.forts,game.contactVision))return
+  if(!seesContact(e,source,0,game.settings,game.forts,game.contactVision,game.players[e.owner],game.tick))return
   const dx=e.x-source.x,dz=e.z-source.z
   for(let i=0;i<9;i++){
     const x=e.x+kernel.scout_offset(1,dx,dz,i,false)
@@ -87,7 +87,7 @@ export function chooseContact(game,e,range,hostile,canHit,index=contactIndex()){
   index.sync(game)
   const {x,z,order}=e
   const mode=order.automatic?modes.indexOf(e.behaviour):0
-  const sight=sightRadius(e.type,0,game.forts)
+  const sight=entitySight(e,0,game.forts,game.players[e.owner],game.tick)
   let rejected=0
   while(true){
     const choice=kernel.march_choose(rejected,x,z,order.x,order.z,range,sight,

@@ -6,6 +6,8 @@ Für viel Baufläche im Raumdialog **Zufallskarte** wählen. Die neue Standardgr
 
 Auf Zufallskarten mit Wasser zeigt die [Hafenvorschau](docs/ernte.md#liegeplätze-für-motorboote) in Gelb an, wenn der Platz für Motorboote zu eng ist. Auch benachbarte eigene Anleger können die Ausfahrt versperren. Für [Transportboote](docs/ernte.md#transportboote-auf-zufallskarten) zeigt das Hafenmenü separat an, ob der Rumpf am Anleger wenden kann.
 
+Mit der AoC-Vorlage Bergpässe erhalten vier Reitertypen in VII–IX [Fernblick](docs/voelker.md#berittene-aufklärung).
+
 Ab Epoche XII schützen [Stinger-Schützen](docs/luftabwehr.md#stinger-im-freispiel) im Stand automatisch vor feindlichen Jägern.
 
 ## Lokal spielen

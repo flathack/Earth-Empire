@@ -51,6 +51,7 @@ pub mod production;
 pub mod progression;
 pub mod projects;
 pub mod purchases;
+pub mod recon;
 pub mod save;
 pub mod scenario;
 pub mod selection;

@@ -1,3 +1,4 @@
+import {reconSight} from './recon.js'
 import {thirdWord} from './civilizations.js'
 import {kernel} from './kernel.js'
 import {techById} from './research.js'
@@ -32,7 +33,11 @@ export function sightRadius(type,extra=0,revision=fortLatest,player,level=0){
   if(isFort(type))return fortSight(type,extra,revision)+(type==='tower'?kernel.tower_bonus(revision,fortRank(player)):0)
   return kernel.vision_radius(isBuilding(type),isTown(type),isWonder(type)?0:extra)
 }
-export function entitySight(e,extra,revision,player){
+export function entitySight(e,extra,revision,player,tick){
+  if(player?.recon){
+    const mounted=reconSight(e,player,tick)
+    if(mounted)return mounted
+  }
   // Preserve the eight metres of vision beyond the compact wonder's rim.
   if(e.type==='colosseum'&&e.arena===2)return sightRadius(e.type)+kernel.arena_radius()-4
   return (e.ocean?kernel.hunter_bow(e.hunterLevel):0)+sightRadius(e.hunter?'hunter':e.warRaft?'warRaft':e.type,extra,revision,player,e.hunterLevel??e.frigateLevel)

@@ -1,3 +1,4 @@
+import {reconHint,reconSight,reconReady} from './recon.js'
 import {matchRate,elapsedSeconds,remainingSeconds} from './hud-time.js'
 import {palisadesAvailable,palisadesReady,palisadesArmor,palisadesAction,palisadesHint,palisadesLabel} from './palisades.js'
 import {siteLimit,miningHint} from './mining.js'
@@ -299,6 +300,9 @@ heritage.onclick=()=>{
   const exploration=$('heritage-exploration')
   exploration.hidden=game.players[player].exploration!==1
   exploration.textContent=exploration.hidden?'':explorationHint(lang)
+  const recon=$('heritage-recon')
+  recon.hidden=game.players[player].recon!==1
+  recon.textContent=recon.hidden?'':reconHint(lang)
   const palisades=$('heritage-palisades')
   palisades.hidden=game.players[player].palisades!==1
   palisades.textContent=palisades.hidden?'':palisadesHint(lang)
@@ -570,6 +574,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
   if(e?.type==='tower'&&e.owner===player&&fortSupported(game.forts))
     $('info').textContent+=' · '+towerStats(p)
   if(e?.owner===player){
+    const mounted=reconSight(e,p,game.tick)
+    if(mounted)$('info').textContent+=' · '+t('Sichtweite')+' '+mounted+' m'
     const bonus=palisadesArmor(game,e)
     if(bonus)$('info').textContent+=' · '+palisadesLabel(lang,bonus)
   }
@@ -851,9 +857,11 @@ function refresh(){
     return {role:line===warriors?'warrior':'strategist',successor:promoting?null:successor,
       recruit:heroReady&&line[warriorRank(game,player,line)-3]}
   }):[]
+  const mounted=e?.owner===player&&ids.length===1&&reconSight(e,p,game.tick)
+  const readyRecon=mounted&&reconReady(p.reconCast,game.tick)
   const palisades=e?.owner===player&&ids.length===1&&!e.buildLeft&&palisadesAvailable(game,e)
   const readyPalisades=palisades&&palisadesReady(p.palisadeCasts,game.tick)
-  const signature=[displayRate(),warTrain,ferryTrain,motorTrain,motorRefit,game.aviation,flight?.key,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[displayRate(),warTrain,ferryTrain,motorTrain,motorRefit,game.aviation,flight?.key,mounted,readyRecon,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     if(stockChanged&&p.metallurgy===1)for(const update of metalLabels)update(p)
     refreshInvocations(p,e)
@@ -1036,6 +1044,12 @@ function refresh(){
       button.title=(lang==='de'?'Erstattung ':'Refund ')+price+' '+names.gold+' + '+price+' '+names.iron
       button.setAttribute('aria-description',button.title)
     }
+  }
+  if(mounted){
+    const button=action('recon',lang==='de'?'Fernblick · 10 s':'Far sight · 10 s',
+      ()=>send('recon',{version:1}),e.unit)
+    button.disabled=!readyRecon
+    button.title=reconHint(lang)
   }
   if(palisades){
     const button=action('palisades',palisadesAction(lang),

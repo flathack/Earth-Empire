@@ -31,9 +31,9 @@ function access(vision,e,width,own=false,memory=false,exact=false){
 const stationary = e => e.owner === -1 && e.type!=='deer' && e.type!=='carcass' || isBuilding(e.type)
 const visible = (vision,entity,width,exact) => access(vision,entity,width,false,false,exact)===PUBLIC
 
-export function seesContact(observer,target,extra=0,settings,forts,revision){
+export function seesContact(observer,target,extra=0,settings,forts,revision,player,tick){
   const covers=revision===1?kernel.vision_distance:kernel.vision_covers
-  const sight=entitySight(observer,extra,forts)+(target.arena===2?kernel.arena_radius():target.housing===1?kernel.housing_radius():target.housing===2?kernel.barracks_radius():0)
+  const sight=entitySight(observer,extra,forts,player,tick)+(target.arena===2?kernel.arena_radius():target.housing===1?kernel.housing_radius():target.housing===2?kernel.barracks_radius():0)
   return !target.planned&&(!target.hunter||detectsHunter(observer,target,sight))&&
     !!covers(observer.x,observer.z,target.x,target.z,sight,worldSize(settings))
 }
