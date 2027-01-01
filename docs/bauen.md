@@ -340,7 +340,7 @@ Der [Bautest](../tests/continental-arena.mjs) platziert das Gebäude frei mit vi
 
 ## Wohnhaus auf Kontinentalkarten
 
-Die Spielversionen `housing:1` bis `housing:4` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
+Die Spielversionen `housing:1` bis `housing:5` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
 
 | Maß | Bisher | Kontinental |
 | --- | ---: | ---: |
@@ -370,7 +370,7 @@ Die große Kaserne gibt es auf 2.048 × 2.048 m ab `housing:2`. Die [Kaserne neb
 
 Die [Übersicht](bilder/kaserne-kontinental-fern.jpg) zeigt den Größenvergleich zum Wohnhaus. Die freie Platzierung verwendet 6 m Bauradius und höchstens 1,20 m Höhenunterschied. Zwei Kasernen brauchen mindestens 12,25 m Abstand, Kaserne und Wohnhaus 10,25 m. Bei [belegtem Platz](bilder/kaserne-kontinental-belegt.jpg) bleibt der Holzvorrat unverändert. Sicht und automatische Zielwahl erfassen den Rand der Kaserne. Der Soldatenausgang liegt außerhalb der Baufläche.
 
-Rust platziert die Mittelpunkte von Stadtzentrum und Kaserne 9,50 m auseinander auf der ebenen Startfläche. Bürger, Soldaten, Wald, Erz, Beeren und Wild drehen sich mit dem Lager. Der Atlas berücksichtigt das bei Hafenvorschlägen. Die KI prüft neben den direkten Kandidaten je 64 Richtungen in 12, 14,5 und 16 m Abstand vom Zentrum. Alle 60 Ticks ändert sie die Reihenfolge, damit ein im Nebel verborgenes Vorkommen nicht dauerhaft denselben Bauauftrag verhindert. Reservierte Lagerplätze bleiben nachrangig. Im Spielstand tragen Kasernen die Kennung 2 und Häuser weiterhin 1. Partien ohne Wohnhausversion, mit Version 1 und Szenarien behalten die kompakte Kaserne.
+Auf der ebenen Startfläche liegen die Mittelpunkte von Stadtzentrum und Kaserne ab Version 5 genau 13 m auseinander. Bisherige Partien mit großer Kaserne behalten 9,50 m Abstand. Bürger, Soldaten, Wald, Erz, Beeren und Wild drehen sich mit dem Lager. Der Atlas berücksichtigt das bei Hafenvorschlägen. Die KI prüft neben den direkten Kandidaten je 64 Richtungen in 12,5 (zuvor 12), 14,5 und 16 m Abstand vom Zentrum. Alle 60 Ticks ändert sie die Reihenfolge, damit ein im Nebel verborgenes Vorkommen nicht dauerhaft denselben Bauauftrag verhindert. Reservierte Lagerplätze bleiben nachrangig. Im Spielstand tragen Kasernen die Kennung 2 und Häuser weiterhin 1. Partien ohne Wohnhausversion, mit Version 1 und Szenarien behalten die kompakte Kaserne.
 
 [Tests](../tests/generated-match.test.js) prüfen alle acht Startplätze auf sieben Landschaften mit Seed 42 sowie Ausbildung, Speichern und Replay. In der [Browserpartie](bilder/kaserne-kontinental-partie.jpg) mit zwei Clients wurden Bau, Ablehnung, Kriegsnebel und Wiederbeitritt geprüft. Chromium 161 mit Vulkan auf einer RTX 5070 Ti bei 1.920 × 1.080 Pixeln erreichte 60,6 FPS im EE-Profil und 60,9 FPS im AoC-Profil über je 90 Bilder. Das sind kleine Siedlungen ohne Gefecht.
 
@@ -399,11 +399,27 @@ Die Innenmaße dienen der Planung der Außenmodelle. Die Räume sind nicht begeh
 
 ## Kornspeicher auf Kontinentalkarten
 
-Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:4`. Der [Kornspeicher neben Bürgern](bilder/kornspeicher-kontinental-nah.jpg) hat einen 8 × 5 m großen Baukörper und 6 m Bauradius. Das 1,80 × 2,20 m große Tor führt über eine 14 cm hohe Schwelle zum geplanten 2,40 m breiten Mittelgang. Vier Getreideboxen zu je 2,40 × 1,85 m passen daneben. Die Dachhöhen der vier Baustile betragen 5,74 / 6,40 / 6,32 / 6,00 m. Die [späte Bauform](bilder/kornspeicher-kontinental-modern.jpg) trägt Dachlüfter.
+Den großen Speicher gibt es auf 2.048 × 2.048 m ab `housing:4`. Der [Kornspeicher neben Bürgern](bilder/kornspeicher-kontinental-nah.jpg) hat einen 8 × 5 m großen Baukörper und 6 m Bauradius. Das 1,80 × 2,20 m große Tor führt über eine 14 cm hohe Schwelle zum geplanten 2,40 m breiten Mittelgang. Vier Getreideboxen zu je 2,40 × 1,85 m passen daneben. Die Dachhöhen der vier Baustile betragen 5,74 / 6,40 / 6,32 / 6,00 m. Die [späte Bauform](bilder/kornspeicher-kontinental-modern.jpg) trägt Dachlüfter.
 
 **Feldanlage.** Beim [Platzieren eines Feldes](bilder/kornspeicher-kontinental-vorschau.jpg) zeigt ein goldener Kreis die Reichweite jedes fertigen eigenen Speichers mit freiem Platz. Beim [ausgewählten Speicher](bilder/kornspeicher-kontinental-feld.jpg) steht die Belegung, etwa 1/8. Die Feldmitte darf bis zu 10,35 m vom Speicherzentrum entfernt liegen. Damit bleiben wie beim kompakten Speicher 4,35 m ab dem Rand der Baufläche. Der Feldradius bleibt 1,65 m. Die Anpassung dient dem neuen Maßstab. Ertrag, Arbeitstempo und die Grenze von acht Feldern bleiben unverändert. Kleinere Karten, Szenarien und ältere Partien behalten 1,65 m Speicherradius und 6 m Reichweite.
 
 **Prüfung.** `HALL=granary PROFILE=EE node tests/continental-house.mjs` prüft mit gesetztem `EARTH_URL` zwei Browserplätze, freie Platzierung, zu engen Bau, Kriegsnebel, den Feldzähler und die Zuordnung nach Wiederbeitritt. [Simulationstests](../tests/generated-match.test.js) laden einen Spielstand auf dem Rückweg und vergleichen Ablieferung und Replay für beide Speichergrößen. Die [KI](ki.md#feldwirtschaft) nutzt ihre eigenen Suchabstände. Die acht Full-HD-Vergleichsansichten mit vier Bürgern und Wohnhaus erreichten auf einer RTX 5070 Ti in Chromium 161 mit Vulkan 57 bis 62 FPS. Das ist eine kleine Szene.
+
+## Stadtzentrum auf Kontinentalkarten
+
+Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:5`. Der Bauplatz bleibt beim Ausbau am selben Ort. Der Server reserviert schon für die Siedlung 6 m Radius. Gebäude mit dem gleichen Radius brauchen 12,25 m Abstand zwischen den Mittelpunkten. Bürger können weiterhin aus allen Richtungen anliefern.
+
+| Ausbaustufe | Besetzung | Höhe der vier Baustile in m |
+|---|---|---|
+| [Siedlung](bilder/siedlung-kontinental.jpg) | 0 bis 4 | 4,52 / 5,77 / 4,66 / 3,53 |
+| [Stadtzentrum](bilder/stadtzentrum-kontinental.jpg) | 5 bis 14 | 10,43 / 12,29 / 10,77 / 8,95 |
+| [Hauptstadt](bilder/hauptstadt-kontinental.jpg) | 15 bis 50 | 11,31 / 12,69 / 11,45 / 10,20 |
+
+Das Tor misst 1,80 × 2,20 m. Der Baukörper misst 8 × 5 m. Die Siedlung hat ein Geschoss mit vier Arbeitsplätzen. Im Stadtzentrum und in der Hauptstadt nimmt eine gegenläufige Treppe die rechte Seite ein. Sie hat 1,06 m Laufbreite, ein 1 m tiefes Podest und 16 Steigungen von je 18 cm. Bei 2,88 m Geschosshöhe bleiben 2,72 m lichte Höhe. Die Besetzung ist ein Spielwert. Das Spiel simuliert keine Innenräume mit 50 Arbeitsplätzen.
+
+**Start und Wirtschaft.** Auf der [neuen Startfläche](kartengenerator.md#verteilung) bleibt zwischen den Bauflächen von Stadtzentrum und Kaserne ein Meter Weg. Die KI prüft Minenlager in 7,25 m Abstand vom Erz. Die bisherige Bonusreichweite würde bereits innerhalb der großen Gebäude enden. Ab Version 5 profitieren Minen bis etwa 7,47 m vom Mittelpunkt und zugeordnete Felder bis 10,35 m vom besetzten Speicher. Frühere Partien behalten ihre bisherigen Reichweiten.
+
+**Tests.** `HALL=settlement PROFILE=AoC node tests/continental-house.mjs` prüft mit gesetztem `EARTH_URL` zwei Browserplätze, freie Platzierung, zu engen Bau, Bürgerausbildung, [Ausbau zur Hauptstadt](bilder/hauptstadt-kontinental-partie.jpg) und Wiederbeitritt. Die Simulation prüft beide Übergänge einschließlich Laden und Replay. Die 24 Full-HD-Ansichten der zwölf Modelle mit vier Bürgern und einem Haus erreichten auf einer RTX 5070 Ti in Chromium 161 mit Vulkan 55 bis 61 FPS. Diese Messung gilt für kleine Szenen.
 
 ## Marinewerft auf Kontinentalkarten
 

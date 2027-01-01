@@ -27,11 +27,11 @@ const riders=process.env.SCALE_RIDERS
 const siege=!!process.env.SCALE_SIEGE
 const housing=Number(process.env.SCALE_HOUSE||0)
 const hall=process.env.HALL||'barracks'
-assert.ok(['barracks','hospital','temple','university','granary'].includes(hall))
+assert.ok(['barracks','hospital','temple','university','granary','settlement','town','capital'].includes(hall))
 const barracks=Number(process.env.SCALE_BARRACKS||0)
 const scenes={
   barracks:{
-    epoch:barracks,center:11.5,distances:[37,hall==='barracks'?17:hall==='temple'?26:21],suffix:'-'+hall+'-'+barracks,
+    epoch:barracks,center:11.5,distances:['town','capital'].includes(hall)?[45,33]:[37,hall==='barracks'?17:hall==='temple'?26:21],suffix:'-'+hall+'-'+barracks,
     positions:[[-18,15.55],[-20,15.65],[-14.5,15.8],[-12.6,15.8]],
     buildings:[[300,hall,-18,12],[301,'house',-6,12]]
   },

@@ -43,7 +43,7 @@ async function join(){
   })
   await page.goto(url)
   await wait(()=>client.game?.tick>0,'first state')
-  assert.equal(client.game.housing,4)
+  assert.equal(client.game.housing,5)
   return client
 }
 try{
@@ -165,6 +165,25 @@ try{
     await page.locator('#info').filter({hasText:/1[/]8 · 10[.,]35 m/}).waitFor({timeout:5000})
     await snap('field')
   }
+  if(kind==='settlement'){
+    const base=()=>host.game.entities.find(e=>e.id===town.id)
+    assert.equal(base().housing,2)
+    await page.keyboard.press('Space')
+    const train=page.locator('button[data-command="villager"]')
+    await train.waitFor({timeout:5000})
+    for(let i=0;i<6;i++)await train.click()
+    await wait(()=>host.game.entities.filter(e=>e.type==='villager'&&e.owner===0).length===10,'ten citizens')
+    await page.locator('#idle').click()
+    for(let i=1;i<10;i++)await page.locator('#idle').click({modifiers:['Shift']})
+    await page.locator('button[data-command="populate"]').click()
+    await page.mouse.click(...await at(town.x,town.z))
+    await wait(()=>base()?.type==='capital','capital')
+    assert.deepEqual([base().staff,base().housing,base().x,base().z],[15,2,town.x,town.z])
+    await page.keyboard.press('Space')
+    await page.locator('#info').filter({hasText:'15/50'}).waitFor({timeout:5000})
+    await page.waitForTimeout(300)
+    await snap('capital')
+  }
   const fps=await page.locator('#world').evaluate(canvas=>new Promise(resolve=>{
     let frames=0
     const begin=performance.now()
@@ -178,8 +197,9 @@ try{
   const {tick}=host.game,ids=sites(host.game).map(e=>e.id),previous=host.source
   await page.reload()
   await wait(()=>host.source!==previous&&host.game.tick>tick,'reconnect')
-  assert.equal(host.game.housing,4)
+  assert.equal(host.game.housing,5)
   assert.deepEqual(sites(host.game).map(e=>[e.id,e.housing]),ids.map(id=>[id,tag]))
+  if(kind==='settlement')assert.ok(host.game.entities.some(e=>e.id===town.id&&e.type==='capital'&&e.housing===2&&e.staff===15))
   if(kind==='granary')assert.ok(host.game.entities.some(e=>e.granary===site.id&&!e.buildLeft))
   assert.deepEqual(errors,[])
   console.log(browser.version(),room,'free placement, spacing, fog and reconnect passed',orders)

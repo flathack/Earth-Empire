@@ -9,7 +9,7 @@ import {availableWorker} from './workforce.js'
 
 export const smallIslands=settings=>isGenerated(settings)&&settings.terrainKind===5
 const point=e=>[e.x,e.z]
-const depotRadius=footprint({type:'settlement',owner:0})
+const depotRadius=view=>footprint({type:'settlement',owner:0,housing:housingVersion('settlement',view.housing)})
 const dockRadius=footprint({type:'dock',owner:0})
 
 // Use only the filtered snapshot. Recheck candidates in priority order with
@@ -22,7 +22,7 @@ export function siteFor(town,view,reserved,dock,kind='barracks'){
   const generated=isGenerated(view.settings)
   const radius=footprint({type:kind,owner:town.owner,housing:housingVersion(kind,view.housing)})
   const sites=decide(kernel.camp_sites,{
-    town:point(town),tick:view.tick??0,generated,river:hasRiver(view.settings),radius,depot_radius:depotRadius,
+    town:point(town),tick:view.tick??0,generated,river:hasRiver(view.settings),radius,depot_radius:depotRadius(view),
     reserved:reserved?point(reserved):null,dock:dock?point(dock):null,
     obstacles:view.entities.map(e=>({at:point(e),kind:e.type,neutral:e.owner<0,own:e.owner===town.owner}))
   })
@@ -40,21 +40,21 @@ function bearings(town,mine){
 }
 
 export function miningSite(view,town,workers,resources,own,visible,planning=false){
-  const islands=smallIslands(view.settings)
+  const islands=smallIslands(view.settings),large=housingVersion('settlement',view.housing)===2
   const minerals=resources.filter(e=>['iron','gold','stone'].includes(e.type))
   const sites=decide(kernel.mining_sites,{
-    town:point(town),depots:own.filter(e=>isDepot(e.type)).length,
+    town:point(town),tick:view.tick??0,depots:own.filter(e=>isDepot(e.type)).length,
     islands,river:hasRiver(view.settings),planning,refits:hasRefits(view.transport),
     enemies:visible.map(point),docks:own.filter(e=>e.type==='dock').map(point),
-    dock_radius:dockRadius,depot_radius:depotRadius,
-    mines:minerals.map(e=>({id:e.id,at:point(e),remaining:e.hp,bearings:islands?[]:bearings(town,e)})),
+    dock_radius:dockRadius,depot_radius:depotRadius(view),
+    mines:minerals.map(e=>({id:e.id,at:point(e),remaining:e.hp,bearings:islands||large?[]:bearings(town,e)})),
     workers:workers.filter(w=>w.order?.type==='gather').map(w=>({
       id:w.id,target:w.order.target,available:availableWorker(w)
     }))
   })
   for(const [index,worker,[x,z]] of sites){
     if(!open(view,town.owner,'settlement',x,z))continue
-    if(islands&&!landSegment(view.settings,minerals[index],{x,z}))continue
+    if((islands||large)&&!landSegment(view.settings,minerals[index],{x,z}))continue
     return planning?{x,z}:{type:'build',ids:[worker],kind:'settlement',x,z}
   }
 }

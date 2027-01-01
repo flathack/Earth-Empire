@@ -162,3 +162,24 @@ test('staff thresholds change mineral deliveries and the nearby morale cap in th
   }
   assert.deepEqual(before(),['capital',15,150,4])
 })
+
+test('continental staffing bonuses reach nearby mines and all linked fields from revision 5',()=>{
+  for(const [type,staff,resource,reach] of [
+    ['settlement',4,'iron',Math.sqrt(20)+3],['town',5,'stone',Math.sqrt(20)+3],
+    ['capital',15,'gold',Math.sqrt(20)+3],['granary',8,'food',10.35]
+  ]){
+    const site={id:1,type,staff,x:0,z:0,housing:2}
+    const source={id:2,type:type==='granary'?'farm':resource,x:reach,z:0,granary:1}
+    const worker={resource,load:100,source:2}
+    const amount=(revision,from)=>{
+      const player={[resource]:0}
+      deposit(player,worker,site,from,revision)
+      return player[resource]
+    }
+    assert.ok(amount(5,source)>100)
+    assert.equal(amount(4,source),100)
+    assert.equal(amount(5,{...source,x:reach+.001}),100)
+    assert.equal(amount(5,{...source,id:3}),100)
+    if(type==='granary')assert.equal(amount(5,{...source,granary:2}),100)
+  }
+})

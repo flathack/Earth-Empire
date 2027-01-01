@@ -31,7 +31,7 @@ impl Terrain {
         for row in rows {
             let (id, a, b) = (row[0] as u32, row[1], row[2]);
             let radius = if id == Kind::Town as u32 {
-                3.
+                if large { super::barracks_radius() } else { 3. }
             } else if id == Kind::Barracks as u32 {
                 if large { super::barracks_radius() } else { 2. }
             } else {

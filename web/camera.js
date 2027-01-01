@@ -7,7 +7,7 @@ const clearance={
   granary:[1.65,4.9],house:[1.85,3.3],settlement:[2.6,4.2],tree:[2.6,6]
 }
 const largeHouse=[4,4.6],largeBarracks=[6,6.3]
-const publicHalls={barracks:largeBarracks,temple:[6,9],hospital:[6,6.4],university:[6,8],granary:[6,7]}
+const publicHalls={barracks:largeBarracks,temple:[6,9],hospital:[6,6.4],university:[6,8],granary:[6,7],settlement:[6,6],town:[6,12.7],capital:[6,13.1]}
 function continental(type,housing){
   if(type==='house'&&housing===1)return largeHouse
   if(housing===2)return publicHalls[type]

@@ -14,7 +14,7 @@ Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](i
 - Bei Start in einer späteren Epoche sind die Wirtschaftstechnologien früherer Epochen abgeschlossen. Forschung der gewählten Startstufe bleibt zu bezahlen. Die 27 Optionen verteilen sich auf Holz, Stein, Eisen, Gold, Feldarbeit sowie Jagd und Sammeln. Forschung am Kornspeicher wirkt auf Feldarbeit, nicht auf das Sammeln von Beeren.
 - Das Szenario zählt aktuell zwei zusätzliche fertige Kasernen je Aufstieg. Die bisher vorhandene Kaserne zählt beim ersten Aufstieg mit. Ob zerstörte Bauten noch zählen, bleibt offen. Der Aufstieg folgt dem bereits laufenden Auftrag und hat Vorrang vor den übrigen. Der Abbruch des laufenden Auftrags erstattet im Szenario die Kosten vollständig. Das genaue Erstattungsverhalten der Referenz ist offen.
 - Die Tabellen beider Profile nennen beim Deathmatch 15.000 Nahrung und Holz, 5.000 Stein und je 10.000 Gold und Eisen. Die kleineren Vorräte der Flusswacht sind eigene Szenariowerte. Als vorläufige Kapazitäten dienen 500 je Baum, 2.500 je Busch und 300.000 je Mine aus den lokalen Objektfeldern. Die Referenzwerte sind noch nicht in vollständigen Partien vermessen.
-- Pro Mine sind höchstens sechs Bergleute vorgesehen. Jeder Kornspeicher versorgt bis zu acht Felder, jedes Feld beschäftigt einen Bürger. Der Abstand von sechs Karteneinheiten ist vorläufig. Solange Feld und Kornspeicher bestehen, verbraucht eine Ernte keine Gebäudetrefferpunkte.
+- Pro Mine sind höchstens sechs Bergleute vorgesehen. Jeder Kornspeicher versorgt bis zu acht Felder, jedes Feld beschäftigt einen Bürger. Die Feldreichweite beträgt bei großen Speichern 10,35 m, sonst 6 m. Solange Feld und Kornspeicher bestehen, verbraucht eine Ernte keine Gebäudetrefferpunkte.
 
 ## Reproduzierbare Tests
 
@@ -41,7 +41,7 @@ Eine Siedlung kostet 100 Holz und benötigt bei einem Arbeiter 90 Schritte ab Ar
 | Hauptstadt | 15 bis 50 | 5.000 | 1,5 % für Erz und Stein |
 | Kornspeicher | 0 bis 8 | 2.000 | 3 % für Felder |
 
-Die Beiträge der früheren Stufen bleiben erhalten. Gold, Eisen und Stein erhalten bei fünf Bürgern insgesamt 25 %, bei 15 Bürgern 50 % und bei 50 Bürgern 102,5 % zusätzlich. Der verbesserte Kornspeicher erreicht mit acht Bürgern 24 %. In der Simulation entspricht eine Karteneinheit einer Referenzeinheit. Der Bonus gilt für eine quadrierte Entfernung von höchstens 20 zwischen Quelle und Abgabestelle. Im Test liefert eine Ladung von zehn Gold bei zwei Beschäftigten und einem Versatz von vier und zwei Einheiten elf Gold. Bei vier und 2,1 Einheiten bleibt es bei zehn.
+Die Beiträge der früheren Stufen bleiben erhalten. Gold, Eisen und Stein erhalten bei fünf Bürgern insgesamt 25 %, bei 15 Bürgern 50 % und bei 50 Bürgern 102,5 % zusätzlich. Der verbesserte Kornspeicher erreicht mit acht Bürgern 24 %. In der Simulation entspricht eine Karteneinheit einer Referenzeinheit. Für [große Stadtzentren](bauen.md#stadtzentrum-auf-kontinentalkarten) ab Wohnhausversion 5 gilt für Minen eine Entfernung von √20 + 3 m, für zugeordnete Felder 10,35 m. Diese Maße sind eine eigene Anpassung. Auf früheren Karten gilt der Bonus für eine quadrierte Entfernung von höchstens 20 zwischen Quelle und Abgabestelle. Im Test liefert eine Ladung von zehn Gold bei zwei Beschäftigten und einem Versatz von vier und zwei Einheiten elf Gold. Bei vier und 2,1 Einheiten bleibt es bei zehn.
 
 ### Nachweise und Grenzen
 

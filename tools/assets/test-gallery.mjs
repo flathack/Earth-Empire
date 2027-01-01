@@ -49,6 +49,10 @@ try{
       await page.click('#reset')
     }
     for(const [mode,group,base,styles,versions] of [
+      ...['settlement','town','capital'].map(type=>['live','Gebäude',type+'-s',[0,1,2,3],[
+        ['',/Sockel frei platzierbar/],
+        ['-continental',type==='settlement'?/Bauradius 6 m.*1,80 × 2,20 m.*Ein Geschoss/:/Bauradius 6 m.*1,80 × 2,20 m.*Zwei Geschosse/]
+      ]]),
       ['live','Gebäude','granary-s',[0,1,2,3],[
         ['',/Bauradius 1,65 m.*0,96 × 2,12 m/],
         ['-continental',/Bauradius 6 m.*1,80 × 2,20 m.*2,40 m Mittelgang/]

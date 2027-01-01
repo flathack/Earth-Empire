@@ -59,6 +59,7 @@ pub struct Terrain {
     pub width: f64,
     pub starts: Vec<[f64; 2]>,
     pub climate: u32,
+    plateau_radius: f64,
     seed: u32,
     travel: std::sync::Mutex<travel::Edges>,
 }
@@ -125,7 +126,10 @@ impl Terrain {
         seed: u32,
         revision: u32,
     ) -> Option<Self> {
-        let climate = climate(seed, revision)?;
+        // Only new continental maps need extra level building ground.
+        // Old saves and authored scenarios keep their original shorelines.
+        let wide = revision == 5 && size == 8;
+        let climate = climate(seed, if wide { VERSION } else { revision })?;
         let kind = *KINDS.get(kind as usize)?;
         let width = *WIDTH.get(size as usize)?;
         if !(1..=8).contains(&seats) {
@@ -148,6 +152,7 @@ impl Terrain {
             width,
             starts,
             climate,
+            plateau_radius: if wide { 26. } else { 11.5 },
             seed,
             travel: Default::default(),
         })
@@ -163,8 +168,10 @@ impl Terrain {
         // A flat starting area with a smooth transition to natural terrain.
         // Blend high ground over a longer distance than the narrow beaches.
         // Fade before the midpoint between towns, where the nearest seat changes.
-        let span = 3. + ((self.width * 0.15 - 11.5).clamp(5., 24.) - 3.) * (raw / 4.).clamp(0., 1.);
-        let t = ((distance - 11.5) / span).clamp(0., 1.);
+        let span = 3.
+            + ((self.width * 0.15 - self.plateau_radius).clamp(5., 24.) - 3.)
+                * (raw / 4.).clamp(0., 1.);
+        let t = ((distance - self.plateau_radius) / span).clamp(0., 1.);
         if t == 1. {
             return Some(raw.clamp(-6., 20.));
         }
@@ -225,6 +232,11 @@ impl Terrain {
         };
         (raw, distance, plateau)
     }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn terrain_version_for(size: u32) -> u32 {
+    if size == 8 { 5 } else { VERSION }
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -961,6 +973,7 @@ pub(crate) mod wasm {
                     && t.starts == next.starts
                     && t.seed == next.seed
                     && t.climate == next.climate
+                    && t.plateau_radius == next.plateau_radius
             };
             if !current.as_ref().is_some_and(|t| matches(t, &next)) {
                 PREVIOUS.with_borrow_mut(|previous| {

@@ -2409,6 +2409,38 @@
     "triangles": 11704
   },
   {
+    "id": "settlement-s0-continental",
+    "base": "settlement",
+    "de": "Siedlung · Kontinental",
+    "object": 43,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "settlement",
+    "level": 0,
+    "family": "civic",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      4.54,
+      5.973
+    ],
+    "triangles": 3564
+  },
+  {
     "id": "settlement-s1",
     "base": "settlement",
     "de": "Siedlung",
@@ -2438,6 +2470,38 @@
       4.675
     ],
     "triangles": 12364
+  },
+  {
+    "id": "settlement-s1-continental",
+    "base": "settlement",
+    "de": "Siedlung · Kontinental",
+    "object": 43,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "settlement",
+    "level": 0,
+    "family": "civic",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      5.793,
+      5.973
+    ],
+    "triangles": 3132
   },
   {
     "id": "settlement-s2",
@@ -2471,6 +2535,38 @@
     "triangles": 12220
   },
   {
+    "id": "settlement-s2-continental",
+    "base": "settlement",
+    "de": "Siedlung · Kontinental",
+    "object": 43,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "settlement",
+    "level": 0,
+    "family": "civic",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      4.68,
+      5.973
+    ],
+    "triangles": 3084
+  },
+  {
     "id": "settlement-s3",
     "base": "settlement",
     "de": "Siedlung",
@@ -2500,6 +2596,38 @@
       4.721
     ],
     "triangles": 11976
+  },
+  {
+    "id": "settlement-s3-continental",
+    "base": "settlement",
+    "de": "Siedlung · Kontinental",
+    "object": 43,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "settlement",
+    "level": 0,
+    "family": "civic",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      3.546,
+      5.973
+    ],
+    "triangles": 3276
   },
   {
     "id": "stable-s0",
@@ -4258,6 +4386,38 @@
     "triangles": 6120
   },
   {
+    "id": "town-s0-continental",
+    "base": "town",
+    "de": "Stadtzentrum · Kontinental",
+    "object": 35,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "town",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      10.452,
+      6.681
+    ],
+    "triangles": 6264
+  },
+  {
     "id": "town-s1",
     "base": "town",
     "de": "Stadtzentrum",
@@ -4287,6 +4447,38 @@
       7.015
     ],
     "triangles": 8548
+  },
+  {
+    "id": "town-s1-continental",
+    "base": "town",
+    "de": "Stadtzentrum · Kontinental",
+    "object": 35,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "town",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      12.312,
+      6.681
+    ],
+    "triangles": 5736
   },
   {
     "id": "town-s2",
@@ -4320,6 +4512,38 @@
     "triangles": 6312
   },
   {
+    "id": "town-s2-continental",
+    "base": "town",
+    "de": "Stadtzentrum · Kontinental",
+    "object": 35,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "town",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      10.792,
+      6.681
+    ],
+    "triangles": 5736
+  },
+  {
     "id": "town-s3",
     "base": "town",
     "de": "Stadtzentrum",
@@ -4349,6 +4573,38 @@
       7.51
     ],
     "triangles": 6464
+  },
+  {
+    "id": "town-s3-continental",
+    "base": "town",
+    "de": "Stadtzentrum · Kontinental",
+    "object": 35,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "town",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      8.972,
+      6.681
+    ],
+    "triangles": 5928
   },
   {
     "id": "capital-s0",
@@ -4382,6 +4638,38 @@
     "triangles": 13760
   },
   {
+    "id": "capital-s0-continental",
+    "base": "capital",
+    "de": "Hauptstadt · Kontinental",
+    "object": 41,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "capital",
+    "level": 0,
+    "family": "civic",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      11.327,
+      7.401
+    ],
+    "triangles": 8964
+  },
+  {
     "id": "capital-s1",
     "base": "capital",
     "de": "Hauptstadt",
@@ -4411,6 +4699,38 @@
       5.066
     ],
     "triangles": 14160
+  },
+  {
+    "id": "capital-s1-continental",
+    "base": "capital",
+    "de": "Hauptstadt · Kontinental",
+    "object": 41,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "capital",
+    "level": 0,
+    "family": "civic",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      12.712,
+      7.401
+    ],
+    "triangles": 6360
   },
   {
     "id": "capital-s2",
@@ -4444,6 +4764,38 @@
     "triangles": 14256
   },
   {
+    "id": "capital-s2-continental",
+    "base": "capital",
+    "de": "Hauptstadt · Kontinental",
+    "object": 41,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "capital",
+    "level": 0,
+    "family": "civic",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      11.467,
+      7.401
+    ],
+    "triangles": 8436
+  },
+  {
     "id": "capital-s3",
     "base": "capital",
     "de": "Hauptstadt",
@@ -4473,6 +4825,38 @@
       4.908
     ],
     "triangles": 14080
+  },
+  {
+    "id": "capital-s3-continental",
+    "base": "capital",
+    "de": "Hauptstadt · Kontinental",
+    "object": 41,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "capital",
+    "level": 0,
+    "family": "civic",
+    "source": "web/continental-town.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.761,
+      10.217,
+      7.401
+    ],
+    "triangles": 8628
   },
   {
     "id": "rock-thrower",

@@ -24,7 +24,7 @@ Die Spannen umfassen alle sechs Größen und sieben Platzzahlen pro Kartentyp, i
 
 Für die kleinsten Turnierinseln ist der Wasserrand in allen sieben Zweigen null. Bei den übrigen Größen werden positive Werte von 6 bis 15 vorgegeben. Der Kontinent hat einen Randwert von 6 bis 17. Ein Wert von null bei den anderen Landschaften schließt Binnenwasser oder Küsten nicht aus. Aus diesen Vorgaben folgt keine garantierte Hafenroute.
 
-Der eigene [Kartengenerator](../kartengenerator.md) erzeugt kontinuierliche Höhen mit einem ebenen Startbereich von 11,5 m Radius. Er setzt die Wasserlinie bei null. Für einen [Bauplatz](../../crates/earth-sim/src/terrain/travel.rs) prüft Rust die Landfläche und acht Randhöhen gegen die Höhe des Mittelpunkts. Zulässig ist jeweils eine Abweichung von höchstens 60 % des Gebäuderadius. Die Maßeinheiten des Originals sind damit nicht kalibriert. Die beiden größten Projektkarten mit 768 und 1024 m sind eigene Ergänzungen.
+Der eigene [Kartengenerator](../kartengenerator.md) erzeugt kontinuierliche Höhen mit einem ebenen Startbereich von 11,5 m Radius oder 26 m auf neuen Kontinentalkarten. Er setzt die Wasserlinie bei null. Für einen [Bauplatz](../../crates/earth-sim/src/terrain/travel.rs) prüft Rust die Landfläche und acht Randhöhen gegen die Höhe des Mittelpunkts. Zulässig ist jeweils eine Abweichung von höchstens 60 % des Gebäuderadius. Die Maßeinheiten des Originals sind damit nicht kalibriert. Die beiden größten Projektkarten mit 768 und 1024 m sind eigene Ergänzungen.
 
 ## Rohstoffe pro Spieler
 

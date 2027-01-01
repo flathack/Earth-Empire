@@ -26,7 +26,7 @@ async function join(index){
   const game=client.game
   assert.equal(game.settings.mapPlayers,2)
   assert.equal(game.settings.seed,seed)
-  assert.equal(game.settings.terrainVersion,4)
+  assert.equal(game.settings.terrainVersion,mapSize===8?5:4)
   assert.equal(game.settings.terrainKind,1)
   assert.equal(game.settings.mapSize,mapSize)
   const base=g=>g.entities.find(e=>e.type==='town'&&e.owner===index)

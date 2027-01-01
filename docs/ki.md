@@ -38,6 +38,12 @@ Der [Server](../src/bot-sites.js) prüft die sortierten Vorschläge auf generier
 
 Für #313 ergaben 4.032 Abfragen für Militärgebäude und 17.756 für Minenlager dieselben Ergebnisse wie `05c9aab`. Die [Regressionstests](../tests/bot-sites.test.js) prüfen eine diagonale Mine genau an der Acht-Meter-Grenze, eine blockierte erste Wahl und eine reservierte Fläche als letzten sichtbaren Bauplatz.
 
+## Bauplätze auf dem Startplateau
+
+Die KI sucht auf neuen Kontinentalkarten in 64 Richtungen. Die zusätzlichen Suchringe für Kasernen liegen 12,5, 14,5 und 16 m vom Stadtzentrum entfernt. Für kleinere Werkstätten gibt es auch Ringe mit 9 und 12 m Radius. Minenlager halten 7,25 m Abstand zum Vorkommen.
+
+`node tools/verify-camp-sites.mjs` prüft bei Startwert 42 in Epoche IX auf sieben Landschaften je acht Plätze in beiden Profilen. Für die KI-Entscheidung simuliert der Test eine Rückkehr vom Eisen oder verbrauchte Beeren. Der Server prüft die Bauaufträge mit sämtlichen Hindernissen der unveränderten Karte. 448 Einzelaufträge und 112 Paare aus Kaserne und reserviertem Eisendepot wurden angenommen.
+
 ## Feldwirtschaft
 
 Der [Rust-Kern](../crates/earth-sim/src/farming.rs) wartet mit dem Kornspeicher, solange ein sichtbarer Beerenstrauch im Umkreis von 15 Metern um das Stadtzentrum noch mehr als 500 Nahrung trägt. Die KI reserviert Holz für Speicher und erstes Feld. Beide Preise enthalten den jeweils separat gerundeten Zivilisationsbonus. Für kompakte Speicher gilt die bisherige Planung. Die [Standortsuche](../crates/earth-sim/src/terrain/fields.rs) prüft in zwölf Richtungen jeweils acht Meter vom Stadtzentrum entfernt, ob ein Speicher und mindestens zwei getrennte Felder auf sichtbarem Gelände Platz haben. Die Felder liegen 4,5 Meter vom Speicher entfernt. Diese Abstände dienen der Planung des Computers. Spieler können Gebäude weiterhin frei platzieren.

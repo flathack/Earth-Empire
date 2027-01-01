@@ -33,25 +33,25 @@ impl Terrain {
                 };
                 rows.extend([kind as u32 as f64, x + dx, z + dz]);
             };
-            // Keep both discs inside the flat 11.5 m start plateau, in
-            // the same entity order as earlier maps. Rotate the whole camp.
+            // Leave a metre between the two six-metre foundations.
+            // Rotate the resources with the buildings, keeping entity IDs stable.
             if large {
-                add(Town, -4.5, 0.);
-                add(Barracks, 5., 0.);
+                add(Town, -6.5, 0.);
+                add(Barracks, 6.5, 0.);
                 for i in 0..4 {
-                    add(Villager, 1.3 * f64::from(i) - 6.45, -5.)
+                    add(Villager, 1.3 * f64::from(i) - 6., -7.)
                 }
                 for i in 0..2 {
-                    add(Soldier, 1.5 + 1.4 * f64::from(i), -6.5)
+                    add(Soldier, 2. + 1.4 * f64::from(i), -7.)
                 }
-                add(Berries, -8.5, -4.);
-                add(Stone, -9., -1.);
-                add(Iron, -4.5, -9.);
-                add(Gold, 6., -8.);
+                add(Berries, -8., -7.);
+                add(Stone, 0., -3.75);
+                add(Iron, -3., -10.);
+                add(Gold, 7., -8.);
                 let mut grove = Stream(self.seed ^ 0x574f4f44);
                 for i in 0..12 {
-                    let dx = -9. + 2. * f64::from(i % 4);
-                    let dz = 4. + 2. * f64::from(i / 4);
+                    let dx = -5. + 2. * f64::from(i % 6);
+                    let dz = 7. + 2. * f64::from(i / 6);
                     add(
                         Tree,
                         dx + 0.2 * (grove.draw() - 0.5),
@@ -101,6 +101,13 @@ impl Terrain {
         // Cell order never affects the RNG or placement order.
         let stride = (self.width / 10.).ceil() as usize + 2;
         let mut cells = vec![Vec::<[f64; 2]>::new(); stride * stride];
+        // A tree can sit up to sqrt(2) * 3.8 m from a random grove centre.
+        // Leave the entire new plateau free of extra deposits and groves.
+        let clearing = if large && self.plateau_radius == 26. {
+            32.
+        } else {
+            17.
+        };
         let mut count = 0;
         let target = (self.width * self.width / 1000.) as usize;
         for _ in 0..target * 10 {
@@ -110,7 +117,10 @@ impl Terrain {
             let [x, z] = [rng.draw(), rng.draw()].map(|u| (u - 0.5) * (self.width - 10.));
             let [i, j] = [x, z].map(|v| ((v + self.width / 2.) / 10.) as usize + 1);
             let cell = j * stride + i;
-            if self.starts.iter().any(|[a, b]| (x - a).hypot(z - b) < 17.)
+            if self
+                .starts
+                .iter()
+                .any(|[a, b]| (x - a).hypot(z - b) < clearing)
                 || [cell - stride, cell, cell + stride].into_iter().any(|c| {
                     cells[c - 1..=c + 1].iter().flatten().any(|[a, b]| {
                         (x - a).abs() < 10. && (z - b).abs() < 10. && (x - a).hypot(z - b) < 10.
@@ -159,10 +169,10 @@ impl Terrain {
         for (seat, &[x, z]) in self.starts.iter().enumerate() {
             let (dx, dz) = if large {
                 match (rotation + seat as u32) % 4 {
-                    0 => (-9., 1.5),
-                    1 => (-1.5, -9.),
-                    2 => (9., -1.5),
-                    _ => (1.5, 9.),
+                    0 => (0., 4.),
+                    1 => (-4., 0.),
+                    2 => (0., -4.),
+                    _ => (4., 0.),
                 }
             } else {
                 (-10.3, 0.)

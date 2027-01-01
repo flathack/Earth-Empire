@@ -112,7 +112,7 @@ function resetHarbor(seats,water){
 function render(){
   if(!form.checkValidity()){$('launch').hidden=true;return}
   const [kind,size,seats,seed]=['kind','size','seats','seed'].map(key=>Number(fields[key].value))
-  width=k.terrain_open(kind,size,seats,seed)
+  width=k.terrain_open_revision(kind,size,seats,seed,k.terrain_version_for(size))
   if(!width)throw Error('Invalid terrain')
   $('note').textContent=seats<2?t('Ein Startplatz dient der Vorschau. Für eine Partie mindestens zwei Spieler wählen.','One starting location is for previews. Select at least two players to launch a match.'):
     t('Die Lobby übernimmt Landschaft, Größe, Spielerzahl und Startwert.','The lobby uses this terrain, map size, player count and seed.')

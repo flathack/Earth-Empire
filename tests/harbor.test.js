@@ -8,7 +8,7 @@ import {checkSite} from '../web/construction.js'
 
 function harbor(game,seat){
   worldSize(game.settings)
-  const ptr=kernel.terrain_harbor(seat)
+  const ptr=kernel.terrain_harbor(seat,game.housing>=2)
   if(!ptr)return null
   return Array.from(new Float64Array(kernel.memory.buffer,ptr,6))
 }
@@ -110,7 +110,7 @@ test('motor launches can leave and return to 600 atlas berths including the oute
 test('continental atlas berths allow the complete transport hull to turn and embark',()=>{
   let checked=0
   for(const terrainKind of [0,1,4,5,6])for(let seed=40;seed<=44;seed++){
-    worldSize({mapType:'generated',terrainVersion:4,terrainKind,mapSize:8,mapPlayers:8,seed})
+    worldSize({mapType:'generated',terrainVersion:5,terrainKind,mapSize:8,mapPlayers:8,seed})
     for(let i=0;i<8;i++){
       const ptr=kernel.terrain_harbor(i,true)
       assert.ok(ptr)

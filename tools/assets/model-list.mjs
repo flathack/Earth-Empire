@@ -58,6 +58,8 @@ export function liveModels(){
           {...row,aviation:1,id:key+'-legacy',de:de+' · Altes Rollfeld'})
       }else if(['hospital','temple','university','granary'].includes(id)){
         rows.push(row,{...row,housing:2,source:'web/continental-'+id+'.js',id:key+'-continental',de:row.de+' · Kontinental'})
+      }else if(['settlement','town','capital'].includes(id)){
+        rows.push(row,{...row,housing:2,source:'web/continental-town.js',id:key+'-continental',de:row.de+' · Kontinental'})
       }else if(id==='barracks'){
         rows.push(row,{...row,housing:2,source:'web/barracks.js',id:key+'-continental',de:row.de+' · Kontinental'})
       }else if(id==='house'){

@@ -50,13 +50,13 @@ export function settingsFor(input={},room,count){
   // Keep the serialized form of earlier river matches unchanged.
   if(input.mapType!=='generated'&&['terrainKind','mapSize','mapPlayers','terrainVersion','resourceVersion'].some(key=>key in input))throw new RangeError('settings')
   if(input.mapType==='generated'){
-    const {terrainKind,mapSize,seed,mapPlayers=count,terrainVersion=kernel.terrain_version(),resourceVersion=kernel.resource_version()}=input
+    const {terrainKind,mapSize,seed,mapPlayers=count,terrainVersion=kernel.terrain_version_for(mapSize),resourceVersion=kernel.resource_version()}=input
     if(!Number.isInteger(terrainKind)||terrainKind<0||terrainKind>6||
        !Number.isInteger(mapSize)||mapSize<0||mapSize>=kernel.terrain_size_count()||
        !Number.isInteger(seed)||seed<0||seed>0xffffffff||
        !Number.isInteger(mapPlayers)||mapPlayers<1||mapPlayers>8||
        count!==undefined&&count!==mapPlayers||
-       terrainVersion!==3&&terrainVersion!==kernel.terrain_version()||resourceVersion!==kernel.resource_version())throw new RangeError('settings')
+       terrainVersion!==3&&terrainVersion!==kernel.terrain_version()&&terrainVersion!==kernel.terrain_version_for(mapSize)||resourceVersion!==kernel.resource_version())throw new RangeError('settings')
     Object.assign(settings,{mapType:'generated',terrainKind,mapSize,mapPlayers,seed,terrainVersion,resourceVersion})
   }else if(input.mapType==='plains'){
     if(!Number.isInteger(input.seed)||input.seed<0||input.seed>0xffffffff)throw new RangeError('settings')

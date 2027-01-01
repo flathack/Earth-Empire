@@ -79,6 +79,7 @@ export const isShoreBuilding=type=>type==='dock'||type==='navalYard'
 export function housingVersion(type,revision){
   if(type==='house'&&revision>=1)return 1
   if(type==='barracks'&&revision>=2)return 2
+  if(revision>=5&&(type==='settlement'||isTown(type)))return 2
   if(revision>=4&&type==='granary')return 2
   if(revision>=3&&(type==='temple'||type==='hospital'||type==='university'))return 2
 }

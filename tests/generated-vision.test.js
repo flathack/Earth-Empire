@@ -49,7 +49,14 @@ test('distant contacts in the same outer quadrant stay hidden after reload and c
 
 test('continental barracks search moves on after an unseen deposit blocks a site',()=>{
   const game=createGame(2,settings(8,0))
+  // Random deposits now start outside the plateau. Put a mine just
+  // beyond sight but inside the first candidate's exclusion radius.
+  const base=game.entities[0]
+  const mine=game.entities.find(e=>e.type==='iron'&&Math.abs(e.x-base.x)>150)
+  mine.x=base.x-5.5
+  mine.z=base.z-16.5
   const view=playerView(game,0,updateVision(game)[0])
+  assert.ok(!view.entities.some(e=>e.id===mine.id))
   const town=view.entities.find(e=>e.type==='town')
   const attempt=tick=>{
     const point=siteFor(town,{...view,tick})

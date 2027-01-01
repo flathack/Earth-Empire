@@ -146,6 +146,33 @@ pub extern "C" fn civic_delivery(
     if staff == 0 || dx * dx + dz * dz > 20.0 {
         return load;
     }
+    delivery(object, staff, cargo, source, load)
+}
+
+/// Version 5 moves mine bonuses out with the larger wall. A linked field
+/// must benefit over the entire legal growing area, including its edge.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn continental_delivery(
+    object: u32,
+    staff: u32,
+    cargo: u32,
+    source: u32,
+    dx: f64,
+    dz: f64,
+    load: f64,
+) -> f64 {
+    let reach = if object == GRANARY.object {
+        crate::workforce::field_reach(true)
+    } else {
+        20_f64.sqrt() + crate::terrain::barracks_radius() - 3.
+    };
+    if staff == 0 || dx.hypot(dz) > reach {
+        return load;
+    }
+    delivery(object, staff, cargo, source, load)
+}
+
+fn delivery(object: u32, staff: u32, cargo: u32, source: u32, load: f64) -> f64 {
     let eligible = if object == GRANARY.object {
         source == FARM && cargo == FOOD
     } else {

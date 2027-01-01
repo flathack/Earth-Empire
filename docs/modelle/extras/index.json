@@ -1274,6 +1274,45 @@
     "triangles": 2312
   },
   {
+    "id": "ruin-settlement-continental",
+    "de": "Ruine · Siedlung · Kontinental",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      8.572,
+      1.551,
+      6.886
+    ],
+    "triangles": 2312
+  },
+  {
+    "id": "ruin-town-continental",
+    "de": "Ruine · Stadtzentrum · Kontinental",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      8.75,
+      1.342,
+      6.669
+    ],
+    "triangles": 2312
+  },
+  {
+    "id": "ruin-capital-continental",
+    "de": "Ruine · Hauptstadt · Kontinental",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      8.883,
+      1.623,
+      6.918
+    ],
+    "triangles": 2312
+  },
+  {
     "id": "ruin-barracks-continental",
     "de": "Ruine · Kaserne · Kontinental",
     "group": "Ruinen",

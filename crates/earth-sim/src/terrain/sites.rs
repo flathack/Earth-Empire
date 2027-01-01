@@ -77,11 +77,16 @@ impl Camp {
                 .iter()
                 .any(|e| e.own && e.kind == "barracks" && coastal(e.at));
         let side = if self.town[1] < 0. { -1. } else { 1. };
-        // The old nine metre ring intersects a six metre barracks and
-        // the three metre town centre. Keep the new rings in town sight.
-        let large = self.generated && self.radius == super::barracks_radius();
+        // Large town centres need a wider inner ring for a barracks.
+        // Search the extra bearings for smaller workshops too.
+        let hall = super::barracks_radius();
+        let large = self.generated && (self.radius == hall || self.depot_radius == hall);
         let radii: &[f64] = if !self.generated {
             &[]
+        } else if self.depot_radius == hall && self.radius == hall {
+            &[12.5, 14.5, 16.]
+        } else if self.depot_radius == hall {
+            &[9., 12., 14.5, 16.]
         } else if large {
             &[12., 14.5, 16.]
         } else {
@@ -180,6 +185,8 @@ struct Miner {
 
 #[derive(Deserialize, Default)]
 pub struct Mining {
+    #[serde(default)]
+    tick: u32,
     town: Point,
     depots: usize,
     islands: bool,
@@ -229,15 +236,37 @@ impl Mining {
             if miner.is_none() && !(self.planning && self.refits) {
                 continue;
             }
-            if !self.islands {
+            let large = self.depot_radius == super::barracks_radius();
+            if !large && !self.islands {
                 sites.extend(m.bearings.iter().map(|&p| (index, miner, p)));
                 continue;
             }
             let near = self.harbour(m.at);
             let mut candidates = Vec::new();
-            for i in 0..32 {
-                let [dx, dz] = ring(i, true);
+            // Large depots keep the 1.25 m gap from their footprint to
+            // the mine centre. Inland as well as on islands, try the whole
+            // ring so terrain behind the mine cannot stall construction.
+            let directions = if large { 64 } else { 32 };
+            for i in 0..directions {
+                let [dx, dz] = if large {
+                    let angle = std::f64::consts::TAU * i as f64 / directions as f64;
+                    let r = self.depot_radius + 1.25;
+                    [r * angle.cos(), r * angle.sin()]
+                } else {
+                    ring(i, true)
+                };
                 let p = [m.at[0] + dx, m.at[1] + dz];
+                if large
+                    && site_overlaps(
+                        p[0] - self.town[0],
+                        p[1] - self.town[1],
+                        self.depot_radius,
+                        self.depot_radius,
+                        false,
+                    )
+                {
+                    continue;
+                }
                 if self.threatened(p) {
                     continue;
                 }
@@ -248,6 +277,12 @@ impl Mining {
                 }
             }
             candidates.sort_by(|a, b| b.0.total_cmp(&a.0));
+            // Only the centre must be seen. Move past possible hidden
+            // footprint blockers on later attempts without querying fog.
+            if large && !candidates.is_empty() {
+                let offset = self.tick as usize / 60 % candidates.len();
+                candidates.rotate_left(offset);
+            }
             sites.extend(candidates.into_iter().map(|(_, p)| (index, miner, p)));
         }
         sites
@@ -285,6 +320,86 @@ mod tests {
         let old = camp.sites();
         assert_eq!(old[0], [234.75, -334.125]);
         assert_eq!(old.len(), 22);
+    }
+
+    #[test]
+    fn large_town_leaves_room_for_barracks_and_stables() {
+        let hall = super::super::barracks_radius();
+        let mut camp = Camp {
+            town: [-122.25, 201.125],
+            generated: true,
+            radius: hall,
+            depot_radius: hall,
+            ..Default::default()
+        };
+        for radius in [hall, 2.] {
+            camp.radius = radius;
+            let sites = camp.sites();
+            assert!(sites.len() >= 3 * 64);
+            for p in sites {
+                let d = distance(camp.town, p);
+                assert!(d >= hall + radius + 0.25 && d <= 17.);
+            }
+        }
+        camp.radius = hall;
+        camp.reserved = Some(camp.sites()[0]);
+        assert!(distance(camp.reserved.unwrap(), camp.sites()[0]) >= 12.25);
+    }
+
+    #[test]
+    fn large_mines_use_a_full_ring_without_losing_harbour_access() {
+        let hall = super::super::barracks_radius();
+        let mine = [-25.125, -13.625];
+        let mut m = Mining {
+            town: [-57.25, -13.625],
+            depots: 1,
+            mines: vec![Mine {
+                id: 14,
+                at: mine,
+                remaining: 200.,
+                bearings: vec![],
+            }],
+            workers: vec![Miner {
+                id: 4,
+                target: 14,
+                available: true,
+            }],
+            depot_radius: hall,
+            dock_radius: 2.,
+            ..Default::default()
+        };
+        for islands in [false, true] {
+            m.islands = islands;
+            let sites = m.sites();
+            assert_eq!(sites.len(), 64);
+            for (index, worker, p) in &sites {
+                assert_eq!((*index, *worker), (0, Some(4)));
+                assert!((distance(mine, *p) - 7.25).abs() < 1e-10);
+                assert!(!site_overlaps(
+                    p[0] - mine[0],
+                    p[1] - mine[1],
+                    hall,
+                    0.8,
+                    false
+                ));
+            }
+            assert!(
+                sites
+                    .iter()
+                    .any(|(_, _, p)| p[0] < mine[0] && p[1] < mine[1])
+            );
+            m.tick = 60;
+            assert_eq!(m.sites()[0], sites[1]);
+            m.tick = 0;
+        }
+        m.docks.push([mine[0] + 7., mine[1]]);
+        m.town = [mine[0] - 10., mine[1]];
+        let sites = m.sites();
+        assert!(!sites.is_empty() && sites.len() < 64);
+        for (_, _, p) in sites {
+            assert!(m.harbour(p) >= 9.4);
+            assert!(distance(m.town, p) >= 12.25);
+        }
     }
 
     #[test]

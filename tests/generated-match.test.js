@@ -429,7 +429,7 @@ test('old and new continental saves replay their original runway revision',t=>{
     const cmd={type:'build',kind:'airfield',ids:[3],x:-678.3585495931694,z:-11.607361411981165,
       runway:{version:1,yaw:-2.9292036732051034}}
     assert.equal(command(game,0,cmd),'occupied')
-    cmd.z-=2
+    cmd.z-=5
     order(data,cmd)
     tick(data)
     const loaded=restore(t,data)
@@ -616,12 +616,12 @@ test(profile+' shallow docks stay buildable but never charge for a stranded boat
 })
 
 const arenaOptions={mapType:'generated',terrainKind:3,mapSize:8,startEpoch:14,seed:42,stock:'deathmatch'}
-const arenaOrder={type:'build',kind:'colosseum',x:-653.59,z:-1.59,ids:[3,4,5,6]}
-test('continental barracks clear all eight rotating camps on all seven landscapes',()=>{
+const arenaOrder={type:'build',kind:'colosseum',x:-652.59,z:-1.59,ids:[3,4,5,6]}
+test('continental towns and barracks clear all eight rotating camps on all seven landscapes',()=>{
   for(let terrainKind=0;terrainKind<7;terrainKind++){
     const game=createGame(8,{...arenaOptions,terrainKind})
-    const camps=game.entities.filter(e=>e.type==='barracks')
-    assert.equal(camps.length,8)
+    const camps=game.entities.filter(e=>e.type==='barracks'||e.type==='town')
+    assert.equal(camps.length,16)
     for(const site of camps){
       assert.equal(footprint(site),6)
       const others=game.entities.filter(e=>e!==site)
@@ -635,6 +635,7 @@ test('continental barracks clear all eight rotating camps on all seven landscape
 for(const revision of [1,2])test('continental barracks placement, training and replay in housing revision '+revision,t=>{
   const game=createGame(2,arenaOptions)
   game.housing=revision
+  for(const e of game.entities)if(e.type==='town')delete e.housing
   if(revision===1){
     for(const e of game.entities)delete e.housing
   }
@@ -661,6 +662,7 @@ for(const kind of ['hospital','temple','university'])test('continental '+kind+' 
   for(const revision of [2,3]){
     const game=createGame(2,arenaOptions)
     game.housing=revision
+    for(const e of game.entities)if(e.type==='town')delete e.housing
     const data=room(game)
     order(data,{...arenaOrder,kind})
     const site=game.entities.at(-1),large=revision===3
@@ -727,7 +729,7 @@ for(const large of [true,false])test('continental house preserves '+(large?'larg
   const build={...arenaOrder,kind:'house'}
   order(data,build)
   const site=game.entities.at(-1),view=playerView(game,0,data.fog[0])
-  assert.equal(view.housing,large?4:undefined)
+  assert.equal(view.housing,large?5:undefined)
   assert.equal(footprint(view.entities.find(e=>e.id===site.id)),large?4:1.65)
   const other={...build,x:site.x+6}
   const preview=checkSite(view.entities,0,'house',other,game.settings,Infinity,game.aviation,game.wonders,view.housing)
@@ -1493,6 +1495,7 @@ test('ships divert for allied and detected submarines only',()=>{
 for(const revision of [3,4])test('grain delivery survives a save on the return trip, housing '+revision,t=>{
   const game=createGame(2,arenaOptions)
   game.housing=revision
+  for(const e of game.entities)if(e.type==='town')delete e.housing
   const data=room(game)
   order(data,{...arenaOrder,kind:'granary'})
   const store=game.entities.at(-1),large=revision===4
@@ -1531,4 +1534,45 @@ test('continental granary serves eight fields, with the old margin around its fo
     entities.push({type:'farm',owner:0,granary:store.id,x,z,hp:1})
   }
   assert.equal(at(-10,0).error,'granary')
+})
+
+test('continental town evolves twice without moving its foundation, recruits and replays',t=>{
+  const game=createGame(2,arenaOptions),data=room(game)
+  const base=game.entities[0]
+  assert.equal(base.housing,2)
+  order(data,{...arenaOrder,kind:'settlement'})
+  const site=game.entities.at(-1),{id,x,z}=site
+  for(let i=0;i<500&&site.buildLeft;i++)tick(data)
+  assert.equal(site.buildLeft,0)
+  for(let staff=1;staff<=15;staff++){
+    const worker=()=>game.entities.find(e=>e.owner===0&&e.type==='villager'&&e.hp)
+    if(!worker()){
+      order(data,{type:'train',kind:'villager',ids:[base.id]})
+      for(let i=0;i<250&&!worker();i++)tick(data)
+      assert.ok(Math.hypot(worker().x-base.x,worker().z-base.z)>=6.35)
+    }
+    order(data,{type:'populate',target:id,ids:[worker().id]})
+    for(let i=0;i<400&&site.staff!==staff;i++)tick(data)
+    assert.equal(site.staff,staff)
+    assert.equal(site.type,staff<5?'settlement':staff<15?'town':'capital')
+    assert.deepEqual([site.id,site.x,site.z,site.housing,footprint(site)],[id,x,z,2,6])
+    if(staff===5||staff===15){
+      const loaded=restore(t,data)
+      assert.deepEqual(replay(loaded.replay,game.tick),game)
+    }
+  }
+})
+
+test('plateau revision 5 is continental only and switching to a legacy map restores its slope',()=>{
+  const game=createGame(2,arenaOptions),s=game.settings
+  assert.equal(s.terrainVersion,5)
+  assert.equal(createGame(2,{...arenaOptions,mapSize:7}).settings.terrainVersion,4)
+  assert.throws(()=>createGame(2,{...arenaOptions,mapSize:7,terrainVersion:5}),RangeError)
+  worldSize(s)
+  const x=kernel.terrain_start(0,0),z=kernel.terrain_start(0,1)
+  const old={...s,terrainVersion:4}
+  const slope=terrainHeight(old,x+25,z)
+  assert.equal(terrainHeight(s,x+25,z),terrainHeight(s,x,z))
+  assert.notEqual(slope,terrainHeight(s,x+25,z))
+  assert.equal(terrainHeight(old,x+25,z),slope)
 })

@@ -125,7 +125,7 @@ export function createGame(count=2,input,scenario) {
     if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=continentalAirfield(settings)?4:isGenerated(settings)?3:2
     game.wonders=isGenerated(settings)&&settings.mapSize===8?2:1
-    if(large)game.housing=4
+    if(large)game.housing=5
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
   }
@@ -140,7 +140,7 @@ export function createGame(count=2,input,scenario) {
     for(const [type,x,z] of layout.camps[i]){
       const owner=type==='town'||type==='barracks'||type==='soldier'||type==='villager'?i:-1
       const entity=spawn(game,type,owner,x,z)
-      if(large&&type==='barracks')entity.housing=2
+      if(large&&(type==='barracks'||type==='town'))entity.housing=2
       if(type==='town')entity.staff=civic.town.min
       if(type==='soldier')equip(entity,troop)
     }
@@ -932,7 +932,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts,permits) {
       let blocked
       while(town){
         if(approach(nav,e,town,radius(town)+0.4)){
-          deposit(p,e,town,target)
+          deposit(p,e,town,target,game.housing)
           delete e.source
           delete a.depot
           e.load=0
