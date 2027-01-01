@@ -171,6 +171,12 @@ impl System {
             if job.ticks_left > 0 || (!due_now && !self.tick.is_multiple_of(10)) {
                 continue;
             }
+            let paid = job.troop;
+            if job.kind == super::JobKind::Upgrade {
+                site.queue.remove(0);
+                self.complete_upgrade(owner, paid.unwrap());
+                continue;
+            }
             let Some(kind) = job.kind.unit() else {
                 site.queue.remove(0);
                 let player = &mut self.players[usize::from(owner)];
@@ -186,6 +192,12 @@ impl System {
                 let order = site.order;
                 self.entities[i].queue.remove(0);
                 self.spawn_recruit(owner, kind, pose, order);
+                if let Some(object) = paid {
+                    self.entities
+                        .last_mut()
+                        .unwrap()
+                        .equip(self.players[owner as usize].equipped(object));
+                }
             }
         }
     }

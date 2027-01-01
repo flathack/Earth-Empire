@@ -15,13 +15,14 @@ pub enum JobKind {
     Villager = 2,
     Soldier = 3,
     Advance = 4,
+    Upgrade = 5,
 }
 impl JobKind {
     pub(super) fn unit(self) -> Option<EntityKind> {
         match self {
             Self::Villager => Some(EntityKind::Villager),
             Self::Soldier => Some(EntityKind::Soldier),
-            Self::Advance => None,
+            Self::Advance | Self::Upgrade => None,
         }
     }
 }
@@ -38,6 +39,16 @@ pub struct Advancement {
 
 pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
     let mut queued = 0u32;
+    let active = snapshot.players.first()?.infantry.is_some();
+    if active && !snapshot.shared_sites
+        || snapshot
+            .players
+            .iter()
+            .any(|p| p.infantry.is_some() != active || !p.valid_unlocks())
+    {
+        return None;
+    }
+    let mut upgrades = std::collections::BTreeSet::new();
     for e in snapshot
         .entities
         .iter()
@@ -60,7 +71,39 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         {
             return None;
         }
+        if (active && e.kind == EntityKind::Soldier) != e.troop.is_some() {
+            return None;
+        }
+        if let Some(id) = e.troop {
+            let p = snapshot.players.get(e.owner? as usize)?;
+            if !p.valid_troop(id) || e.max_hp != e.weapon()?.hp as i32 || p.equipped(id) != id {
+                return None;
+            }
+        }
         for job in &e.queue {
+            if (active && matches!(job.kind, JobKind::Soldier | JobKind::Upgrade))
+                != job.troop.is_some()
+            {
+                return None;
+            }
+            if let Some(id) = job.troop {
+                let owner = e.owner?;
+                let p = snapshot.players.get(owner as usize)?;
+                if e.kind != EntityKind::Barracks || job.ticks_left > p.job_quote(job)?.1 {
+                    return None;
+                }
+                if job.kind == JobKind::Upgrade {
+                    if !upgrades.insert((owner, id)) || !p.valid_research(id) {
+                        return None;
+                    }
+                } else if !p.valid_troop(id) {
+                    return None;
+                }
+                continue;
+            }
+            if job.kind == JobKind::Upgrade {
+                return None;
+            }
             if let Some(unit) = job.kind.unit() {
                 if !super::training_allowed(snapshot.version, snapshot.shared_sites, e.kind, unit)
                     || job.ticks_left > unit.duration(snapshot.shared_economy)
@@ -193,14 +236,21 @@ impl System {
         if crate::production::cancel_slot(site.queue.len() as u32, length, index, matches) < 0 {
             return Err(CommandError::InvalidTarget);
         }
-        // Unit prices are fixed. An age is unique per seat and cannot change
-        // until its job has left the queue.
-        let price = match kind.unit() {
-            Some(unit) => unit.cost(),
-            None => {
-                self.advancement(seat)
-                    .ok_or(CommandError::AgeUnavailable)?
-                    .price
+        // Preserve the original payment even if a different barracks finished an upgrade.
+        let job = &site.queue[index as usize];
+        let price = if job.troop.is_some() {
+            self.players[seat as usize]
+                .job_quote(job)
+                .ok_or(CommandError::InvalidTarget)?
+                .0
+        } else {
+            match kind.unit() {
+                Some(unit) => unit.cost(),
+                None => {
+                    self.advancement(seat)
+                        .ok_or(CommandError::AgeUnavailable)?
+                        .price
+                }
             }
         };
         self.players[usize::from(seat)].stock.credit(price);
@@ -242,6 +292,7 @@ impl System {
             slot as usize,
             ProductionJob {
                 kind: JobKind::Advance,
+                troop: None,
                 ticks_left: next.ticks,
             },
         );

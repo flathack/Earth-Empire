@@ -26,7 +26,7 @@ impl System {
             if self.entities[u_idx].owner != Some(player) {
                 return Err(CommandError::NotOwned);
             }
-            if self.entities[u_idx].attack_power() <= 0 {
+            if self.entities[u_idx].troop == Some(19) || self.entities[u_idx].attack_power() <= 0 {
                 return Err(CommandError::InvalidUnit);
             }
             if self.entities[u_idx].body_id != target.body_id {

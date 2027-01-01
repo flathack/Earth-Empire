@@ -62,7 +62,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     const rows=new Map(frame.entities.map(row=>[row.id,row]))
     for(const entry of entries.values()){
       const row=rows.get(entry.e.id)
-      if(!row||entry.e.owner!==(row.owner??-1)||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
+      if(!row||entry.e.unit!==row.unit||entry.e.owner!==(row.owner??-1)||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
     }
     function epoch(row){
       if(row.owner===frame.player.seat)return frame.player.epoch
@@ -94,9 +94,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       if(!type)continue
       let entry=entries.get(row.id)
       if(!entry){
-        const e={id:row.id,type,owner:row.owner??-1,housing:2}
-        // Globe soldiers are generic melee troops. Match their spear and UI icon.
-        if(type==='soldier')e.unit='spearman'
+        const e={id:row.id,type,unit:row.unit,owner:row.owner??-1,housing:2}
         const root=new T.Group()
         root.scale.setScalar(1/radius)
         root.position.fromArray(row.up)
@@ -144,7 +142,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       }
       if(!entry.node){
         entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):
-          assets?.create(e,colors[e.owner],entry.epoch)??factory(e,undefined,entry.epoch)
+          assets?.create(e,colors[e.owner],entry.epoch)??factory(e,row.gear,entry.epoch)
         root.add(entry.node)
         if(e.type==='launchpad'&&!row.builder)entry.effects=launchEffects(entry.node)
       }

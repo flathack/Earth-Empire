@@ -109,3 +109,6 @@ main:has(#controls:not([hidden])) #globeTools{top:calc(var(--bar,48px) + 10px)}
   #attackAlerts{top:calc(82px * var(--hud,1));left:5px;max-width:42vw}
   #controls #attackAlerts button{font-size:12px;white-space:normal;padding:5px}
 }
+#recruits.tiers{display:grid;grid-auto-columns:42px}
+#recruits button[data-train=Upgrade]{position:relative;border-color:#ffc967}
+#recruits button[data-train=Upgrade]::after{content:"▲";position:absolute;right:0;bottom:0;background:#112127;color:#ffda8c;padding:0 3px}
