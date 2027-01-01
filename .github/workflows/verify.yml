@@ -1,5 +1,17 @@
 name: Browser and server
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+  pull_request:
+  workflow_dispatch:
+
+# One integration run per PR head. Finish the active main run and keep
+# only the newest pending push. Tags and manual runs are independent.
+concurrency:
+  group: verify-${{ github.event_name }}-${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 jobs:
