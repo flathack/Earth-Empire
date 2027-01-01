@@ -113,11 +113,19 @@ export function runwayDimensions(aviation){
     center:kernel.runway_dimension(aviation,2)}
 }
 
+// Ground plans with circular collision can keep the facing as an optional
+// integer. Airfields use their existing precise strip angle and shoreline
+// buildings still align themselves with navigable water.
+export const canTurnSite=kind=>!isShoreBuilding(kind)&&(isTown(kind)||Object.hasOwn(buildings,kind))
+export const validSiteTurn=(turn,kind)=>turn===undefined||
+  Number.isInteger(turn)&&turn>=1&&turn<24&&typeof kind==='string'&&kind!=='airfield'&&canTurnSite(kind)
+export const siteYaw=(turn=0)=>(turn>12?turn-24:turn)*Math.PI/12
+
 // The first pointer position fixes the hangar, the second points along
 // local +X. A click keeps the original unrotated payload and replay hashes.
-export function runwaySite(origin,end){
+export function runwaySite(origin,end,turn=0){
   const {x,z}=origin,dx=end?.x-x,dz=end?.z-z
-  if(!(Math.hypot(dx,dz)>.25))return {x,z}
+  if(!(Math.hypot(dx,dz)>.25))return turn?{x,z,runway:{version:1,yaw:siteYaw(turn)}}:{x,z}
   return {x,z,runway:{version:1,yaw:Math.atan2(-dz,dx)}}
 }
 

@@ -23,6 +23,7 @@ export function recordOrder(data,player,seq,cmd){
     type==='wallLine'?{type,ids,x,z,append,version:cmd.version,endX:cmd.endX,endZ:cmd.endZ}:
     type==='diplomacy'?{type,version:cmd.version,mask:cmd.mask,gifts:cmd.gifts}:
     type==='tribute'?{type,gifts:cmd.gifts}:{type,ids,target,kind,x,z,append,heading,engage}
+  if(type==='build'&&cmd.siteTurn)order.siteTurn=cmd.siteTurn
   data.replay.orders.push({tick:data.game.tick,player,seq,cmd:copy(order)})
 }
 export function checkpoint(data){
