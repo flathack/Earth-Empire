@@ -9,7 +9,7 @@ const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
+export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,focus}){
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
   for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
@@ -96,11 +96,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
     }
     const unproject=(x,y)=>centre.clone().addScaledVector(right,(x-300)/scale/body.radius)
       .addScaledVector(north,(300-y)/scale/body.radius).normalize().toArray()
-    function centreOn(e){
+    function centreOn(e,align=true){
       centre=vec(e.up)
       right=vec(e.forward).cross(centre).normalize()
       north=centre.clone().cross(right)
-      focus(body,config.seed,e.up)
+      if(align)focus(body,config.seed,e.up,e.forward)
       for(let y=0;y<600;y+=6)for(let x=0;x<600;x+=6){
         const h=kernel.globe_height(body.id,body.radius,config.seed,...unproject(x,y))
         ctx.fillStyle=h<=0?'#184960':body.id===1?'#434858':'#28473d'
@@ -250,6 +250,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
       const e=current(),site=config.landings[body.id]
       if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
+      contacts.sync(frame,body,selected,kinds,deposits,globePick)
       ctx.putImageData(ground,0,0)
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
       if(target){
@@ -283,6 +284,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
         t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
       if(frame.victory!=='Ongoing'){
         finished=true
+        contacts.clear()
+        $('globeTools').hidden=true
         clearSession(activeRoom)
         $('status').textContent=frame.victory==='Draw'?t('Unentschieden','Draw'):
           frame.victory.TeamWon===p.team?t('Sieg','Victory'):t('Niederlage','Defeat')
@@ -290,19 +293,28 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
         $('reconnectMatch').hidden=true
       }
     }
-    function selectEntity(row){
+    function selectEntity(row,align=true){
       if(!row)return
       selected=row.id
       $('unit').value=selected
-      centreOn(row)
+      centreOn(row,align)
       choices()
       render()
     }
     $('unit').onchange=()=>selectEntity(own().find(row=>row.id===+$('unit').value))
     $('orbit').onchange=()=>send({SetCamera:{body_id:+$('orbit').value}})
-    function order(point){
+    $('centreUnit').onclick=()=>{
+      const site=config.landings[body.id]
+      centreOn(current()??{up:site.landing_up,forward:site.landing_forward})
+      render()
+    }
+    function globePick(up,forward,hit){
+      if(hit?.owner===config.seat&&(!mobile(current())||$('action').value==='move'))return selectEntity(hit,false)
+      order(up,forward,hit)
+    }
+    function order(target_up,target_forward,hit){
       const e=current(),action=$('action').value
-      if(!e||point&&(!mobile(e)||action.startsWith('fly')))return
+      if(!e||target_up&&(!mobile(e)||action.startsWith('fly')))return
       $('notice').textContent=''
       if(!mobile(e))return
       if(action.startsWith('gather-')){
@@ -316,10 +328,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
         const to_body=Number(action.slice(3))
         return send({LaunchTransfer:{passenger_ids:[e.id],from_body:body.id,to_body,...config.landings[to_body]}})
       }
-      if(!point){$('notice').textContent=t('Ziel auf der kleinen Karte anklicken.','Click a target on the small map.');return}
-      const target_up=unproject(...point)
-      if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward:north.toArray()}})
-      const target=frame.entities.filter(row=>row.owner!==config.seat)
+      if(!target_up){$('notice').textContent=t('Ziel auf der Karte oder dem Globus anklicken.','Click a target on the map or globe.');return}
+      if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward}})
+      const target=hit??frame.entities.filter(row=>row.owner!==config.seat)
         .map(row=>({row,distance:vec(row.up).distanceTo(vec(target_up))*body.radius}))
         .filter(item=>item.distance<1.6).sort((a,b)=>a.distance-b.distance)[0]?.row
       if(target?.owner===null)return send({Gather:{unit_id:e.id,resource_id:target.id}})
@@ -339,7 +350,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
         }).filter(item=>item.inside).sort((a,b)=>a.distance-b.distance)[0]
         if(hit)return selectEntity(hit.row)
       }
-      order(point)
+      order(unproject(...point),north.toArray())
     }
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data)
@@ -386,6 +397,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
       }
     }
     socket.onclose=()=>{
+      contacts.clear()
+      $('globeTools').hidden=true
       if(!finished){
         $('status').textContent=activeRoom&&activeToken
           ?t('Verbindung getrennt · Spielstand gespeichert.','Disconnected · match saved.')

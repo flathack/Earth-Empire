@@ -110,6 +110,7 @@ jobs:
       - run: node tests/map-shape-lobby.mjs
       - run: node tests/globe-lobby.mjs
       - run: node tests/planet-match.mjs
+      - run: node tests/globe-controls.mjs
       - run: node tests/planet-match-reconnect.mjs
       - run: node tests/globe-field-browser.mjs
       - run: node tests/refits.mjs
