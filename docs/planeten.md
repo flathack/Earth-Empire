@@ -2,6 +2,8 @@
 
 **Karteneinstellungen (#488, #614, #620).** Im Hauptmenü teilen Kugel und Rechteck die Auswahl für Regelwerk, Startepoche, Startressourcen und Solotempo. Der Browser merkt sich die Einstellungen getrennt für Einzelspieler und Mehrspieler. Beim Wechsel der Form bleiben die gemeinsamen Werte stehen. Radius und Startwert der Kugel sowie Landschaft, Größe und Startwert der Rechteckkarte bleiben separat gespeichert.
 
+**Bevölkerung.** Im Hauptmenü gilt für beide Kartenformen dasselbe Weltbevölkerungslimit. Standard sind 200 Plätze pro Spieler. Ein gewähltes Weltlimit wird beim Start aufgeteilt, bei 100 also 50 je Spieler in einer Zweierpartie. Die Anzeige unten zählt eigene Einheiten auf allen Himmelskörpern und im Flug sowie reservierte Plätze in den Warteschlangen. Ein Abbruch gibt den Platz frei. Aufwertungen und Epochenwechsel brauchen keinen zusätzlichen Platz. Alte Kugelspielstände behalten ihre bisherigen Regeln.
+
 **Wirtschaft.** Neue Partien über das Hauptmenü starten mit Flusswacht-Vorräten oder auf Wunsch mit Deathmatch-Vorräten. Bei normalem [Spieltempo](#spieltempo) ohne Boni dauert die Ausbildung eines Bürgers 28 Sekunden. Zehn Holz brauchen 10 Sekunden reine Arbeit zuzüglich der Wege. An einer Mine oder Beerenstelle arbeiten in neuen Partien bis zu sechs Bürger ohne Bonus. Wer gerade liefert und danach weiterarbeiten soll, behält seinen Platz. Alte Spielstände behalten ihre damaligen Sammel- und Ausbildungsregeln. Direkte Atlasstarts ohne Vorratsauswahl behalten die bisherigen Anfangsbestände.
 
 **Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Die volle Auswahl an Gebäuden, Truppen, Zivilisationen, Forschung und Siegbedingungen der rechteckigen Karten fehlt noch.

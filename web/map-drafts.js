@@ -1,7 +1,7 @@
 // Home menu only. Never restore room names, credentials or invitation settings.
 export function mapDrafts(form,planetSeed,radius){
-  const {mapType,mapShape,seed,terrainKind,mapSize,profile,startEpoch,endEpoch,stock,speed}=form.elements
-  const fields={mapType,terrainKind,mapSize,profile,startEpoch,endEpoch,mapShape,radius,stock,speed}
+  const {mapType,mapShape,seed,terrainKind,mapSize,profile,startEpoch,endEpoch,worldLimit,stock,speed}=form.elements
+  const fields={mapType,terrainKind,mapSize,profile,startEpoch,endEpoch,mapShape,radius,worldLimit,stock,speed}
   const defaults=Object.fromEntries(Object.entries(fields).map(([name,node])=>[name,node.value]))
   // This is a new-match preference only. Legacy game data stays rectangular.
   defaults.mapShape='globe'

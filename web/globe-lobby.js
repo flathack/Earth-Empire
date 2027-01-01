@@ -39,9 +39,9 @@ function preview(canvas,seed,radius){
 
 export function globeLobby(lobby,submit){
   const form=lobby.querySelector('form')
-  const {mapShape,room,count,stock,speed,profile,startEpoch:age}=form.elements
+  const {mapShape,room,count,worldLimit,stock,speed,profile,startEpoch:age}=form.elements
   // Keep the actual inputs (and their values) when switching geometry.
-  const shared=[profile,age,stock,speed].map(input=>{
+  const shared=[profile,age,stock,worldLimit,speed].map(input=>{
     const row=input.closest('label'),anchor=document.createComment(input.name)
     row.before(anchor)
     return {row,anchor}
@@ -125,7 +125,7 @@ export function globeLobby(lobby,submit){
     event.preventDefault()
     redraw()
     if(number.reportValidity()){
-      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&radius='+size.value+'&profile='+profile.value+'&startEpoch='+age.value+'&stock='+stock.value+'&speed='+(lobby.dataset.mode==='solo'?speed.value:'1')+(lobby.dataset.mode==='solo'?'#solo':'#host')))
+      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&radius='+size.value+'&profile='+profile.value+'&startEpoch='+age.value+'&stock='+stock.value+(worldLimit.value?'&worldLimit='+worldLimit.value:'')+'&speed='+(lobby.dataset.mode==='solo'?speed.value:'1')+(lobby.dataset.mode==='solo'?'#solo':'#host')))
     }
   })
   return (mode,setup)=>{
