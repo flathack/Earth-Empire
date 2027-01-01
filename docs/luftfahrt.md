@@ -30,6 +30,8 @@ Die Vorschau und die fertige, gedrehte Anlage stammen aus demselben AoC-Docker-T
 
 ## Flugbetrieb
 
+Ein [Schloss am Flugplatz](bilder/steuerung/befehle-jaeger.jpg) zeigt, dass der Befehl gerade gesperrt ist. Unter dem Preis steht der Grund, etwa die erforderliche Epoche oder der genaue Fehlbetrag an Gold und Eisen. Bei einem zurückgekehrten Jäger bleibt der Start bis zum Abschluss der Wartung und Betankung gesperrt.
+
 Wähle den fertigen Flugplatz und **Jäger bauen**. Nach der Ausbildung wählst du **Patrouille** und klickst auf ein Ziel an Land oder über Wasser. Mit **Umleiten** änderst du das Ziel. **Rückruf** schickt die Maschine zum Flugplatz. **Staffel aufrüsten** verbessert alle eigenen Jäger. Jede Maschine belegt bereits ab Auftrag einen Bevölkerungsplatz.
 
 Der [Rust-Kern](../crates/earth-sim/src/aviation/matchplay.rs) verwaltet die Staffel je Spieler. Der [Server](../src/flights.js) registriert die fertigen Plätze, wertet Gefechte gleichzeitig aus und gibt nur der eigenen Seite Aufträge und Treibstoffstände aus. Spieler sehen fremde fliegende Maschinen innerhalb ihrer Sicht. Abschüsse geben Bevölkerung frei.

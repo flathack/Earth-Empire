@@ -219,14 +219,36 @@ actionHelp($('actions'),$('action-help'))
 const showQueue=productionQueue($('production-queue'),lang)
 const productionDeck=productionButtons(reason=>t(errors[reason]),names,lang)
 let flightTarget=null,updateFlights=null
+// Mirror the active map order, including re-selection after an invalid target.
+// Rebuilt buttons carry no old DOM state. A flight order belongs to one plane.
+function markTarget(){
+  const actions=$('actions')
+  actions.querySelector('[aria-current]')?.removeAttribute('aria-current')
+  const kind=flightTarget?'dispatch':rallySite?'rally':building
+  if(!kind)return
+  const command=kind==='settlement'?foundation(game,player):
+    Object.hasOwn(forts,kind)?'forts':wonderTypes.includes(kind)?'wonders':kind
+  const plane=flightTarget?'[data-plane="'+flightTarget.id+'"]':''
+  actions.querySelector('[data-command="'+command+'"]'+plane)?.setAttribute('aria-current','true')
+}
+function setTarget(kind){
+  building=kind
+  markTarget()
+}
+function setRally(site){
+  rallySite=site
+  markTarget()
+}
 function aimFlight(base,id){
   if(base===null){
     if(flightTarget)notice('')
     flightTarget=null
+    markTarget()
     return
   }
   signals.cancel()
   flightTarget={base,id}
+  markTarget()
   notice((lang==='de'?'Jäger #':'Fighter #')+(id+1)+(lang==='de'?' · Patrouillenziel anklicken · Esc zum Abbrechen':' · Click patrol destination · Esc to cancel'),0)
 }
 const metalLabels=[]
@@ -236,8 +258,8 @@ const signals=teamSignals({lang,scene,sound,notice,
     aimFlight(null)
     cancelLanding()
     endGesture()
-    building=false
-    rallySite=null
+    setTarget(false)
+    setRally(null)
     scene.preview(null)
   },
   send(packet){
@@ -388,7 +410,7 @@ function landAt(point){
 }
 function stopSelection(){
   cancelLanding()
-  if(['cry','heal','conscript','patrol'].includes(building)||disasters.includes(building)){building=false;scene.preview(null);notice('')}
+  if(['cry','heal','conscript','patrol'].includes(building)||disasters.includes(building)){setTarget(false);scene.preview(null);notice('')}
   const units=party()
   for(const boats of [false,true]){
     const group=units.filter(e=>(e.type==='boat')===boats)
@@ -399,7 +421,7 @@ const militarySite=type=>type==='barracks'||type==='archery'||type==='stable'||t
 const rallySource=type=>isTown(type)||militarySite(type)
 function beginBuild(kind){
   signals.cancel()
-  building=kind
+  setTarget(kind)
   const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
   scene.preview(kind==='settlement'?foundation(game,player):kind,player,
     kind==='dock'?limited=>notice(limited?(game.fishing>=6?'Hafen baubar · Kein Liegeplatz für Fischerboote':'Hafen baubar · Kein Liegeplatz für Motorboote'):shore,0):undefined)
@@ -694,10 +716,10 @@ function refresh(){
   const p=game.players[player]
   const selectedIds=new Set(ids)
   const units=game.entities.filter(e=>selectedIds.has(e.id))
-  if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
+  if(rallySite&&(units.length!==1||units[0].id!==rallySite)){setRally(null);notice('')}
   if(building&&(!units.length||units.some(e=>e.owner!==player||(building==='flaming'?!flamingBow(p,e):building==='conscript'?units.length!==1||game.mission?.consul!==e.id:(building==='cry'||building==='heal')?units.length!==1||!isStrategist(e.unit):disasters.includes(building)?
     units.length!==1||e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
-    building=false;scene.preview(null);notice('')
+    setTarget(false);scene.preview(null);notice('')
   }
   ids=units.map(e=>e.id)
   heritage.hidden=observer()||replay.active()||!game.players[player]?.civilization
@@ -885,18 +907,18 @@ function refresh(){
     if(game.movement>=7){
       action('patrol',t('Patrouille')+' · '+shortcut('patrol',t),()=>{
         cancelLanding()
-        building='patrol';scene.preview(null);notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)
+        setTarget('patrol');scene.preview(null);notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)
       }).id='patrol'
       action('guard',t('Bewachen')+' · '+shortcut('guard',t),()=>{
         cancelLanding()
-        building=false;scene.preview(null);notice('');send('guard')
+        setTarget(false);scene.preview(null);notice('');send('guard')
       }).id='guard'
     }
   }
   if(units.length&&units.every(u=>u.owner===player&&flamingBow(p,u))){
     const fire=action('flaming',lang==='de'?'Brandpfeile':'Flaming arrows',()=>{
       signals.cancel()
-      building='flaming'
+      setTarget('flaming')
       scene.preview(null)
       notice(lang==='de'?'Brennbares Feindgebäude anklicken · Esc':'Click a flammable enemy building · Esc',0)
     })
@@ -906,7 +928,7 @@ function refresh(){
   if(units.length===1&&game.mission?.consul===e.id){
     const button=action('conscript',(lang==='de'?'Einberufen':'Conscript')+' · '+kernel.conscription_gold()+' Gold',()=>{
       signals.cancel()
-      building='conscript'
+      setTarget('conscript')
       scene.preview(null)
       notice(orderError('conscriptTarget')+' · Esc',0)
     })
@@ -917,7 +939,7 @@ function refresh(){
     if(game.heroes===5){
       const heal=action('heal',lang==='de'?'Heilen':'Heal',()=>{
         signals.cancel()
-        building='heal'
+        setTarget('heal')
         scene.preview(null)
         notice(orderError('healTarget')+' · Esc',0)
       })
@@ -926,7 +948,7 @@ function refresh(){
     }
     const cry=action('cry',t('Schlachtruf')+' · '+shortcut('cry',t),()=>{
       signals.cancel()
-      building='cry'
+      setTarget('cry')
       scene.preview(null)
       notice(lang==='de'?'Feindliche Landeinheit anklicken · Esc zum Abbrechen':'Click an enemy land unit · Esc to cancel',0)
     },e.unit)
@@ -971,7 +993,7 @@ function refresh(){
       const unload=action('transport',lang==='de'?'Ausladen':'Unload',()=>{
         if(landingShip!==null)return cancelLanding()
         signals.cancel()
-        building=false
+        setTarget(false)
         landingShip=e.id
         unload.setAttribute('aria-pressed','true')
         const prompt=tower?orderError('towerReach'):automaticLanding(game.transport)?
@@ -995,6 +1017,7 @@ function refresh(){
           (lang==='de'?'Boot zuerst anhalten':'Stop the boat first')
     }
     if(units.some(fishingBoat))action('fish',t('Fischgrund zeigen'),showFish)
+    markTarget()
     return
   }
   if(e.buildLeft){
@@ -1044,7 +1067,7 @@ function refresh(){
     build('settlement')
     build('house')
     if(units.every(u=>u.type==='villager'))action('populate',t('Besiedeln'),()=>{
-      building='populate';scene.preview(null)
+      setTarget('populate');scene.preview(null)
       notice('Dauerhaft besetzen · Gebäude anklicken · Esc zum Abbrechen',0)
     })
     build('barracks')
@@ -1083,11 +1106,11 @@ function refresh(){
       const steering=kind==='hurricane'&&!!hurricaneOf(game,e)
       const f=patterns[kind]
       if(kind==='hurricane'&&building===kind){
-        building=false;scene.preview(null);notice('')
+        setTarget(false);scene.preview(null);notice('')
       }
       const name=game.faith>=3?spellNames[kind]?.[lang]??names[kind]:names[kind]
       const spell=action(kind,steering?(lang==='de'?'Hurrikan lenken':'Steer hurricane'):name+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
-        building=kind;scene.preview(kind,player);notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)
+        setTarget(kind);scene.preview(kind,player);notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)
       })
       spell.classList.add('invocation')
       const label=spell.firstElementChild
@@ -1224,7 +1247,7 @@ function refresh(){
     productionDeck.add(button,tech,civilQueue.includes(tech.id),effect+' · '+duration(tech.ticks)+' s',p,e.queue.length)
   }
   if(rallySource(e.type)){
-    action('rally',t('Sammelpunkt'),()=>{rallySite=e.id;notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)})
+    action('rally',t('Sammelpunkt'),()=>{setRally(e.id);notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)})
     if(e.rally)action('cancel',t('Sammelpunkt löschen'),()=>send('rally',{kind:'clear'}))
   }
   if(game.faith&&ids.length===1&&['university','temple','hospital'].includes(e.type)&&!e.queue.length){
@@ -1242,6 +1265,7 @@ function refresh(){
     })
   }
   if(editable)action('cancel',t('Abbrechen')+' · '+jobName+' · '+shortcut('cancelJob',t),()=>send('cancel',{kind:job.kind})).id='cancelJob'
+  markTarget()
 }
 const mission=playMission(params,room,scene,journal)
 let liveRate=1
@@ -1326,10 +1350,10 @@ function connect(){
     $('status').textContent=solo?t('Einzelspieler · gegen Computer'):t(identity)+' '+(player+1)+' · '+onlineCount(m)
     refresh()
     if(game.winner!=null){
-      rallySite=null;building=false;scene.preview(null)
+      setRally(null);setTarget(false);scene.preview(null)
       notice(outcome(game,player),0)
     }else if(game.players[player].resigned){
-      rallySite=null;building=false;scene.preview(null);notice('Aufgegeben · Beobachter',0)
+      setRally(null);setTarget(false);scene.preview(null);notice('Aufgegeben · Beobachter',0)
     }
   })
   ws.onclose=e=>{
@@ -1399,7 +1423,7 @@ function rally(x,z,target){
   const gather=isTown(site.type)&&target&&!['deer','fish'].includes(target.type)&&!target.remembered&&
     (target.owner===-1||target.type==='farm'&&target.owner===player)
   send('rally',gather?{target:target.id}:{x,z})
-  rallySite=null;notice('')
+  setRally(null);notice('')
   return true
 }
 function party(){
@@ -1527,8 +1551,8 @@ canvas.addEventListener('webglcontextlost',()=>{
   endGesture()
   aimFlight(null)
   if(building||rallySite)notice('')
-  building=false
-  rallySite=null
+  setTarget(false)
+  setRally(null)
   scene.preview(null)
 })
 function dragMarch(e){
@@ -1592,10 +1616,10 @@ canvas.onpointerup=e=>{
   }
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
-    const kind=building;building=false;scene.preview(null);notice('')
+    const kind=building;setTarget(false);scene.preview(null);notice('')
     if(kind==='conscript'){
       if(!canConscript(game,party()[0],target)){
-        building='conscript'
+        setTarget('conscript')
         notice(orderError('conscriptTarget')+' · Esc',0)
         return
       }
@@ -1603,7 +1627,7 @@ canvas.onpointerup=e=>{
       scene.confirm(hit,'move')
     }else if(kind==='heal'){
       if(!healingState(game,party()[0],target)){
-        building='heal'
+        setTarget('heal')
         notice(orderError('healTarget')+' · Esc',0)
         return
       }
@@ -1612,7 +1636,7 @@ canvas.onpointerup=e=>{
     }else if(kind==='flaming'){
       if(e.button!==0)return
       if(fireClass(target)!==1||friendly(game,player,target.owner)){
-        building='flaming'
+        setTarget('flaming')
         notice(lang==='de'?'Brennbares Feindgebäude anklicken · Esc':'Click a flammable enemy building · Esc',0)
         return
       }
@@ -1624,7 +1648,7 @@ canvas.onpointerup=e=>{
       if(!caster||!target||target.remembered||target.owner<0||friendly(game,player,target.owner)||
         !['soldier','villager','dog','priest','prophet'].includes(target.type)||
         !kernel.cry_reaches(target.x-caster.x,target.z-caster.z)){
-        building='cry'
+        setTarget('cry')
         notice(orderError('cryTarget')+' · Esc',0)
         return
       }
@@ -1634,7 +1658,7 @@ canvas.onpointerup=e=>{
       if(e.button===0){
         const aim=targetedSpell(game,kind)?target:hit
         if(!invocationTarget(game,party()[0],aim,kind)){
-          building=kind
+          setTarget(kind)
           scene.preview(kind,player,()=>notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0))
           notice(wardAt(game,player,aim)&&!(kind==='hurricane'&&hurricaneOf(game,party()[0]))?
             (lang==='de'?'Tempelschutz · Anderes Ziel wählen · Esc':'Temple protection · Choose another target · Esc'):kind==='storm'&&game.faith>=7?
@@ -1733,7 +1757,7 @@ window.addEventListener('blur',resetInput)
 document.addEventListener('visibilitychange',resetInput)
 window.addEventListener('keydown',e=>{
   if(graphicsLost||scene.contextLost()||document.querySelector('dialog[open]'))return
-  if(e.key==='Escape'&&game?.winner==null){aimFlight(null);cancelLanding();signals.cancel();endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
+  if(e.key==='Escape'&&game?.winner==null){aimFlight(null);cancelLanding();signals.cancel();endGesture();setRally(null);setTarget(false);scene.preview(null);notice('')}
   if(!game)return
   const code=gameKey(e)
   if(!code)return

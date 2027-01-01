@@ -77,6 +77,20 @@ Für die moderne Fassung sind fein ausgearbeitete eigene Porträts, realistische
 
 Bei der Abnahme dieselbe Spielsituation vor und nach dem Umbau aufnehmen. Bürger mit Baumenü, gemischte Gruppe, Stadtzentrum mit Warteschlange, Tempel mit Forschung und beladener Transporter decken die wichtigsten Wechsel ab. Die lokale Referenz und die eigenen Renderings nebeneinander prüfen. Nur eigene Aufnahmen veröffentlichen.
 
+### Befehlssymbole und Zielwahl
+
+![Elf Befehle in Farbe und mit Schloss in der kompakten Leiste](bilder/steuerung/befehle-klein.png)
+
+Die obere Zeile zeigt die Zeichnungen vergrößert. Darunter stehen die verfügbaren und die gesperrten Befehle mit 22 Pixeln. In der [normalen Leiste](bilder/steuerung/befehle-normal.png) sind es 28 Pixel vor Anwendung der gewählten Anzeigegröße.
+
+- **Doppelrahmen** bedeutet, dass der nächste Klick auf die Karte ein [Ziel für diesen Befehl](bilder/steuerung/befehle-ziel.jpg) wählt. Beim Flugplatz ist nur die ausgewählte Maschine markiert. Esc hebt die Zielwahl auf. Mit gedrückter Umschalttaste bleibt der Bauauftrag nach dem Platzieren aktiv.
+- **Schloss rechts oben** kennzeichnet eine Sperre. Ein [Prophet](bilder/steuerung/befehle-wartezeit.jpg) zeigt zusätzlich die Wartezeit. Die Taste bleibt links unten sichtbar. Bei der Ausbildung steht die Zahl vorgemerkter Aufträge links oben.
+- Die vier [Flugbefehle](bilder/steuerung/befehle-jaeger.jpg) zeigen Flugzeug, Rangabzeichen, Zielkreuz und Rückkehr zum Hangar. Die weiteren Motive stehen für Einberufung, Brandpfeile, Heilung, Malaria, Pest, Vulkan und Hurrikan.
+
+Bei laufendem Docker-Server prüft `node tests/ability-art.mjs` die elf Felder des [Symbolbogens](../web/ability-art.svg), ihre Belegung, beide Größen und den Wechsel zum Schloss. `GPU=1 node tests/ui-commands.mjs` prüft die Zielwahl für alle sechs Prophetenfähigkeiten und mehrere frei gesetzte Kasernen. Mit `TOUCH=1` werden die Fähigkeiten angetippt. `GPU=1 node tests/airfield.mjs` prüft Sperre, Abbruch, erneute Freigabe und Patrouillenziel. Für diese Aufrufe `EARTH_URL` auf denselben Server setzen.
+
+In Chromium 161 mit einer RTX 5070 Ti erreichten die beiden Tastaturtests bei 1280 × 800 und die Flugplatztests bei 1920 × 1080 jeweils rund 60 Bilder/s. Diese Werte gelten für die kleinen Testszenen.
+
 ### Prüfung der ersten Ausbaustufe
 
 Die Symbole in [stock-art.svg](../web/stock-art.svg) und [hud-relief.svg](../web/hud-relief.svg) sind eigene Vektorzeichnungen. Ohne Auswahl bleibt das Stadtwappen sichtbar. [Befehle](../web/action-art.svg) und [Gebäude](../web/build-art.svg) verwenden eigene Symbolleisten. Mit Maus und Tastatur zeigt die [kompakte Bürgerleiste](bilder/steuerung/bauen.jpg) Name, Kosten oder belegte Taste links über der Auswahl an, sobald der Mauszeiger oder Tastaturfokus auf einem Symbol steht. Mit Tab und Umschalt + Tab wechselst du zwischen den Befehlen. Enter aktiviert den gewählten Befehl, Esc bricht die Bauplatzwahl ab.

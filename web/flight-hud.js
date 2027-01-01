@@ -62,26 +62,36 @@ export function flightButtons(panel,lang,names,action,send,aim,free){
     dispatch.dataset.plane=recall.dataset.plane=id
     return {dispatch,recall}
   })
-  function update(button,label,reason,hint){
+  function update(button,label,reason,hint,blocked=''){
     const text=button.firstElementChild
     if(text.textContent!==label)text.textContent=label
     button.disabled=!!reason
+    if(blocked){
+      if(button.dataset.blocked!==blocked)button.dataset.blocked=blocked
+      if(text.dataset.reason!==reason)text.dataset.reason=reason
+    }else if(button.dataset.blocked){
+      delete button.dataset.blocked
+      delete text.dataset.reason
+    }
     const title=[reason,hint].filter(Boolean).join(' · ')
     if(button.title!==title)button.title=title
   }
   return (state,player)=>{
     function order(button,label,spec,price,ticks,blocked){
-      const reason=state.job?(de?'Flugplatz belegt':'Airfield busy'):
-        blocked|| (player.epoch<spec.epoch?(de?'Ab Epoche ':'Requires epoch ')+spec.epoch:
-          player.gold<price||player.iron<price?(de?'Rohstoffe fehlen':'Insufficient resources'):'')
+      // Match the whole units charged by src/flights.js, including after a tribute.
+      const missing=['gold','iron'].filter(k=>Math.floor(player[k])<price)
+      const block=state.job?['busy',de?'Flugplatz belegt':'Airfield busy']:
+        blocked|| (player.epoch<spec.epoch?['epoch',(de?'Ab Epoche ':'Requires epoch ')+spec.epoch]:
+          missing.length?['resources',(de?'Es fehlen ':'Missing ')+missing.map(k=>
+            (price-Math.floor(player[k]))+' '+names[k]).join(' + ')]:null)
       const cost=price+' '+names.gold+' + '+price+' '+names.iron
       const hint='♥ '+spec.hp+' · '+(de?'Angriff ':'Attack ')+spec.attack+' · '+elapsedSeconds(ticks,state.rate).toLocaleString(lang)+' s'
-      update(button,label+' · '+cost,reason,hint)
+      update(button,label+' · '+cost,block?.[1]??'',hint,block?.[0])
     }
     order(train,(de?'Jäger bauen · Stufe ':'Build fighter · Tier ')+(level+1),model,model.cost,model.ticks,
-      free<1?(de?'Bevölkerungsgrenze':'Population limit'):rows.length>=capacity&&(de?'Hangar voll':'Hangar full'))
+      free<1?['population',de?'Bevölkerungsgrenze':'Population limit']:rows.length>=capacity&&['capacity',de?'Hangar voll':'Hangar full'])
     if(next)order(upgrade,(de?'Staffel aufrüsten · Stufe ':'Upgrade wing · Tier ')+(level+2),next,next.upgrade,next.upgradeTicks,
-      state.upgrading&&(de?'Aufrüstung läuft':'Upgrade in progress'))
+      state.upgrading&&['upgrade',de?'Aufrüstung läuft':'Upgrade in progress'])
     state.planes.forEach((plane,i)=>{
       const {dispatch,recall}=rows[i]
       const {id,hp,fuel,phase}=plane
@@ -91,7 +101,8 @@ export function flightButtons(panel,lang,names,action,send,aim,free){
       const label='#'+(id+1)+' '+command+' · ♥ '+hp+'/'+model.hp+' · '+(de?'Treibstoff ':'Fuel ')+Math.floor(100*fuel/state.endurance)+' %'
       const hint=ready?(de?'Ziel auf der Karte anklicken':'Click a destination on the map'):
         phase==='Hangar'?(de?'Wartung und Betankung':'Repairing and refuelling'):''
-      update(dispatch,label,ready?'':status,hint)
+      const servicing=!ready&&phase==='Hangar'
+      update(dispatch,label,ready?'':servicing?hint:status,servicing?'':hint,servicing?'service':'')
       recall.hidden=phase!=='Queued'&&phase!=='Patrol'
     })
   }
