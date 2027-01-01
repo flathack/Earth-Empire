@@ -45,7 +45,13 @@ $('body').onchange=()=>{$('radius').value=radii[+$('body').value]}
 const canvas=$('world')
 canvas.setAttribute('aria-label',$('title').textContent)
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
-renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+// A CPU rasterizer can queue seconds of globe draws while the network
+// continues to deliver input. Keep CSS coordinates and picking unchanged.
+const context=renderer.getContext()
+const info=context.getExtension('WEBGL_debug_renderer_info')
+const software=!!info&&/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL))
+const density=Math.min(2,devicePixelRatio)
+renderer.setPixelRatio(density)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.01,20)
 const w=1536,h=w/2,data=new Uint8Array(w*h*4)
 const relief=new T.DataTexture(data,w,h)
@@ -135,7 +141,7 @@ scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
-const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere))
+const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere,software))
 const vision=globeVision(renderer,camera,sphere)
 const draw=()=>{
   if(id===undefined)return
@@ -157,6 +163,8 @@ $('centreUnit').textContent=t('Zur Auswahl','Centre selection')
 $('overview').onclick=()=>{camera.position.z=3.72;draw()}
 function resize(){
   const {clientWidth:x,clientHeight:y}=canvas
+  const ratio=software&&!$('match').hidden?Math.min(density,640/Math.max(1,x,y)):density
+  if(ratio!==renderer.getPixelRatio())renderer.setPixelRatio(ratio)
   renderer.setSize(x,y,false)
   camera.aspect=x/y
   camera.updateProjectionMatrix()
