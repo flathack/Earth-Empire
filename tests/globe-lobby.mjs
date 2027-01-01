@@ -6,13 +6,22 @@ const base=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const errors=[]
 async function open(width,height){
   const page=await browser.newPage({viewport:{width,height}})
-  page.setDefaultTimeout(16000)
+  page.setDefaultTimeout(process.env.GPU?16000:60000)
   page.on('pageerror',err=>errors.push(err.message))
   return page
 }
 try{
   await mkdir('build/globe-lobby',{recursive:true})
   const host=await open(1440,900),guest=await open(390,844)
+  await host.addInitScript(()=>{
+    if(location.hash!=='#host')return
+    window.preJoinDraws=0
+    const draw=WebGL2RenderingContext.prototype.drawElements
+    WebGL2RenderingContext.prototype.drawElements=function(...args){
+      if(!location.hash.startsWith('#match='))window.preJoinDraws++
+      return draw.apply(this,args)
+    }
+  })
   const sockets=[]
   host.on('websocket',ws=>sockets.push(new URL(ws.url()).pathname))
   for(const [page,lang] of [[host,'de'],[guest,'en']]){
@@ -55,6 +64,7 @@ try{
   assert.deepEqual(sockets,[])
   await host.click('#lobby button[type=submit]')
   await host.waitForSelector('#invite[href]')
+  assert.equal(await host.evaluate(()=>window.preJoinDraws),0)
   await host.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}))
   await host.click('#copy-invite')
   assert.equal(await host.inputValue('#manual-invite'),await host.getAttribute('#invite','href'))

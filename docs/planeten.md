@@ -365,6 +365,8 @@ Der [Rust-Test](../crates/earth-sim/src/globe/surface.rs) startet auf dem Mond m
 
 Bis zur vollständigen Integration der 3D-Ansicht und Spielregeln bleibt das Rechteck voreingestellt. Die [Kugelwahl](../tests/globe-lobby.mjs) startet einen eigenen Raum für zwei Spieler mit Startwert und Startepoche. Der [rechteckige Spielmodus](../tests/map-shape-lobby.mjs) prüft weiterhin `mapShapeVersion: 1` und akzeptiert keine Kugelwelt im bestehenden Raum. Vor dem Start sehen alle Mitspieler die gewählte Form auf Deutsch und Englisch, der Einladungslink übernimmt sie für Zufallskarten, und der Server prüft und speichert sie verbindlich über Speichern, Wiederbeitritt und Replay hinweg. Alte Speicherstände, Replays und feste Szenarien ohne Angabe behalten ihre bisherigen rechteckigen Grenzen.
 
+Beim direkten Beitritt zur Kugelpartie berechnet der Browser das Gelände erst mit den Serverdaten (#574). Die Atlasvorschau bleibt für die freie Erkundung verfügbar. Beim Wiederbeitritt auf Rechteckkarten prüft der Browsertest zusätzlich den neuen WebSocket, laufende Spieltakte auf beiden Seiten, die sichtbare Spielerzahl und das erste Spielbild des Gasts (#573).
+
 Auf einem Planeten gibt es keinen Kartenrand. Eine Einheit kann nach Norden über den Pol und auf der anderen Seite weitergehen. Ein Verband direkt jenseits der Datumsgrenze kann näher sein als ein Ziel in der Mitte der Übersicht. Bei der klassischen Karte endet die Bewegung weiterhin am Rand.
 
 ## Maßstab und Oberfläche
