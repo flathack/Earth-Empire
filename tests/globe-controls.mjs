@@ -42,6 +42,7 @@ try{
   await a.waitForSelector('#invite[href]')
   const b=await client((await a.getAttribute('#invite','href')).replace('?seed','?lang=en&seed'))
   for(const page of [a,b])await page.waitForSelector('#contacts .selected')
+  for(const page of [a,b])await page.waitForSelector('#contacts .modelled[data-kind=Villager]')
   const world=a.locator('#world')
   const click=async node=>{
     const rect=await node.boundingBox()
@@ -50,10 +51,22 @@ try{
   }
   const town=a.locator('[data-kind=TownCentre]').first()
   const villager=a.locator('[data-kind=Villager]').first()
+  await a.waitForSelector('#contacts .modelled.deposit')
+  await a.waitForSelector('#contacts .modelled[data-kind=TownCentre]')
   const before=await b.inputValue('#unit')
   await a.screenshot({path:dir+'/globe-home.jpg'})
   const fraction=await litFraction(a)
   assert.ok(fraction>.1&&fraction<.65,'expected a partly explored landing site: '+fraction)
+  await world.focus()
+  for(let i=0;i<16;i++)await a.keyboard.press('+')
+  await a.waitForSelector('#contacts .modelled.selected')
+  await a.screenshot({path:dir+'/globe-close.jpg'})
+  // Click the upper facade well outside the tiny ground marker.
+  const close=await world.boundingBox()
+  await a.mouse.click(close.x+close.width*.5,close.y+close.height*.26)
+  assert.equal(await a.inputValue('#unit'),await town.getAttribute('data-contact'))
+  await click(villager)
+  await a.click('#centreUnit')
   const start=orders.length
   await world.focus()
   await a.keyboard.press('ArrowRight')
@@ -67,6 +80,7 @@ try{
   await click(villager)
   assert.equal(await a.inputValue('#unit'),await villager.getAttribute('data-contact'))
   await a.click('#overview')
+  assert.equal(await a.locator('#contacts .modelled').count(),0)
   await world.focus()
   for(let i=0;i<16;i++)await a.keyboard.press('ArrowLeft')
   assert.equal(await a.locator('#contacts span:visible').count(),0)

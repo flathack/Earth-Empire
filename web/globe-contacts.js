@@ -5,11 +5,10 @@ const images={TownCentre:'town',Villager:'villager',Soldier:'spearman',Barracks:
 
 // Project only the current seat's filtered frame. Keep the same screen-space
 // positions for picking and drawing, including while dragging around a pole.
-export function globeContacts(layer,sphere,camera){
+export function globeContacts(layer,sphere,camera,models){
   const marks=new Map(),point=new Vector3()
   let act,radius
   function update(){
-    if(!marks.size)return
     const width=layer.clientWidth,height=layer.clientHeight
     const metres=(camera.position.z-1)*radius*2*Math.tan(camera.fov*Math.PI/360)
     const size=Math.max(9,Math.min(38,height*2.35/metres))
@@ -17,7 +16,7 @@ export function globeContacts(layer,sphere,camera){
       const {node,row}=entry
       point.fromArray(row.up).applyQuaternion(sphere.quaternion)
       // Surface normal dotted with the direction to the camera must be positive.
-      const behind=point.z*camera.position.z<=1
+      const behind=point.dot(camera.position)<=1
       point.project(camera)
       node.hidden=behind||Math.abs(point.x)>1||Math.abs(point.y)>1
       if(node.hidden)continue
@@ -28,9 +27,11 @@ export function globeContacts(layer,sphere,camera){
       node.style.width=diameter+'px'
       node.style.transform='translate('+entry.x+'px,'+entry.y+'px) translate(-50%,-50%)'
     }
+    models.update(marks,metres)
   }
   function sync(frame,body,id,kinds,colors,onPick){
     act=onPick
+    models.sync(frame,body,update)
     radius=body.radius
     const ids=new Set(frame.entities.map(row=>row.id))
     for(const [key,{node}] of marks)if(!ids.has(key)){
@@ -56,17 +57,18 @@ export function globeContacts(layer,sphere,camera){
     }
     update()
   }
-  function pick(x,y,up,forward){
+  function pick(x,y,up,forward,ray){
     let best,distance=Infinity
     for(const {node,row,x:cx,y:cy,hit} of marks.values()){
       if(node.hidden)continue
       const d=Math.hypot(cx-x,cy-y)
       if(d<=hit&&d<distance){best=row;distance=d}
     }
-    act?.(up,forward,best)
+    act?.(up,forward,best??models.pick(ray))
   }
   function clear(){
     marks.clear()
+    models.clear()
     layer.replaceChildren()
     act=null
   }

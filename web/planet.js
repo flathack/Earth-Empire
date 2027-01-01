@@ -1,3 +1,4 @@
+import {surfaceModels} from "./globe-models.js"
 import {globeVision} from './globe-vision.js'
 import {globeContacts} from './globe-contacts.js'
 import {setupMatch} from "./planet-match.js"
@@ -134,9 +135,20 @@ scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
-const contacts=globeContacts($('contacts'),sphere,camera)
+const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere))
 const vision=globeVision(renderer,camera,sphere)
-const draw=()=>{vision.render();renderer.render(scene,camera);contacts.update()}
+const draw=()=>{
+  const altitude=camera.position.z-1
+  const tilt=$('match').hidden?0:.88*(1-T.MathUtils.smoothstep(altitude*radius,24,105))
+  camera.position.y=-altitude*Math.tan(tilt)
+  camera.lookAt(0,0,1)
+  camera.near=$('match').hidden?.01:.001
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+  vision.render()
+  contacts.update()
+  renderer.render(scene,camera)
+}
 const surface=new T.Sphere(new T.Vector3(),1)
 const closeZoom=()=>1+80/(radius*2*Math.tan(camera.fov*Math.PI/360))
 $('overview').textContent=t('Übersicht','Overview')
@@ -281,7 +293,7 @@ function pick(x,y){
     const inverse=sphere.quaternion.clone().invert()
     const up=hit.applyQuaternion(inverse).normalize()
     const forward=new T.Vector3(0,1,0).applyQuaternion(inverse).projectOnPlane(up).normalize()
-    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray())
+    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray)
     return
   }
   const hit=ray.intersectObject(sphere,false)[0]
@@ -327,7 +339,11 @@ function pick(x,y){
 }
 const pointers=new Map()
 let click
-function zoom(scale){camera.position.z=T.MathUtils.clamp(camera.position.z*scale,$("match").hidden?1.26:1+(closeZoom()-1)*.52,5);draw()}
+function zoom(scale){
+  camera.position.z=$('match').hidden?T.MathUtils.clamp(camera.position.z*scale,1.26,5):
+    T.MathUtils.clamp(1+(camera.position.z-1)*scale,1+12/radius,5)
+  draw()
+}
 function rotate(x,y){
   sphere.rotateOnWorldAxis(new T.Vector3(0,1,0),x)
   sphere.rotateOnWorldAxis(new T.Vector3(1,0,0),y)

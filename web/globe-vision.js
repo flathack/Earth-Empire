@@ -122,7 +122,7 @@ export function globeVision(renderer,camera,sphere){
     for(const sector of history.sectors.values()){
       bounds.center.copy(sector.centre).multiplyScalar(1/body.radius).applyQuaternion(sphere.quaternion)
       bounds.radius=sector.extent/body.radius
-      if(bounds.center.z+bounds.radius<1/camera.position.z||!frustum.intersectsSphere(bounds))continue
+      if(bounds.center.dot(camera.position)+bounds.radius*camera.position.length()<1||!frustum.intersectsSphere(bounds))continue
       visible.push(sector)
       count+=sector.stamps.size
     }
