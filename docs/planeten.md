@@ -70,11 +70,11 @@ Mit **Zuschauerlink** öffnest du dieselbe Sitzung in einem zweiten Browser. Wer
 | [Heimatplanet, Radius 2.048 m, Startwert 0](http://127.0.0.1:8080/planet.html?seed=0&body=0&radius=2048&seats=8) | 1 | 4/33/32 | 4/34/32 |
 | [Mond, Radius 384 m, Startwert 2](http://127.0.0.1:8080/planet.html?seed=2&body=1&radius=384&seats=8) | 8 bei 84,34° Nord | 2/8/8 | 2/7/8 |
 
-[Full-HD-Aufnahme vom Rückweg auf dem Mond](bilder/sektor-mond.jpg) · [Nächster Schritt über den Pol #499](https://github.com/flathack/Earth-Empire/issues/499)
+[Full-HD-Aufnahme vom Rückweg auf dem Mond](bilder/sektor-mond.jpg) · [Polquerung #499](https://github.com/flathack/Earth-Empire/issues/499)
 
 Der [Rust-Kern](../crates/earth-sim/src/globe/sector.rs) projiziert die Oberfläche auf sechs Würfelflächen. Jede Position enthält Himmelskörper, Radius, Sektor und zwei kontinuierliche Koordinaten innerhalb des Sektors. Damit bleiben auch beide Pole eindeutig. Die Sektoren dienen der Ortsangabe. Gebäude bleiben frei platzierbar.
 
-Sicht und Reichweite nutzen die kürzeste Entfernung auf der Kugel. Für die Wegsuche rechnet der Server die Position ins lokale Koordinatensystem des trockenen Startgebiets um. Er vergrößert die Hindernisradien um die maximale Verzerrung der Projektion im betroffenen Bereich und prüft jedes Wegstück. Die Reichweite des lokalen Wegplaners bleibt auf 32 m je Achse begrenzt. Die Tests zeigen einen Sektorwechsel innerhalb derselben Siedlung. Fernreisen zwischen Siedlungen und ein Marsch über den Pol bleiben offen.
+Sicht und Reichweite nutzen die kürzeste Entfernung auf der Kugel. Für die Wegsuche rechnet der Server die Position ins lokale Koordinatensystem des trockenen Startgebiets um. Er vergrößert die Hindernisradien um die maximale Verzerrung der Projektion im betroffenen Bereich und prüft jedes Wegstück. Die Reichweite des lokalen Wegplaners bleibt auf 32 m je Achse begrenzt. Die Tests zeigen einen Sektorwechsel innerhalb derselben Siedlung. Für Erkundungen außerhalb dieses Bereichs gibt es einen eigenen Marschbefehl.
 
 Mit gesetzter `EARTH_URL` prüft `node tests/district-sectors.mjs` beide Lieferungen in zwei Browserprofilen. `GPU=1 node tests/district-sectors.mjs` öffnet zusätzlich beide 3D-Ansichten und speichert Full-HD-Bilder in `build/planet-atlas/`.
 
@@ -106,6 +106,22 @@ Der [Browsertest](../tests/district-view.mjs) nutzt Platz 1, Startwert 42, acht 
 
 Das sind Bildintervalle der kleinen Siedlung am 60-Hz-Limit. Sie messen weder die reine GPU-Zeit noch die Leistung einer großen Schlacht. Der separate Softwaretest öffnet die Ansicht bei 960 × 540 Pixeln und prüft den Wechsel zurück zum Bauplan. In der [mobilen Ansicht auf dem Mond](bilder/planet-3d-mond.png) wurden die Schaltflächen bei 390 × 844 Pixeln mit Touch-Eingabe geprüft. Verbesserungen an Materialwirkung und Horizont sind in [#498](https://github.com/flathack/Earth-Empire/issues/498) beschrieben.
 
+## Erkundung über den Pol
+
+Öffne eine Route, wähle mit **Startplätze erkunden** den angegebenen Platz und öffne **Baufläche planen → 3D-Ansicht**. Beginne mit einem freien Bürger. Über den Zuschauerlink kann eine zweite Person die 3D-Ansicht öffnen. Beide Kameras folgen beim Start dem Bürger. Die Anzeige zeigt Breitengrad und Sektor.
+
+| Mond mit 384 m Radius | Platz | Befehl | Wendepunkt ab Zentrum |
+| --- | --- | --- | --- |
+| [Nordpol](http://127.0.0.1:8080/planet.html?seed=2&body=1&radius=384&seats=8) | 8 | Nach Norden | 57,96 m |
+| [Südpol](http://127.0.0.1:8080/planet.html?seed=22&body=1&radius=384&seats=8) | 3 | Nach Süden | 94,09 m |
+| [Würfelkante](http://127.0.0.1:8080/planet.html?seed=0&body=1&radius=384&seats=8) | 3 | Nach Süden | 83 m |
+
+Ein Rechtsklick auf freien Boden wählt ein eigenes Ziel in 19 bis 100 m Entfernung vom Zentrum. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung ruhen Bau und Holzaufträge. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. [Freie Fernziele und Rückruf #500](https://github.com/flathack/Earth-Empire/issues/500) bleiben offen.
+
+[Aufnahme am Nordpol](bilder/patrouille-nord.jpg) · [Aufnahme am Südpol](bilder/patrouille-sued.jpg) · [Zuschaueransicht auf dem Rückweg](bilder/patrouille-kante.jpg)
+
+Mit gesetzter `EARTH_URL` startet `GPU=1 node tests/district-patrol.mjs` die Nordroute und den Wechsel über eine Würfelkante in zwei Full-HD-Profilen. `SOUTH=1 GPU=1 node tests/district-patrol.mjs` prüft die Südroute. Die [Tests](../tests/district-patrol.mjs) vergleichen Position, Laufrichtung, Ziel, Rückkehr und den anschließenden Wechsel zur Ernte.
+
 ## Wie die Küste geprüft wird
 
 Version 1 kombiniert fünf räumliche Rauschfelder. Der Schlüssel berücksichtigt Startwert und Himmelskörper-ID. Die Abtastung folgt der Richtung vom Mittelpunkt zur Oberfläche. Identische Richtungen an benachbarten Sektorgrenzen ergeben dieselbe Höhe. Der Meeresspiegel liegt bei null Metern.
@@ -114,7 +130,7 @@ Ein direkter Marsch arbeitet auf dem kürzesten Großkreisbogen. Der Kern begren
 
 Für [#499](https://github.com/flathack/Earth-Empire/issues/499) prüft `Surface::walk_disc` den gesamten Körperradius. Der Algorithmus zieht den maximalen Höhenverlust bis zum Rand vom verfügbaren Höhenabstand zum Wasser ab. Dadurch kann er auf flachen Ufern früh stoppen. Die Atlasvorschau zeigt weiter den Weg eines Punkts.
 
-Der [Rust-Test](../crates/earth-sim/src/globe/surface.rs) startet auf dem Mond mit 384 m Radius jeweils 18 m vom Zentrum in Marschrichtung. Mit 35 cm Körperradius und Schritten von höchstens 36 cm führt die Nordroute ab Platz 8 bei Startwert 2 über den Nordpol und die Südroute ab Platz 3 bei Startwert 22 über den Südpol. Beide enden 20 m hinter dem Pol. Bei Startwert 0 führt ein 65 m langer Südmarsch ab Platz 3 über eine Würfelkante. Diese Tests prüfen Gelände und Richtung. Der Weg vom Bürger zum Startpunkt, die Hindernisprüfung unterwegs und die Kamerafahrt sind noch offen.
+Der [Rust-Test](../crates/earth-sim/src/globe/surface.rs) startet auf dem Mond mit 384 m Radius jeweils 18 m vom Zentrum in Marschrichtung. Mit 35 cm Körperradius und Schritten von höchstens 36 cm führt die Nordroute ab Platz 8 bei Startwert 2 über den Nordpol und die Südroute ab Platz 3 bei Startwert 22 über den Südpol. Beide enden 20 m hinter dem Pol. Bei Startwert 0 führt ein 65 m langer Südmarsch ab Platz 3 über eine Würfelkante. Diese Tests prüfen Gelände und Richtung. Der [Marschbefehl](../crates/earth-sim/src/globe/district/logging/patrol.rs) ergänzt den Anmarsch, die Kollisionsprüfung und den Rückweg.
 
 ## Vor dem Start
 

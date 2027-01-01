@@ -62,6 +62,8 @@ MAP_SIZE=9 node tests/generated-match.mjs
 
 Für die vollständige Prüfung der 3D-Siedlung mit Besitzer und Zuschauer führe `node tests/district-view.mjs` ohne `SMOKE` aus. Die Kurzprüfung verwendet 960 × 540 Pixel und endet vor dem Zuschauertest. Der vollständige Lauf erzeugt Bilder in `build/planet-atlas/` bei 1920 × 1080 Pixeln, Startwert 42 und Radius 2.048 m. Vergleiche bei Grafikänderungen dieselben Kamerapositionen.
 
+Für die Erkundung auf dem Mond prüfe mit `GPU=1 node tests/district-patrol.mjs` den Nordpol und eine Würfelkante. `SOUTH=1 GPU=1 node tests/district-patrol.mjs` prüft den Südpol. Siehe [Teststrecken](docs/planeten.md#erkundung-über-den-pol).
+
 Der Großkartentest läuft standardmäßig mit Software-Rendering und kann länger dauern. Auf einem Rechner mit Vulkan-Unterstützung lässt er sich mit `GPU=1 MAP_SIZE=9 node tests/generated-match.mjs` beschleunigen.
 
 - Grafikänderungen mit vergleichbaren Screenshots vor und nach der Änderung prüfen. Hardware, Auflösung, Kameraposition, Startwert und Bildrate nennen. Laufende und angehaltene Partien getrennt ausweisen.

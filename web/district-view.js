@@ -46,7 +46,7 @@ function foundation(node,type,x,z,yaw,height){
   base.place(null,node,{x,z},{x,z,ground,level,bottom,side,angle:yaw})
 }
 
-export async function districtView(canvas,config,frame,half,objects,onTree){
+export async function districtView(canvas,config,frame,half,objects,onTree,onPatrol){
   assets??=Promise.all([models(),prepareDistrictLand()]).catch(error=>{assets=null;throw error})
   const [model,land]=await assets
   if(!renderer){
@@ -76,7 +76,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree){
   scene.background=new T.Color(0xdce9ed)
   scene.fog=new T.FogExp2(0xdce9ed,.012)
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.35))
-  const animate=land(scene,half*2,config.seed,elevation(config,frame))
+  const animate=land(scene,Math.max(half,128)*2,config.seed,elevation(config,frame))
   const ground=animate.groundAt
   const trees=[],actors=[],sites=[],pickables=[]
   function add(type,id,x,z,yaw=0){
@@ -177,7 +177,11 @@ export async function districtView(canvas,config,frame,half,objects,onTree){
       for(let node=h.object;node;node=node.parent)if(!node.visible)return false
       return true
     })
-    if(!hit)return
+    if(!hit){
+      const terrain=ray.intersectObject(animate.terrain,false)[0]
+      if(terrain)onPatrol(terrain.point.x,terrain.point.z)
+      return
+    }
     let node=hit.object
     while(node.parent!==scene)node=node.parent
     const index=trees.indexOf(node)
@@ -204,7 +208,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree){
       const [x,z]=worker.at,dx=x-from[0],dz=z-from[1]
       p.x=from[0]+alpha*dx;p.z=from[1]+alpha*dz
       p.y=ground(p.x,p.z)
-      moving=dx*dx+dz*dz>1e-8&&['Returning','Outbound'].includes(worker.phase)
+      moving=dx*dx+dz*dz>1e-8&&['Returning','Outbound','Departing','Exploring','Homeward'].includes(worker.phase)
       if(moving)citizen.rotation.y=Math.atan2(dx,dz)
       if(worker.phase==='Cutting'){
         const t=trees[worker.tree].position
@@ -218,7 +222,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree){
     if(following)target.copy(p).y+=1
     else{
       const {x,z}=controls.target
-      const limit=half-1
+      const limit=Math.max(half-1,100)
       target.set(T.MathUtils.clamp(x,-limit,limit),0,T.MathUtils.clamp(z,-limit,limit))
       target.y=ground(target.x,target.z)+1
     }
@@ -234,6 +238,8 @@ export async function districtView(canvas,config,frame,half,objects,onTree){
     }
     controls.update()
     camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+.9)
+    sun.target.position.copy(p)
+    sun.position.copy(p).add(delta.set(-26,38,-21))
     for(const {node,e} of actors){
       detail(node,camera.position.distanceTo(node.position))
       pose(node,e,now,node===citizen&&moving,ground)
@@ -243,6 +249,8 @@ export async function districtView(canvas,config,frame,half,objects,onTree){
     for(const node of trees)treeDetail(node,camera.position.distanceTo(node.position),false)
     animate(now*.001)
     renderer.render(scene,camera)
+    canvas.dataset.following=String(following)
+    canvas.dataset.latitude=worker?.patrol?.latitude??''
     canvas.dataset.tick=worker?.tick??0
     canvas.dataset.sector=worker?.location.sector.join('/')??''
     canvas.dataset.phase=worker?.phase??'Idle'
@@ -275,7 +283,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree){
         node.material.dispose()
       }
     })
-    for(const key of ['tick','sector','phase','buildings','trees','load'])delete canvas.dataset[key]
+    for(const key of ['following','latitude','tick','sector','phase','buildings','trees','load'])delete canvas.dataset[key]
     renderer.renderLists.dispose()
     scene.clear()
   }

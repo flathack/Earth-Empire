@@ -51,6 +51,15 @@ struct Harvest {
     tree: usize,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Patrol {
+    id: u32,
+    seat: u32,
+    worker: u32,
+    patrol: [f64; 2],
+}
+
 type Rooms = HashMap<String, (Open, watch::Receiver<String>)>;
 static ROOMS: LazyLock<Mutex<Rooms>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 struct Room(String, watch::Sender<String>);
@@ -175,6 +184,28 @@ pub async fn run(mut ws: WebSocket) {
             Ok(Some(Ok(Message::Ping(_) | Message::Pong(_)))) => continue,
             _ => return,
         };
+        if let Ok(job) = serde_json::from_str::<Patrol>(&raw) {
+            let mut accepted = false;
+            if open.live && !active && job.id == open.id && job.seat == open.seat && job.worker == 2
+            {
+                let Ok((updated, ok)) = tokio::task::spawn_blocking(move || {
+                    let ok = game.patrol(body, job.patrol);
+                    (game, ok)
+                })
+                .await
+                else {
+                    return;
+                };
+                game = updated;
+                accepted = ok;
+            }
+            if accepted {
+                timer.reset()
+            } else if !send(&mut ws, r#"{"rejected":true}"#.into()).await {
+                return;
+            }
+            continue;
+        }
         if let Ok(job) = serde_json::from_str::<Harvest>(&raw) {
             if !open.live
                 || job.id != open.id

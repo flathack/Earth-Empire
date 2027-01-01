@@ -160,7 +160,7 @@ function surface(scene,ground,terrain,lite) {
   const land=new THREE.Mesh(geo,ground)
   land.receiveShadow=true
   scene.add(land)
-  return {groundAt:gridHeight(position,n),bed:geo,
+  return {groundAt:gridHeight(position,n),bed:geo,mesh:land,
     waterVisible:width&&!dry&&!lite?waterVisibility(position,n,width):null}
 }
 
@@ -189,7 +189,7 @@ export async function prepareDistrictLand(){
       return -Math.min(entrances,lane,turn)+.48*(noise(x*.42,z*.42)-.5)
     }
     return buildLandscape(scene,false,grain,material(true),{
-      elevation,width,climate:0,dry:true,noise,shore:()=>5,road,grassRadius:32
+      elevation,width,climate:0,dry:true,noise,shore:()=>5,road,grassRadius:32,scoutRadius:116
     },seed)
   }
 }
@@ -203,7 +203,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const range=(a,b)=>mix(a,b,random())
   const clock={value:0}
-  const {groundAt,waterVisible,bed}=surface(scene,ground,terrain,lite)
+  const {groundAt,waterVisible,bed,mesh}=surface(scene,ground,terrain,lite)
   const {width,climate}=terrain
   const reeds=dry||width?null:riparian(scene,{shore,elevation,noise,lite})
   const sway=dry||width?null:skiff(scene)
@@ -299,9 +299,11 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   }
   const grass=batch(tuft,stalks,false)
   const fieldGrass=dry?batch(seedHeads(),stalks,false):null
-  for(let i=0;i<(lite?4800:18000);i++) {
-    const radius=terrain.grassRadius??(width?width/2:54)
+  const count=lite?4800:18000
+  for(let i=0;i<count+(terrain.scoutRadius?42000:0);i++) {
+    const radius=i>=count?terrain.scoutRadius:terrain.grassRadius??(width?width/2:54)
     const x=range(-radius,radius),z=range(-radius,radius)
+    if(terrain.scoutRadius&&i<count&&random()<smooth(23,32,max(abs(x),abs(z))))continue
     if(climate===2||shore(x,z)<1.12||road(x,z)>-.2||noise(x*.42,z*.42)<.37)continue
     const h=range(.07,.24)
     const color=new THREE.Color(climate===1?0x9ea398:dry?0x9a904d:0x788047).multiplyScalar(range(.62,1.14))
@@ -318,7 +320,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     return Object.assign((seconds,renderer,camera)=>{
       clock.value=seconds
       if(renderer)reflect?.(renderer,camera)
-    },{groundAt})
+    },{groundAt,terrain:mesh})
   }
   // Wooded foothills beyond the playable area.
   const trunk=batch(new THREE.CylinderGeometry(.33,1,1,7))

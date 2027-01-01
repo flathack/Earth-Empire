@@ -42,8 +42,8 @@ export function openDistrict(config,pose,half,t,watch=null){
     ['Clear to build','Invalid','Outside site','Occupied','Too steep','Access blocked'])
   const terrain=relief(config,pose,half)
   const invite=$('observe'),log=$('logging'),focus=$('focusCamp'),info=$('timber')
-  const labels=t({Idle:'Bereit',Outbound:'Zum Baum',Cutting:'Holzfällen',Returning:'Zum Lager',Blocked:'Weg versperrt'},
-    {Idle:'Idle',Outbound:'To tree',Cutting:'Chopping',Returning:'To store',Blocked:'Blocked'})
+  const labels=t({Departing:'Zum Ortsrand',Exploring:'Erkundung',Homeward:'Rückmarsch',Idle:'Bereit',Outbound:'Zum Baum',Cutting:'Holzfällen',Returning:'Zum Lager',Blocked:'Weg versperrt'},
+    {Departing:'Leaving camp',Exploring:'Exploring',Homeward:'Marching back',Idle:'Idle',Outbound:'To tree',Cutting:'Chopping',Returning:'To store',Blocked:'Blocked'})
   log.hidden=$('buildTools').hidden=!!watch
   invite.hidden=log.disabled=true
   invite.textContent=t('Zuschauerlink ↗','Spectator link ↗')
@@ -51,7 +51,16 @@ export function openDistrict(config,pose,half,t,watch=null){
   info.textContent=''
   if(watch)$('districtHelp').textContent=t('Liveansicht · Du schaust zu.','Live view · Spectator mode.')
   let worker=null,zoom=!!watch,hover=false
-  const extent=()=>zoom?19:half
+  const marching=()=>worker?.patrol&&worker.phase!=='Idle'
+  const extent=()=>marching()?Math.max(half,105):zoom?19:half
+  let surroundings
+  for(const [key,sign,label] of [['north',1,t('Nach Norden','North')],['south',-1,t('Nach Süden','South')]]){
+    const button=$(key)
+    button.textContent=label
+    button.disabled=true
+    const pole=radius*Math.acos(sign*pose[1])
+    button.onclick=()=>patrol(0,sign*(pole<=80?Math.max(19,pole+20):83))
+  }
   function setZoom(value){
     zoom=value
     focus.textContent=zoom?t('Übersicht','Overview'):t('Nahansicht','Zoom in')
@@ -63,6 +72,7 @@ export function openDistrict(config,pose,half,t,watch=null){
   let view,spatial=false
   function switchView(value){
     spatial=value
+    $('north').hidden=$('south').hidden=!!watch||!value
     dialog.classList.toggle('spatial',value)
     village.hidden=help.hidden=$('followWorker').hidden=$('resetCamera').hidden=!value
     $('districtTitle').textContent=(value?t('Siedlung','Settlement'):t('Bauplan','Site plan'))+t(' · Platz ',' · Seat ')+(seat+1)
@@ -77,7 +87,7 @@ export function openDistrict(config,pose,half,t,watch=null){
   $('resetCamera').onclick=()=>{view?.reset();village.focus()}
   help.textContent=t('Ziehen zum Drehen · Mausrad zum Zoomen · G zum Wald · F zum Bürger · Pos1 zur Übersicht',
     'Drag to orbit · Scroll to zoom · G for grove · F to follow · Home to reset')
-  if(!watch)help.textContent+=t(' · Rechtsklick zum Fällen',' · Right-click to chop')
+  if(!watch)help.textContent+=t(' · Rechtsklick auf Baum zum Fällen oder Boden zum Erkunden (19–100 m ab Zentrum)',' · Right-click a tree to chop or ground to scout (19–100 m from centre)')
   village.setAttribute('aria-label',help.textContent)
   const objects=[]
   const placed=[]
@@ -102,10 +112,14 @@ export function openDistrict(config,pose,half,t,watch=null){
   function render(){
     const scale=canvas.width/(2*extent())
     ctx.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2)
+    if(marching()&&half<105){
+      surroundings??=relief(config,pose,105)
+      ctx.drawImage(surroundings,-105,-105,210,210)
+    }
     ctx.drawImage(terrain,-half,-half,2*half,2*half)
     objects.forEach(([x,z,r],i)=>{
       if(worker&&i===2)return
-      if(i>=12&&worker?.tree===i-12&&worker.phase!=='Idle')disk(x,z,r+.16,'#ffe39d')
+      if(i>=12&&!marching()&&worker?.tree===i-12&&worker.phase!=='Idle')disk(x,z,r+.16,'#ffe39d')
       disk(x,z,r,i<2?'#ddd1aa':i<8?'#fbfaf3':i<12?'#edb75c':worker?.stock[i-12]===0?'#87654b':'#152b24')
     })
     if(zoom){
@@ -120,7 +134,7 @@ export function openDistrict(config,pose,half,t,watch=null){
     }
     for(const plot of placed)drawPlot(plot,'#efca82')
     if(!ready||pending)return
-    if(watch||(!hover&&worker?.phase!=='Idle')){
+    if(watch||marching()||(!hover&&worker?.phase!=='Idle')){
       status.textContent=t('Gebaut ','Built ')+placed.length
       return
     }
@@ -153,7 +167,7 @@ export function openDistrict(config,pose,half,t,watch=null){
     try{
       const {districtView}=await import('./district-view.js')
       if(!dialog.open||dialog.onclose!==closeSession)return
-      const next=await districtView(village,config,pose,half,objects,gather)
+      const next=await districtView(village,config,pose,half,objects,gather,patrol)
       if(!dialog.open||dialog.onclose!==closeSession){next.dispose();return}
       view=next
       view.update(worker,placed)
@@ -169,7 +183,16 @@ export function openDistrict(config,pose,half,t,watch=null){
   dialog.onclose=closeSession
   const live={...config,live:true}
   ws.onopen=()=>ws.send(JSON.stringify(watch?{watch,config:live}:live))
+  function patrol(x,z){
+    if(watch||!ready||worker.phase!=='Idle'||ws.readyState!==WebSocket.OPEN)return
+    if(Math.hypot(x,z)<19||Math.hypot(x,z)>100){
+      info.textContent=t('Wähle ein Ziel 19–100 m vom Zentrum.','Choose a destination 19–100 m from the centre.')
+      return
+    }
+    ws.send(JSON.stringify({id,seat,worker:2,patrol:[x,z]}))
+  }
   function gather(tree){
+    if(marching())return
     if(!ready||watch||ws.readyState!==WebSocket.OPEN)return
     setZoom(true)
     if(spatial)village.focus()
@@ -200,10 +223,14 @@ export function openDistrict(config,pose,half,t,watch=null){
       return
     }
     if(packet.worker){
+      const wasMarching=marching()
       worker=packet.worker
       ready=true
       placed.splice(0,placed.length,...packet.plots)
       view?.update(worker,placed)
+      if(!wasMarching&&marching()&&spatial)view.follow()
+      $('north').disabled=$('south').disabled=worker.phase!=='Idle'
+      $('buildTools').hidden=!!watch||!!marching()
       log.disabled=!['Idle','Blocked'].includes(worker.phase)||!worker.stock.some(Boolean)
       log.textContent=worker.phase==='Blocked'?t('Erneut versuchen','Retry'):t('Holz sammeln','Gather wood')
       info.dataset.tick=worker.tick
@@ -211,14 +238,16 @@ export function openDistrict(config,pose,half,t,watch=null){
       info.dataset.tree=worker.tree
       info.dataset.wood=worker.wood
       info.dataset.load=worker.load
-      info.textContent=labels[worker.phase]+t(' · Ladung ',' · Load ')+worker.load+
-        t(' · Holz im Lager ',' · Wood stored ')+worker.wood+
-        (worker.phase==='Idle'?'':t(' · Baum ',' · Tree ')+worker.stock[worker.tree])+
+      info.textContent=labels[worker.phase]+(worker.patrol?'':t(' · Ladung ',' · Load ')+worker.load+
+        t(' · Holz im Lager ',' · Wood stored ')+worker.wood)+
+        (worker.patrol?' · '+Math.abs(worker.patrol.latitude).toFixed(3)+'° '+(worker.patrol.latitude<0?'S':'N')+
+          (worker.patrol.stopped?t(' · Weg versperrt',' · Path blocked'):''):
+          worker.phase==='Idle'?'':t(' · Baum ',' · Tree ')+worker.stock[worker.tree])+
         t(' · Sektor ',' · Sector ')+worker.location.sector.join('/')
       if(!spatial)render()
       return
     }
-    if(packet.rejected){status.textContent=t('Auftrag abgelehnt','Order declined');return}
+    if(packet.rejected){info.textContent=status.textContent=t('Auftrag abgelehnt','Order declined');return}
     if(!pending)return
     if(packet===0&&k.district_check(...pending.at,pending.yaw,+pending.airfield,1)!==0){
       ready=false;ws.close();return

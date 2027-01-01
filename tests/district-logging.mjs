@@ -44,11 +44,14 @@ try{
     }
     const config={id:0,seed:42,radius:12000,seat:0,live:true}
     const job={id:0,seat:0,worker:2,tree:11}
-    return [await check({watch:token,config},job),await check({watch:token,config:{...config,id:1}},job),
+    const march={id:0,seat:0,worker:2,patrol:[0,83]}
+    return [await check({watch:token,config},march),await check(config,{...march,id:1}),
+      await check(config,{...march,seat:1}),await check(config,{...march,worker:3}),
+      await check(config,{...march,patrol:[0,101]}),await check({watch:token,config},job),await check({watch:token,config:{...config,id:1}},job),
       await check(config,{...job,worker:3}),await check(config,{...job,id:2}),
       await check(config,{...job,seat:1}),await check(config,{...job,tree:12})]
   },link.split('#watch=')[1].slice(0,32))
-  assert.deepEqual(permissions,['closed','denied','rejected','rejected','rejected','rejected'])
+  assert.deepEqual(permissions,['closed','rejected','rejected','rejected','rejected','closed','denied','rejected','rejected','rejected','rejected'])
   await page.click('#logging')
   await page.waitForSelector('#timber[data-phase=Outbound]')
   const map=page.locator('#siteMap'),{width,height}=await map.boundingBox()

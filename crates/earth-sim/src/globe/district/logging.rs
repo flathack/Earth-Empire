@@ -1,5 +1,5 @@
 //! One citizen in a starter district. Work and deposits happen only on
-//! simulation ticks. The local chart is bounded by the certified dry area.
+//! simulation ticks. Patrols leave the dry camp with a transported tangent frame.
 use super::{District, Failure, PERSON, Plot, Point};
 use crate::{
     globe::{Body, sector::Address},
@@ -10,11 +10,15 @@ use crate::{
 };
 use std::f64::consts::TAU;
 
+mod patrol;
 const FIRST: usize = 12;
 const TREES: usize = 12;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum Phase {
     Idle,
+    Departing,
+    Exploring,
+    Homeward,
     Outbound,
     Cutting,
     Returning,
@@ -23,6 +27,7 @@ pub enum Phase {
 
 #[derive(Clone, Debug, serde::Serialize, PartialEq)]
 pub struct Worker {
+    pub patrol: Option<patrol::Report>,
     pub tick: u64,
     pub at: Point,
     pub location: Address,
@@ -35,6 +40,7 @@ pub struct Worker {
     pub stock: [u32; TREES],
 }
 pub struct Logging {
+    march: Option<patrol::March>,
     district: District,
     state: Worker,
     effort: f64,
@@ -51,9 +57,11 @@ impl Logging {
         let location = district.position(at).unwrap().into();
         let town = district.position(district.fixed[0].0).unwrap().into();
         Self {
+            march: None,
             district,
             state: Worker {
                 tick: 0,
+                patrol: None,
                 location,
                 town,
                 source: None,
@@ -75,7 +83,7 @@ impl Logging {
         self.district.plots()
     }
     pub fn place(&mut self, body: Body, p: Plot) -> Result<(), Failure> {
-        if p.hits(self.state.at, PERSON, true) {
+        if self.march.is_some() || p.hits(self.state.at, PERSON, true) {
             return Err(Failure::Occupied);
         }
         self.district.place(body, p)?;
@@ -99,13 +107,18 @@ impl Logging {
             })
     }
     pub fn start(&mut self, body: Body, tree: usize) -> bool {
-        if body != self.district.centre.body() || tree >= TREES || self.state.stock[tree] == 0 {
+        if self.march.is_some()
+            || body != self.district.centre.body()
+            || tree >= TREES
+            || self.state.stock[tree] == 0
+        {
             return false;
         }
         let source = self.address(self.district.fixed[FIRST + tree].0);
         if !self.visible(source) {
             return false;
         }
+        self.state.patrol = None;
         self.state.source = Some(source);
         if self.state.tree != tree {
             self.effort = 0.;
@@ -125,6 +138,9 @@ impl Logging {
         true
     }
     fn obstacles(&self) -> Vec<Obstacle> {
+        self.blockers(self.edge(), self.clearance_scale())
+    }
+    fn blockers(&self, edge: f64, scale: f64) -> Vec<Obstacle> {
         let mut out: Vec<_> = self
             .district
             .fixed
@@ -148,8 +164,7 @@ impl Logging {
         }
         // The grove and town are within twelve metres of the centre. Bound
         // the local graph while retaining every obstacle that can touch it.
-        let edge = self.edge();
-        let scale = self.clearance_scale();
+
         for [_, _, r] in &mut out {
             *r = (*r + PERSON) * scale - PERSON;
         }
@@ -222,6 +237,10 @@ impl Logging {
             return;
         }
         self.state.tick += 1;
+        if self.march.is_some() {
+            self.patrol_tick();
+            return;
+        }
         let returning = self.state.phase == Returning;
         let i = self.state.tree;
         let destination = if returning {
