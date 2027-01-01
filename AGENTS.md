@@ -99,3 +99,7 @@ Gezielt zusammengehörige Dateien committen, Issue im Commit oder PR verlinken u
 > **Offen** – Abweichungen, Blocker und nächster konkreter Schritt
 
 Ein Issue erst nach erfolgreicher Abnahme schließen. Bei Pause oder Abschluss die eigene Zuweisung und das eigene Aktivitätslabel sofort entfernen. Andere Zuweisungen bleiben bestehen. Teilfortschritt am übergeordneten Issue vermerken.
+
+## Laufende Testversion auf hermes-srv
+
+Wichtige geprüfte Änderungen an Spielablauf, Karten, Darstellung, Bedienung, Netzwerk oder Speicherung im selben Arbeitsgang auf hermes-srv ausliefern und dort im Browser prüfen. Reine Dokumentationsänderungen benötigen kein Deployment. Das [Updateverfahren](deploy/hermes.md) beschreibt den privaten Docker-Dienst, den Erhalt der Modellvorschau und die Sicherung der Spielstände. Bei aktiver Partie das Update nach dem Ende der Verbindung erneut versuchen. Im Issue zwischen veröffentlichtem Code und tatsächlich live geprüftem Stand unterscheiden.
