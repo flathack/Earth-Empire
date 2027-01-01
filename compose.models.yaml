@@ -4,7 +4,7 @@ services:
     command: ["node", "tools/assets/preview-buildings.mjs"]
     volumes:
       - type: bind
-        source: ./local/modelle/_spiel
+        source: ${EARTH_MODEL_DIR:-./local/modelle/_spiel}
         target: /exports
         read_only: true
         bind:

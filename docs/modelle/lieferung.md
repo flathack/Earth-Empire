@@ -47,6 +47,24 @@ Der [Handelsmarkt](../../assets/models/market/README.md) misst im Export rund 0,
 
 ## Gebäude im Spiel ausprobieren
 
+### Laufende Exporte automatisch packen
+
+Nur für vertrauenswürdige lokale Exporte. Auf dem Host Python mit Pillow und NumPy, KTX-Software 4.4 und die Node-Abhängigkeiten installieren. Den [Beobachter](../../tools/assets/watch-buildings.mjs) im Projektordner laufen lassen. Der dritte Parameter ist optional, wenn `ktx` im Suchpfad liegt.
+
+```sh
+node tools/assets/watch-buildings.mjs local/modelle local/modelle/_vorschau local/werkzeuge/ktx-4.4.2/bin/ktx
+```
+
+In einem zweiten Terminal nach dem ersten Packlauf starten.
+
+```sh
+EARTH_MODEL_DIR=./local/modelle/_vorschau EARTH_PORT=32944 docker compose -f compose.yaml -f compose.models.yaml up -d --build --wait
+```
+
+Der Beobachter prüft alle fünf Sekunden die 104 bekannten [Varianten](../../web/building-assets.js). Unter `local/modelle/<id>/export/` müssen `<id>.glb`, `lod1.glb`, `lod2.glb` und `lod3.glb` bei zwei Prüfungen unverändert vorliegen. Neue Gebäudetypen benötigen eine Zuordnung im Renderer. Nur aktualisierte Sätze werden neu gepackt. Bei fehlerhaften oder entfernten Quellen bleibt die bisherige Kopie bestehen. Nach Behebung eines Werkzeugfehlers den Beobachter neu starten. Für eine vollständige Neuerstellung den Beobachter stoppen und ein frisches Ausgabeverzeichnis wählen. Die automatische Ausgabe getrennt von manuellen Paketen halten.
+
+Die Testszene `EARTH_URL=http://127.0.0.1:32944 node tests/preview-extensions.mjs` prüft die zusätzlichen 52 Varianten in vier Epochen mit Bauphasen und schreibt Ansichten nach `build/extensions/`. Die Gebäude stehen dafür frei auf Testgelände, auch Häfen. Die Prüfung deckt keine spielbare Küstenplatzierung ab.
+
 ### Automatische Docker-Vorschau
 
 Mit dem optionalen [Compose-Zusatz](../../compose.models.yaml) lädt das Spiel lokal gepackte Gebäude auf Kontinental- und Kugelkarten (#572). Nur mit eigenen, vertrauenswürdigen Exporten auf einem lokalen Testserver verwenden. Wer Zugriff auf den Server hat, kann die bereitgestellten Modelle herunterladen.

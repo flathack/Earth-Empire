@@ -116,3 +116,33 @@ test('preview respects footprint revisions and only uses late airfields and nava
   assert.equal(ids.size,104)
   assert.deepEqual(new Set(previewIds),ids)
 })
+
+test('host watcher waits for all levels and retains the last valid model on failure',async t=>{
+  const {scan,update}=await import('../tools/assets/watch-buildings.mjs')
+  const root=await mkdtemp(join(tmpdir(),'earth-watch-')),target=join(root,'packed')
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const id='airfield-s3-continental',dir=join(root,id,'export')
+  await mkdir(dir,{recursive:true})
+  await mkdir(target)
+  const files=[id,'lod1','lod2','lod3'].map(name=>name+'.glb')
+  for(const name of files.slice(0,3))await writeFile(join(dir,name),triangle())
+  assert.equal((await scan(root)).size,0)
+  await writeFile(join(dir,files[3]),triangle())
+  const entries=[...await scan(root)]
+  assert.equal(entries.length,1)
+  const encode=async(input,out)=>{
+    await mkdir(join(out,id),{recursive:true})
+    await mkdir(join(out,'textures'))
+    await writeFile(join(out,'textures/a.ktx2'),texture())
+    for(const name of files)await writeFile(join(out,id,name),await readFile(join(input,id,'export',name)))
+  }
+  await update(root,target,'',entries,encode)
+  const live=join(target,id,files[0])
+  assert.deepEqual(await readFile(live),triangle())
+  await writeFile(join(dir,files[0]),triangle('../textures/b.ktx2'))
+  await assert.rejects(update(root,target,'',[...await scan(root)],encode),/ENOENT/)
+  assert.deepEqual(await readFile(live),triangle())
+  await writeFile(join(dir,files[0]),triangle())
+  await assert.rejects(update(root,target,'',entries,encode),/changed during packing/)
+  assert.deepEqual(await readFile(live),triangle())
+})
