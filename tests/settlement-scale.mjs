@@ -11,6 +11,7 @@ const field=!!process.env.SCALE_FIELD,fort=!!process.env.SCALE_FORT
 const yard=Number(process.env.SCALE_YARD||0)
 const care=Number(process.env.SCALE_CARE||0)
 const academy=Number(process.env.SCALE_ACADEMY||0)
+const ring=!!process.env.SCALE_RING
 const plot=Number(process.env.SCALE_PLOT||0)
 const grain=Number(process.env.SCALE_GRAIN||0)
 const stag=!!process.env.SCALE_STAG
@@ -106,9 +107,12 @@ const scenes={
     positions:[[-20.24,12.12],[-15.32,12.08],[-21.18,11.8],[-14.33,12]],buildings:[]
   },
   plot:{
-    epoch:plot,center:12,distances:[38,15],suffix:'-plot-'+plot,
-    positions:[[-18,12],[-18,14.4],[-15.1,12],[-22.2,12]],
-    buildings:[[300,'farm',-18,12],[301,'granary',-30.5,12]]
+    epoch:plot,center:12,distances:ring?[62,15,62]:[38,15],suffix:(ring?'-ring-':'-plot-')+plot,
+    positions:ring?[[-5.5,12],[-5.5,14.4],[-8.4,12],[-10,12]]:
+      [[-18,12],[-18,14.4],[-15.1,12],[-22.2,12]],
+    buildings:ring?[[301,'granary',-18,12],...Array.from({length:8},(_,i)=>
+      [310+i,'farm',-18+12.5*Math.cos(i*Math.PI/4),12+12.5*Math.sin(i*Math.PI/4)])]:
+      [[300,'farm',-18,12],[301,'granary',-30.5,12]]
   },
   grain:{
     epoch:grain,center:13.12,distances:[33,16],suffix:'-grain-'+grain,
@@ -318,7 +322,13 @@ try{
         const scale=part.getWorldScale(new Vector3())
         if(scale.toArray().some(v=>Math.abs(v-1)>1e-5))throw Error(type+' world scale '+scale.toArray())
       }
-      return {distance:client.listener().distance,heights,door,gate,fps:Math.round(60000/(frames.at(-1)-frames[0]))}
+      const fields=scene.children.filter(n=>n.userData.type==='farm')
+      let triangles=0
+      for(const field of fields)field.traverse(mesh=>{
+        if(mesh.isMesh&&mesh.name.startsWith('field-'))
+          triangles+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3
+      })
+      return {fields:fields.length,triangles,distance:client.listener().distance,heights,door,gate,fps:Math.round(60000/(frames.at(-1)-frames[0]))}
     }
   },{state,center})
   for(const distance of distances){
@@ -326,6 +336,12 @@ try{
     console.log(result)
     await page.screenshot({path:dir+'/'+distance+'.jpg',quality:94})
     assert.equal(result.heights.length,4)
+    if(plot){
+      const plots=ring?8:1
+      assert.equal(result.fields,plots)
+      if(distance>=38)assert.ok(result.triangles>0&&result.triangles<9200*plots)
+      else assert.ok(result.triangles>30000&&result.triangles<34000*plots)
+    }
     if(barracks){
       const [width,height]=result.gate
       assert.ok(Math.abs(width-1.8)<.01&&Math.abs(height-2.2)<.01)

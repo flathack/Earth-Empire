@@ -434,7 +434,20 @@ Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:6`. Ein Feld ist ein 
 
 In der [Bauvorschau](bilder/feld-kontinental-vorschau.jpg) die Feldmitte frei zwischen den beiden Kreisen eines eigenen fertigen Speichers setzen. Der innere Kreis markiert 10,25 m Mindestabstand, der äußere 13,50 m Höchstabstand. Ein [ausgewählter Speicher](bilder/feld-kontinental-bau.jpg) zeigt Belegung und Reichweite. Bis zu acht Felder mit jeweils einem Bürger sind möglich. Arbeitstempo und Ertrag pro Ladung bleiben gleich. Die [KI](ki.md) plant mit 12,50 m Abstand zum Speicherzentrum. Spieler können auch andere Abstände und Winkel wählen.
 
-Für die Vergleichsszene mit vier Bürgern `SCALE_PLOT=9 node tests/settlement-scale.mjs` mit gesetzter `EARTH_URL` ausführen. Die Werte 3, 6, 9 und 12 wählen die vier Baustile. Nahaufnahmen und [Strategieansicht](bilder/feld-kontinental-fern.jpg) ergaben in Chromium bei 1.920 × 1.080 auf einer RTX 5070 Ti 58 bis 62 Bilder/s. Die Messung gilt für ein Feld. Bei bis zu 33.276 Dreiecken pro Feld bleibt der Aufwand großer Anbauflächen zu prüfen.
+Für die Vergleichsszene mit vier Bürgern `SCALE_PLOT=9 node tests/settlement-scale.mjs` mit gesetzter `EARTH_URL` ausführen. Die Werte 3, 6, 9 und 12 wählen die vier Baustile. Nahaufnahmen und [Strategieansicht](bilder/feld-kontinental-fern.jpg) ergaben in Chromium bei 1.920 × 1.080 auf einer RTX 5070 Ti 58 bis 62 Bilder/s. Die Messung gilt für ein Feld. Die folgenden Aufnahmen zeigen die neue Fernansicht.
+
+### Acht Felder am Kornspeicher
+
+Ab 25 m Kameraabstand zeichnet der Browser vereinfachte Getreidebüschel und einen gröberen Boden. Unter 22 m wechselt er zurück zu einzelnen Halmen. Der Abstand zwischen den Schwellen verhindert ständiges Umschalten bei kleinen Kamerabewegungen. Im reduzierten Grafikmodus bleibt die Fernansicht aktiv. Geräte, Wege und Baufläche bleiben in beiden Stufen erhalten.
+
+| Acht Felder, Aufnahme aus 62 m | Dreiecke mit voller Detailstufe | Dreiecke in Fernansicht | Ersparnis |
+| --- | ---: | ---: | ---: |
+| [Hacke und Korb](bilder/feld-ring-3.jpg) | 255.776 | 61.536 | 76 % |
+| [Vogelscheuche](bilder/feld-ring-6.jpg) | 266.208 | 71.968 | 73 % |
+| [Windpumpe](bilder/feld-ring-9.jpg) | 253.856 | 59.616 | 77 % |
+| [Solarbewässerung](bilder/feld-ring-12.jpg) | 252.000 | 57.760 | 77 % |
+
+`SCALE_RING=1 SCALE_PLOT=9 node tests/settlement-scale.mjs` prüft acht Felder bei einer Kamerafahrt von 62 auf 15 und zurück auf 62 m. Die Tabelle zählt die Modellgeometrie der acht Felder ohne Kornspeicher, Gelände und Bürger. Im Browser lagen alle vier Szenen bei 60 bis 62 Bildern/s auf der oben genannten Hardware. Schon der Ausgangstest mit Windpumpen erreichte 60 bis 61 Bilder/s. Eine höhere Bildrate in großen Partien ist damit noch nicht belegt.
 
 ## Marinewerft auf Kontinentalkarten
 

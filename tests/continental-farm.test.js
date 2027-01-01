@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Raycaster,Vector3} from 'three'
-import {continentalFarm} from '../web/continental-farm.js'
+import {continentalFarm,fieldDetail} from '../web/continental-farm.js'
 
-for(const [epoch,top] of [[3,1.347],[6,1.735],[9,2.973],[12,1.748]]){
-  test('continental field keeps both paths, centre and tools accessible in epoch '+epoch,()=>{
+for(const [epoch,top] of [[3,1.347],[6,1.735],[9,2.973],[12,1.748]])for(const far of [false,true]){
+  test('continental field keeps both paths, centre and tools accessible in epoch '+epoch+' far='+far,()=>{
     const field=continentalFarm(epoch)
+    fieldDetail(field,far?38:15)
     field.updateMatrixWorld(true)
     assert.equal(field.children.length,3)
     const beds=[0,0,0,0]
@@ -32,8 +33,8 @@ for(const [epoch,top] of [[3,1.347],[6,1.735],[9,2.973],[12,1.748]]){
         }
       }
     }
-    assert.ok(radius>3.98&&triangles<34000)
-    assert.ok(beds.every(n=>n>1000))
+    assert.ok(radius>3.98&&triangles<(far?9200:34000))
+    assert.ok(beds.every(n=>n>(far?500:1000)))
     assert.ok(Math.abs(new Box3().setFromObject(field,true).max.y-top)<.001)
     for(const angle of [0,Math.PI/2])for(let i=-38;i<=38;i++){
       const origin=new Vector3(i*.1*Math.cos(angle),3,i*.1*Math.sin(angle))
@@ -55,4 +56,24 @@ test('continental fields share the same style buffers without sharing constructi
     assert.equal(copy.children[1].position.y,0)
     assert.equal(copy.children[1].visible,true)
   }
+})
+
+test('field zoom retains the current tier in the transition band and changes only the requested instance',()=>{
+  const a=continentalFarm(9),b=continentalFarm(9)
+  const buffers=f=>f.children.map(m=>m.geometry)
+  const near=buffers(b)
+  fieldDetail(a,24)
+  assert.deepEqual(buffers(a),near)
+  fieldDetail(a,25)
+  const far=buffers(a)
+  assert.notEqual(far[0],near[0])
+  assert.notEqual(far[1],near[1])
+  assert.equal(far[2],near[2])
+  assert.deepEqual(buffers(b),near)
+  fieldDetail(a,22)
+  assert.deepEqual(buffers(a),far)
+  fieldDetail(a,21.99)
+  assert.deepEqual(buffers(a),near)
+  fieldDetail(b,10,true)
+  assert.deepEqual(buffers(b),far)
 })

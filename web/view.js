@@ -1,6 +1,7 @@
 import {groundRing} from './ground-ring.js'
 import {metalPrice} from './metallurgy.js'
 import {wardrobe,portrait as civicPortrait} from './civilization-portrait.js'
+import {fieldDetail} from './continental-farm.js'
 import {stableDetail,stableProgress} from './stable-model.js'
 import {syncWatch} from './deck-motion.js'
 import {resourceCells} from './resource-cells.js'
@@ -1048,6 +1049,7 @@ export async function view(canvas,map,onRecovered,measure){
       for(const e of game.entities){
         const node=nodes.get(e.id)
         if(e.type==='stable')stableDetail(node,camera.position.distanceTo(node.position),lite)
+        else if(e.type==='farm'&&e.housing===1)fieldDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='tree'){
           if(width<448)treeDetail(node,camera.position.distanceTo(node.position),lite)

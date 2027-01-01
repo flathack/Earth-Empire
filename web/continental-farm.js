@@ -1,16 +1,17 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {epochStyle} from './epoch-style.js'
+import {kernel} from './kernel.js'
 import {finish} from './house.js'
 
 const {sin,cos,PI}=Math
-const templates=new Map()
+const templates=new Map(),tiers=new WeakMap()
 const oak=0x875930,bark=0x53331f,steel=0x859396,iron=0x435252,flax=0xdfae59
 const equipment=new T.MeshStandardMaterial({roughness:.72,vertexColors:true})
 
 // The cross paths run all the way to the field edge. Keep people at their
 // normal world scale and plant individual rows on either side of the paths.
-function plot(style){
+function plot(style,far=false){
   const group=new T.Group()
   let seed=8465
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -20,7 +21,8 @@ function plot(style){
     mesh.castShadow=mesh.receiveShadow=true
     group.add(mesh)
   }
-  const soil=new T.PlaneGeometry(2,2,52,52).rotateX(-PI/2)
+  const segments=far?24:52
+  const soil=new T.PlaneGeometry(2,2,segments,segments).rotateX(-PI/2)
   const p=soil.attributes.position,earth=[]
   for(let i=0;i<p.count;i++){
     const u=p.getX(i),v=p.getZ(i)
@@ -56,6 +58,8 @@ function plot(style){
       }
     }
   }
+  // Keep the near seed independent of the reduced soil tessellation.
+  seed=3866253403 // original sequence after 53 × 53 soil vertices
   const shade=new T.Color(0x665431)
   const leaves=[0xd7b85c,0xb7af50,0xceb145,0xa0ae4f]
   const ears=[0xffcd6d,0xf5c158,0xffdb79,0xecc966]
@@ -68,6 +72,13 @@ function plot(style){
       const a=rand()*2*PI,h=[.99,.92,.85,.77][style]+.14*(rand()-.5)+.07*sin(3*x+z)
       const stalk=new T.Color(leaves[style]).multiplyScalar(.65+.45*rand())
       const grain=new T.Color(ears[style]).multiplyScalar(.8+.34*rand())
+      if(far){
+        // A pair of crossed sheaves replaces three stalks and their leaves.
+        if((row+j)%3===0)for(const angle of [a,a+PI/2])
+          ribbon(x,z,angle,[[.025,0,.026,shade],[h*.79,.025,.073,stalk],
+            [h+.043,.042,.065,grain],[h+.136,.065,0,grain]])
+        continue
+      }
       ribbon(x,z,a,[[.025,0,.014,shade],[h*.64,.025,.01,stalk],[h,.066,.006,stalk]])
       for(const sign of [-1,1])
         ribbon(x,z,a+sign*1.35,[[h*.22,0,.009,shade],[h*.67,.049,.027,stalk],[h*(.86+.04*sign),.14,0,stalk]])
@@ -84,6 +95,7 @@ function plot(style){
   grain.computeVertexNormals()
   add('grain',grain,finish('reed'))
 
+  if(far)return group
   const parts=[]
   function part(geometry,x,y,z,tint){
     const g=geometry.index?geometry.toNonIndexed():geometry
@@ -173,6 +185,23 @@ function plot(style){
 
 export function continentalFarm(epoch=3){
   const style=epochStyle(epoch)
-  if(!templates.has(style))templates.set(style,plot(style))
+  if(!templates.has(style)){
+    const near=plot(style),far=plot(style,true)
+    for(const mesh of far.children){
+      const pair=[near.getObjectByName(mesh.name).geometry,mesh.geometry]
+      for(const geometry of pair)tiers.set(geometry,pair)
+    }
+    templates.set(style,near)
+  }
   return templates.get(style).clone()
+}
+
+export function fieldDetail(node,distance,lite=false){
+  const far=!!kernel.workshop_far(distance,lite,node.userData.fieldFar)
+  if(node.userData.fieldFar===far)return
+  node.userData.fieldFar=far
+  for(const mesh of node.children){
+    const pair=tiers.get(mesh.geometry)
+    if(pair)mesh.geometry=pair[Number(far)]
+  }
 }
