@@ -90,6 +90,16 @@ impl Surface {
     /// Follow the current great circle on dry land. A tick with a large
     /// budget can span many coastlines, so testing the endpoint is unsafe.
     pub fn walk(self, start: Pose, budget: f64) -> Option<Travel> {
+        self.walk_disc(start, budget, 0.)
+    }
+
+    /// Keep a full circular footprint dry throughout travel. Subtract the
+    /// worst possible drop across the disc before bounding the next step.
+    /// This is conservative near shallow shores. Obstacles are separate.
+    pub fn walk_disc(self, start: Pose, budget: f64, clearance: f64) -> Option<Travel> {
+        if !clearance.is_finite() || clearance < 0. {
+            return None;
+        }
         if self.body != start.body() || !budget.is_finite() || budget < 0. {
             return None;
         }
@@ -98,7 +108,8 @@ impl Surface {
         let bound = relief_bound();
         let mut pose = start;
         let mut metres = 0.;
-        let mut height = self.relief(start.up());
+        let margin = bound * clearance / radius;
+        let mut height = self.relief(start.up()) - margin;
         if height <= 0. {
             return None;
         }
@@ -121,7 +132,7 @@ impl Surface {
                 });
             }
             let candidate = start.advance(next)?;
-            height = self.relief(candidate.up());
+            height = self.relief(candidate.up()) - margin;
             if height <= 0. {
                 return Some(Travel {
                     pose,
@@ -183,5 +194,75 @@ mod wasm {
             buf.set([x, y, z, dx, dy, dz, t.metres, t.progress as u32 as f64]);
             buf.as_ptr().cast()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::globe::{sector::Address, settlement::camps};
+    use std::f64::consts::PI;
+
+    #[test]
+    fn disc_stops_before_a_point_walker_at_the_coast() {
+        let body = Body::new(1, 384.).unwrap();
+        let surface = Surface::new(body, 2);
+        let start = camps(body, 2, 8).unwrap()[7].centre;
+        let point = surface.walk(start, TAU * 384.).unwrap();
+        let disc = surface.walk_disc(start, TAU * 384., 0.35).unwrap();
+        assert_eq!(point.progress, Progress::Coast);
+        assert_eq!(disc.progress, Progress::Coast);
+        assert!(disc.metres + 0.35 <= point.metres);
+        for i in 0..32 {
+            let rim = disc
+                .pose
+                .turn(TAU * f64::from(i) / 32.)
+                .unwrap()
+                .advance(0.35)
+                .unwrap();
+            assert!(surface.height(rim.up()).unwrap() > 0.);
+        }
+    }
+
+    #[test]
+    fn dry_disc_crosses_both_poles_and_a_cube_edge() {
+        let body = Body::new(1, 384.).unwrap();
+        for (seed, seat, sign) in [(2, 8, 1.), (22, 3, -1.), (0, 3, -1.)] {
+            let surface = Surface::new(body, seed);
+            let centre = camps(body, seed, 8).unwrap()[seat - 1].centre;
+            let start = centre
+                .turn(if sign > 0. { 0. } else { PI })
+                .unwrap()
+                .advance(18.)
+                .unwrap();
+            let pole = body.pose([0., sign, 0.], [1., 0., 0.]).unwrap();
+            let distance = start.distance(pole).unwrap();
+            let length = if seed == 0 { 65. } else { distance + 20. };
+            let mut here = start;
+            let mut left = length;
+            while left > 0. {
+                let step = left.min(0.36);
+                let travel = surface.walk_disc(here, step, 0.35).unwrap();
+                assert_eq!(travel.progress, Progress::Complete);
+                assert!((here.distance(travel.pose).unwrap() - step).abs() < 1e-9);
+                here = travel.pose;
+                left -= step;
+            }
+            assert!(here.distance(start.advance(length).unwrap()).unwrap() < 1e-8);
+            if seed == 0 {
+                assert_ne!(
+                    Address::from(start).sector()[0],
+                    Address::from(here).sector()[0]
+                );
+            } else {
+                let at_pole = surface.walk_disc(start, distance, 0.35).unwrap();
+                assert!(at_pole.pose.distance(pole).unwrap() < 1e-9);
+                assert!((here.distance(pole).unwrap() - 20.).abs() < 1e-8);
+                assert!(here.forward()[1] * sign < 0.);
+            }
+            assert!(surface.walk_disc(start, 0., -1.).is_none());
+            assert!(surface.walk_disc(start, 0., f64::NAN).is_none());
+            assert!(surface.walk_disc(start, 0., 384.).is_none());
+        }
     }
 }

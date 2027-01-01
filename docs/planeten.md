@@ -112,6 +112,10 @@ Version 1 kombiniert fünf räumliche Rauschfelder. Der Schlüssel berücksichti
 
 Ein direkter Marsch arbeitet auf dem kürzesten Großkreisbogen. Der Kern begrenzt die nächste Schrittweite anhand der aktuellen Höhe und der maximal möglichen Änderung des Höhenfelds. So erkennt er Wasser zwischen zwei trockenen Punkten. An der Küste endet der Weg vorsichtig auf der Landseite. Nach höchstens 4.096 Prüfschritten meldet der Kern bei Bedarf eine Teilstrecke zum Fortsetzen. Derzeit werden weder Umwege noch die Breite einer Formation oder die Steigung berücksichtigt. Die Weglänge bezieht sich auf den Kugelradius ohne Höhenunterschiede.
 
+Für [#499](https://github.com/flathack/Earth-Empire/issues/499) prüft `Surface::walk_disc` den gesamten Körperradius. Der Algorithmus zieht den maximalen Höhenverlust bis zum Rand vom verfügbaren Höhenabstand zum Wasser ab. Dadurch kann er auf flachen Ufern früh stoppen. Die Atlasvorschau zeigt weiter den Weg eines Punkts.
+
+Der [Rust-Test](../crates/earth-sim/src/globe/surface.rs) startet auf dem Mond mit 384 m Radius jeweils 18 m vom Zentrum in Marschrichtung. Mit 35 cm Körperradius und Schritten von höchstens 36 cm führt die Nordroute ab Platz 8 bei Startwert 2 über den Nordpol und die Südroute ab Platz 3 bei Startwert 22 über den Südpol. Beide enden 20 m hinter dem Pol. Bei Startwert 0 führt ein 65 m langer Südmarsch ab Platz 3 über eine Würfelkante. Diese Tests prüfen Gelände und Richtung. Der Weg vom Bürger zum Startpunkt, die Hindernisprüfung unterwegs und die Kamerafahrt sind noch offen.
+
 ## Vor dem Start
 
 Für neue freie Partien ist **Kugelplanet** als Standard vorgesehen. Im selben Dialog kann der Gastgeber **Rechteckige Karte** wählen. Kartenform, Größe, Landschaft und Startwert bleiben getrennte Einstellungen. Vor dem Start sehen alle Mitspieler die gewählte Form. Alte Speicherstände, Replays und feste Szenarien ohne Angabe behalten ihre bisherigen Grenzen. Der Server prüft und speichert die Form. Die Wahl muss auch nach dem Wiederbeitritt gelten.
