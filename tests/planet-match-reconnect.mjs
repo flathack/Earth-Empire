@@ -60,6 +60,7 @@ async function attachHooks(page,errors){
           const m=JSON.parse(data)
           if(m.bodies)window.matchConfig=m
           if(m.player)window.frameData=m
+          if(m.player&&window.matchConfig?.reconnected&&m.flights.length)window.resumedFlight??=m.flights[0]
           if(m.player){
             const body=m.player.viewed_body
             window.maps??=new Map()
@@ -237,6 +238,8 @@ try{
   await a.selectOption('#action','fly1')
   await a.click('#execute')
   await a.waitForFunction(()=>frameData.flights.length===1)
+  const departure=await a.evaluate(()=>frameData.flights[0])
+  assert.deepEqual(departure.pads,[await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Launchpad').id)])
   await a.click('#saveMatch')
   await a.waitForFunction(()=>window.lastSaved?.saved===true)
   const savedNotice=await a.locator('#notice').textContent()
@@ -258,6 +261,7 @@ try{
   await stopServer(server.child)
   await a.waitForSelector('#reconnectMatch:not([hidden])')
   await b.waitForSelector('#reconnectMatch:not([hidden])')
+  await a.evaluate(()=>{delete window.resumedFlight})
 
   server=startServer(port,saveDir)
   await waitHealth(base)
@@ -272,6 +276,9 @@ try{
   await a.waitForFunction(()=>window.matchConfig?.reconnected===true&&frameData?.player?.seat===0)
   await b.waitForFunction(()=>window.matchConfig?.reconnected===true&&frameData?.player?.seat===1)
 
+  const resumed=await a.evaluate(()=>window.resumedFlight)
+  assert.deepEqual(resumed.pads,departure.pads)
+  assert.ok(resumed.elapsed>=departure.elapsed)
   // Verify visibility isolation and Moon landing after server restart.
   assert.equal(await b.inputValue('#orbit'),'2')
   assert.deepEqual(await b.evaluate(()=>frameData.flights),[])

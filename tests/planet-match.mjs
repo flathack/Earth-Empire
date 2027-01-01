@@ -7,7 +7,7 @@ const browser=await launch(process.env.GPU?'hardware':'software')
 const base=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const errors=[]
 async function client(url){
-  const page=await browser.newPage({viewport:{width:1440,height:940}})
+  const page=await browser.newPage({viewport:{width:1920,height:1080}})
   page.setDefaultTimeout(15000)
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
   await page.addInitScript(()=>{
@@ -102,9 +102,15 @@ try{
     if(await a.evaluate(()=>frameData.entities.some(e=>e.order?.FoundBuilding)))break
   }
   await a.waitForFunction(()=>frameData.entities.some(e=>e.kind==='Launchpad'))
+  const pad=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Launchpad').id)
+  await a.locator('#world').focus()
+  for(let i=0;i<10;i++)await a.keyboard.press('+')
   await a.selectOption('#action','fly1')
   await a.click('#execute')
-  await a.waitForFunction(()=>frameData.flights.length===1)
+  await a.waitForFunction(()=>frameData.flights[0]?.elapsed>=9)
+  assert.deepEqual(await a.evaluate(()=>frameData.flights[0].pads),[pad])
+  await a.screenshot({path:'build/planet-atlas/liftoff.jpg'})
+  assert.deepEqual(await b.evaluate(()=>frameData.flights),[])
   await a.selectOption('#orbit','1')
   await a.waitForFunction(id=>frameData.player.viewed_body===1&&frameData.entities.some(e=>e.id===id),villager)
   assert.equal(await b.inputValue('#orbit'),'2')

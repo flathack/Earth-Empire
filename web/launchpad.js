@@ -15,10 +15,13 @@ const oxide=0xb64122,amber=0xf5ab33
 // Vertical shuttle berth. All dimensions in metres within the 4.5 m site.
 export function launchpad(team){
   if(templates.has(team))return templates.get(team).clone()
-  const b=structureBatch(metal,new Map([[glass,'flight-deck'],[doors,'lift-doors'],[beacon,'mast-light']]))
+  const b=structureBatch(metal,new Map([[doors,'lift-doors'],[beacon,'mast-light']]))
+  const ship=structureBatch(metal,new Map([[glass,'flight-deck']]))
+  const bridge=structureBatch(metal)
   const {box,rod,add}=b
-  function drum(x,z,y,h,r,top,color,material=metal){
-    add(new T.CylinderGeometry(top,r,h,40).translate(x,y+h/2,z),color,material)
+  const drum=(...args)=>drumAt(b,...args)
+  function drumAt(batch,x,z,y,h,r,top,color,material=metal){
+    batch.add(new T.CylinderGeometry(top,r,h,40).translate(x,y+h/2,z),color,material)
   }
   const deck=finish('clay')
   drum(0,0,-.42,.51,4.43,4.43,0x8c8982,deck)
@@ -43,14 +46,16 @@ export function launchpad(team){
     rod(at(1.15,.42),at(1.4,1.78),.067,silver)
     rod(at(1.43,1.78),at(1.04,1.78),.135,amber)
   }
+  const {rod:pipe}=ship
+  const cylinder=(...args)=>drumAt(ship,...args)
   // Reusable lower stage with four flared bells and external feed lines.
   for(const s of [-1,1])for(const t of [-1,1]){
     const u=x+s*.44,v=t*.44
-    drum(u,v,.63,.66,.393,.18,black)
-    drum(u,v,.65,.065,.401,.39,silver)
-    drum(u,v,1.29,.29,.26,.26,steel)
+    cylinder(u,v,.63,.66,.393,.18,black)
+    cylinder(u,v,.65,.065,.401,.39,silver)
+    cylinder(u,v,1.29,.29,.26,.26,steel)
   }
-  const hull=(y,h,r,top,c,m=enamel)=>drum(x,0,y,h,r,top,c,m)
+  const hull=(y,h,r,top,c,m=enamel)=>cylinder(x,0,y,h,r,top,c,m)
   hull(1.5,.5,1.15,1.27,black)
   hull(2,5.48,1.27,1.27,white)
   hull(2.18,.35,1.279,1.279,team)
@@ -58,7 +63,7 @@ export function launchpad(team){
   for(let i=0;i<12;i++){
     const a=PI*i/6
     const at=y=>[x+1.272*cos(a),y,1.272*sin(a)]
-    rod(at(2.04),at(7.46),i%3?.014:.052,i%3?silver:steel)
+    pipe(at(2.04),at(7.46),i%3?.014:.052,i%3?silver:steel)
   }
   hull(7.48,.69,1.27,1.27,black)
   hull(8.17,.92,1.27,1.33,team)
@@ -66,7 +71,7 @@ export function launchpad(team){
   hull(11.01,.68,1.33,1.04,0x234559,glass)
   for(let i=0;i<10;i++){
     const a=i*PI/5
-    rod([x+1.33*cos(a),11.01,1.33*sin(a)],[x+1.04*cos(a),11.69,1.04*sin(a)],.052,silver)
+    pipe([x+1.33*cos(a),11.01,1.33*sin(a)],[x+1.04*cos(a),11.69,1.04*sin(a)],.052,silver)
   }
   hull(11.69,1.13,1.04,.48,white)
   hull(12.82,.18,.48,.37,black)
@@ -107,15 +112,16 @@ export function launchpad(team){
     rod([tx-.98,.22,z],[tx-.98,9.26,z],.112,silver,.112,12)
     for(let i=0;i<6;i++)rod([tx-.98,.9+i*1.52,z],[tx-.98,1+i*1.52,z],.134,oxide)
   }
-  box(-1.22,9.87,0,1.42,.17,1.3,steel)
+  bridge.box(-1.22,9.87,0,1.42,.17,1.3,steel)
   for(const z of [-.62,.62]){
-    box(-1.22,10.43,z,1.42,.95,.055,oxide)
-    box(-1.22,10.94,z,1.42,.066,.07,amber)
+    bridge.box(-1.22,10.43,z,1.42,.95,.055,oxide)
+    bridge.box(-1.22,10.94,z,1.42,.066,.07,amber)
   }
   box(tx,11.58,0,1.83,.13,1.9,steel)
   rod([tx,11.6,0],[tx,14.4,0],.115,silver,.029)
   drum(tx,0,14.38,.16,.075,.075,white,beacon)
   const model=b.build('launchpad')
+  model.add(ship.build('shuttle'),bridge.build('boarding-bridge'))
   templates.set(team,model)
   return model.clone()
 }

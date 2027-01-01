@@ -12,7 +12,7 @@ use super::{
     unit,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 mod ages;
 mod arrivals;
@@ -388,6 +388,8 @@ pub struct System {
     players: Vec<PlayerState>,
     entities: Vec<Entity>,
     transfers: Vec<Transfer>,
+    // Presentation only. Verified replay rebuilds this even for pre-animation saves.
+    launch_sites: BTreeMap<u32, BTreeSet<u32>>,
     victory: VictoryState,
 }
 
@@ -503,6 +505,7 @@ impl System {
             players,
             entities: Vec::new(),
             transfers: Vec::new(),
+            launch_sites: BTreeMap::new(),
             victory: VictoryState::Ongoing,
         };
 
@@ -655,6 +658,7 @@ impl System {
             players: snapshot.players,
             entities: snapshot.entities,
             transfers: snapshot.transfers,
+            launch_sites: BTreeMap::new(),
             victory: snapshot.victory,
         })
     }
@@ -690,6 +694,10 @@ impl System {
 
     pub fn transfers(&self) -> &[Transfer] {
         &self.transfers
+    }
+
+    pub fn launch_sites(&self, transfer: u32) -> Option<&BTreeSet<u32>> {
+        self.launch_sites.get(&transfer)
     }
 
     pub fn victory(&self) -> VictoryState {
@@ -904,7 +912,13 @@ impl System {
             Command::Resign => {
                 self.players[usize::from(player)].resigned = true;
                 self.entities.retain(|e| e.owner != Some(player));
-                self.transfers.retain(|t| t.owner != player);
+                self.transfers.retain(|t| {
+                    if t.owner == player {
+                        self.launch_sites.remove(&t.id);
+                        return false;
+                    }
+                    true
+                });
                 self.update_victory();
                 Ok(())
             }
@@ -1128,7 +1142,7 @@ impl System {
                         return Err(CommandError::InvalidPassengers);
                     }
                 }
-                let launchpads: Vec<Pose> = self
+                let launchpads: Vec<(u32, Pose)> = self
                     .entities
                     .iter()
                     .filter(|e| {
@@ -1137,11 +1151,12 @@ impl System {
                             && e.body_id == from_body
                             && e.hp > 0
                     })
-                    .filter_map(|e| e.pose(origin))
+                    .filter_map(|e| Some((e.id, e.pose(origin)?)))
                     .collect();
                 if launchpads.is_empty() {
                     return Err(CommandError::LaunchpadRequired);
                 }
+                let mut sites = BTreeSet::new();
                 for &pid in &passenger_ids {
                     let Some(u) = self.entities.iter().find(|e| e.id == pid && e.hp > 0) else {
                         return Err(CommandError::UnknownEntity);
@@ -1158,12 +1173,15 @@ impl System {
                     let Some(upose) = u.pose(origin) else {
                         return Err(CommandError::WrongBody);
                     };
-                    if !launchpads
+                    // Each passenger can board at a different pad. Prefer the
+                    // nearest with a stable tie break, without changing eligibility.
+                    let (_, site) = launchpads
                         .iter()
-                        .any(|&pad| pad.distance(upose).is_some_and(|d| d <= BOARDING_RANGE))
-                    {
-                        return Err(CommandError::OutOfBoardingRange);
-                    }
+                        .filter_map(|&(id, pad)| Some((pad.distance(upose)?, id)))
+                        .filter(|(distance, _)| *distance <= BOARDING_RANGE)
+                        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+                        .ok_or(CommandError::OutOfBoardingRange)?;
+                    sites.insert(site);
                 }
                 let launch_cost = Stock {
                     food: 0,
@@ -1186,6 +1204,7 @@ impl System {
                 let total_ticks = transit_ticks(from_body, to_body);
                 let id = self.next_transfer_id;
                 self.next_transfer_id += 1;
+                self.launch_sites.insert(id, sites);
                 self.transfers.push(Transfer {
                     id,
                     owner: player,
@@ -1227,6 +1246,7 @@ impl System {
                 self.transfers[i].ticks_left -= 1;
             }
             if self.transfers[i].ticks_left == 0 {
+                self.launch_sites.remove(&self.transfers[i].id);
                 arrived.push(self.transfers.remove(i));
             }
         }

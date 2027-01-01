@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {launchEffects} from './launch-effects.js'
 import {models} from './models.js'
 import {pose,detail} from './people.js'
 import {treeDetail} from './tree-model.js'
@@ -29,6 +30,7 @@ export function surfaceModels(renderer,scene,camera,sphere){
   const basis=new T.Matrix4(),localEye=new T.Vector3()
   let factory,loading,radius,raf,previous=0
   function remove(entry){
+    entry.effects?.dispose()
     entry.root.removeFromParent()
     if(entry.person&&entry.node)releaseRig(entry.node)
     entries.delete(entry.e.id)
@@ -58,6 +60,10 @@ export function surfaceModels(renderer,scene,camera,sphere){
       sun.shadow.camera.updateProjectionMatrix()
       sun.shadow.normalBias=.023/radius
     }
+    const launches=new Map()
+    for(const flight of frame.flights)for(const id of flight.pads??[]){
+      launches.set(id,Math.min(flight.elapsed,launches.get(id)??Infinity))
+    }
     for(const row of rows.values()){
       const type=types[row.kind]
       if(!type)continue
@@ -73,6 +79,13 @@ export function surfaceModels(renderer,scene,camera,sphere){
         entries.set(row.id,entry)
       }
       entry.row=row
+      if(type==='launchpad'){
+        const elapsed=launches.get(row.id)
+        if(elapsed!==entry.elapsed){
+          entry.elapsed=elapsed
+          entry.received=performance.now()
+        }
+      }
       const {order}=row
       entry.e.order={type:order?.Gather?'gather':order?.FoundBuilding?'build':order?.Attack?'attack':order?.MoveTo?'move':'idle'}
       const resource=rows.get(order?.Gather?.resource_id)?.kind
@@ -100,6 +113,7 @@ export function surfaceModels(renderer,scene,camera,sphere){
       if(!entry.node){
         entry.node=factory(e,undefined,entry.epoch)
         root.add(entry.node)
+        if(e.type==='launchpad')entry.effects=launchEffects(entry.node)
       }
       normal.fromArray(row.up)
       if(!root.visible||!entry.person)root.position.copy(normal)
@@ -122,8 +136,10 @@ export function surfaceModels(renderer,scene,camera,sphere){
   function animate(now){
     const blend=1-Math.exp((previous-now)/55)
     previous=now
-    for(const {root,node,person,e,row} of entries.values()){
-      if(!root.visible||!person)continue
+    for(const {root,node,person,e,row,effects,elapsed,received} of entries.values()){
+      if(!root.visible)continue
+      if(effects)effects.pose(elapsed===undefined?0:elapsed/10+T.MathUtils.clamp(now-received,0,100)/1000)
+      if(!person)continue
       normal.fromArray(row.up)
       const moving=root.position.distanceTo(normal)*radius>.015
       root.position.lerp(normal,blend).normalize()

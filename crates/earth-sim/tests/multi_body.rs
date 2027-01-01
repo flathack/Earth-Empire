@@ -471,3 +471,65 @@ fn live_builds_respect_field_clearance_on_built_and_reserved_sites() {
     assert_eq!(s.snapshot(), before);
     s.command(0, at(ids[1], 18.002)).unwrap();
 }
+
+#[test]
+fn departure_sites_follow_each_passenger_and_deduplicate_shared_pads() {
+    let game = System::standard(42, 2, 0, 15).unwrap();
+    let mut snapshot = game.snapshot();
+    let home = game.body(0).unwrap();
+    let landing = game.dry_landing_pose(1, 0).unwrap();
+    let mut people = snapshot
+        .entities
+        .iter_mut()
+        .filter(|e| e.owner == Some(0) && e.kind == EntityKind::Villager);
+    let first = people.next().unwrap();
+    let origin = first.pose(home).unwrap();
+    let mut ids = vec![first.id];
+    for offset in [1.0, 16.0] {
+        let p = people.next().unwrap();
+        let pose = origin.advance(offset).unwrap();
+        p.up = pose.up();
+        p.forward = pose.forward();
+        ids.push(p.id);
+    }
+    let template = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+        .unwrap();
+    let start = snapshot.next_entity_id;
+    // The first pad is in range of the first passenger but farther than the second.
+    for offset in [11.0, -6.0, 29.0] {
+        let mut pad = template.clone();
+        let pose = origin.advance(offset).unwrap();
+        pad.up = pose.up();
+        pad.forward = pose.forward();
+        pad.kind = EntityKind::Launchpad;
+        pad.id = snapshot.next_entity_id;
+        snapshot.next_entity_id += 1;
+        snapshot.entities.push(pad);
+    }
+    let mut sim = System::restore(snapshot).unwrap();
+    sim.command(
+        0,
+        Command::LaunchTransfer {
+            passenger_ids: ids,
+            from_body: 0,
+            to_body: 1,
+            landing_up: landing.up(),
+            landing_forward: landing.forward(),
+        },
+    )
+    .unwrap();
+    let id = sim.transfers()[0].id;
+    assert_eq!(
+        sim.launch_sites(id)
+            .unwrap()
+            .iter()
+            .copied()
+            .collect::<Vec<_>>(),
+        [start, start + 1]
+    );
+    sim.command(0, Command::Resign).unwrap();
+    assert!(sim.launch_sites(id).is_none());
+}

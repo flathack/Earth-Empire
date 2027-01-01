@@ -68,6 +68,7 @@ impl System {
                 continue;
             };
             let flight = self.transfers.remove(index);
+            self.launch_sites.remove(&flight.id);
             for (mut unit, pose) in flight.passengers.into_iter().zip(sites) {
                 unit.body_id = flight.to_body;
                 unit.up = pose.up();

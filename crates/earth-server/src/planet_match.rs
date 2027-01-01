@@ -231,7 +231,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         exploration,
         room: saved.payload.room,
         seat_digests: saved.payload.seat_digests,
-        game,
+        game: replayed,
         replay: saved.payload.replay,
     })
 }
@@ -325,7 +325,11 @@ fn view(game: &System, seat: u8) -> Value {
         .transfers()
         .iter()
         .filter(|f| f.owner == seat)
-        .map(|f| json!({"to":f.to_body,"ticks":f.ticks_left}))
+        .map(|f| {
+            json!({"to":f.to_body,"ticks":f.ticks_left,
+            "elapsed":f.total_ticks.saturating_sub(f.ticks_left),
+            "pads":game.launch_sites(f.id)})
+        })
         .collect();
     json!({"v":1,"tick":game.tick(),"player":player,"advance":game.advancement(seat),"entities":objects,"flights":flights,"victory":game.victory()})
 }
@@ -957,6 +961,12 @@ mod tests {
             landing_up: landing.up(),
             landing_forward: landing.forward(),
         };
+        let pad = game
+            .entities()
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Launchpad)
+            .unwrap()
+            .id;
         let launch_tick = game.tick();
         assert!(submit(&mut game, 0, launch_cmd.clone()));
         orders.push(RecordedCommand {
@@ -982,6 +992,11 @@ mod tests {
         let mut loaded = load_match(dir.path(), "match_42").unwrap();
         assert_eq!(format!("{:016x}", loaded.game.sim_hash()), hash);
         assert_eq!(loaded.game.transfers().len(), 1);
+        let f = &view(&loaded.game, 0)["flights"][0];
+        assert_eq!(f["pads"], json!([pad]));
+        assert_eq!(f["elapsed"], 10);
+        assert_eq!(view(&loaded.game, 1)["flights"], json!([]));
+        let transfer = loaded.game.transfers()[0].id;
         assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-0"), Some(0));
         assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-1"), Some(1));
         assert_eq!(authenticate(&loaded.seat_digests, "wrong-token"), None);
@@ -991,6 +1006,7 @@ mod tests {
             loaded.game.step();
             game.step();
         }
+        assert!(loaded.game.launch_sites(transfer).is_none());
         assert_eq!(loaded.game.sim_hash(), game.sim_hash());
         assert!(
             loaded
