@@ -39,9 +39,9 @@ function preview(canvas,seed){
 
 export function globeLobby(lobby,submit){
   const form=lobby.querySelector('form')
-  const {mapShape,seed,room,count,mapType}=form.elements
-  const label=mapShape.closest('label'),original=label.nextElementSibling
-  const globe=mapShape.querySelector('[value=globe]'),oldText=globe.textContent
+  const {mapShape,seed,room,count}=form.elements
+  const label=mapShape.closest('label')
+  const globe=mapShape.querySelector('[value=globe]')
   const flat=form.querySelector('fieldset'),atlas=form.querySelector('#open-atlas')
   const hostText=submit.textContent
   const panel=form.querySelector('#planet-settings'),age=panel.querySelector('select')
@@ -73,12 +73,13 @@ export function globeLobby(lobby,submit){
   }
   age.onchange()
   function update(){
-    const active=lobby.dataset.mode==='multi'&&mapShape.value==='globe'
+    const active=mapShape.value==='globe',solo=lobby.dataset.mode==='solo'
     lobby.toggleAttribute('data-globe',active)
     form.querySelector('#planet-rules').hidden=!active
     panel.hidden=panel.disabled=!active
     flat.hidden=flat.disabled=room.disabled=count.disabled=atlas.hidden=active
-    submit.textContent=active?say('Einladungslink erstellen','Create invitation link'):hostText
+    submit.textContent=!active?hostText:solo?say('Gegen Computer starten','Play against computer'):
+      say('Einladungslink erstellen','Create invitation link')
     if(active){
       if(!number.value)number.value=seed.value||random()
       number.setCustomValidity('')
@@ -91,18 +92,25 @@ export function globeLobby(lobby,submit){
     event.preventDefault()
     redraw()
     if(number.reportValidity()){
-      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&startEpoch='+age.value+'#host'))
+      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&startEpoch='+age.value+(lobby.dataset.mode==='solo'?'#solo':'#host')))
     }
   })
   return mode=>{
     const multi=mode==='multi'
-    if(multi)flat.before(label)
-    else original.before(label)
-    label.classList.toggle('shape-picker',multi)
-    globe.textContent=multi?say('Kugelplanet · 2 Spieler','Globe · 2 players'):oldText
-    globe.disabled=!multi
+    flat.before(label)
+    label.classList.add('shape-picker')
+    globe.textContent=multi?say('Kugelplanet · 2 Spieler','Globe · 2 players'):say('Kugelplanet · gegen KI','Globe · vs AI')
+    const rules=form.querySelector('#planet-rules')
+    rules.querySelector('h3').textContent=multi?say('Zwei Spieler · Drei Welten','Two players · Three worlds'):
+      say('Gegen KI · Drei Welten','Against AI · Three worlds')
+    rules.querySelector('p:last-child').textContent=multi?
+      say('Teile den einmaligen Link innerhalb von fünf Minuten. Die Partie beginnt beim Beitritt des zweiten Spielers.',
+        'Share the one-use link within five minutes. The match starts when the second player joins.'):
+      say('Die KI bildet Verteidiger aus und greift sichtbare Gegner in der Nähe an. Sie gründet noch keine Kolonien.',
+        'The AI trains defenders and attacks nearby visible enemies. It does not yet establish colonies.')
+    globe.disabled=false
     mapShape.value='rectangle'
-    label.hidden=mapShape.disabled=!multi&&mapType.value!=='generated'
+    label.hidden=mapShape.disabled=false
     update()
   }
 }

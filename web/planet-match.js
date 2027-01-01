@@ -1,3 +1,4 @@
+import {portrait} from './portraits.js'
 import {exploration,tacticalMask} from './globe-vision.js'
 import {boardingPanel} from './boarding.js'
 import {commandArt} from './action-art.js'
@@ -13,7 +14,7 @@ const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
+export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
   for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
@@ -30,7 +31,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
   const lunarOrders={Tree:t('Holz abholen','Collect lumber'),Berries:t('Nahrung abholen','Collect rations')}
   const lunarDeposits={...deposits,Tree:'#edb765',Berries:'#86bc85',Mineral:'#beaf9c'}
   $('duel').textContent=t('Kugelpartie · 2 Spieler','Globe match · 2 players')
-  $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value,epoch:+$('startAge').value})}
+  $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value,epoch:+$('startAge').value,...(solo?{solo:true}:{})})}
   if(hosting&&validAge)$('duel').click()
   else if(joinKey)connect({join:joinKey})
   else if(matchRoom){
@@ -94,10 +95,10 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       if(activeRoom&&activeToken)connect({room:activeRoom,token:activeToken})
     }
     socket.onopen=()=>send({v:1,...open})
-    const canvas=$('localMap'),ctx=canvas.getContext('2d')
+    const canvas=$('localMap'),ctx=canvas.getContext('2d',{willReadFrequently:software})
     let config,frame,body,centre,right,north,selected,signature,ground,finished
     let labels=kinds,resources=deposits,sites=[]
-    const remember=exploration(),shade=tacticalMask()
+    const remember=exploration(),shade=tacticalMask(software)
     const scale=7.5 // pixels per metre across an 80 m local view
     const project=up=>{
       const delta=vec(up).sub(centre).multiplyScalar(body.radius*scale)
@@ -348,9 +349,49 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       send({SetRally:{building_id:selected,body_id:body.id,target_up}})
       aimRally(false)
     }
+    const facilities=$('facilities')
+    facilities.ariaLabel=t('Eigene Gebäude','Own buildings')
+    const shortcuts=new Map()
+    for(const [kind,key,image] of [
+      ['TownCentre','H',portrait('town')],
+      ['Barracks','B',portrait('barracks')],
+      ['Launchpad','L',"url('/launchpad.svg') center / contain no-repeat"]
+    ]){
+      const button=document.createElement('button'),badge=document.createElement('span')
+      button.style.setProperty('--art',image)
+      button.dataset.facility=kind
+      button.setAttribute('aria-keyshortcuts',key)
+      button.append(badge)
+      button.hidden=true
+      button.onclick=()=>{
+        if(finished||button.hidden)return
+        const rows=own().filter(e=>e.kind===kind).sort((a,b)=>a.id-b.id)
+        if(!rows.length)return
+        const index=rows.findIndex(e=>e.id===selected)
+        assigning=false
+        if(picking)aimRally(false)
+        $('notice').textContent=''
+        selectEntity(rows[(index+1)%rows.length])
+      }
+      shortcuts.set('Key'+key,{button,badge,kind,key})
+    }
+    facilities.replaceChildren(...Array.from(shortcuts.values(),item=>item.button))
+    function updateFacilities(units){
+      for(const {button,badge,kind,key} of shortcuts.values()){
+        const count=units.filter(row=>row.kind===kind).length
+        button.hidden=!count
+        badge.textContent=count
+        button.title=button.ariaLabel=kinds[kind]+' · '+count+' · '+t('Durchschalten','Cycle')+' ('+key+')'
+      }
+    }
     const escape=event=>{
       if(!frame||finished||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return
       if(event.target.matches?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return
+      const shortcut=shortcuts.get(event.code)
+      if(shortcut&&!shortcut.button.hidden&&!event.shiftKey&&event.target.tagName!=='SELECT'){
+        event.preventDefault()
+        return shortcut.button.click()
+      }
       if(event.code==='KeyS'&&!event.shiftKey&&event.target.tagName!=='SELECT'&&!stop.hidden){
         event.preventDefault()
         return stop.click()
@@ -576,6 +617,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           return label
         }))
         signature=key
+        updateFacilities(units)
         bank??=groupSlots(activeRoom,config.seat)
         slots=bank.visit(body.id,units.filter(mobile).map(row=>row.id),config.formationLimit)
         if(config.formationLimit)bank.persist()
@@ -605,6 +647,10 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         }else if(!frame.flights.some(f=>f.passenger===watching.passenger))watching=null
       }else if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
+      for(const {button,kind} of shortcuts.values()){
+        const active=String(e?.kind===kind)
+        if(button.ariaPressed!==active)button.ariaPressed=active
+      }
       updateBoarding()
       construction(e)
       showCargo(units)
@@ -818,6 +864,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         $('status').textContent=t('Link kopieren und innerhalb von fünf Minuten teilen.','Copy and share this link within five minutes.')
       }else if(msg.bodies){
         config=msg
+        if(msg.solo)$('title').textContent=t('Kugelpartie · gegen KI','Globe match · vs AI')
         setupTraining()
         if(msg.room){
           activeRoom=msg.room

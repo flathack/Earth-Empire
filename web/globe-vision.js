@@ -182,10 +182,10 @@ export function globeVision(renderer,camera,sphere){
 }
 
 // The tactical view uses the same sightings projected into its 80 m window.
-export function tacticalMask(){
+export function tacticalMask(software=false){
   const mask=document.createElement('canvas')
   mask.width=mask.height=600
-  const fog=mask.getContext('2d')
+  const fog=mask.getContext('2d',{willReadFrequently:software})
   let last,origin
   return (ctx,vision,centre,project,scale)=>{
     if(last!==vision||origin!==centre){
