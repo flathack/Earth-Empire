@@ -141,7 +141,7 @@ function render(){
   $('launch').hidden=seats<2
   $('launch').href='/?'+new URLSearchParams({
     room:'Atlas-'+crypto.getRandomValues(new Uint32Array(2)).join('-'),count:seats,lobby:1,
-    mapType:'generated',terrainKind:kind,mapSize:size,seed,lang:document.documentElement.lang
+    mapType:'generated',mapShape:'rectangle',terrainKind:kind,mapSize:size,seed,lang:document.documentElement.lang
   })
   const zone=k.terrain_climate()
   relief(zone)

@@ -72,6 +72,7 @@ pub extern "C" fn save_revision(id: u32, current: u32, initial: u32) -> bool {
         26 => Component::Aviation,
         27 => Component::ShoreSites,
         28 => Component::Housing,
+        29 => Component::MapShape,
         _ => return false,
     };
     component.compatible(
@@ -197,6 +198,9 @@ mod tests {
         assert!(save_revision(28, 8, 8));
         assert!(!save_revision(28, 8, 7));
         assert!(!save_revision(28, 9, 9));
-        assert!(!save_revision(29, 1, 1));
+        assert!(save_revision(29, 1, 1));
+        assert!(!save_revision(29, 1, 0));
+        assert!(!save_revision(29, 2, 2));
+        assert!(!save_revision(30, 1, 1));
     }
 }

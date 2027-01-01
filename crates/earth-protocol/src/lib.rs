@@ -1,8 +1,10 @@
 //! Shared request formats for native and WebAssembly builds.
 #![forbid(unsafe_code)]
+pub mod map_shape;
 pub mod order;
 pub mod save;
 pub mod vision;
+pub use map_shape::{MapKind, MapShape};
 
 /// Start a plains layout. One seat is valid for generation and replay tests.
 /// A multiplayer lobby separately enforces the minimum number of players.

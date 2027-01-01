@@ -8,6 +8,8 @@ import { WebSocket } from 'ws'
 import { createMatchServer } from '../src/server.js'
 import { checkSave,IncompatibleSave } from '../src/saves.js'
 import { createGame, step } from '../src/sim.js'
+import { mapShapeOf } from '../web/epochs.js'
+import { replay, checksum } from '../src/replay.js'
 
 const options = { profile:'AoC', startEpoch:12, endEpoch:15, stock:'deathmatch' }
 const defaults = { profile:'EE', startEpoch:3, endEpoch:14, stock:'river' }
@@ -153,4 +155,59 @@ test('revealed terrain preserves hidden enemy contacts across joins and server r
   const hidden=await enter('normal',{settings:{revealMap:false}})
   assert.deepEqual(hidden.game.settings,defaults)
   assert.ok(hidden.game.vision.includes('0'))
+})
+
+test('versioned mapShape validates rectangle, gates unplayable globe, preserves legacy saves and verifies replay',async t=>{
+  const {enter,restart,saveDir}=await fixture(t)
+  const generated={profile:'AoC',startEpoch:3,endEpoch:15,stock:'river',mapType:'generated',terrainKind:1,mapSize:2,seed:42,mapPlayers:2}
+  for(const bad of [
+    {...generated,mapShape:'globe'},
+    {...generated,mapShape:'hex'},
+    {...generated,mapShape:''},
+    {...generated,mapShape:1},
+    {...generated,mapShape:null},
+    {mapShape:'globe'},
+    {mapType:'plains',seed:1,mapShape:'globe'},
+  ]){
+    const reply=await enter('shape-bad',{settings:bad})
+    assert.equal(reply.error,'Ungültige Partieoptionen',JSON.stringify(bad))
+  }
+  assert.deepEqual(await readdir(saveDir),[])
+
+  const host=await enter('shape-rect',{settings:{...generated,mapShape:'rectangle'}})
+  assert.equal(host.game.settings.mapShape,'rectangle')
+  assert.equal(host.game.mapShapeVersion,1)
+  assert.equal(mapShapeOf(host.game.settings),'rectangle')
+  const guest=await enter('shape-rect',{settings:{...generated,mapShape:'globe'}})
+  assert.equal(guest.player,1)
+  assert.equal(guest.game.settings.mapShape,'rectangle')
+  assert.equal(guest.game.mapShapeVersion,1)
+  await restart()
+  const saved=JSON.parse(await readFile(join(saveDir,'shape-rect.json'),'utf8'))
+  checkSave(saved)
+  assert.equal(saved.game.mapShapeVersion,1)
+  assert.equal(saved.replay.initial.game.mapShapeVersion,1)
+  assert.equal(saved.format.components.mapShapeVersion,1)
+  assert.equal(checksum(replay(saved.replay,saved.game.tick)),checksum(saved.game))
+
+  // Tampering with shape metadata or version is rejected.
+  for(const mutate of [
+    d=>{delete d.game.mapShapeVersion},
+    d=>{d.game.mapShapeVersion=2;d.replay.initial.game.mapShapeVersion=2},
+    d=>{d.game.settings.mapShape='globe';d.replay.initial.game.settings.mapShape='globe'},
+    d=>{delete d.game.settings.mapShape},
+  ]){
+    const broken=structuredClone(saved)
+    mutate(broken)
+    assert.throws(()=>checkSave(broken),IncompatibleSave)
+  }
+
+  // Legacy generated match without mapShape loads cleanly as rectangular.
+  const legacy=await enter('shape-legacy',{settings:generated})
+  assert.equal(legacy.game.settings.mapShape,undefined)
+  assert.equal(legacy.game.mapShapeVersion,undefined)
+  assert.equal(mapShapeOf(legacy.game.settings),'rectangle')
+  const legacyDisk=JSON.parse(await readFile(join(saveDir,'shape-legacy.json'),'utf8'))
+  checkSave(legacyDisk)
+  assert.ok(!('mapShapeVersion' in legacyDisk.format.components))
 })

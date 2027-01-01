@@ -316,6 +316,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
     ...(game.aviation?{aviation:game.aviation}:{}),
     ...(game.volley===2&&entities.some(e=>e.owner===player&&e.unit==='stinger')?{airDefense:1}:{}),
     ...(game.housing?{housing:game.housing}:{}),
+    ...(game.mapShapeVersion?{mapShapeVersion:game.mapShapeVersion}:{}),
     ...(game.shoreSites?{shoreSites:game.shoreSites}:{}),
     ...(game.submarines?{submarines:game.submarines}:{}),
     ...(game.navy?{navy:game.navy}:{}),

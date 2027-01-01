@@ -198,6 +198,12 @@
         <label><span>Startwert</span>
           <input name="seed" type="number" inputmode="numeric" min="0" max="4294967295" step="1" autocomplete="off" disabled>
         </label>
+        <label hidden><span data-en="Map shape">Kartenform</span>
+          <select name="mapShape" disabled>
+            <option value="rectangle" data-en="Rectangular map">Rechteckige Karte</option>
+            <option value="globe" disabled data-en="Spherical planet (preview in Planet Atlas)">Kugelplanet (Vorschau im Planetenatlas)</option>
+          </select>
+        </label>
         <label hidden><span data-en="Landscape">Landschaft</span>
           <select name="terrainKind" disabled></select>
         </label>
