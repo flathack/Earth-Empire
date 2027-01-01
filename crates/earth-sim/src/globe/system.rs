@@ -360,6 +360,14 @@ pub enum Command {
         unit_id: u32,
         resource_id: u32,
     },
+    GatherGroup {
+        unit_ids: Vec<u32>,
+        resource_id: u32,
+    },
+    AttackGroup {
+        unit_ids: Vec<u32>,
+        target_id: u32,
+    },
     Attack {
         unit_id: u32,
         target_id: u32,
@@ -1172,77 +1180,27 @@ impl System {
             Command::Gather {
                 unit_id,
                 resource_id,
+            } => self.gather_units(player, &[unit_id], resource_id),
+            Command::GatherGroup {
+                unit_ids,
+                resource_id,
             } => {
-                let Some(u_idx) = self
-                    .entities
-                    .iter()
-                    .position(|e| e.id == unit_id && e.hp > 0)
-                else {
-                    return Err(CommandError::UnknownEntity);
-                };
-                let Some(res) = self
-                    .entities
-                    .iter()
-                    .find(|e| e.id == resource_id && e.hp > 0)
-                else {
-                    return Err(CommandError::InvalidTarget);
-                };
-                if self.entities[u_idx].owner != Some(player) {
-                    return Err(CommandError::NotOwned);
-                }
-                if self.entities[u_idx].kind != EntityKind::Villager {
+                if !(2..=self.formation_limit()).contains(&unit_ids.len()) {
                     return Err(CommandError::InvalidUnit);
                 }
-                if !res.kind.is_resource() {
-                    return Err(CommandError::InvalidTarget);
-                }
-                if self.entities[u_idx].body_id != res.body_id {
-                    return Err(CommandError::WrongBody);
-                }
-                if self.entities[u_idx].carry > 0
-                    && (self.version >= 3 || self.navigation >= Some(2))
-                {
-                    self.route_within_range(u_idx, res.up, GATHER_RANGE)?;
-                    self.send_to_depot(u_idx)?;
-                    if let Some((_, next)) = &mut self.entities[u_idx].cargo {
-                        *next = resource_id;
-                    }
-                } else {
-                    self.start_gather(u_idx, resource_id, res.up)?;
-                }
-                Ok(())
+                self.gather_units(player, &unit_ids, resource_id)
             }
             Command::Attack { unit_id, target_id } => {
-                let Some(u_idx) = self
-                    .entities
-                    .iter()
-                    .position(|e| e.id == unit_id && e.hp > 0)
-                else {
-                    return Err(CommandError::UnknownEntity);
-                };
-                let Some(target) = self.entities.iter().find(|e| e.id == target_id && e.hp > 0)
-                else {
-                    return Err(CommandError::InvalidTarget);
-                };
-                if self.entities[u_idx].owner != Some(player) {
-                    return Err(CommandError::NotOwned);
-                }
-                if self.entities[u_idx].attack_power() <= 0 {
+                self.attack_units(player, &[unit_id], target_id)
+            }
+            Command::AttackGroup {
+                unit_ids,
+                target_id,
+            } => {
+                if !(2..=self.formation_limit()).contains(&unit_ids.len()) {
                     return Err(CommandError::InvalidUnit);
                 }
-                if self.entities[u_idx].body_id != target.body_id {
-                    return Err(CommandError::WrongBody);
-                }
-                let Some(target_owner) = target.owner else {
-                    return Err(CommandError::InvalidTarget);
-                };
-                if self.players[usize::from(target_owner)].team
-                    == self.players[usize::from(player)].team
-                {
-                    return Err(CommandError::InvalidTarget);
-                }
-                let range = self.entities[u_idx].attack_range() + target.kind.footprint();
-                self.begin_attack(u_idx, target_id, target.up, range)
+                self.attack_units(player, &unit_ids, target_id)
             }
             Command::FoundBuilding {
                 builder_id,

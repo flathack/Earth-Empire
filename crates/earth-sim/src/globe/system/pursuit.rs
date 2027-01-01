@@ -1,13 +1,63 @@
 use super::{Body, CommandError, EntityOrder, Surface, System, Vector, default_tangent};
 
 impl System {
-    pub(super) fn begin_attack(
+    // All paths must be valid before replacing any existing job.
+    pub(super) fn attack_units(
         &mut self,
+        player: u8,
+        ids: &[u32],
+        target_id: u32,
+    ) -> Result<(), CommandError> {
+        let mut plans = Vec::with_capacity(ids.len());
+        for (i, &unit_id) in ids.iter().enumerate() {
+            if ids[..i].contains(&unit_id) {
+                return Err(CommandError::InvalidUnit);
+            }
+            let Some(u_idx) = self
+                .entities
+                .iter()
+                .position(|e| e.id == unit_id && e.hp > 0)
+            else {
+                return Err(CommandError::UnknownEntity);
+            };
+            let Some(target) = self.entities.iter().find(|e| e.id == target_id && e.hp > 0) else {
+                return Err(CommandError::InvalidTarget);
+            };
+            if self.entities[u_idx].owner != Some(player) {
+                return Err(CommandError::NotOwned);
+            }
+            if self.entities[u_idx].attack_power() <= 0 {
+                return Err(CommandError::InvalidUnit);
+            }
+            if self.entities[u_idx].body_id != target.body_id {
+                return Err(CommandError::WrongBody);
+            }
+            let Some(target_owner) = target.owner else {
+                return Err(CommandError::InvalidTarget);
+            };
+            if self.players[usize::from(target_owner)].team
+                == self.players[usize::from(player)].team
+            {
+                return Err(CommandError::InvalidTarget);
+            }
+            let range = self.entities[u_idx].attack_range() + target.kind.footprint();
+            let (order, waypoints) = self.attack_plan(u_idx, target_id, target.up, range)?;
+            plans.push((u_idx, order, waypoints));
+        }
+        for (index, order, waypoints) in plans {
+            self.entities[index].order = order;
+            self.entities[index].waypoints = waypoints;
+        }
+        Ok(())
+    }
+
+    fn attack_plan(
+        &self,
         index: usize,
         target_id: u32,
         up: Vector,
         range: f64,
-    ) -> Result<(), CommandError> {
+    ) -> Result<(EntityOrder, Vec<Vector>), CommandError> {
         // Plan before replacing a pending order. An inaccessible target must
         // not interrupt a march, a delivery or a previous attack.
         let aim_up = (self.navigation >= Some(3)).then_some(up);
@@ -16,10 +66,7 @@ impl System {
         } else {
             Vec::new()
         };
-        let e = &mut self.entities[index];
-        e.waypoints = path;
-        e.order = EntityOrder::Attack { target_id, aim_up };
-        Ok(())
+        Ok((EntityOrder::Attack { target_id, aim_up }, path))
     }
 
     pub(super) fn pursue(
@@ -66,7 +113,10 @@ impl System {
             || here.distance(planned).is_some_and(|d| d <= range)
         {
             aim = enemy.up;
-            if self.begin_attack(index, enemy.id, aim, range).is_err() {
+            if let Ok((order, path)) = self.attack_plan(index, enemy.id, aim, range) {
+                self.entities[index].order = order;
+                self.entities[index].waypoints = path;
+            } else {
                 self.stop_order(index);
                 return;
             }
