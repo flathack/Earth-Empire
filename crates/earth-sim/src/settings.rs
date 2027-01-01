@@ -1,5 +1,6 @@
 //! Shared validation before reserving a seat. A running room always keeps its
 //! existing settings, regardless of the joining client's local preferences.
+use earth_protocol::map_shape::{self, MapKind, MapShape};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RoomKind {
@@ -86,6 +87,30 @@ pub extern "C" fn live_interval_ms(relaxed: bool, speed: f64) -> u32 {
     if speed == 0.5 { base * 2 } else { base }
 }
 
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn map_shape_version() -> u32 {
+    map_shape::VERSION
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn map_shape_playable(shape: u32) -> bool {
+    MapShape::decode(shape).is_some_and(MapShape::playable)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn valid_map_shape(shape: u32, map_kind: u32, playable_only: bool) -> bool {
+    match (MapShape::decode(shape), MapKind::decode(map_kind)) {
+        (Some(shape), Some(kind)) => shape.allowed_for(kind, playable_only),
+        _ => false,
+    }
+}
+
+/// Missing legacy map shapes resolve to Rectangle (0). Invalid codes return -1.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn resolve_map_shape(present: bool, shape: u32) -> i32 {
+    MapShape::from_optional(present.then_some(shape)).map_or(-1, |resolved| resolved as i32)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,5 +150,26 @@ mod tests {
         }
         assert_eq!([0, 1, 2].map(|mode| morale_cap(2, mode)), [2, 4, 2]);
         assert_eq!([0, 1, 2].map(|mode| morale_cap(4, mode)), [4, 6, 4]);
+    }
+
+    #[test]
+    fn map_shape_validation_preserves_legacy_defaults_and_gates_unplayable_globe() {
+        assert_eq!(map_shape_version(), 1);
+        assert!(map_shape_playable(0));
+        assert!(!map_shape_playable(1));
+        assert!(!map_shape_playable(2));
+        assert_eq!(resolve_map_shape(false, 99), 0);
+        assert_eq!(resolve_map_shape(true, 0), 0);
+        assert_eq!(resolve_map_shape(true, 1), 1);
+        assert_eq!(resolve_map_shape(true, 2), -1);
+
+        for kind in 0..=2 {
+            assert!(valid_map_shape(0, kind, true));
+            assert!(valid_map_shape(0, kind, false));
+            assert!(!valid_map_shape(1, kind, true));
+            assert_eq!(valid_map_shape(1, kind, false), kind == 2);
+            assert!(!valid_map_shape(2, kind, false));
+        }
+        assert!(!valid_map_shape(0, 3, false));
     }
 }

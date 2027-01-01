@@ -1,13 +1,15 @@
 import {landscapes,mapSizes,defaultMapSize} from './map-labels.js'
 import {epochs,worldLimits} from './epochs.js'
+import {kernel} from './kernel.js'
 
 // Invitations deliberately omit map parameters. Fill in the authoritative
 // selection once, without changing the reconnect request or an open editor.
 export function syncGeneratedMap(lobby,settings){
   if(lobby.open||settings?.mapType!=='generated')return
-  const {mapType,mapSize,terrainKind,seed,count}=lobby.querySelector('form').elements
+  const {mapType,mapShape,mapSize,terrainKind,seed,count}=lobby.querySelector('form').elements
   mapType.value='generated'
   mapType.dispatchEvent(new Event('change'))
+  mapShape.value=settings.mapShape==='globe'&&kernel.map_shape_playable(1)?'globe':'rectangle'
   mapSize.value=settings.mapSize
   terrainKind.value=settings.terrainKind
   seed.value=settings.seed
@@ -21,7 +23,7 @@ export function setupSettings(lobby, params) {
     for (const label of lobby.querySelectorAll('[data-en]')) label.textContent = label.dataset.en
   }
   const form = lobby.querySelector('form')
-  const {profile, startEpoch, endEpoch, stock, moraleMode, difficulty, mapType, seed, terrainKind, mapSize, count} = form.elements
+  const {profile, startEpoch, endEpoch, stock, moraleMode, difficulty, mapType, mapShape, seed, terrainKind, mapSize, count} = form.elements
   const solo=params.has('solo'),teamRoom=!solo&&(params.get('lobby')==='1'||params.get('observe')==='1')
   const {speed,lockTeams,lockObservers,civilizations}=form.elements
   if(teamRoom&&['preset','custom'].includes(params.get('civilizations')))civilizations.value=params.get('civilizations')
@@ -30,6 +32,10 @@ export function setupSettings(lobby, params) {
   lockObservers.checked=teamRoom&&params.get('lockObservers')==='1'
   const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
   mapType.value=['plains','generated'].includes(params.get('mapType'))?params.get('mapType'):'river'
+  const globeReady=kernel.map_shape_playable(1)
+  const globeOption=mapShape.querySelector('option[value="globe"]')
+  if(globeOption)globeOption.disabled=!globeReady
+  mapShape.value=params.get('mapShape')==='globe'&&globeReady?'globe':'rectangle'
   for(const [field,labels,fallback] of [[terrainKind,landscapes,1],[mapSize,mapSizes,defaultMapSize]]){
     labels[language].forEach((value,i)=>field.add(new Option(value,i)))
     field.value=params.get(field.name)??String(fallback)
@@ -50,7 +56,7 @@ export function setupSettings(lobby, params) {
   }
   function updateMap(){
     seed.disabled=mapType.value==='river'
-    for(const field of [terrainKind,mapSize]){
+    for(const field of [mapShape,terrainKind,mapSize]){
       field.disabled=mapType.value!=='generated'
       field.closest('label').hidden=field.disabled
     }
@@ -149,6 +155,7 @@ export function setupSettings(lobby, params) {
     profile: profile.value,
     ...(!seed.disabled?{mapType:mapType.value,seed:seed.valueAsNumber}:{}),
     ...(mapType.value==='generated'?{
+      mapShape:mapShape.value,
       terrainKind:Number(terrainKind.value),mapSize:Number(mapSize.value),
       mapPlayers:solo?2:Number(params.get('count')||2)
     }:{}),

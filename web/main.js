@@ -90,7 +90,7 @@ const soloKey=name=>'earth:solo:'+name
 $('solo').onclick=()=>{
   if(!lobby.querySelector('[name=seed]').reportValidity())return
   const url=new URL(location.href)
-  for(const key of ['mapType','seed','terrainKind','mapSize','mapPlayers'])url.searchParams.delete(key)
+  for(const key of ['mapType','mapShape','seed','terrainKind','mapSize','mapPlayers'])url.searchParams.delete(key)
   for(const [key,value] of new FormData(lobby.querySelector('form')))url.searchParams.set(key,value)
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
   const picks=teams.soloChoices()

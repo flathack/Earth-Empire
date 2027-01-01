@@ -37,6 +37,7 @@ pub enum Component {
     Aviation,
     ShoreSites,
     Housing,
+    MapShape,
 }
 
 impl Component {
@@ -104,6 +105,7 @@ mod tests {
             Component::Aviation,
             Component::ShoreSites,
             Component::Housing,
+            Component::MapShape,
         ] {
             assert!(component.compatible(None, None));
             assert!(component.compatible(Some(1), Some(1)));
@@ -115,6 +117,9 @@ mod tests {
         assert!(!Component::Housing.compatible(Some(7), Some(6)));
         assert!(Component::Housing.compatible(Some(8), Some(8)));
         assert!(!Component::Housing.compatible(Some(8), Some(7)));
+        assert!(Component::MapShape.compatible(Some(1), Some(1)));
+        assert!(!Component::MapShape.compatible(Some(1), None));
+        assert!(!Component::MapShape.compatible(Some(2), Some(2)));
         assert!(Component::Wonders.compatible(Some(2), Some(2)));
         assert!(!Component::Wonders.compatible(Some(2), Some(1)));
         assert!(!Component::Wonders.compatible(Some(3), Some(3)));

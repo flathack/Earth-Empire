@@ -1,8 +1,8 @@
 import {mutual,initialStances} from './diplomacy.js'
 import {civilizationEditor} from './civilization-editor.js'
 import {difficultyLabel,t} from './language.js'
-import {epochs} from './epochs.js'
-import {landscapes,mapSizes} from './map-labels.js'
+import {epochs,mapShapeOf} from './epochs.js'
+import {landscapes,mapShapes,mapSizes} from './map-labels.js'
 import {colors} from './models.js'
 
 const $=id=>document.getElementById(id)
@@ -10,7 +10,7 @@ function mapLabel(settings){
   const lang=document.documentElement.lang
   const seed=t('Startwert')+' '+settings.seed
   if(settings.mapType==='generated')
-    return [landscapes[lang][settings.terrainKind],mapSizes[lang][settings.mapSize],seed].join(' · ')
+    return [mapShapes[lang][mapShapeOf(settings)],landscapes[lang][settings.terrainKind],mapSizes[lang][settings.mapSize],seed].join(' · ')
   return settings.mapType==='plains'?t('Ebene')+' · '+seed:t('Flusswacht')
 }
 const member=i=>t('Spieler')+' '+(i+1)
@@ -153,7 +153,9 @@ export function teamRoom(room,emit,resign,solo,journal,previewCitizens){
     if(!waiting.open){
       // Build the invitation from public room data only.
       const url=new URL(location.pathname,location.origin)
-      url.search=new URLSearchParams({room,count:teams.length,lobby:1})
+      const inviteParams={room,count:teams.length,lobby:1}
+      if(game.settings.mapShape)inviteParams.mapShape=game.settings.mapShape
+      url.search=new URLSearchParams(inviteParams)
       invite.value=url.href
       for(const i of teams.keys())select.add(new Option(team(i),i))
       waiting.showModal()

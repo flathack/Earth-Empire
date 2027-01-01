@@ -59,7 +59,7 @@ try{
   assert.equal(target.origin,url.origin)
   const {room,...options}=Object.fromEntries(target.searchParams)
   assert.match(room,/^Atlas-[0-9]+-[0-9]+$/)
-  assert.deepEqual(options,{count:'8',lobby:'1',mapType:'generated',terrainKind:'6',mapSize:'0',seed:'4294967295',lang:'en'})
+  assert.deepEqual(options,{count:'8',lobby:'1',mapType:'generated',mapShape:'rectangle',terrainKind:'6',mapSize:'0',seed:'4294967295',lang:'en'})
   // Exercise the real lobby controls without joining an eight-seat room in CI.
   const snapshot=await page.evaluate(async search=>{
     const {setupSettings,syncGeneratedMap}=await import('/settings.js')
@@ -67,19 +67,22 @@ try{
     const dialog=doc.querySelector('#lobby')
     const settings=setupSettings(dialog,new URLSearchParams(search))
     const form=dialog.querySelector('form')
-    const {terrainKind,mapSize,mapType}=form.elements
-    const labels=[terrainKind,mapSize].map(input=>input.selectedOptions[0].textContent)
+    const {mapShape,terrainKind,mapSize,mapType}=form.elements
+    const labels=[mapShape,terrainKind,mapSize].map(input=>input.selectedOptions[0].textContent)
+    const globeDisabled=mapShape.querySelector('option[value="globe"]').disabled
     mapType.value='river'
     mapType.dispatchEvent(new Event('change'))
     const fields=new FormData(form)
-    const stale=['terrainKind','mapSize','seed','mapType'].filter(key=>fields.has(key))
-    syncGeneratedMap(dialog,{mapType:'generated',terrainKind:0,mapSize:5,mapPlayers:4,seed:0})
+    const stale=['mapShape','terrainKind','mapSize','seed','mapType'].filter(key=>fields.has(key))
+    syncGeneratedMap(dialog,{mapType:'generated',mapShape:'rectangle',terrainKind:0,mapSize:5,mapPlayers:4,seed:0})
     const invite=new FormData(form)
-    return {settings,labels,stale,restored:['mapType','terrainKind','mapSize','count','seed'].map(key=>invite.get(key))}
+    return {settings,labels,globeDisabled,stale,restored:['mapType','mapShape','terrainKind','mapSize','count','seed'].map(key=>invite.get(key))}
   },target.search)
-  assert.deepEqual(snapshot.labels,['Tournament islands','Tiny'])
+  assert.deepEqual(snapshot.labels,['Rectangular map','Tournament islands','Tiny'])
+  assert.equal(snapshot.globeDisabled,true)
   assert.deepEqual(snapshot.stale,[])
-  assert.deepEqual(snapshot.restored,['generated','0','5','4','0'])
+  assert.deepEqual(snapshot.restored,['generated','rectangle','0','5','4','0'])
+  assert.equal(snapshot.settings.mapShape,'rectangle')
   assert.equal(snapshot.settings.mapPlayers,8)
   assert.equal(snapshot.settings.terrainKind,6)
   assert.equal(snapshot.settings.mapSize,0)

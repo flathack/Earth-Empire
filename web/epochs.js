@@ -25,8 +25,13 @@ export const epochs = [null,
 })
 
 export const worldLimits=[100,200,400,800,1200,1600]
+export const mapShapeCodes=['rectangle','globe']
+export function mapShapeOf(settings){
+  const code=kernel.resolve_map_shape(settings?.mapShape!==undefined,mapShapeCodes.indexOf(settings?.mapShape))
+  return mapShapeCodes[code]??'rectangle'
+}
 
-const options=new Set(['profile','stock','startEpoch','endEpoch','worldLimit','mapType','seed','terrainKind','mapSize','mapPlayers','terrainVersion','resourceVersion',
+const options=new Set(['profile','stock','startEpoch','endEpoch','worldLimit','mapType','mapShape','seed','terrainKind','mapSize','mapPlayers','terrainVersion','resourceVersion',
   'wonderTarget','wonderSeconds','revealMap','difficulty','moraleMode','speed','lockTeams','lockObservers','civilizations'])
 const modes=['scenario','standard','tournament']
 const levels=['easy','medium','hard']
@@ -66,6 +71,12 @@ export function settingsFor(input={},room,count){
     settings.seed=input.seed
   }else if((input.mapType!==undefined&&input.mapType!=='river')||input.seed!==undefined){
     throw new RangeError('settings')
+  }
+  if(input.mapShape!==undefined){
+    const shapeCode=typeof input.mapShape==='string'?mapShapeCodes.indexOf(input.mapShape):-1
+    const kindCode=settings.mapType==='generated'?2:settings.mapType==='plains'?1:0
+    if(shapeCode<0||!kernel.valid_map_shape(shapeCode,kindCode,true))throw new RangeError('mapShape')
+    settings.mapShape=input.mapShape
   }
   if(input.revealMap!==undefined){
     if(typeof input.revealMap!=='boolean')throw new RangeError('settings')
