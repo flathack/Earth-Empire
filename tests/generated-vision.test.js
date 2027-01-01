@@ -171,3 +171,30 @@ test('shared exact sight expires on loss of a scout and does not publish shots o
   assert.ok(!canTarget(game,after[0],cmd,0))
   assert.ok(!last.entities.some(e=>e.id===3))
 })
+
+test('interleaved continental broadcasts retain only the selected seat’s live contacts',()=>{
+  function room(x,count){
+    const game={settings:settings(8),contactVision:1,players:[{},{},{},{}],
+      roles:['human','human','observer','closed'],entities:[
+        unit(1,0,x,0),
+        {...unit(2,1,x+18,0,'stable'),housing:2},
+        {...unit(3,1,x+18.001,0,'siege'),housing:2},
+        {...unit(4,1,x+24,0,'colosseum'),arena:2},
+        {...unit(5,1,x+3,0,'house'),planned:true,housing:1},
+        {...unit(6,0,x+6,0,'house'),planned:true,housing:1},
+        ...Array.from({length:count},(_,i)=>unit(i+7,-1,x+(i%21),i%13,'tree'))
+      ]}
+    const fog=updateVision(game),views=broadcastViews(game)
+    return seat=>{
+      const expected=playerView(game,seat,fog[seat])
+      const state=views(seat,fog[seat])
+      assert.deepEqual(state,expected)
+      if(!seat)assert.deepEqual(state.entities.filter(e=>e.id<=6).map(e=>e.id),[1,2,4,6])
+    }
+  }
+  const left=room(-560,12),right=room(610,4096)
+  for(const seat of [0,1,2,3,1,0]){
+    left(seat)
+    right(seat)
+  }
+})

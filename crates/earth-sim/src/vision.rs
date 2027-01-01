@@ -102,6 +102,8 @@ mod wasm {
         static SHORE_CONTACTS: RefCell<contacts::Contacts> = RefCell::default();
         static SHORE_MASK: RefCell<Mask> = const { RefCell::new([UNKNOWN;CELLS]) };
         static DETECTORS: RefCell<contacts::Contacts> = RefCell::default();
+        static TARGETS: RefCell<Vec<[f64;4]>> = const { RefCell::new(Vec::new()) };
+        static ACCESS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
         static CONTACTS: RefCell<contacts::Contacts> = RefCell::default();
         static MASK: RefCell<Mask> = const { RefCell::new([UNKNOWN;CELLS]) };
     }
@@ -155,6 +157,22 @@ mod wasm {
     #[unsafe(no_mangle)]
     pub extern "C" fn detection_sees(x: f64, z: f64) -> bool {
         DETECTORS.with_borrow(|c| c.sees(x, z))
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn sight_targets(count: usize) -> *mut [f64; 4] {
+        TARGETS.with_borrow_mut(|targets| {
+            targets.resize(count, [0.; 4]);
+            targets.as_mut_ptr()
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn sight_classify(seat: u32) -> *const u8 {
+        ACCESS.with_borrow_mut(|out| {
+            TARGETS.with_borrow(|rows| CONTACTS.with_borrow(|c| c.classify(rows, seat, out)));
+            out.as_ptr()
+        })
     }
 
     #[unsafe(no_mangle)]

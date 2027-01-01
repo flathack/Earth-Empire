@@ -1,6 +1,7 @@
 //! Revision 2 uses world positions for live contacts, including targets in
 //! partially explored cells. The terrain mask remains 100 x 100 on the wire.
 use super::{CELLS, EXPLORED, Mask, SIDE, VISIBLE, cell};
+use earth_protocol::vision::{UNKNOWN, contact};
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn vision_distance(x: f64, z: f64, tx: f64, tz: f64, radius: u32) -> bool {
@@ -54,6 +55,19 @@ impl Contacts {
             }
         }
     }
+    /// One immutable position snapshot, queried separately against each seat's
+    /// active index. Never use explored terrain to grant a live contact.
+    /// Input columns are x, z, owner and footprint (-1 planned, 3 arena).
+    pub fn classify(&self, targets: &[[f64; 4]], seat: u32, output: &mut Vec<u8>) {
+        output.clear();
+        output.extend(targets.iter().map(|&[x, z, owner, tag]| {
+            let own = owner == f64::from(seat);
+            let planned = tag == -1.;
+            let seen = !own && !planned && self.sees_site(x, z, tag == 3., tag as u32);
+            contact(if seen { VISIBLE } else { UNKNOWN }, own, planned, false) as u8
+        }));
+    }
+
     // A scout can see the edge of a continental building while its centre is
     // in the neighbouring bucket. Never expand sight for surrounding units.
     pub fn sees_site(&self, x: f64, z: f64, arena: bool, housing: u32) -> bool {
@@ -90,6 +104,35 @@ impl Contacts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn batch_distinguishes_private_plans_edges_and_other_seats() {
+        use earth_protocol::vision::Contact::{Hidden, Owner, Public};
+        let mut c = Contacts::default();
+        c.reset(2048);
+        c.add(0., 0., 12, None);
+        let rows = [
+            [18., 0., 1., 2.],
+            [18.001, 0., 1., 2.],
+            [24., 0., 1., 3.],
+            [0., 0., 1., -1.],
+            [999., 0., 0., -1.],
+            [12., 0., -1., 0.],
+        ];
+        let mut out = Vec::new();
+        c.classify(&rows, 0, &mut out);
+        assert_eq!(
+            out,
+            [Public, Hidden, Public, Hidden, Owner, Public].map(|a| a as u8)
+        );
+        c.reset(2048);
+        c.classify(&rows, 1, &mut out);
+        assert_eq!(
+            out,
+            [Owner, Owner, Owner, Owner, Hidden, Hidden].map(|a| a as u8)
+        );
+        c.classify(&[], 1, &mut out);
+        assert!(out.is_empty());
+    }
     #[test]
     fn arena_visibility_crosses_buckets_without_revealing_the_centre() {
         let mut c = Contacts::default();

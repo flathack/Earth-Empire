@@ -8,6 +8,7 @@ import {writeFileSync,mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
+import {continentalArmy} from './helpers/continental-army.js'
 import {fixture} from './helpers/army.js'
 import {checkSave,saveMatch} from '../src/saves.js'
 import {checksum,replay} from '../src/replay.js'
@@ -19,12 +20,13 @@ const render=process.env.ARMY_BROWSER==='1'
 const resolution=process.env.ARMY_RESOLUTION??'1280x800'
 assert.ok(['1280x800','1920x1080'].includes(resolution)&&(!process.env.ARMY_RESOLUTION||render))
 const viewport=resolution==='1920x1080'?{width:1920,height:1080}:{width:1280,height:800}
-const suffix=resolution==='1920x1080'?'-1080p':''
+const cities=process.env.ARMY_CONTINENTAL==='1'
+const suffix=(cities?'-continental':'')+(resolution==='1920x1080'?'-1080p':'')
 const cap=Number(process.env.ARMY_FPS??0)
 assert.ok(Number.isInteger(cap)&&cap>=0&&cap<=240&&(!cap||render))
 const results=[]
 mkdirSync('build',{recursive:true})
-const report='build/load-'+(render?'chromium'+suffix+(cap?'-'+cap:''):'server')+'.json'
+const report='build/load-'+(render?'chromium'+suffix+(cap?'-'+cap:''):cities?'server-continental':'server')+'.json'
 rmSync(report,{force:true})
 const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
 const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
@@ -44,7 +46,7 @@ async function run(profile,ai,packed){
   }
   const errors=[]
   try{
-    const start=fixture(profile)
+    const {start,center}=cities?continentalArmy(profile):{start:fixture(profile)}
     const {mapType,seed,startEpoch,stock}=start.game.settings
     saveMatch(file,start)
     id=docker('run','--detach','--pull=never','--publish','127.0.0.1::8080','--user',user,
@@ -85,11 +87,14 @@ async function run(profile,ai,packed){
       page=await browser.newPage({viewport,deviceScaleFactor:1})
       page.on('pageerror',err=>errors.push(err.message))
       page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
+      const browserStream=cities?createHash('sha256'):null
+      if(browserStream)streams.push(browserStream)
       page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
         const binary=typeof payload!=='string'
         const body=binary?gunzipSync(payload):Buffer.from(payload)
         const msg=JSON.parse(body)
         if(msg.type!=='state'||msg.lobby||msg.game.tick<1||msg.game.tick>100)return
+        browserStream?.update(body)
         checkFrame(7,msg.game.tick,binary?payload.length:body.length,body,binary)
         if(binary)binaryFrames++
       }))
@@ -108,15 +113,31 @@ async function run(profile,ai,packed){
     clients[0].send({type:'start'})
     if(render){
       await page.waitForSelector('#waiting',{state:'hidden'})
-      await page.locator('#map').click({position:{x:86,y:62}})
+      const map=page.locator('#map')
+      if(center){
+        const position=await map.evaluate((m,{x,z})=>({
+          x:m.clientWidth*(.5+x/2048),y:m.clientHeight*(.5+z/2048)
+        }),center)
+        await map.click({position})
+        await page.mouse.move(viewport.width/2,viewport.height/2)
+        await page.mouse.wheel(0,600)
+      }else await map.click({position:{x:86,y:62}})
       await page.evaluate(()=>{
         window.times=[]
         document.querySelector('#world').addEventListener('earth-render',()=>window.times.push(performance.now()))
       })
     }
+    let combat
     for(const tick of [25,50,75,100]){
       await Promise.all(clients.map(c=>c.state(s=>s.game.tick>=tick)))
       sample()
+      if(render&&center&&tick===25){
+        const times=await page.evaluate(()=>window.times)
+        assert.ok(times.length>1,'camera did not reach battlefield in time')
+        combat={tick:received[7].at(-1),frames:times.length,
+          fps:+(1000*(times.length-1)/(times.at(-1)-times[0])).toFixed(1)}
+        await page.screenshot({path:'build/battle-'+profile+suffix+'.jpg'})
+      }
     }
     if(render){
       const {times,gpu,width,height}=await page.evaluate(()=>{
@@ -133,8 +154,8 @@ async function run(profile,ai,packed){
       const intervals=times.slice(1).map((t,i)=>t-times[i])
       const fps=1000*intervals.length/(times.at(-1)-times[0])
       if(cap)assert.ok(fps<=cap*1.1,'renderer bypassed cap: '+fps)
-      graphics={chromium:browser.version(),gpu,width,height,cap,intervals,binaryFrames,textFrames:received[7].length-binaryFrames}
-      console.log({profile,chromium:browser.version(),binaryFrames,cap,fps:+fps.toFixed(1),frameP95:p95(intervals)})
+      graphics={combat,chromium:browser.version(),gpu,width,height,cap,intervals,binaryFrames,textFrames:received[7].length-binaryFrames}
+      console.log({profile,combat,chromium:browser.version(),binaryFrames,cap,fps:+fps.toFixed(1),frameP95:p95(intervals)})
       await page.screenshot({path:'build/army-'+profile+suffix+(cap?'-'+cap:'')+'.jpg'})
     }
     docker('stop',id)
@@ -170,6 +191,7 @@ async function run(profile,ai,packed){
       maxMs:+Math.max(...ticks.map(t=>t.totalMs)).toFixed(2),survivors:troops.length,tick:saved.game.tick,hash}))
     assert.equal(frames,clients.length*100)
     if(packed)results.push({profile,image,mapType,seed,startEpoch,stock,ai,aiOrders,clients:clients.length,
+      ...(cities?{center,wireHash,mapSize:start.game.settings.mapSize,entities:start.game.entities.length}:{}),
       soldiers:start.game.entities.filter(e=>e.type==='soldier').length,frames,bytes,decoded,memory,
       gaps,tickMs:ticks.map(t=>t.totalMs),simMs:ticks.map(t=>t.simulationMs),phases,graphics})
     return {decoded,wireHash}
@@ -178,7 +200,7 @@ async function run(profile,ai,packed){
     try{if(id)docker('rm','-f',id)}finally{rmSync(dir,{recursive:true,force:true})}
   }
 }
-for(const profile of ['EE','AoC'])for(const ai of (render?[false]:[false,true])){
+for(const profile of ['EE','AoC'])for(const ai of (render||cities?[false]:[false,true])){
   const result=await run(profile,ai,true)
   if(!render&&process.env.COMPARE==='1')assert.deepEqual(await run(profile,ai,false),result)
 }

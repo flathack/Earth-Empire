@@ -132,8 +132,36 @@ function targetVisible(game,player,e,vision,width,exact,extra,detect){
 
 // Update every player, even while disconnected. Version 1 saves without
 // exploration start with only the area visible at load time.
+// Pack once per synchronous pass. A view closure may be interleaved with
+// another room, so retain its own positions and reload after a room switch.
+let loadedTargets
+function targets(game){
+  if(game.contactVision!==1)return
+  const entities=game.entities??[]
+  const rows=new Float64Array(entities.length*4)
+  for(let i=0;i<entities.length;i++){
+    const e=entities[i],j=i*4
+    rows[j]=e.x
+    rows[j+1]=e.z
+    rows[j+2]=Number.isInteger(e.owner)?e.owner:-1
+    rows[j+3]=e.planned?-1:e.arena===2?3:e.housing===2?2:e.housing===1?1:0
+  }
+  return rows
+}
+function classify(rows,player){
+  if(loadedTargets!==rows){
+    const ptr=kernel.sight_targets(rows.length/4)
+    new Float64Array(kernel.memory.buffer,ptr,rows.length).set(rows)
+    loadedTargets=rows
+  }
+  const ptr=kernel.sight_classify(player)
+  // Other WASM calls while filtering may grow memory and detach the buffer.
+  return new Uint8Array(kernel.memory.buffer,ptr,rows.length/4).slice()
+}
+
 export function updateVision(game, previous = [], revealMap = false) {
   const entities = game.entities ?? []
+  const positions=targets(game)
   const byId = new Map(entities.map(e => [e.id, e]))
   const sight=game.players.map(sightBonus)
   const width=worldSize(game.settings)
@@ -147,13 +175,15 @@ export function updateVision(game, previous = [], revealMap = false) {
     const vision=mask(game,player,entities,old,revealMap,sight,width,fog)
     // A vanished building remains remembered until the location is revisited.
     const known = (old?.known ?? []).filter(e => !visible(vision,e,width,exact))
-    for (const e of entities) {
+    const contacts=exact?classify(positions,player):null
+    for (let i=0;i<entities.length;i++) {
+      const e=entities[i]
       if (e.owner === player) {
         if (!e.order) continue
         const target = byId.get(e.order.target)
         if ((targetPolicy(game,e.order,target)&TRACK) &&
           (!target || !targetVisible(game,player,target,vision,width,exact,extra,detect))) e.order=null
-      } else if (stationary(e) && visible(vision,e,width,exact)) {
+      } else if (contacts ? contacts[i]===PUBLIC && stationary(e) : stationary(e) && visible(vision,e,width,false)) {
         const memory=sighting(e)
         delete memory.burning
         known.push(memory)
@@ -182,8 +212,9 @@ export function canTarget(game, fog, cmd, player) {
 export function broadcastViews(game) {
   const width=worldSize(game.settings)
   const offsets=game.contactVision===1?null:(game.entities??[]).map(e=>kernel.vision_index(e.x,e.z,width))
+  const positions=targets(game)
   const contacts=new Array(game.entities?.length??0)
-  return (player,fog)=>playerView(game,player,fog,undefined,{offsets,contacts})
+  return (player,fog)=>playerView(game,player,fog,undefined,{offsets,contacts,positions})
 }
 
 export function playerView(game, player, fog, revealTerrain=game.settings?.revealMap, batch) {
@@ -204,10 +235,11 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
   const revealed=new Set()
   const engagements = []
   const source=game.entities??[]
+  const live=exact&&batch?.positions?classify(batch.positions,player):null
   for (let i=0;i<source.length;i++) {
     const e=source[i]
     const own=e.owner===player&&!spectator
-    const contact=batch?.offsets&&!exact?kernel.vision_access(vision.charCodeAt(batch.offsets[i]),own,!!e.planned,false)
+    const contact=live?live[i]:batch?.offsets&&!exact?kernel.vision_access(vision.charCodeAt(batch.offsets[i]),own,!!e.planned,false)
       :access(vision,e,width,own,false,exact)
     if(contact!==OWNER&&contact!==PUBLIC){
       if(!extra(e))continue

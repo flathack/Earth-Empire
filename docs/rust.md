@@ -34,6 +34,12 @@ Docker startet den [Rust-Endpunkt](spielserver.md#verbindungen-in-docker) automa
 
 Die Tests mit `EARTH_TEST_WEB` starten pro Test einen eigenen Prozess mit dynamischem Port und temporärem Spielverzeichnis. Sie prüfen insbesondere den neunten Beitrittsversuch bei acht belegten Plätzen, Teamchat, abgelaufene Befehle, Sichtfilter, Aufgabe und die erste Ansicht nach Neustart. Die Prüfung nach 52 Schritten sendet einen verspäteten Produktionsauftrag, einen Auftrag mit fremder Platznummer und danach einen gültigen Auftrag. Nur der letzte darf im Spielstand stehen.
 
+## Sicht für mehrere Plätze
+
+Bei exakter Sicht übergibt der [Server](../src/visibility.js) die Objektpositionen, Eigentümer und Bauflächen einmal pro Sichtaktualisierung und einmal pro gemeinsamem Versand. [Rust](../crates/earth-sim/src/vision/contacts.rs) klassifiziert die Liste für jeden aktiven Platz separat anhand der ungerundeten Sichtkreise. Eine Änderung der Raumzuordnung lädt den zugehörigen Positionssatz neu. Der Server kopiert die Antwort vor weiteren WASM-Aufrufen, die den Speicher vergrößern können.
+
+Nur der Besitzer erhält private Befehle und geplante Baustellen. Wundereffekte, Tarnung, Erinnerungen, Zielbefehle und Zuschauer bleiben getrennte Prüfungen. Der [Vergleichstest](../tests/generated-vision.test.js) wechselt zwischen zwei Räumen, vier Rollenplätzen und verschieden langen Listen und vergleicht jeden Versand mit der Einzelabfrage. Den Lastfall beschreibt der [Kontinentaltest](grossgefecht.md#acht-städte-auf-der-kontinentalkarte).
+
 ## Sicht bei Zielbefehlen
 
 Der [Rust-Kern](../crates/earth-sim/src/vision/targets.rs) entscheidet für Server und Replay, wann ein Objekt sichtbar sein muss. Der [Adapter](../src/visibility.js) liefert den aktuellen Sichtkontakt, Tarnung und zusätzliche Sicht durch Weltwunder. Tarnung hat Vorrang. Ein gespeicherter Kontakt allein reicht nie aus.

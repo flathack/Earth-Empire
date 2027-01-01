@@ -2,6 +2,29 @@
 
 Am 29.12.2026 auf einem Ryzen 7 7800X3D unter Linux mit Docker und cgroup v2 gemessen. Der [Test](../tests/army-load.mjs) stellt eine Partie auf der Ebene mit Seed 42, Epoche 10, zwei Teams und 1.024 gegnerischen Paaren her. Die Testaufstellung überschreitet bewusst die normale Bevölkerungsgrenze. In der ersten Variante sind alle acht Plätze über WebSockets verbunden. In der zweiten steuert die KI den achten Platz. In der früheren Messung gab sie in beiden Profilen sieben akzeptierte Befehle ab. Jeder Durchlauf prüft den letzten Spielstand gegen das Replay.
 
+## Acht Städte auf der Kontinentalkarte
+
+Am 1. Januar 2027 liefen auf dem Ryzen 7 7800X3D mit RTX 5070 Ti je ein Vergleich pro Profil vor und nach der [gebündelten Sichtprüfung](rust.md#sicht-für-mehrere-plätze). Der [Aufbau](../tests/helpers/continental-army.js) verwendet die 2.048 × 2.048 m große Ebene mit Seed 42. Jede der acht Städte erhält über die reguläre Platzierungsprüfung 16 Wohnhäuser, einen Flugplatz mit Startbahn, einen Stall, eine Belagerungswerkstatt und einen Schießplatz. Die Häuser halten zwischen den beiden inneren Reihen 4 m Abstand. Der Test setzt Baufortschritt und Lebenspunkte direkt auf fertig und platziert die älteren Ausbildungsgebäude mit Epoche VI. Das Gefecht beginnt in Epoche X mit 14.074 Objekten.
+
+[Full-HD-Aufnahme am Stadtrand](bilder/stadtrand-gefecht.jpg) während der ersten 25 Takte. Ein Chromium-161-Client mit Vulkan und sieben WebSocket-Clients verbinden sich mit einem isolierten Docker-Server. Die 1.024 gegnerischen Paare stehen von Anfang an in Schussweite. Der letzte Soldat fällt vor dem Ende der 100 Takte. Die Kamera zeigt einen Ausschnitt der Schlacht. Die 2.048 Soldaten überschreiten das normale Bevölkerungslimit. Die Messung belegt weder die Bildrate auf Mittelklassehardware noch die Stabilität einer langen Partie.
+
+| Profil | Sicht p95 vorher → nachher | Gesamttakt p95 vorher → nachher | Längster Takt danach | FPS bis Takt 25 / gesamtes Messfenster | Bildzeit p95 | Höchste Speicherstichprobe vorher → nachher |
+|---|---|---|---|---|---|---|
+| EE | 13,12 → 9,18 ms | 55,66 → 47,34 ms | 66,20 ms | 60,3 / 60,1 | 19,4 ms | 264 → 272 MiB |
+| AoC | 10,79 → 9,48 ms | 48,85 → 46,52 ms | 69,51 ms | 60,2 / 59,9 | 20,0 ms | 265 → 277 MiB |
+
+Die Bildmessung beginnt nach dem Kamerasprung. Bis Takt 25 erfasste der Browser 111 beziehungsweise 109 Bilder. Die Speicherwerte stammen aus fünf Abfragen des Containerverbrauchs. Alle 100 Takte kamen an jedem Platz in Reihenfolge an. Pro Profil stimmten die Prüfsummen der entpackten Nachrichten aller acht Plätze mit dem Vergleichsimage aus `acf5262` überein. Das Replay ergab jeweils den gespeicherten Endzustand. Die Werte hängen von der lokalen Last ab.
+
+```sh
+docker build -t earth:continental .
+EARTH_IMAGE=earth:continental ARMY_CONTINENTAL=1 ARMY_BROWSER=1 \
+  ARMY_RESOLUTION=1920x1080 node tests/army-load.mjs
+```
+
+Der Bericht steht in `build/load-chromium-continental-1080p.json`. Zum Vergleich zweier Images den Bericht vor dem nächsten Lauf kopieren und je Profil `wireHash` vergleichen. Der Hash enthält die acht in Platzreihenfolge zusammengefassten SHA-256-Prüfsummen der jeweils ersten 100 entpackten Zustände. Die Felder `bytes` und `frames` zählen wie beim bisherigen Browsertest die sieben zusätzlichen WebSocket-Clients. Der Browser steht separat unter `graphics`.
+
+Ein zweiter Lauf mit acht WebSocket-Clients (`ARMY_CONTINENTAL=1 COMPARE=1 EARTH_IMAGE=earth:continental node tests/army-load.mjs`) verglich komprimierten Versand mit reinem JSON. Die 800 Zustände pro Profil hatten nach dem Entpacken jeweils dieselbe Prüfsumme. Die übertragene Nutzlast sank von 117,59 auf 29,59 MB je Profil.
+
 ## Messmatrix für die Freigabe
 
 Die [Browserprüfung der freien Partien](freigabe.md) ergänzt diese Lastmessung um Funktionstests beider Profile.
