@@ -32,7 +32,7 @@ export function mapDrafts(form,planetSeed,radius){
   function validSeed(value){
     return typeof value==='string'&&/^\d{1,10}$/.test(value)&&Number(value)<=4294967295?value:''
   }
-  function restore(next){
+  function restore(next,setup){
     mode=next
     draft=drafts.get(mode)??read(mode)
     // Migrate the active shape's old profile and epoch once.
@@ -43,6 +43,7 @@ export function mapDrafts(form,planetSeed,radius){
     }
     delete draft.planetProfile
     delete draft.age
+    if(setup)draft={...draft,...setup}
     drafts.set(mode,draft)
     // Profile and first age rebuild the options of the following selects.
     for(const [name,node] of Object.entries(fields)){

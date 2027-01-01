@@ -43,7 +43,7 @@ async function timing(p){
   })
 }
 async function run(){
-  const owner=await open(origin+'/planet.html?seed=42&body=0&radius=2048&seats=8')
+  const owner=await open(origin+'/planet.html?seed=42&atlas=1&body=0&radius=2048&seats=8')
   await owner.click('#camp')
   await owner.click('#plan')
   await owner.waitForSelector('#timber[data-phase=Idle]')

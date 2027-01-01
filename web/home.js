@@ -1,3 +1,4 @@
+import {atlasSetup} from './atlas-routing.js'
 import {globeLobby} from './globe-lobby.js'
 import {availableMatches} from './planet-sessions.js'
 import {localized,say} from './locale.js'
@@ -38,14 +39,20 @@ export function home(sound){
   form.addEventListener('submit',event=>{
     if(!event.defaultPrevented&&lobby.dataset.mode==='solo'){event.preventDefault();$('solo').click()}
   })
-  for(const button of title.querySelectorAll('[data-mode]'))button.onclick=()=>{
+  function configure(button,setup){
     const mode=button.dataset.mode
     lobby.dataset.mode=mode
-    configureShape(mode)
+    configureShape(mode,setup)
     $('lobby-title').textContent=button.textContent
     lobby.showModal()
     lobby.scrollTop=0
     sound.confirm('scroll')
+  }
+  for(const button of title.querySelectorAll('[data-mode]'))button.onclick=()=>configure(button)
+  const setup=atlasSetup()
+  if(setup){
+    history.replaceState(history.state,'',location.pathname+location.search)
+    configure(title.querySelector('[data-mode=solo]'),setup)
   }
   lobby.addEventListener('close',()=>sound.confirm('seal'))
   lobby.addEventListener('change',()=>sound.confirm('seal'))

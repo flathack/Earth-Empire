@@ -24,7 +24,7 @@ async function open(url){
   return {page,frames}
 }
 try{
-  const owner=await open(origin+'/planet.html?seed=2&body=1&radius=384&seats=8')
+  const owner=await open(origin+'/planet.html?seed=2&atlas=1&body=1&radius=384&seats=8')
   const {page,frames}=owner
   for(let i=0;i<8;i++)await page.click('#camp')
   await page.click('#plan')

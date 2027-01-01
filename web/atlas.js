@@ -193,6 +193,7 @@ function render(){
   canvas.setAttribute('aria-label',$('summary').textContent)
   $('position').textContent=''
   const params=new URLSearchParams(new FormData(form))
+  params.set('atlas','1')
   if(en)params.set('lang','en')
   history.replaceState(null,'','?'+params)
   $('globe').textContent=t('Planeten erkunden →','Explore planets →')

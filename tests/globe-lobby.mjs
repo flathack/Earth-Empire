@@ -32,6 +32,7 @@ try{
     assert.match(originalSeed,/^\d+$/)
     await page.selectOption('[name=mapShape]','rectangle')
     await page.selectOption('[name=mapType]','generated')
+    assert.doesNotMatch(await page.innerText('#lobby'),/atlas/i)
     await page.fill('[name=room]','bad name')
     await page.fill('[name=seed]','0')
     await page.selectOption('[name=mapShape]','globe')

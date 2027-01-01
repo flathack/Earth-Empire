@@ -26,7 +26,7 @@ function normal({sector:[face,col,row],uv,radius}){
   return n.map(x=>x/Math.hypot(...n))
 }
 async function trip(body,radius,seed,seat){
-  const owner=await open(origin+'/planet.html?seed='+seed+'&body='+body+'&radius='+radius+'&seats=8')
+  const owner=await open(origin+'/planet.html?atlas=1&seed='+seed+'&body='+body+'&radius='+radius+'&seats=8')
   for(let i=0;i<=seat;i++)await owner.page.click('#camp')
   await owner.page.click('#plan')
   await owner.page.waitForSelector('#timber[data-phase=Idle]')

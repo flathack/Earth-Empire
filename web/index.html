@@ -171,9 +171,8 @@
   <nav>
     <button data-mode="solo" data-en="Single player">Einzelspieler</button>
     <button data-mode="multi" data-en="Multiplayer">Mehrspieler</button>
-    <a href="/campaigns.html" data-en="Tutorials and campaigns">Lernmissionen und Kampagnen</a>
-    <a href="/planet.html" data-en="Planet atlas · Preview">Planetenatlas · Vorschau</a>
-    <a href="/editor.html" data-en="Scenario editor">Szenarioeditor</a>
+    <a id="open-editor" href="/editor.html" data-en="Map editor">Karteneditor</a>
+    <a id="home-campaigns" href="/campaigns.html" data-en="Tutorials and campaigns">Lernmissionen und Kampagnen</a>
     <button id="home-options" data-en="Controls and audio">Steuerung und Ton</button>
   </nav>
   <button id="home-lang">EN</button>
@@ -183,7 +182,6 @@
     <div class="lobby-title">
       <h2 id="lobby-title">Flusswacht</h2>
       <a id="go-home" href="/" data-en="Main menu">Hauptmenü</a>
-      <a id="open-atlas" href="/atlas.html" target="_blank" rel="noopener" data-en="Map atlas">Kartenatlas</a>
       <label class="menu-size"><span>Oberfläche</span><select id="menu-scale"></select></label>
       <button id="language" type="button">EN</button>
     </div>
@@ -203,7 +201,7 @@
         <label hidden><span data-en="Map shape">Kartenform</span>
           <select name="mapShape" disabled>
             <option value="rectangle" data-en="Rectangular map">Rechteckige Karte</option>
-            <option value="globe" disabled data-en="Spherical planet (preview in Planet Atlas)">Kugelplanet (Vorschau im Planetenatlas)</option>
+            <option value="globe" disabled data-en="Globe">Kugelplanet</option>
           </select>
         </label>
         <label hidden><span data-en="Landscape">Landschaft</span>
@@ -291,7 +289,7 @@
         </label>
         <div id="solo-civ-choices" class="match-grid"></div>
       </fieldset>
-      <div id="stories"><a href="/campaigns.html" data-en="Tutorials and campaigns">Lernmissionen und Kampagnen</a><a id="open-editor" href="/editor.html" data-en="Scenario editor">Szenarioeditor</a></div>
+      <div id="stories"><a href="/campaigns.html" data-en="Tutorials and campaigns">Lernmissionen und Kampagnen</a></div>
       <button type="button" id="solo">Neue Partie gegen Computer</button>
       <h3>Mehrspieler</h3>
       <p>Für eine gemeinsame Partie denselben Raum in getrennten Browserprofilen öffnen.</p>

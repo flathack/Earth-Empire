@@ -7,7 +7,7 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await mkdir('build/atlas',{recursive:true})
-  const url=new URL('/atlas.html?kind=1&size=2&seats=4&seed=42',process.env.EARTH_URL||'http://127.0.0.1:8080')
+  const url=new URL('/atlas.html?kind=1&atlas=1&size=2&seats=4&seed=42',process.env.EARTH_URL||'http://127.0.0.1:8080')
   await page.goto(url.href)
 
   await page.getByText(/Mittelmeer · 208/).waitFor({timeout:5000})
@@ -103,7 +103,7 @@ try{
   // A contour crosses the centimetre-rounded suggestion for seat three.
   // Validate the actual numbers a player sees, independent of the full
   // precision coordinates returned by the proposal API.
-  url.search='?kind=4&size=8&seats=8&seed=4294967295'
+  url.search='?atlas=1&kind=4&size=8&seats=8&seed=4294967295'
   await page.goto(url.href)
   await page.locator('#summary').filter({hasText:'2048'}).waitFor()
   await harbor.selectOption('3')
@@ -114,7 +114,7 @@ try{
     return !!kernel.terrain_landing(x,z)
   },coords.slice(1).map(Number)))
   await page.screenshot({path:'build/atlas/continental-harbor.png',fullPage:true})
-  await page.goto(new URL('/atlas.html?kind=3&size=9&seats=2&seed=42',url).href)
+  await page.goto(new URL('/atlas.html?kind=3&atlas=1&size=9&seats=2&seed=42',url).href)
   const spacing=page.locator('#spacing')
   await spacing.waitFor()
   assert.equal(await spacing.textContent(),'Kürzester Startabstand · 1 ↔ 2 · 2034 m Luftlinie')

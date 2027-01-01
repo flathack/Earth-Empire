@@ -223,6 +223,22 @@ $('terrain').onclick=e=>{
   edit();render()
 }
 $('chapter').onchange=()=>{index=Number($('chapter').value);tab=0;render()}
+$('fresh').onclick=()=>{
+  if(dirty&&!confirm(ui('Ungespeicherte Änderungen ersetzen?')))return
+  const scene=template()
+  scene.title=say('Meine Karte','My map')
+  scene.objective=say('Erreiche zehn Bürger.','Reach ten citizens.')
+  scene.players[0].name=say('Spieler','Player')
+  scene.players[1].name=say('Computer','Computer')
+  scene.areas=[]
+  scene.objects=[]
+  scene.rules=[rule({when:'citizens',need:10})]
+  load({pack:{version:1,chapters:[scene]},open:1})
+  edit()
+  note(say('Wähle die Landschaft und setze Objekte auf die Karte. Speichern oder Spielen ersetzt den lokalen Entwurf.',
+    'Choose terrain and place objects on the map. Saving or playing replaces the local draft.'))
+  $('fields').querySelector('[name=title]').select()
+}
 $('new').onclick=()=>{
   const fresh=template()
   pack.chapters.push({...chapterText({pack:{chapters:[fresh]},samples:[0]},0),title:say('Kapitel ','Chapter ')+(pack.chapters.length+1)})

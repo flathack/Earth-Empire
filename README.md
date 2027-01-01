@@ -21,7 +21,7 @@ Im Projektordner starten.
 docker compose up -d --build --wait
 ```
 
-[Spiel öffnen](http://127.0.0.1:8080/) · [Kartenatlas](http://127.0.0.1:8080/atlas.html) · [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) · [Server prüfen](http://127.0.0.1:8080/health)
+[Spiel öffnen](http://127.0.0.1:8080/) · [Karteneditor](http://127.0.0.1:8080/editor.html) · [Server prüfen](http://127.0.0.1:8080/health)
 
 - **Port 8080 belegt?** Mit `EARTH_PORT=8090 docker compose up -d --build --wait` starten und [Port 8090](http://127.0.0.1:8090/) öffnen.
 - **Testpartie zu zweit** – Erstelle einen Raum und öffne den Einladungslink in einem zweiten Browserprofil. Compose bindet den Server nur lokal.
@@ -35,6 +35,7 @@ docker compose up -d --build --wait
 - **Einzelspieler** öffnet die Einstellungen für eine Partie gegen den Computer. Wähle Schwierigkeit, Tempo, Volk und Karte.
   In freien Solopartien findest du **Cheats** unter **Steuerung** oder auf Planeten im Partiemenü. Schnellbau wirkt ab Ankunft des Arbeiters bei vollen Kosten. Der Rohstoffknopf gibt pro Sorte 5.000 bis zum Limit von einer Million. Der Spielstand merkt sich die Nutzung.
 - **Mehrspieler** öffnet einen Raum für zwei bis acht Plätze. Übernimm den vorgeschlagenen Namen oder gib den eines bestehenden Raums ein. Für eine gemeinsame Vorbereitung aktiviere die Teamwahl.
+- **Karteneditor** öffnet den eigenen Entwurf. Mit **Neues Szenario** beginnst du eine einzelne Karte mit einem veränderbaren Siegziel. Wähle eine Landschaft mit passenden Startplätzen, setze Einheiten, Ressourcen und Gebiete und passe die Regeln an. Exportiere einen bestehenden Entwurf, bevor du ihn durch Speichern oder Spielen ersetzt. Der Editor unterstützt derzeit rechteckige Karten.
 - **Steuerung und Ton** enthält getrennte Regler für Musik, Effekte und Einheitenstimmen. [Flussklang](docs/ton.md) startet mit der ersten Eingabe.
 - Für die neuen [Flusstäler](docs/kartengenerator.md#flusstäler) wähle **Zufallskarte → Kontinent → Kontinental** und Startwert **42**.
 
@@ -50,7 +51,9 @@ Unter **Einzelspieler → Kartenform** kannst du auf einem [Kugelplaneten gegen 
 
 ## Erster Beitrag
 
-Für einen schnellen Einstieg öffne nach dem Docker-Start die [Testsiedlung mit acht Startplätzen](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8). Passe den Port bei Bedarf an. Wähle die vier Bürger nacheinander aus, starte jeweils die [Holzernte](docs/planeten.md#holztransport) und öffne den Zuschauerlink in einem zweiten Browserprofil. Beide Ansichten sollten dieselbe Lieferung zeigen. Nur der Besitzer kann Aufträge geben.
+Für die Geländeanalyse gibt es den [Kartenatlas](http://127.0.0.1:8080/atlas.html?atlas=1) und den [Planetenatlas](http://127.0.0.1:8080/planet.html?atlas=1&seed=42). Ohne `atlas=1` führen alte Vorschau-Links direkt in die Einzelspielereinstellungen.
+
+Für einen schnellen Einstieg öffne nach dem Docker-Start die [Testsiedlung mit acht Startplätzen](http://127.0.0.1:8080/planet.html?atlas=1&seed=42&body=0&radius=2048&seats=8). Passe den Port bei Bedarf an. Wähle die vier Bürger nacheinander aus, starte jeweils die [Holzernte](docs/planeten.md#holztransport) und öffne den Zuschauerlink in einem zweiten Browserprofil. Beide Ansichten sollten dieselbe Lieferung zeigen. Nur der Besitzer kann Aufträge geben.
 
 | Du möchtest … | Hier geht es los |
 | --- | --- |
