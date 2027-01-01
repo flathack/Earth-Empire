@@ -147,6 +147,11 @@ const vision=globeVision(renderer,camera,sphere)
 // Camera gestures, visibility changes and animation all submit through
 // one queue. Retain the newest scene while a software frame is in flight.
 let pending=0,fence,submittedAt,dirtyVision=false
+function renderWorld(){
+  renderer.render(scene,camera)
+  // Contact labels can switch bodies before the software queue paints.
+  if(canvas.dataset.renderedBody!==String(id))canvas.dataset.renderedBody=id
+}
 function flush(){
   pending=0
   if(fence){
@@ -167,11 +172,11 @@ function flush(){
   submittedAt=performance.now()
   if(dirtyVision)vision.render()
   dirtyVision=false
-  renderer.render(scene,camera)
+  renderWorld()
   fence=context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE,0)
 }
 function submit(){
-  if(!software||$('match').hidden)return renderer.render(scene,camera)
+  if(!software||$('match').hidden)return renderWorld()
   if(!pending)pending=requestAnimationFrame(flush)
 }
 const draw=()=>{
