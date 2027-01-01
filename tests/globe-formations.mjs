@@ -7,8 +7,8 @@ const base=process.env.EARTH_URL??'http://127.0.0.1:8080'
 const errors=[],orders=[]
 const selected='#contacts .selected'
 async function client(url){
-  const page=await browser.newPage({viewport:{width:1920,height:1080}})
-  page.setDefaultTimeout(15000)
+  const page=await browser.newPage({viewport:process.env.GPU?{width:1920,height:1080}:{width:1280,height:720}})
+  page.setDefaultTimeout(process.env.GPU?15000:45000)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',ws=>{
     ws.on('framesent',({payload})=>{
@@ -38,7 +38,7 @@ try{
   await a.click('#duel')
   await a.waitForSelector('#invite[href]')
   const b=await client((await a.getAttribute('#invite','href')).replace('?seed','?lang=en&seed'))
-  for(const page of [a,b])await page.waitForSelector(selected)
+  for(const page of [a,b])await page.locator(selected).first().waitFor()
   const pin=a.locator('#contacts .ally[data-kind=Soldier]:visible').first()
   const pos=await pin.boundingBox()
   assert.ok(pos)
