@@ -121,3 +121,14 @@ test('inconsistent seat credentials and replay roles cannot be loaded',()=>{
   checkBad({...data,game:{...data.game,roles:undefined}})
   checkBad({...data,roles:data.game.roles})
 })
+
+test('solo saves with assigned roles need an occupied human seat',()=>{
+  const game=createGame(2)
+  game.roles=['human','computer']
+  const fog=updateVision(game)
+  const data={version:1,game,solo:true,seats:['local','computer'],fog,replay:recordFrom(game,fog)}
+  checkSave(data)
+  for(const key of [null,'',false,42]){
+    assert.throws(()=>checkSave({...data,seats:[key,'computer']}),/Ungültige Platzvergabe/)
+  }
+})

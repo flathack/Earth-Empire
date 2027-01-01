@@ -34,6 +34,12 @@ Docker startet den [Rust-Endpunkt](spielserver.md#verbindungen-in-docker) automa
 
 Die Tests mit `EARTH_TEST_WEB` starten pro Test einen eigenen Prozess mit dynamischem Port und temporärem Spielverzeichnis. Sie prüfen insbesondere den neunten Beitrittsversuch bei acht belegten Plätzen, Teamchat, abgelaufene Befehle, Sichtfilter, Aufgabe und die erste Ansicht nach Neustart. Die Prüfung nach 52 Schritten sendet einen verspäteten Produktionsauftrag, einen Auftrag mit fremder Platznummer und danach einen gültigen Auftrag. Nur der letzte darf im Spielstand stehen.
 
+## Lobby und gespeicherte Plätze
+
+[Die Lobbyregeln in Rust](../crates/earth-sim/src/lobby.rs) prüfen vor dem Start gegnerische Teams, offene Plätze und die Zivilisationswahl für Menschen und KI. Der Server leitet für den Chat die Rolle aus dem angemeldeten Platz ab. Rust prüft Spielphase, Kanal und Empfängerliste und trennt Zuschauer von aktiven Spielern. Die Aufbereitung der Nachrichten und die Ermittlung der Bündnisse bleiben in [lobby.js](../src/lobby.js).
+
+Beim Laden übergibt [saves.js](../src/saves.js) Rollen, Teams und die Belegung der Plätze an Rust. In Solopartien mit gespeicherten Rollen muss der erste Platz belegt und der zweite als Computer markiert sein. Alte Spielstände ohne Rollen durchlaufen weiterhin die bisherige Kompatibilitätsprüfung. Nach dem WASM-Build prüft `node --test tests/lobby-policy-parity.test.js tests/lobby-save.test.js tests/legacy-replay.test.js` diese Schnittstelle.
+
 ## Sicht für mehrere Plätze
 
 Bei exakter Sicht übergibt der [Server](../src/visibility.js) die Objektpositionen, Eigentümer und Bauflächen einmal pro Sichtaktualisierung und einmal pro gemeinsamem Versand. [Rust](../crates/earth-sim/src/vision/contacts.rs) klassifiziert die Liste für jeden aktiven Platz separat anhand der ungerundeten Sichtkreise. Eine Änderung der Raumzuordnung lädt den zugehörigen Positionssatz neu. Der Server kopiert die Antwort vor weiteren WASM-Aufrufen, die den Speicher vergrößern können.

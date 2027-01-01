@@ -151,6 +151,148 @@ pub extern "C" fn lobby_start(
     }
 }
 
+/// At least two distinct teams among active armies (`Human` or `Computer`).
+/// Rejects invalid counts, unknown roles, or out-of-range team numbers.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn lobby_opposing(count: u32, roles: u32, teams: u32) -> bool {
+    if !(2..=8).contains(&count) {
+        return false;
+    }
+    let mut sides = 0u32;
+    for i in 0..count {
+        let Some(role) = Role::decode(seat(roles, i)) else {
+            return false;
+        };
+        if matches!(role, Human | Computer) {
+            let team = seat(teams, i);
+            if team >= count {
+                return false;
+            }
+            sides |= 1 << team;
+        }
+    }
+    sides.count_ones() >= 2
+}
+
+/// 0 accepted, 1 missing civilization choice, 2 no opposing teams once filled, 3 invalid request.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn lobby_ready(
+    count: u32,
+    roles: u32,
+    teams: u32,
+    actor: u32,
+    ready: bool,
+    has_choices: bool,
+    missing_choices: u32,
+) -> u32 {
+    if !(2..=8).contains(&count) || actor >= count {
+        return 3;
+    }
+    if !ready {
+        return 0;
+    }
+    let mut has_open = false;
+    for i in 0..count {
+        let Some(role) = Role::decode(seat(roles, i)) else {
+            return 3;
+        };
+        if role == Open {
+            has_open = true;
+        }
+        if has_choices
+            && (missing_choices & (1 << i)) != 0
+            && ((role == Human && i == actor) || (role == Computer && actor == 0))
+        {
+            return 1;
+        }
+    }
+    if !has_open && !lobby_opposing(count, roles, teams) {
+        return 2;
+    }
+    0
+}
+
+/// Resolve and validate chat phase, channel and recipient rules.
+/// `flags`: bit 0 waiting, bit 1 lobby-chat message, bit 2 match finished,
+/// bit 3 solo match, bit 4 observing/resigned sender, bit 5 match has teams.
+/// `channel`: 0 omitted, 1 allies, 2 enemies, 3 all, 4 custom, 5+ unknown.
+/// `recipients`: 0 omitted, 1 valid list, 2 invalid list.
+/// Returns -1 if rejected, 0 for lobby/spectator chat, or 1..=4 for resolved channel.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn lobby_chat_channel(flags: u32, channel: u32, recipients: u32) -> i32 {
+    let waiting = flags & 1 != 0;
+    let is_lobby_chat = flags & 2 != 0;
+    let finished = flags & 4 != 0;
+    let solo = flags & 8 != 0;
+    let observing = flags & 16 != 0;
+    let has_teams = flags & 32 != 0;
+    if waiting != is_lobby_chat || finished || solo {
+        return -1;
+    }
+    if waiting || observing {
+        return if channel == 0 && recipients == 0 {
+            0
+        } else {
+            -1
+        };
+    }
+    let resolved = if channel == 0 {
+        if has_teams { 1 } else { 3 }
+    } else {
+        channel
+    };
+    match resolved {
+        1..=3 if recipients == 0 => resolved as i32,
+        4 if recipients == 1 => 4,
+        _ => -1,
+    }
+}
+
+/// Validate a saved room roster for both solo and multiplayer saves.
+/// `flags`: bit 0 waiting lobby, bit 1 solo, bit 2 valid teams array present,
+/// bit 3 seat 1 holds the literal `'computer'` sentinel.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn lobby_roster_valid(
+    flags: u32,
+    count: u32,
+    roles: u32,
+    teams: u32,
+    key_mask: u32,
+    null_mask: u32,
+) -> bool {
+    let waiting = flags & 1 != 0;
+    let solo = flags & 2 != 0;
+    let has_teams = flags & 4 != 0;
+    let computer_seat1 = flags & 8 != 0;
+    if solo {
+        return !waiting
+            && count == 2
+            && key_mask & 1 != 0
+            && computer_seat1
+            && Role::decode(seat(roles, 0)) == Some(Human)
+            && Role::decode(seat(roles, 1)) == Some(Computer);
+    }
+    if !(2..=8).contains(&count) || !Role::decode(seat(roles, 0)).is_some_and(Role::participant) {
+        return false;
+    }
+    let mut participants = 0u32;
+    for i in 0..count {
+        let Some(role) = Role::decode(seat(roles, i)) else {
+            return false;
+        };
+        let bit = 1 << i;
+        if role.participant() {
+            if key_mask & bit == 0 {
+                return false;
+            }
+            participants += 1;
+        } else if null_mask & bit == 0 || (role == Open && !waiting) {
+            return false;
+        }
+    }
+    waiting || (has_teams && participants >= 2 && lobby_opposing(count, roles, teams))
+}
+
 /// A private selection never overrides the boundary between spectators
 /// and active players. Resigned players join the spectator channel.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -270,6 +412,77 @@ mod tests {
         assert_eq!(lobby_start(4, 0x1224, 0x3210, 0, 3, 3), 1);
         assert_eq!(lobby_start(4, 0x234, 0x3210, 0, 3, 3), 1);
     }
+    #[test]
+    fn opposing_ready_chat_and_roster_policies_are_exhaustive() {
+        // Opposing teams across roles and invalid values.
+        assert!(lobby_opposing(2, 0x33, 0x10));
+        assert!(!lobby_opposing(2, 0x33, 0x00));
+        assert!(lobby_opposing(3, 0x423, 0x010));
+        assert!(!lobby_opposing(3, 0x443, 0x210));
+        assert!(!lobby_opposing(2, 0xf3, 0x10));
+        assert!(!lobby_opposing(2, 0x33, 0x20));
+        assert!(!lobby_opposing(1, 0x3, 0x0));
+
+        // Ready checks: civilization requirements and opposing teams when full.
+        assert_eq!(lobby_ready(2, 0x33, 0x10, 0, false, true, 0b11), 0);
+        assert_eq!(lobby_ready(2, 0x33, 0x10, 0, true, true, 0b01), 1);
+        assert_eq!(lobby_ready(2, 0x33, 0x10, 0, true, true, 0b10), 0);
+        assert_eq!(lobby_ready(2, 0x23, 0x10, 0, true, true, 0b10), 1);
+        assert_eq!(lobby_ready(3, 0x233, 0x210, 1, true, true, 0b100), 0);
+        assert_eq!(lobby_ready(2, 0x33, 0x00, 0, true, false, 0), 2);
+        assert_eq!(lobby_ready(3, 0x033, 0x000, 0, true, false, 0), 0);
+        assert_eq!(lobby_ready(2, 0x33, 0x10, 2, true, false, 0), 3);
+
+        // Chat channel resolution across all 64 flag combinations x 6 channels x 3 recipient states.
+        for flags in 0..64u32 {
+            let waiting = flags & 1 != 0;
+            let is_lobby = flags & 2 != 0;
+            let finished = flags & 4 != 0;
+            let solo = flags & 8 != 0;
+            let observing = flags & 16 != 0;
+            let has_teams = flags & 32 != 0;
+            for channel in 0..=5u32 {
+                for recipients in 0..=2u32 {
+                    let expected = if waiting != is_lobby || finished || solo {
+                        -1
+                    } else if waiting || observing {
+                        if channel == 0 && recipients == 0 {
+                            0
+                        } else {
+                            -1
+                        }
+                    } else {
+                        let resolved = if channel == 0 {
+                            if has_teams { 1 } else { 3 }
+                        } else {
+                            channel
+                        };
+                        match resolved {
+                            1..=3 if recipients == 0 => resolved as i32,
+                            4 if recipients == 1 => 4,
+                            _ => -1,
+                        }
+                    };
+                    assert_eq!(lobby_chat_channel(flags, channel, recipients), expected);
+                }
+            }
+        }
+
+        // Saved roster validation for solo, waiting, and active multiplayer.
+        assert!(lobby_roster_valid(0b1010, 2, 0x23, 0, 0b01, 0));
+        assert!(!lobby_roster_valid(0b1010, 2, 0x23, 0, 0b10, 0b01));
+        assert!(!lobby_roster_valid(0b1010, 2, 0x23, 0, 0b10, 0));
+        assert!(!lobby_roster_valid(0b0010, 2, 0x23, 0, 0b01, 0));
+        assert!(!lobby_roster_valid(0b1011, 2, 0x23, 0, 0b01, 0));
+        assert!(lobby_roster_valid(0b0001, 3, 0x023, 0, 0b001, 0b110));
+        assert!(!lobby_roster_valid(0b0001, 3, 0x023, 0, 0b001, 0b010));
+        assert!(!lobby_roster_valid(0b0100, 3, 0x033, 0x210, 0b011, 0b100));
+        assert!(lobby_roster_valid(0b0100, 3, 0x133, 0x210, 0b011, 0b100));
+        assert!(!lobby_roster_valid(0b0100, 3, 0x133, 0x000, 0b011, 0b100));
+        assert!(!lobby_roster_valid(0b0100, 2, 0x23, 0x10, 0b01, 0b10));
+        assert!(!lobby_roster_valid(0b0000, 2, 0x33, 0x10, 0b11, 0));
+    }
+
     #[test]
     fn every_eight_seat_audience_is_isolated() {
         for spectators in 0..256 {
