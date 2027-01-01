@@ -24,14 +24,14 @@ function relief({id,radius,seed},pose,half){
   return image
 }
 
-export function openDistrict(config,pose,half,t){
+export function openDistrict(config,pose,half,t,watch=null){
   const {id,radius,seed,seat}=config
   const dialog=$('district'),canvas=$('siteMap'),ctx=canvas.getContext('2d')
   const type=$('structure'),angle=$('angle'),status=$('verdict')
   $('districtTitle').textContent=t('Bauplan · Platz ','Site plan · Seat ')+(seat+1)
   $('districtHelp').textContent=2*half+' × '+2*half+' m · '+t(
-    'Klick oder Pfeiltasten und Eingabe zum Bauen. Beim Schließen wird der Plan verworfen.',
-    'Click or use arrow keys and Enter to build. Closing discards the plan.')
+    'Klick zum Bauen, Rechtsklick auf einen Baum zum Ernten. Schließen verwirft den Plan.',
+    'Click to build, right-click a tree to gather wood. Closing discards the plan.')
   $('structureLabel').textContent=t('Gebäude','Building')
   $('angleLabel').textContent=t('Drehung (°)','Rotation (°)')
   $('leave').textContent=t('Schließen','Close')
@@ -40,7 +40,25 @@ export function openDistrict(config,pose,half,t){
   canvas.setAttribute('aria-label',$('districtTitle').textContent)
   const codes=t(['Bau möglich','Ungültig','Außerhalb der Fläche','Belegt','Zu steil','Zugang versperrt'],
     ['Clear to build','Invalid','Outside site','Occupied','Too steep','Access blocked'])
-  const terrain=relief(config,pose,half),scale=canvas.width/(2*half)
+  const terrain=relief(config,pose,half)
+  const invite=$('observe'),log=$('logging'),focus=$('focusCamp'),info=$('timber')
+  const labels=t({Idle:'Bereit',Outbound:'Zum Baum',Cutting:'Holzfällen',Returning:'Zum Lager',Blocked:'Weg versperrt'},
+    {Idle:'Idle',Outbound:'To tree',Cutting:'Chopping',Returning:'To store',Blocked:'Blocked'})
+  log.hidden=$('buildTools').hidden=!!watch
+  invite.hidden=log.disabled=true
+  invite.textContent=t('Zuschauerlink ↗','Spectator link ↗')
+  log.textContent=t('Holz sammeln','Gather wood')
+  info.textContent=''
+  if(watch)$('districtHelp').textContent=t('Liveansicht · Du schaust zu.','Live view · Spectator mode.')
+  let worker=null,zoom=!!watch,hover=false
+  const extent=()=>zoom?19:half
+  function setZoom(value){
+    zoom=value
+    focus.textContent=zoom?t('Übersicht','Overview'):t('Nahansicht','Zoom in')
+    hover=false
+  }
+  setZoom(zoom)
+  focus.onclick=()=>{setZoom(!zoom);render()}
   const objects=[]
   const placed=[]
   let cursor=[0,0],ready=false,pending=null
@@ -62,14 +80,33 @@ export function openDistrict(config,pose,half,t){
     ctx.restore()
   }
   function render(){
+    const scale=canvas.width/(2*extent())
     ctx.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2)
     ctx.drawImage(terrain,-half,-half,2*half,2*half)
-    objects.forEach(([x,z,r],i)=>disk(x,z,r,i<2?'#ddd1aa':i<8?'#fbfaf3':i<12?'#edb75c':'#152b24'))
+    objects.forEach(([x,z,r],i)=>{
+      if(worker&&i===2)return
+      if(i>=12&&worker?.tree===i-12&&worker.phase!=='Idle')disk(x,z,r+.16,'#ffe39d')
+      disk(x,z,r,i<2?'#ddd1aa':i<8?'#fbfaf3':i<12?'#edb75c':worker?.stock[i-12]===0?'#87654b':'#152b24')
+    })
+    if(zoom){
+      ctx.font='bold .8px system-ui';ctx.textAlign='center';ctx.fillStyle='#3b382e'
+      ctx.fillText(t('Stadtzentrum','Town centre'),-6.5,0)
+      ctx.fillText(t('Kaserne','Barracks'),6.5,0)
+    }
+    if(worker){
+      const [x,z]=worker.at
+      disk(x,z,Math.max(.54,5/scale),'#06212b')
+      disk(x,z,Math.max(.35,3.5/scale),worker.load?'#ffc458':'#58ebff')
+    }
     for(const plot of placed)drawPlot(plot,'#efca82')
     if(!ready||pending)return
+    if(watch||(!hover&&worker?.phase!=='Idle')){
+      status.textContent=t('Gebaut ','Built ')+placed.length
+      return
+    }
     const plot={at:cursor,yaw:angle.valueAsNumber*Math.PI/180,airfield:type.value==='1'}
     const code=k.district_check(...plot.at,plot.yaw,+plot.airfield,0)
-    if(Number.isFinite(plot.yaw))drawPlot(plot,code?'#fe806d':'#80ecbe')
+    if(hover&&Number.isFinite(plot.yaw))drawPlot(plot,code?'#fe806d':'#80ecbe')
     status.textContent=codes[code]+' · '+cursor.map(x=>x.toFixed(2)).join(' / ')+' m · '+t('Gebaut ','Built ')+placed.length
     return code===0?plot:null
   }
@@ -84,20 +121,60 @@ export function openDistrict(config,pose,half,t){
   const ws=new WebSocket(url)
   const closeSession=()=>ws.close()
   dialog.onclose=closeSession
-  ws.onopen=()=>ws.send(JSON.stringify(config))
+  const live={...config,live:true}
+  ws.onopen=()=>ws.send(JSON.stringify(watch?{watch,config:live}:live))
+  function gather(tree){
+    if(!ready||watch||ws.readyState!==WebSocket.OPEN)return
+    setZoom(true)
+    ws.send(JSON.stringify({id,seat,worker:2,tree}))
+  }
+  log.onclick=()=>gather(worker?.phase==='Blocked'?worker.tree:worker?.stock[11]?11:worker.stock.findIndex(n=>n>0))
+  canvas.oncontextmenu=e=>{
+    e.preventDefault()
+    if(!ready||watch)return
+    move(e)
+    const tree=objects.slice(12).findIndex(([x,z,r])=>Math.hypot(x-cursor[0],z-cursor[1])<=r)
+    if(tree>=0&&worker.stock[tree])gather(tree)
+  }
   ws.onclose=()=>{
     if(dialog.open&&dialog.onclose===closeSession){
-      ready=false
+      ready=false;log.disabled=invite.hidden=true
       status.textContent=t('Verbindung beendet. Plan neu öffnen.','Disconnected. Reopen the plan.')
     }
   }
   ws.onmessage=({data})=>{
     if(!dialog.open||dialog.onclose!==closeSession)return
-    if(!ready&&data==='ready'){ready=true;render();return}
-    if(!pending||data!=='0'||k.district_check(...pending.at,pending.yaw,+pending.airfield,1)!==0){
+    const packet=JSON.parse(data)
+    if(packet.invite){
+      const link=new URL(location.href)
+      link.hash='watch='+packet.invite+'-'+seat
+      invite.href=link;invite.hidden=false
+      return
+    }
+    if(packet.worker){
+      worker=packet.worker
+      ready=true
+      placed.splice(0,placed.length,...packet.plots)
+      log.disabled=!['Idle','Blocked'].includes(worker.phase)||!worker.stock.some(Boolean)
+      log.textContent=worker.phase==='Blocked'?t('Erneut versuchen','Retry'):t('Holz sammeln','Gather wood')
+      info.dataset.tick=worker.tick
+      info.dataset.phase=worker.phase
+      info.dataset.tree=worker.tree
+      info.dataset.wood=worker.wood
+      info.dataset.load=worker.load
+      info.textContent=labels[worker.phase]+t(' · Ladung ',' · Load ')+worker.load+
+        t(' · Holz im Lager ',' · Wood stored ')+worker.wood+
+        (worker.phase==='Idle'?'':t(' · Baum ',' · Tree ')+worker.stock[worker.tree])
+      render()
+      return
+    }
+    if(packet.rejected){status.textContent=t('Auftrag abgelehnt','Order declined');return}
+    if(!pending)return
+    if(packet===0&&k.district_check(...pending.at,pending.yaw,+pending.airfield,1)!==0){
       ready=false;ws.close();return
     }
-    placed.push(pending);pending=null;render()
+    pending=null
+    if(packet!==0)status.textContent=codes[packet]
   }
   function submit(){
     const plot=render()
@@ -107,15 +184,17 @@ export function openDistrict(config,pose,half,t){
     ws.send(JSON.stringify(plot))
   }
   function move(e){
+    hover=true
     const rect=canvas.getBoundingClientRect()
-    cursor=[(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height].map(v=>(v*2-1)*half)
+    cursor=[(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height].map(v=>(v*2-1)*extent())
     render()
   }
+  canvas.onpointerleave=()=>{hover=false;render()}
   canvas.onpointermove=move
   canvas.onclick=e=>{move(e);submit()}
   canvas.onkeydown=e=>{
     const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
-    if(delta){cursor=cursor.map((v,i)=>Math.min(half,Math.max(-half,v+delta[i]*(e.shiftKey ? .1 : 1))));render()}
+    if(delta){hover=true;cursor=cursor.map((v,i)=>Math.min(extent(),Math.max(-extent(),v+delta[i]*(e.shiftKey ? .1 : 1))));render()}
     else if(e.key==='Enter')submit()
     else return
     e.preventDefault()

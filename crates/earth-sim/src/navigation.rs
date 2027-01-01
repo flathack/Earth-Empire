@@ -83,6 +83,15 @@ const RING: [Point; 12] = [
 ];
 
 fn waypoints(start: Point, obstacles: &[Obstacle], river: bool) -> Vec<Point> {
+    local_nodes(start, obstacles, river, 50.)
+}
+
+pub(crate) fn local_nodes(
+    start: Point,
+    obstacles: &[Obstacle],
+    river: bool,
+    limit: f64,
+) -> Vec<Point> {
     let mut points = vec![start];
     if river {
         for x in [-4.9, 0., 4.9] {
@@ -95,7 +104,7 @@ fn waypoints(start: Point, obstacles: &[Obstacle], river: bool) -> Vec<Point> {
         for [dx, dz] in RING {
             let u = x + r * dx;
             let v = z + r * dz;
-            if u.abs() <= 50. && v.abs() <= 50. && (!river || v.abs() >= 4. || u.abs() < 5.) {
+            if u.abs() <= limit && v.abs() <= limit && (!river || v.abs() >= 4. || u.abs() < 5.) {
                 points.push([u, v]);
             }
         }

@@ -3,6 +3,7 @@ import * as T from 'three'
 import {kernel as k,floatView} from './kernel.js'
 
 const $=id=>document.getElementById(id)
+const invitation=location.hash.match(/^#watch=([a-zA-Z0-9_-]{32})-([0-7])$/)
 const query=new URLSearchParams(location.search),en=query.get('lang')==='en'
 const t=(de,english)=>en?english:de
 document.documentElement.lang=t('de','en')
@@ -280,3 +281,14 @@ canvas.onkeydown=e=>{
 }
 new ResizeObserver(resize).observe(canvas)
 apply()
+
+if(invitation&&Number(invitation[2])<seats){
+  site=Number(invitation[2])
+  $('camp').click()
+  if(!$('plan').hidden){
+    const ptr=k.globe_camps(id,radius,seed,seats)
+    const seat=Number(invitation[2]),base=seat*175
+    const rows=floatView(ptr,seats*175)
+    openDistrict({id,radius,seed,seat},rows.slice(base,base+6),rows[base+6],t,invitation[1])
+  }
+}

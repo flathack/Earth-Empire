@@ -43,11 +43,23 @@ Jeder Platz erhält dieselbe Ausstattung wie auf der Kontinentalkarte. Neben den
 
 [Desktop](bilder/bauplan-planet.png) · [Mobil](bilder/bauplan-planet-mobil.png) · [Rust-Prüfung](../crates/earth-sim/src/globe/district.rs) · [Server](../crates/earth-server/src/district.rs) · [Browserprüfung](../tests/district.mjs)
 
-Die Karte zeigt eine lokale Draufsicht auf das geprüfte trockene Startgebiet. Die Höhenlinien haben zwei Meter Abstand in der Höhe. Der Server erzeugt die Hindernisse selbst und prüft jeden Auftrag mit derselben Rust-Funktion wie die WASM-Vorschau. Schließen oder Verbindungsverlust löscht den Entwurf. Die WebSocket-Verbindung über `/district` endet nach fünf Minuten ohne Nachricht oder nach 1.024 Nachrichten. Bis zu 16 Entwürfe können gleichzeitig geöffnet sein. Im Planer fallen keine Baukosten an und es entstehen keine Gebäude in einer laufenden Partie.
+Die Karte zeigt eine lokale Draufsicht auf das geprüfte trockene Startgebiet. Die Höhenlinien haben zwei Meter Abstand in der Höhe. Der Server erzeugt die Hindernisse selbst und prüft jeden Auftrag mit derselben Rust-Funktion wie die WASM-Vorschau. Schließen oder Verbindungsverlust löscht den Entwurf. Ohne laufenden Auftrag endet die WebSocket-Verbindung über `/district` nach fünf Minuten Inaktivität. Pro Entwurf sind bis zu 1.024 eingehende Nachrichten möglich. Der Server erlaubt 16 gleichzeitige Entwürfe und insgesamt 32 Verbindungen einschließlich Zuschauer. Im Planer fallen keine Baukosten an und es entstehen keine Gebäude in einer laufenden Partie.
 
 - **Grundrisse** – Die Position bleibt ungerundet. Wohnhäuser reservieren einen Radius von 4 m, das Terminal 3,2 m und die versetzte Piste 100 × 8 m. Die Kontrollpunkte der runden Grundrisse dürfen höchstens ein Zehntel des Durchmessers an Höhe auseinanderliegen. Für die Piste gelten maximal 0,6 m Höhenunterschied zwischen benachbarten Meterproben und insgesamt 10 m einschließlich Terminal. Diese Grenzen für die Kugel sind vorläufige Spielregeln.
-- **Zugang** – Eine Flächensuche prüft nach jedem Bau, dass der erste Bürger alle neu geplanten Eingänge erreichen kann. Dafür müssen ganze Meterquadrate einschließlich 35 cm Körperradius frei sein. Sehr enge Wege können dadurch abgelehnt werden. Die Prüfung deckt statische Hindernisse ab. Andere Einheiten dürfen ausweichen. Tatsächliche Laufaufträge, Transport und Ernte folgen in [#495](https://github.com/flathack/Earth-Empire/issues/495).
+- **Zugang** – Eine Flächensuche prüft nach jedem Bau, dass der erste Bürger alle neu geplanten Eingänge erreichen kann. Dafür müssen ganze Meterquadrate einschließlich 35 cm Körperradius frei sein. Sehr enge Wege können dadurch abgelehnt werden. Die Prüfung deckt statische Hindernisse ab. Andere Einheiten dürfen ausweichen. Für den Holztransport berechnet der Server eigene Wege zwischen den Hindernissen.
 - **Abnahme** – Bei Startwert 42 und Radien von 2.048, 4.096 und 12.000 m wurden jeweils acht Plätze geprüft. Jeder behielt eine freie mindestens sechs Meter breite Trasse zwischen den Häuserreihen. Auf jedem Platz wurden 16 Wohnhäuser und ein Flugplatz angenommen. Die [Testserie](../crates/earth-sim/examples/district.rs) ergab in Rust, Browser und Server 408 Annahmen und 381 Ablehnungen. Die beiden Bilder zeigen zusätzlich ein einzeln platziertes Wohnhaus auf Platz 1 bei 12.000 m Radius. Die Tests belegen keine allgemeine Platzgarantie für jeden Startwert.
+
+## Holztransport
+
+Wähle im Planer **Holz sammeln**. Die Ansicht springt auf einen 38 m breiten Ausschnitt um das Startlager. Der erste Bürger läuft zum markierten Baum. Ein Rechtsklick auf einen anderen Baum wechselt das Ziel. Der Punkt des Bürgers ist hellblau und wird mit Ladung goldfarben. Die Anzeige trennt Ladung, Bestand im Stadtzentrum und Restholz im Baum. **Übersicht** zeigt wieder das gesamte Gebiet.
+
+Mit **Zuschauerlink** öffnest du dieselbe Sitzung in einem zweiten Browser. Wer den Link hat, sieht die Siedlung des Besitzers einschließlich der Bestände. Nur die ursprüngliche Verbindung darf Befehle erteilen. Der Link endet beim Schließen der Besitzersitzung. Der Server prüft Himmelskörper, Platz, Arbeiter und Sicht. Dieser Versuch hat einen aktiven Bürger und keine gegnerischen Spieler.
+
+[Arbeit am Baum](bilder/planet-holz.png) · [Rückweg im zweiten Browser](bilder/planet-holz-mobil.png) · [Simulation](../crates/earth-sim/src/globe/district/logging.rs) · [Zweibrowser-Test](../tests/district-logging.mjs)
+
+- Der Server simuliert mit 100 ms pro Schritt, bei `EARTH_PACE=relaxed` mit 250 ms. Die [bestehenden Ernteregeln](ernte.md) gelten ohne Boni. Pro Schritt läuft der Bürger maximal 0,36 m. Ein Baum enthält 500 Holz. Nach zwei Arbeitsschritten erhält der Bürger eine Einheit. Erst die Ablieferung erhöht den Lagerbestand.
+- Die Wegsuche berücksichtigt 35 cm Körperradius, Gebäude, Rohstoffe und die Piste. Neue Fundamente verwerfen den bisherigen Weg. Bei blockiertem Rückweg bleibt die Ladung erhalten. Nach Erschöpfung sucht der Bürger eine erreichbare sichtbare Ersatzquelle. Leere Baumstellen bleiben derzeit als Hindernisse bestehen.
+- Die Wegsuche ist auf das lokale Startlager bis 32 m je Achse beschränkt. Es gibt noch keine Fahrt zwischen Startgebieten, keine dauerhafte Partie und keinen zweiten steuernden Spieler. Die Bilder zeigen die technische Draufsicht. Die [3D-Ansicht #496](https://github.com/flathack/Earth-Empire/issues/496) ist offen.
 
 ## Wie die Küste geprüft wird
 
@@ -93,6 +105,7 @@ docker compose up -d --build --wait
 node tests/globe-browser.mjs
 node tests/planet-atlas.mjs
 node tests/district.mjs
+node tests/district-logging.mjs
 ```
 
 Der Vergleich in `globe-browser.mjs` lädt den ausgelieferten WASM-Kern in Chromium und vergleicht 48 Routen mit dem [nativen Rust-Programm](../crates/earth-sim/examples/globe.rs). Für einen abweichenden Serverport vorher `EARTH_URL` setzen. Die Tests verwenden drei Radien, unterschiedliche Startwinkel, Vorwärts- und Rückwärtsschritte und Zielbefehle. Die Rechenfunktionen für Sinus, Kosinus und Winkel stammen auf beiden Plattformen aus derselben Rust-Bibliothek. [144 weitere Vergleichsfälle](../crates/earth-sim/examples/surface.rs) prüfen Höhen und Landwege an Polen, Sektorgrenzen und Datumsgrenze. In Chromium stimmten alle Ergebnisse mit der nativen Berechnung überein.

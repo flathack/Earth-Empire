@@ -13,9 +13,10 @@ use crate::{
 };
 use std::{collections::VecDeque, f64::consts::PI};
 
+pub mod logging;
 type Point = [f64; 2];
 const PERSON: f64 = 0.35;
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub struct Plot {
     pub at: Point,
     pub yaw: f64,

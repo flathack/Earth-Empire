@@ -1,0 +1,350 @@
+//! One citizen in a starter district. Work and deposits happen only on
+//! simulation ticks. The local chart is bounded by the certified dry area.
+use super::{District, Failure, PERSON, Plot, Point};
+use crate::{
+    globe::Body,
+    harvest::{gather, harvest_base},
+    haul::rank_sources,
+    navigation::{self, Obstacle, approach::Target, speed::land_citizen_speed},
+    vision::vision_radius,
+};
+use std::f64::consts::TAU;
+
+const FIRST: usize = 12;
+const TREES: usize = 12;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub enum Phase {
+    Idle,
+    Outbound,
+    Cutting,
+    Returning,
+    Blocked,
+}
+
+#[derive(Clone, Debug, serde::Serialize, PartialEq)]
+pub struct Worker {
+    pub tick: u64,
+    pub at: Point,
+    pub phase: Phase,
+    pub tree: usize,
+    pub load: u32,
+    pub wood: u32,
+    pub stock: [u32; TREES],
+}
+pub struct Logging {
+    district: District,
+    state: Worker,
+    effort: f64,
+    path: Vec<Point>,
+}
+fn dist(a: Point, b: Point) -> f64 {
+    crate::host_length(a[0] - b[0], a[1] - b[1])
+}
+
+impl Logging {
+    pub fn new(district: District) -> Self {
+        let at = district.fixed[2].0;
+        Self {
+            district,
+            state: Worker {
+                tick: 0,
+                at,
+                phase: Phase::Idle,
+                tree: 0,
+                load: 0,
+                wood: 0,
+                stock: [500; TREES],
+            },
+            effort: 0.,
+            path: vec![],
+        }
+    }
+    pub fn worker(&self) -> &Worker {
+        &self.state
+    }
+    pub fn plots(&self) -> &[Plot] {
+        self.district.plots()
+    }
+    pub fn place(&mut self, body: Body, p: Plot) -> Result<(), Failure> {
+        if p.hits(self.state.at, PERSON, true) {
+            return Err(Failure::Occupied);
+        }
+        self.district.place(body, p)?;
+        self.path.clear();
+        Ok(())
+    }
+    fn visible(&self, i: usize) -> bool {
+        let tree = self.district.fixed[FIRST + i].0;
+        self.district.fixed[..8]
+            .iter()
+            .enumerate()
+            .any(|(j, &(p, _, mobile))| {
+                let observer = if j == 2 { self.state.at } else { p };
+                dist(observer, tree) <= f64::from(vision_radius(!mobile, j == 0, 0))
+            })
+    }
+    pub fn start(&mut self, body: Body, tree: usize) -> bool {
+        if body != self.district.centre.body()
+            || tree >= TREES
+            || self.state.stock[tree] == 0
+            || !self.visible(tree)
+        {
+            return false;
+        }
+        if self.state.tree != tree {
+            self.effort = 0.;
+        }
+        self.state.tree = tree;
+        self.state.phase = if crate::harvest::harvest_return(
+            1,
+            self.state.load,
+            self.state.phase == Phase::Returning,
+            true,
+        ) {
+            Phase::Returning
+        } else {
+            Phase::Outbound
+        };
+        self.path.clear();
+        true
+    }
+    fn obstacles(&self) -> Vec<Obstacle> {
+        let mut out: Vec<_> = self
+            .district
+            .fixed
+            .iter()
+            .filter(|o| !o.2)
+            .map(|&([x, z], r, _)| [x, z, r])
+            .collect();
+        for &p in self.district.plots() {
+            out.push([p.at[0], p.at[1], p.radius()]);
+            if p.airfield {
+                // Each circle covers a 2 x 8 metre section including its corners.
+                let strip = crate::placement::Runway::new(4);
+                for i in 0..50 {
+                    let [x, z] = p.local(-strip.half + 1. + 2. * f64::from(i), strip.center);
+                    out.push([x, z, (1. + (strip.width / 2.).powi(2)).sqrt()]);
+                }
+            }
+        }
+        // The grove and town are within twelve metres of the centre. Bound
+        // the local graph while retaining every obstacle that can touch it.
+        let edge = self.edge();
+        out.retain(|[x, z, r]| x.abs().max(z.abs()) <= edge + r + PERSON);
+        out
+    }
+    fn edge(&self) -> f64 {
+        (self.district.half - PERSON).min(32.)
+    }
+    fn plan(&self, target: &Target) -> Option<Vec<Point>> {
+        let from = self.state.at;
+        let obstacles = self.obstacles();
+        let nodes = navigation::local_nodes(from, &obstacles, false, self.edge());
+        let [x, z] = target.point;
+        let bearing = libm::atan2(from[1] - z, from[0] - x);
+        let mut cache = navigation::RouteCache::default();
+        for i in 0..32 {
+            let k = if i % 2 == 0 { i / 2 } else { -(i + 1) / 2 };
+            let (s, c) = libm::sincos(bearing + TAU * f64::from(k) / 32.);
+            let goal = [x + target.reach * c, z + target.reach * s];
+            if !navigation::clear(goal, goal, &obstacles, false) {
+                continue;
+            }
+            if let Some(path) = cache.route(&nodes, goal, &obstacles, false, [usize::MAX; 2]) {
+                let mut result = vec![goal];
+                result.extend(path.into_iter().map(|j| nodes[j]));
+                return Some(result);
+            }
+        }
+        None
+    }
+    fn next_tree(&mut self) {
+        let old = self.district.fixed[FIRST + self.state.tree].0;
+        let mut sites: Vec<_> = (0..TREES)
+            .filter(|&i| self.state.stock[i] > 0)
+            .filter_map(|i| {
+                let [x, z] = self.district.fixed[FIRST + i].0;
+                (dist(self.state.at, [x, z]) <= f64::from(vision_radius(false, false, 0)))
+                    .then_some([x, z, i as f64])
+            })
+            .collect();
+        let count = rank_sources(old, &mut sites);
+        for &[_, _, id] in &sites[..count] {
+            let i = id as usize;
+            let (point, r, _) = self.district.fixed[FIRST + i];
+            if self
+                .plan(&Target {
+                    point,
+                    reach: r + 0.7,
+                })
+                .is_some()
+            {
+                self.state.tree = i;
+                return;
+            }
+        }
+    }
+    pub fn tick(&mut self) {
+        use Phase::*;
+        if matches!(self.state.phase, Idle | Blocked) {
+            return;
+        }
+        self.state.tick += 1;
+        let returning = self.state.phase == Returning;
+        let i = self.state.tree;
+        let (point, r, _) = self.district.fixed[if returning { 0 } else { FIRST + i }];
+        let target = Target {
+            point,
+            reach: r + if returning { 0.4 } else { 0.7 },
+        };
+        if !target.reached(self.state.at) {
+            if self.path.is_empty() {
+                let Some(path) = self.plan(&target) else {
+                    self.state.phase = Blocked;
+                    return;
+                };
+                self.path = path;
+            }
+            let step = Target {
+                point: *self.path.last().unwrap(),
+                reach: 0.,
+            };
+            let (at, pop) = step.advance(self.state.at, land_citizen_speed(false, 0, 0), true);
+            self.state.at = at;
+            if pop {
+                self.path.pop();
+            }
+            return;
+        }
+        self.path.clear();
+        if returning {
+            self.state.wood += self.state.load;
+            self.state.load = 0;
+            self.state.phase = if self.state.stock[i] > 0 {
+                Outbound
+            } else {
+                Idle
+            };
+        } else {
+            let g = gather(
+                self.effort,
+                self.state.load,
+                f64::from(self.state.stock[i]),
+                harvest_base(),
+                false,
+                false,
+            );
+            self.effort = g.effort;
+            self.state.load = g.load;
+            self.state.stock[i] = g.stock as u32;
+            self.state.phase = if g.returning { Returning } else { Cutting };
+            if g.stock == 0. {
+                self.next_tree()
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn round_trip_respects_body_sight_load_and_new_foundations() {
+        for radius in [384., 2048., 12000.] {
+            let body = Body::new(0, radius).unwrap();
+            let mut game = Logging::new(District::new(body, 42, 0).unwrap());
+            assert!(!game.start(Body::new(1, radius).unwrap(), 0));
+            assert!(!game.start(body, 12));
+            let save = game.district.fixed[FIRST].0;
+            game.district.fixed[FIRST].0 = [25., 25.];
+            assert!(!game.start(body, 0));
+            game.district.fixed[FIRST].0 = save;
+            assert!(game.start(body, 0));
+            for step in 0..300 {
+                let old = game.state.at;
+                game.tick();
+                assert!(dist(old, game.state.at) <= 0.360001);
+                assert!(navigation::clear(
+                    old,
+                    game.state.at,
+                    &game.obstacles(),
+                    false
+                ));
+                assert_eq!(game.state.wood + game.state.load + game.state.stock[0], 500);
+                if step == 5 && radius == 12000. {
+                    assert!(!game.path.is_empty());
+                    game.place(
+                        body,
+                        Plot {
+                            at: [-17., 0.],
+                            yaw: 0.,
+                            airfield: false,
+                        },
+                    )
+                    .unwrap();
+                    assert!(game.path.is_empty());
+                }
+                if game.state.wood > 0 {
+                    break;
+                }
+            }
+            assert_eq!(game.state.wood, 10);
+            assert_eq!(game.state.load, 0);
+            assert!(dist(game.state.at, [-6.5, 0.]) <= 6.40001);
+        }
+    }
+    #[test]
+    fn repeat_orders_do_not_unload_early_and_blockage_preserves_goods() {
+        let body = Body::new(0, 2048.).unwrap();
+        let mut game = Logging::new(District::new(body, 42, 0).unwrap());
+        assert!(game.start(body, 11));
+        for _ in 0..200 {
+            game.tick();
+            if game.state.load == 4 {
+                break;
+            }
+        }
+        assert_eq!(game.state.load, 4);
+        assert!(game.start(body, 11));
+        game.tick();
+        assert_eq!(game.state.phase, Phase::Cutting);
+        for _ in 0..30 {
+            game.tick();
+            if game.state.phase == Phase::Returning {
+                break;
+            }
+        }
+        assert_eq!(game.state.load, 10);
+        let town = game.district.fixed[0].0;
+        assert!(dist(game.state.at, town) > 6.4);
+        game.district.fixed.push((town, 6.1, false));
+        game.tick();
+        assert_eq!(game.state.phase, Phase::Blocked);
+        assert_eq!((game.state.wood, game.state.load), (0, 10));
+        game.district.fixed.pop();
+        assert!(game.start(body, 11));
+        for _ in 0..80 {
+            game.tick();
+            if game.state.wood > 0 {
+                break;
+            }
+        }
+        assert_eq!((game.state.wood, game.state.load), (10, 0));
+    }
+    #[test]
+    fn exhausted_tree_changes_and_keeps_partial_delivery() {
+        let b = Body::new(0, 2048.).unwrap();
+        let mut g = Logging::new(District::new(b, 42, 0).unwrap());
+        g.state.stock[0] = 3;
+        assert!(g.start(b, 0));
+        for _ in 0..500 {
+            g.tick();
+            if g.state.wood >= 13 {
+                break;
+            }
+        }
+        assert_ne!(g.state.tree, 0);
+        assert_eq!(g.state.wood, 13);
+        assert!(!g.start(b, 0));
+    }
+}

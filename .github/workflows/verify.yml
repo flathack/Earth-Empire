@@ -92,6 +92,7 @@ jobs:
       - run: node tests/globe-browser.mjs
       - run: node tests/planet-atlas.mjs
       - run: node tests/district.mjs
+      - run: node tests/district-logging.mjs
       - run: node tests/atlas.mjs
       - run: node tests/refits.mjs
       - run: node tests/submarine.mjs

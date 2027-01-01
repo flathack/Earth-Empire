@@ -33,7 +33,7 @@ section,nav{order:2}section{margin:.6rem 0;padding:.4rem 0}nav{margin:0 0 1rem}
 output{min-height:2em}input,select,button{margin:.15rem 0 .35rem;padding:.4rem}
 }
 #plan{margin-top:0;background:#112128;color:#f5d89d}
-dialog{padding:1rem;background:#0a1a22;color:#e9e9dc;border:1px solid #485d61;width:min(96vw,72vh,720px)}
+dialog{padding:1rem;background:#0a1a22;color:#e9e9dc;border:1px solid #485d61;width:min(96vw,64vh,720px)}
 dialog::backdrop{background:#020a10da}
 dialog h2{margin:0;font:1.55rem Georgia,serif}
 dialog button{width:auto;margin:0;padding:.4rem .8rem}
@@ -41,6 +41,11 @@ dialog p{margin:.5rem 0;width:auto}
 #siteMap{width:100%;height:auto;cursor:crosshair;outline:1px solid #8a8063}
 #siteMap:focus-visible{outline:2px solid #ffdb70}
 #verdict{margin-top:.4rem;min-height:1.6em}
+[hidden]{display:none!important}
+#woodTools{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin-bottom:.6rem;font-size:.88rem}
+dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
+#focusCamp{background:#193239;color:#eee}
+#timber{font-size:.92rem;color:#c3dfda;margin:.15rem 0 .45rem;font-variant-numeric:tabular-nums}
 </style>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js"}}</script>
 <main>
@@ -73,7 +78,9 @@ dialog p{margin:.5rem 0;width:auto}
 <dialog id="district" aria-labelledby="districtTitle">
 <div class="pair"><h2 id="districtTitle"></h2><button id="leave"></button></div>
 <p id="districtHelp"></p>
-<div class="pair">
+<div id="woodTools"><button id="logging"></button><button id="focusCamp"></button><a id="observe" target="_blank" rel="noopener"></a></div>
+<div id="timber"></div>
+<div id="buildTools" class="pair">
 <label><span id="structureLabel"></span><select id="structure"></select></label>
 <label><span id="angleLabel"></span><input id="angle" type="number" step="any" min="-180" max="180" value="0"></label>
 </div>
