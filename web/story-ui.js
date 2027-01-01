@@ -1,6 +1,8 @@
+import {setupMenuSize} from './controls.js'
 import {language,localized,say,toggleLanguage} from './locale.js'
 
 const labels={
+  'Oberfläche':'Interface',
   'Szenarioeditor':'Scenario editor','Szenarioeditor →':'Scenario editor →','Kampagnen':'Campaigns',
   'Kampagnen →':'Campaigns →','Lernmissionen und Kampagnen':'Tutorials and campaigns',
   'Neun Reihen für Grundspiel (EE) und Erweiterung (AoC) mit getrennten Spielständen. Jeder Sieg öffnet das nächste Kapitel dieser Reihe.':
@@ -44,6 +46,7 @@ export const translated=choices=>Object.fromEntries(Object.entries(choices).map(
 
 // Capture static page labels once, before any scenario text enters the DOM.
 export function setupPage(onChange){
+  setupMenuSize()
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)
   const nodes=[],aria=[]
   while(walker.nextNode()){

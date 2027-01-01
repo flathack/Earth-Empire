@@ -8,6 +8,14 @@ Unter [Ton und Untertitel](ton.md) lassen sich Musik, Umgebung, Effekte, Bedienu
 
 Oben rechts wechselt ein Klick auf die Spielzeit zwischen Zeit mit Spieltempo und der [Bildrate](bilder/steuerung/bildrate.jpg). Der Zähler misst pro Sekunde die tatsächlich gezeichneten 3D-Bilder. F11 bleibt für den Vollbildmodus des Browsers frei. Die Aufnahme zeigt 30 FPS bei 1280 × 720 in Chromium 151 mit Vulkan auf einem Ryzen 7 7800X3D mit RTX 5070 Ti. Das ist eine Momentaufnahme beim Spielstart.
 
+## Lobby, Kampagnen und Editor
+
+Oben links öffnet der Raumname die [Lobby](bilder/steuerung/menue-lobby.jpg), sobald die Partie bereit ist. Links stehen die Karten- und Spielregeln. Rechts wählst du dein Volk und startest gegen den Computer oder trittst einem Raum bei. [Auf schmalen Bildschirmen](bilder/steuerung/menue-kompakt.jpg) stehen die Spielmodi unter den Regeln. Zum gemeinsamen Spielen denselben Raumnamen in getrennten Browserprofilen verwenden.
+
+Über **Oberfläche** änderst du die Größe direkt in der Lobby, bei den [Kampagnen](bilder/steuerung/menue-campaigns.jpg) und im [Szenarioeditor](bilder/steuerung/menue-editor.jpg). Zur Wahl stehen 85, 100, 115 und 125 %. Die Auswahl wird sofort in diesem Browserprofil gespeichert und gilt auch für die Spielanzeige. Ein Wechsel der Größe erhält eigene Tastenbelegungen und laufende Eingaben. Im Steuerungsdialog gilt weiterhin **Speichern**.
+
+Mit laufendem Docker-Server und gesetzter `EARTH_URL` prüft `node tests/menu-scale.mjs` alle drei Ansichten in Deutsch und Englisch bei sechs Fenstergrößen von 390 × 844 bis 2560 × 1440. Der Test wechselt die Größe, prüft überlaufende Bedienelemente und kehrt mit eigener Tastenbelegung ins Spiel zurück. Aufnahmen liegen in `build/menus`. Die verlinkten Full-HD-Bilder entstanden bei 115 % in Chromium auf einer RTX 5070 Ti. Die Bildrate der Spielszene wird getrennt gemessen.
+
 ## Bürger ausbilden
 
 Wähle mit der Leertaste das Stadtzentrum aus und drücke **V** einmal pro Bürger. Im Hinweis der Schaltfläche steht die aktuell belegte Taste neben der Ausbildungsdauer. Wenn die Schaltfläche gesperrt ist, führt auch die Taste keinen Auftrag aus. Wer **V** schon anderweitig verwendet, behält die bisherige Belegung. Das Spiel weist der Ausbildung dann eine freie Taste zu.

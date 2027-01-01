@@ -168,6 +168,7 @@ jobs:
       - id: generated
         run: LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
+      - run: node tests/menu-scale.mjs
       - run: LITE=1 node tests/browser.mjs
       - id: drafts
         run: node tests/civ-drafts.mjs
@@ -234,6 +235,7 @@ jobs:
             build/hud/*.jpg
             build/generated/*.png
             build/slots/*.png
+            build/menus/*.jpg
             build/tribute/*.png
             build/foraging/*.png
             build/attributes/*.png

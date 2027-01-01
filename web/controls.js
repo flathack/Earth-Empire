@@ -57,6 +57,29 @@ function label(code,t){
 }
 export const shortcut=(action,t)=>label(bindings[action],t)
 
+function readControls(){
+  try{return preferences(JSON.parse(localStorage.getItem(storageKey)))}catch{return preferences()}
+}
+
+export function setupMenuSize(onChange){
+  const select=document.getElementById('menu-scale')
+  for(const size of scales)select.add(new Option(size+' %',size))
+  function apply(scale){
+    select.value=String(scale)
+    document.documentElement.dataset.hud=scale
+    document.documentElement.style.setProperty('--hud',scale/100)
+  }
+  apply(readControls().scale)
+  select.onchange=()=>{
+    const current=readControls()
+    current.scale=Number(select.value)
+    localStorage.setItem(storageKey,JSON.stringify(current))
+    apply(current.scale)
+    onChange?.(current)
+  }
+  return apply
+}
+
 export function setupControls(t,changed){
   const $=id=>document.getElementById(id)
   const dialog=$('controls'),open=$('controls-open')
@@ -66,12 +89,11 @@ export function setupControls(t,changed){
     storm:'Feuersturm',quake:'Erdbeben',hurricane:'Hurrikan',volcano:'Vulkan',malaria:'Malaria',plague:'Pest'}
   open.title=t('Steuerung')
   open.setAttribute('aria-label',open.title)
-  let current,draft
-  try{current=preferences(JSON.parse(localStorage.getItem(storageKey)))}catch{current=preferences()}
+  let current=readControls(),draft
+  const size=setupMenuSize(value=>{current=value;apply();changed()})
   function apply(){
     Object.assign(bindings,current.bindings)
-    document.documentElement.dataset.hud=current.scale
-    document.documentElement.style.setProperty('--hud',current.scale/100)
+    size(current.scale)
     const hint=actions=>actions.map(key=>shortcut(key,t)).join(' ')
     $('camera-hint').textContent=hint(['up','left','down','right'])+' · '+t('Kamera')+'   '+t('Rad · Zoom')+'   '+hint(['turnLeft','turnRight'])+' · '+t('Drehen')
   }

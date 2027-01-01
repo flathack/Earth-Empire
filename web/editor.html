@@ -5,9 +5,11 @@
 <title>Earth Empire · Szenarioeditor</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/editor.css">
+<link rel="stylesheet" href="/menus.css">
+<body class="menu-page editor">
 <header>
   <a href="/">← Earth Empire</a><h1>Szenarioeditor</h1><a href="/campaigns.html">Kampagnen →</a>
-  <nav><button id="language">EN</button><button id="import">Importieren</button><input id="file" type="file" accept=".json" hidden>
+  <nav><label class="menu-size"><span>Oberfläche</span><select id="menu-scale"></select></label><button id="language">EN</button><button id="import">Importieren</button><input id="file" type="file" accept=".json" hidden>
     <button id="export">Exportieren</button><button id="save">Speichern</button>
     <button id="resume" hidden>Fortsetzen</button><button id="play">Spielen</button></nav>
 </header>
@@ -28,4 +30,5 @@
   </section>
 </main>
 <script type="module" src="/editor.js"></script>
+</body>
 </html>

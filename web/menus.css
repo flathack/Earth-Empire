@@ -1,0 +1,88 @@
+/* Shared with the command deck. Scale text, never the map coordinate system. */
+.menu-page,#lobby{
+  --unit:calc(1px * var(--hud,1));
+  --brass:#b19865;
+  --panel:linear-gradient(112deg,#253331,#111d1d 49%,#192523);
+  --trim:inset 0 0 0 2px #0e1616,inset 0 0 0 3px #8c794b63;
+  font-size:calc(15 * var(--unit));font-variant-numeric:tabular-nums;
+  color:#f4ead3;scrollbar-color:#ab9468 #141e1b
+}
+.menu-page{background:radial-gradient(ellipse at 38% 15%,#2a403b,#101b1b 80%) fixed}
+.menu-page header,#lobby .lobby-title{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  background:linear-gradient(#1d2b2a,#0d1819);
+  border-bottom:1px solid var(--brass);box-shadow:0 3px 8px #0004,inset 0 -3px #141819
+}
+.menu-page header{width:100%;padding:12px 3vw;justify-content:start}
+.menu-page header a:first-child,#lobby h2{
+  display:flex;align-items:center;gap:10px;font:normal calc(22 * var(--unit))/1.2 Georgia,serif;color:#f4dfb5
+}
+.menu-page header a:first-child::before,#lobby h2::before{
+  content:"";width:34px;height:34px;flex:none;background:url('/compass.svg') center/contain no-repeat
+}
+.campaigns header .menu-size{margin-left:auto}
+.menu-page .menu-size,#lobby .menu-size{display:flex;align-items:center;gap:8px;flex:none}
+.menu-page .menu-size select,#lobby .menu-size select{width:auto}
+.menu-page :is(button,input,select),#lobby :is(button,input,select){
+  font:calc(14 * var(--unit))/1.3 system-ui;border:1px solid #857552;border-radius:2px;
+  background:#101c1d;color:#fff4d9
+}
+.menu-page :is(button,select),#lobby :is(button,select){padding:7px 10px}
+.menu-page button,#lobby button{background:linear-gradient(#31433e,#21312e)}
+:is(.menu-page,#lobby) button:hover:enabled,.menu-page button[aria-pressed=true]{
+  background:linear-gradient(#485b49,#304338);border-color:#e4c384;color:#fff1cf
+}
+.menu-page button[aria-pressed=true]{box-shadow:inset 3px 0 #e7c783}
+.menu-page :focus-visible,#lobby :focus-visible{outline:2px solid #ffe5ac;outline-offset:2px}
+.menu-page #play,#lobby #solo,#lobby button[type=submit]{
+  background:linear-gradient(#f2d89e,#c9a765);color:#182521;border-color:#ffe0a2;font-weight:650
+}
+.menu-page #play:hover:enabled,#lobby #solo:hover:enabled,#lobby button[type=submit]:hover:enabled{background:#ffe5af}
+.campaigns article,.editor #form-panel,#lobby{
+  border:1px solid var(--brass);background:var(--panel);box-shadow:var(--trim),0 12px 36px #0006
+}
+.menu-page h1{font-size:calc(28 * var(--unit))}
+.campaigns h1{font-size:calc(clamp(26px,3vw,42px) * var(--hud,1))}
+.campaigns h2{font-size:calc(29 * var(--unit))}
+.campaigns h3{font-size:calc(24 * var(--unit))}
+.editor h2{font-size:calc(20 * var(--unit))}
+.menu-page :is(label,p,output,#legend){font-size:calc(14 * var(--unit))}
+.campaigns small,.campaigns #chapters small{font-size:calc(12 * var(--unit))}
+.campaigns ul{font-size:inherit}
+.campaigns :is(section>*,article>*,button,button span){min-width:0;overflow-wrap:anywhere}
+.editor #tabs button{flex:1 1 auto;padding:8px}
+.editor #legend{row-gap:6px;column-gap:14px}
+.editor #map-panel{max-height:calc(100dvh - 28px);overflow:auto;padding:2px}
+#lobby{width:min(calc(1040 * var(--unit)),100vw - 24px);padding:4px;line-height:1.35}
+#lobby form{display:grid;grid-template-columns:1.12fr 1fr}
+#lobby .lobby-title{grid-column:1/-1;padding:10px 20px}
+#lobby form>fieldset,#lobby .game-modes{padding:0 20px 18px;min-width:0}
+#lobby .game-modes{border-left:1px solid #ab94686b}
+#lobby :is(legend,h3){font-size:calc(20 * var(--unit));margin:12px 0 9px}
+#lobby :is(label,p){font-size:calc(14 * var(--unit))}
+#lobby :is(input,select,button){padding:6px 9px}
+#lobby input[type=checkbox]{padding:0}
+#lobby .match-grid{gap:7px 14px}
+#lobby .lobby-actions{gap:8px;flex-wrap:wrap}
+#lobby .lobby-actions button{margin:0;flex:1}
+#lobby #solo{margin-top:4px}
+#lobby #stories{margin:14px 0;font-size:calc(14 * var(--unit))}
+#lobby #stories a{text-underline-offset:3px}
+@media(max-width:930px){
+  .editor #map-panel{max-height:none;overflow:visible}
+  .menu-page header{gap:9px}
+  #lobby form{grid-template-columns:minmax(0,1fr)}
+  #lobby{width:min(600px,100vw - 24px)}
+  #lobby .game-modes{border-left:0;border-top:1px solid #ab94686b}
+}
+@media(max-width:560px){
+  .menu-page header a:first-child,#lobby h2{width:100%}
+  #lobby .lobby-title,#lobby form>fieldset,#lobby .game-modes{padding-inline:12px}
+  #lobby #open-atlas,.campaigns header .menu-size{margin-left:0}
+  #lobby .match-grid,#lobby .difficulty-option{grid-template-columns:minmax(0,1fr)}
+  #lobby .lobby-title{gap:9px}
+  #lobby #open-atlas{width:100%}
+  .campaigns nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .campaigns nav button{padding:8px}
+  .campaigns #chapters button{flex-wrap:wrap}
+}

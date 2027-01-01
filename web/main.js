@@ -84,7 +84,6 @@ const room=params.get('room')||(solo?'Allein':'Flusswacht'),count=solo?2:Number(
 $('room').textContent=room+' ▾'
 lobby.querySelector('[name=room]').value=room
 lobby.querySelector('[name=count]').value=count
-$('room').onclick=()=>lobby.showModal()
 const soloKey=name=>'earth:solo:'+name
 $('solo').onclick=()=>{
   if(!lobby.querySelector('[name=seed]').reportValidity())return
@@ -212,6 +211,10 @@ const teams=teamRoom(room,packet=>{
   ws.send(JSON.stringify(packet))
   return true
 },()=>send('resign'),solo,journal,scene.previewCitizens)
+// The solo button uses teams.soloChoices, available after the renderer starts.
+$('room').onclick=()=>lobby.showModal()
+$('room').disabled=false
+$('controls-open').disabled=false
 actionHelp($('actions'),$('action-help'))
 const showQueue=productionQueue($('production-queue'),lang)
 const productionDeck=productionButtons(reason=>t(errors[reason]),names,lang)

@@ -7,10 +7,11 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/playback.css">
 <link rel="stylesheet" href="/hud.css">
+<link rel="stylesheet" href="/menus.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <canvas id="world"></canvas>
 <header>
-  <div class="menus"><button id="room">Partie</button><button id="controls-open" aria-haspopup="dialog" aria-controls="controls"><svg width="22" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="3" width="22" height="14" rx="2"/><path d="M4 7h2m2 0h2m2 0h2m2 0h3M4 10h3m2 0h2m2 0h2m2 0h3M7 13h10"/></svg></button><button id="tribute-open" hidden aria-controls="tribute-dialog" aria-haspopup="dialog">
+  <div class="menus"><button id="room" disabled aria-haspopup="dialog" aria-controls="lobby">Partie</button><button id="controls-open" disabled aria-haspopup="dialog" aria-controls="controls"><svg width="22" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="3" width="22" height="14" rx="2"/><path d="M4 7h2m2 0h2m2 0h2m2 0h3M4 10h3m2 0h2m2 0h2m2 0h3M7 13h10"/></svg></button><button id="tribute-open" hidden aria-controls="tribute-dialog" aria-haspopup="dialog">
       <svg width="22" height="20" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
         <path d="M12 2v17M6 20h12M2 5h20M6 5l-4 9a5 5 0 0 0 8 0L6 5m12 0-4 9a5 5 0 0 0 8 0l-4-9M2 14h8m4 0h8"/>
       </svg>
@@ -166,19 +167,9 @@
     <div class="lobby-title">
       <h2 id="lobby-title">Flusswacht</h2>
       <a id="open-atlas" href="/atlas.html" target="_blank" rel="noopener" data-en="Map atlas">Kartenatlas</a>
+      <label class="menu-size"><span>Oberfläche</span><select id="menu-scale"></select></label>
       <button id="language" type="button">EN</button>
     </div>
-    <fieldset id="solo-peoples">
-      <legend data-en="Single player">Einzelspieler</legend>
-      <label class="difficulty-option"><span data-en="Civilizations">Völkerwahl</span>
-        <select id="solo-civ-mode">
-          <option value="" data-en="No bonuses">Ohne Boni</option>
-          <option value="preset" data-en="Civilizations">Völker</option>
-          <option value="custom" data-en="Custom designs">Eigene Entwürfe</option>
-        </select>
-      </label>
-      <div id="solo-civ-choices" class="match-grid"></div>
-    </fieldset>
     <fieldset>
       <legend data-en="Settings for new matches">Einstellungen für neue Partien</legend>
       <div class="match-grid">
@@ -245,33 +236,46 @@
       </div>
       <label class="team-option"><input name="revealMap" type="checkbox" value="1"><span data-en="Reveal terrain · Fog of war stays active">Gelände aufdecken · Kriegsnebel bleibt aktiv</span></label>
     </fieldset>
-    <div id="stories"><a href="/campaigns.html" data-en="Tutorials and campaigns">Lernmissionen und Kampagnen</a><a id="open-editor" href="/editor.html" data-en="Scenario editor">Szenarioeditor</a></div>
-    <button type="button" id="solo">Neue Partie gegen Computer</button>
-    <h3>Mehrspieler</h3>
-    <p>Für eine gemeinsame Partie denselben Raum in getrennten Browserprofilen öffnen.</p>
-    <p id="join-error" role="alert" hidden>Dein bisheriger Zugang ist ungültig. Du kannst erneut einem freien Platz beitreten.</p>
-    <div class="room-grid">
-      <label>Raum <input name="room" required pattern="[a-zA-Z0-9_\-]{1,48}" maxlength="48" spellcheck="false"></label>
-      <label>Plätze <input name="count" type="number" value="2" min="2" max="8" required></label>
+    <div class="game-modes">
+      <fieldset id="solo-peoples">
+        <legend data-en="Single player">Einzelspieler</legend>
+        <label class="difficulty-option"><span data-en="Civilizations">Völkerwahl</span>
+          <select id="solo-civ-mode">
+            <option value="" data-en="No bonuses">Ohne Boni</option>
+            <option value="preset" data-en="Civilizations">Völker</option>
+            <option value="custom" data-en="Custom designs">Eigene Entwürfe</option>
+          </select>
+        </label>
+        <div id="solo-civ-choices" class="match-grid"></div>
+      </fieldset>
+      <div id="stories"><a href="/campaigns.html" data-en="Tutorials and campaigns">Lernmissionen und Kampagnen</a><a id="open-editor" href="/editor.html" data-en="Scenario editor">Szenarioeditor</a></div>
+      <button type="button" id="solo">Neue Partie gegen Computer</button>
+      <h3>Mehrspieler</h3>
+      <p>Für eine gemeinsame Partie denselben Raum in getrennten Browserprofilen öffnen.</p>
+      <p id="join-error" role="alert" hidden>Dein bisheriger Zugang ist ungültig. Du kannst erneut einem freien Platz beitreten.</p>
+      <div class="room-grid">
+        <label>Raum <input name="room" required pattern="[a-zA-Z0-9_\-]{1,48}" maxlength="48" spellcheck="false"></label>
+        <label>Plätze <input name="count" type="number" value="2" min="2" max="8" required></label>
+      </div>
+      <label class="team-option"><input name="lobby" type="checkbox" value="1"><span data-en="Choose teams, seats and civilizations before the match">Vor dem Start Teams, Plätze und Völker festlegen</span></label>
+      <label class="team-option"><input name="observe" type="checkbox" value="1"> Als Beobachter beitreten</label>
+      <div id="room-locks" hidden>
+        <label class="difficulty-option"><span data-en="Civilizations">Völkerwahl</span>
+          <select name="civilizations">
+            <option value="" data-en="No bonuses">Ohne Boni</option>
+            <option value="preset" data-en="Civilizations">Völker</option>
+            <option value="custom" data-en="Custom designs">Eigene Entwürfe</option>
+          </select>
+        </label>
+        <label class="team-option"><input name="lockTeams" type="checkbox" value="1"><span data-en="Lock teams to individual seats">Jeden Platz als eigenes Team festlegen</span></label>
+        <label class="team-option"><input name="lockObservers" type="checkbox" value="1"><span data-en="Disable observers">Beobachter sperren</span></label>
+      </div>
+      <div class="lobby-actions">
+        <button type="submit">Beitreten</button>
+        <button type="button" id="cancel">Zurück</button>
+      </div>
+      <button type="button" id="resign" hidden>Aktuelle Partie aufgeben</button>
     </div>
-    <label class="team-option"><input name="lobby" type="checkbox" value="1"><span data-en="Choose teams, seats and civilizations before the match">Vor dem Start Teams, Plätze und Völker festlegen</span></label>
-    <label class="team-option"><input name="observe" type="checkbox" value="1"> Als Beobachter beitreten</label>
-    <div id="room-locks" hidden>
-      <label class="difficulty-option"><span data-en="Civilizations">Völkerwahl</span>
-        <select name="civilizations">
-          <option value="" data-en="No bonuses">Ohne Boni</option>
-          <option value="preset" data-en="Civilizations">Völker</option>
-          <option value="custom" data-en="Custom designs">Eigene Entwürfe</option>
-        </select>
-      </label>
-      <label class="team-option"><input name="lockTeams" type="checkbox" value="1"><span data-en="Lock teams to individual seats">Jeden Platz als eigenes Team festlegen</span></label>
-      <label class="team-option"><input name="lockObservers" type="checkbox" value="1"><span data-en="Disable observers">Beobachter sperren</span></label>
-    </div>
-    <div class="lobby-actions">
-      <button type="submit">Beitreten</button>
-      <button type="button" id="cancel">Zurück</button>
-    </div>
-    <button type="button" id="resign" hidden>Aktuelle Partie aufgeben</button>
   </form>
 </dialog>
 <dialog id="civilization" aria-labelledby="civ-title">

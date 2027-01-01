@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -32 64 64">
+ <circle r="24" fill="#121e1d" stroke="#ad955f" stroke-width="1.5"/>
+ <circle r="20" fill="none" stroke="#daba79" stroke-width="3" stroke-dasharray="1 4.236"/>
+ <path fill="#927549" d="M-17-17 0-5 17-17 5 0 17 17 0 5-17 17-5 0Z"/>
+ <g id="point"><path fill="#ffdfa1" d="M0-32 6-6 0 0Z"/><path fill="#ae8d50" d="M0-32-6-6 0 0Z"/></g>
+ <use href="#point" transform="rotate(90)"/><use href="#point" transform="rotate(180)"/><use href="#point" transform="rotate(270)"/>
+ <circle r="4" fill="#152523" stroke="#e6c982"/>
+</svg>
