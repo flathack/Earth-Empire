@@ -49,3 +49,18 @@ test('reconnect restores centimetre stamps and applies new off-camera sightings 
   assert.equal(remember([],earth,{reset:false,cm:[[204800,0,0,2400]]}).history.size,1)
   assert.equal([...remember([],earth).history.values()][0].sight,24)
 })
+
+test('partial trail survives camera changes, sector edges and a larger sight radius',()=>{
+  const earth={id:0,radius:2048},moon={id:1,radius:384}
+  const remember=exploration()
+  const first=remember([],earth,{reset:true,cm:[[6400,0,204700,1400],[-6400,0,204700,1400],[0,0,-204800,2400]]})
+  assert.equal(first.history.size,3)
+  const origin={x:0,y:0,z:2048}
+  assert.equal([...first.history.values(origin,60)].length,2)
+  assert.equal(remember([],moon,{reset:true,cm:[]}).history.size,0)
+  const next=remember([],earth,{reset:false,cm:[[6400,0,204700,1800],[0,0,204800,1400]]})
+  assert.equal(next.history.size,4)
+  assert.deepEqual([...next.history.values(origin,60)].map(v=>v.sight).sort(),[14,14,18])
+  assert.equal(remember([],moon).history.size,0)
+  assert.equal(remember([],earth).history.size,4)
+})

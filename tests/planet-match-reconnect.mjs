@@ -60,7 +60,13 @@ async function attachHooks(page,errors){
           const m=JSON.parse(data)
           if(m.bodies)window.matchConfig=m
           if(m.player)window.frameData=m
-          if(m.explored?.reset)window.baseline=m.explored.cm
+          if(m.player){
+            const body=m.player.viewed_body
+            window.maps??=new Map()
+            if(m.explored?.reset)maps.set(body,[])
+            if(m.explored)maps.get(body).push(...m.explored.cm)
+            window.baseline=maps.get(body)
+          }
           if(m.saved)window.lastSaved=m
           if(m.rejected)window.rejects=(window.rejects||0)+1
         })

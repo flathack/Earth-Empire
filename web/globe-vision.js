@@ -1,7 +1,42 @@
 import * as T from 'three'
 
-// Record only terrain the seat actually saw. A stamp keeps the original
-// direction, never a snapped grid centre or an entity from an older frame.
+// Cartesian sectors cross longitude seams and poles without special cases.
+// Include the complete sight circle when rejecting a sector at a view edge.
+class History {
+  constructor(radius){
+    this.radius=radius
+    this.sectors=new Map()
+    this.size=0
+  }
+  clear(){
+    this.sectors.clear()
+    this.size=0
+  }
+  record(up,sight,cell=up.map(n=>Math.round(n*this.radius))){
+    const xyz=cell.map(n=>Math.floor(n/64))
+    const key=xyz.join(',')
+    let sector=this.sectors.get(key)
+    if(!sector){
+      const centre=new T.Vector3(...xyz.map(n=>n*64+32))
+      sector={centre,extent:0,stamps:new Map(),revision:0}
+      this.sectors.set(key,sector)
+    }
+    const index=(cell[0]&63)*4096+(cell[1]&63)*64+(cell[2]&63)
+    const old=sector.stamps.get(index)
+    if(old&&old.sight>=sight)return
+    if(!old)this.size++
+    sector.stamps.set(index,{up,sight})
+    sector.extent=Math.max(sector.extent,33*Math.sqrt(3)+sight)
+    sector.revision++
+  }
+  *values(centre,reach){
+    for(const sector of this.sectors.values()){
+      if(centre&&sector.centre.distanceToSquared(centre)>(reach+sector.extent)**2)continue
+      yield* sector.stamps.values()
+    }
+  }
+}
+
 export function exploration(){
   const bodies=new Map()
   let previous,lastPacket
@@ -14,23 +49,18 @@ export function exploration(){
       const old=previous.live[i]
       return sight===old.sight&&up.every((x,j)=>x===old.up[j])
     }))return previous
-    if(!bodies.has(body.id))bodies.set(body.id,new Map())
+    if(!bodies.has(body.id))bodies.set(body.id,new History(body.radius))
     const history=bodies.get(body.id)
     if(changed){
       if(packet.reset)history.clear()
       for(const [x,y,z,cm] of packet.cm){
         const length=Math.hypot(x,y,z)
         const up=[x/length,y/length,z/length]
-        const key=[x,y,z].map(n=>Math.round(n/100)).join(',')
-        const sight=cm/100
-        if((history.get(key)?.sight??0)<sight)history.set(key,{up,sight})
+        history.record(up,cm/100,[x,y,z].map(n=>Math.round(n/100)))
       }
     }
     // Older servers only supply live circles.
-    if(!lastPacket)for(const stamp of live){
-      const key=stamp.up.map(x=>Math.round(x*body.radius)).join(',')
-      if((history.get(key)?.sight??0)<stamp.sight)history.set(key,stamp)
-    }
+    if(!lastPacket)for(const {up,sight} of live)history.record(up,sight)
     previous={live,history,body}
     return previous
   }
@@ -78,9 +108,31 @@ export function globeVision(renderer,camera,sphere){
   function sync(state){
     if(last===state)return false
     last=state
-    const {body,live,history}=state
-    const count=history.size+live.length
-    if(!mesh||count>capacity){
+    return true
+  }
+  const frustum=new T.Frustum(),matrix=new T.Matrix4(),bounds=new T.Sphere()
+  let cached=[],lastUpload
+  function upload(){
+    const {body,live,history}=last
+    camera.updateMatrixWorld()
+    matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(matrix)
+    const visible=[]
+    let count=live.length
+    for(const sector of history.sectors.values()){
+      bounds.center.copy(sector.centre).multiplyScalar(1/body.radius).applyQuaternion(sphere.quaternion)
+      bounds.radius=sector.extent/body.radius
+      if(bounds.center.z+bounds.radius<1/camera.position.z||!frustum.intersectsSphere(bounds))continue
+      visible.push(sector)
+      count+=sector.stamps.size
+    }
+    if(lastUpload===last&&visible.length===cached.length&&visible.every((s,i)=>s===cached[i]))return
+    const historyChanged=visible.length!==cached.length||visible.some((s,i)=>
+      s!==cached[i]||s.revision!==s.uploaded)
+    cached=visible
+    lastUpload=last
+    const grow=!mesh||count>capacity
+    if(grow){
       if(mesh){mesh.removeFromParent();mesh.geometry.dispose()}
       capacity=Math.max(32,count*2)
       const geometry=new T.InstancedBufferGeometry()
@@ -99,14 +151,26 @@ export function globeVision(renderer,camera,sphere){
       cap.setXYZW(i,...up,Math.tan(sight/body.radius))
       strength.setX(i++,level)
     }
-    for(const stamp of history.values())add(stamp,.35)
+    if(grow||historyChanged){
+      for(const sector of visible){
+        for(const stamp of sector.stamps.values())add(stamp,.35)
+        sector.uploaded=sector.revision
+      }
+    }else i=count-live.length
+    const start=grow||historyChanged?0:i
     for(const stamp of live)add(stamp,1)
-    cap.needsUpdate=strength.needsUpdate=true
+    for(const attr of [cap,strength]){
+      attr.clearUpdateRanges()
+      if(count>start){
+        attr.addUpdateRange(start*attr.itemSize,(count-start)*attr.itemSize)
+        attr.needsUpdate=true
+      }
+    }
     mesh.geometry.instanceCount=i
-    return true
   }
   function render(){
-    if(!mesh)return
+    if(!last)return
+    upload()
     const size=renderer.getDrawingBufferSize(uniforms.viewport.value)
     target.setSize(Math.ceil(size.x/2),Math.ceil(size.y/2))
     mesh.quaternion.copy(sphere.quaternion)
@@ -143,7 +207,9 @@ export function tacticalMask(){
         }
         fog.fill()
       }
-      circles(vision.history.values(),.5)
+      // The local view spans 80 m. The extra margin accounts for curvature.
+      const originMetres=centre.clone().multiplyScalar(vision.body.radius)
+      circles(vision.history.values(originMetres,60),.5)
       circles(vision.live,1)
     }
     ctx.drawImage(mask,0,0)
