@@ -44,3 +44,34 @@ node tests/building-intake.mjs
 ```
 
 Der [Handelsmarkt](../../assets/models/market/README.md) misst im Export rund 0,977 × 0,950 × 1,000 m bei 503.070 Dreiecken. Die Unterkante liegt bei −0,475 m. Vor dem Einbau Maßstab und Bodenbezug festlegen, die fehlende AO-Zuordnung prüfen und die Geometrie für den Browser optimieren.
+
+## Statische GLB mit Blender vorbereiten
+
+Der [Blender-Helfer](../../tools/assets/prepare-building.py) für [#514](https://github.com/flathack/Earth-Empire/issues/514) verarbeitet vertrauenswürdige lokale GLB mit statischen Gebäuden. Er liest den Modellnamen aus dem Katalog, übernimmt die Welttransformationen und skaliert alle Achsen mit demselben Faktor. Die horizontale Lage zum Baupunkt bleibt erhalten. Der Exportordner `build/prepared/<id>/` wird bei Wiederholung aktualisiert. Quellen und handbearbeitete Modelle getrennt aufbewahren. Die Ableitungen bleiben lokal.
+
+Mit Blender 5.3.1 aus dem Projektstamm geprüft. Der folgende Aufruf gilt ausschließlich für den [Archivmarkt](../../assets/models/market/README.md).
+
+```sh
+blender -b -t 6 --factory-startup --python-exit-code 1 \
+  -P tools/assets/prepare-building.py -- market assets/models/market/market.glb \
+  --height 8.6 --cut -0.181
+node tests/prepared-market.mjs
+```
+
+- `--height` gibt die gewünschte Gesamthöhe ab Boden in Metern vor. Ohne `--cut` setzt das Werkzeug den tiefsten Punkt auf Bodenhöhe.
+- `--cut` schneidet unterhalb der angegebenen glTF-Y-Koordinate in **ursprünglichen** Einheiten ab und schließt offene Schnittränder. Nur für einfache entbehrliche Sockel verwenden. Die Unterseite erhält keine eigens gestaltete UV-Abwicklung. Bei Kellern, Löchern oder verschachtelten Konturen den Sockel manuell bearbeiten.
+- `--budgets 60000 30000 15000 8000` gibt die vier Dreiecksziele vor. Kleinere Eingaben werden proportional reduziert. `--texture-sizes 2048 1024 512 256` begrenzt je Stufe die längste Bildkante. Beides sind anpassbare Startwerte für den Versuch. Der Export erstellt keine fehlenden Texturen.
+- Für andere Gebäude anschließend `node tools/assets/inspect-building.mjs <id> build/prepared/<id>` ausführen. Die Datei `preparation.json` enthält den Maßstabsfaktor, die Bezugsebene und die Dreieckszahlen. Die Vorschau unter `build/intake/<id>/` auf Verzerrungen prüfen.
+
+### Ergebnis am Handelsmarkt
+
+Die horizontale Fläche bei etwa −0,183 liegt unter der Standfläche der Händler bei etwa −0,135. Der Schnitt bei −0,181 entfernt den tiefen Sockel. Die Testhöhe 8,6 m ergibt rund 2,44 m zwischen der Standfläche und der gemessenen Vordachfläche bei 0,051. Diese Annahme muss für den Spieleinsatz noch an den tatsächlichen Durchgängen mit Figuren geprüft werden. Der verbleibende erhöhte Platz braucht einen zugänglichen Aufgang.
+
+| Stufe | Dreiecke | Texturbreite | GLB in Bytes | Höhe in m |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 60.000 | 2.048 | 6.324.736 | 8,598 |
+| 1 | 30.000 | 1.024 | 2.161.480 | 8,601 |
+| 2 | 15.000 | 512 | 950.520 | 8,619 |
+| 3 | 8.000 | 256 | 473.076 | 8,620 |
+
+Der [Browsertest](../../tests/prepared-market.mjs) prüft die tatsächlichen Exporte mit Chromium. Alle Unterkanten liegen weniger als einen Millimeter von Y=0 entfernt. Bei 2.000 Dreiecken verzogen sich Dach und Verkaufsstände und die Unterkante lag 30 cm über Grund. Diese Stufe wurde verworfen. Auch bei 8.000 Dreiecken gehen Details an den Ständen verloren. Diese Variante ist nur für große Entfernung vorgesehen. Die AO-Zuordnung und die Klärung der kommerziellen Nutzung bleiben offen. Keine der Ableitungen wird automatisch ins Spiel oder Repository übernommen.
