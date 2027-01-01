@@ -573,6 +573,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     const bonus=palisadesArmor(game,e)
     if(bonus)$('info').textContent+=' · '+palisadesLabel(lang,bonus)
   }
+  if(game.airDefense===1&&e?.unit==='stinger'&&e.owner===player)
+    $('info').textContent+=lang==='de'?' · Automatische Luftabwehr im Stand':' · Automatic air defense while stationary'
   if(!(game.aviation>=2)&&e?.type==='airfield'&&e.owner===player&&!e.buildLeft)
     $('info').textContent+=lang==='de'?' · Flugzeuge noch nicht verfügbar':' · Aircraft not yet available'
   if(e?.type==='navalYard'&&e.owner===player&&!e.buildLeft)

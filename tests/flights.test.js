@@ -417,3 +417,80 @@ test('private flight history reports only changes to the current owner’s landi
   assert.deepEqual(flightMessages(original,split,1,'de'),[])
   assert.deepEqual(flightMessages(split,{owner:1,planes:[]},1,'en'),[])
 })
+
+function stingerPair(profile){
+  const game=createGame(2,{profile,startEpoch:12,stock:'deathmatch'})
+  const base=field(game,1,-5,25)
+  const barracks=game.entities.find(e=>e.type==='barracks'&&e.owner===0)
+  assert.equal(command(game,1,train(base)),null)
+  assert.equal(command(game,0,{type:'train',kind:'stinger',ids:[barracks.id]}),null)
+  advance(game,120)
+  const soldier=game.entities.find(e=>e.unit==='stinger')
+  Object.assign(soldier,{x:1,z:25})
+  assert.equal(soldier.cooldown,0)
+  assert.equal(game.wings[1].wing.planes[0].phase,'Hangar')
+  assert.equal(command(game,1,dispatch(base,0,25)),null)
+  step(game)
+  assert.equal(aircraft(game)[0].hp,425)
+  return {game,soldier}
+}
+
+for(const profile of ['EE','AoC']){
+  test(profile+' Stinger fires at the exact edge, reloads and replays after reconnect',()=>{
+    const {game,soldier}=stingerPair(profile)
+    const fog=updateVision(game),data={game,fog,seats:['a','b'],version:1,replay:recordFrom(game,fog)}
+    function tick(){
+      step(game)
+      data.fog=updateVision(game,data.fog)
+      checkpoint(data)
+    }
+    tick()
+    assert.equal(aircraft(game)[0].hp,370)
+    assert.equal(soldier.cooldown,8)
+    const view=playerView(game,0,data.fog[0])
+    assert.equal(view.airDefense,1)
+    assert.deepEqual(view.entities.find(e=>e.id===soldier.id).shot,{tick:game.tick,air:true,x:-5,z:25})
+    const encoded=encodeMatch(data)
+    const saved=JSON.parse(JSON.stringify({...encoded.payload,format:encoded.format}))
+    checkSave(saved)
+    for(let i=0;i<7;i++)tick()
+    assert.equal(aircraft(game)[0].hp,370)
+    tick()
+    assert.equal(aircraft(game)[0].hp,315)
+    advance(saved.game,8)
+    assert.equal(checksum(saved.game),checksum(game))
+    for(let i=0;i<50;i++)tick()
+    assert.deepEqual(aircraft(game),[])
+    assert.ok(validFlights(game))
+    assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+  })
+
+  test(profile+' Stinger excludes allies, marching, scouting and legacy games',()=>{
+    for(const mode of ['ally','move','scout','legacy','outside']){
+      const {game,soldier}=stingerPair(profile)
+      if(mode==='ally')game.teams=[0,0]
+      if(mode==='legacy')game.volley=1
+      if(mode==='outside')soldier.x+=.001
+      if(mode==='move')soldier.order={type:'move',x:10,z:25}
+      if(mode==='scout')soldier.behaviour='scout'
+      step(game)
+      assert.equal(aircraft(game)[0].hp,425,mode)
+      assert.equal(soldier.cooldown,0,mode)
+    }
+  })
+}
+
+test('simultaneous Stinger fire selects the nearest plane before removing casualties',()=>{
+  const {game,soldier}=stingerPair('AoC')
+  const state=game.wings[1]
+  const first=state.wing.planes[0]
+  state.wing.planes.push({...structuredClone(first),id:state.wing.next_id++,position:[0,25],hp:50})
+  state.facing.push(0)
+  const second={...soldier,id:game.nextId++}
+  game.entities.push(second)
+  step(game)
+  assert.equal(soldier.shot.x,0)
+  assert.deepEqual(second.shot,soldier.shot)
+  assert.deepEqual(aircraft(game).map(p=>p.hp),[425])
+  assert.ok(validFlights(game))
+})

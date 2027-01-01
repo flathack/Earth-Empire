@@ -24,7 +24,10 @@ const camps=[1,3]
 export function launch(map,seats,presets,experiment){
   const game=createGame(4,{profile:'AoC',difficulty:'hard',stock:'river',startEpoch:3,
     civilizations:'preset',...(experiment?.settings??maps[map])})
-  if(volley||experiment)assert.equal(game.volley,1,'Build with the new combat revision first')
+  if(volley||experiment){
+    assert.ok(game.volley>=1,'Build with the new combat revision first')
+    game.volley=1 // Keep the historical ground-only benchmark reproducible.
+  }
   else delete game.volley
   // Before the lobby applies choices and visibility, transfer each whole
   // camp to its assigned seat. Spawn order, IDs and neutral objects stay put.

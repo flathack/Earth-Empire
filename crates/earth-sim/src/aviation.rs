@@ -230,6 +230,18 @@ pub struct Shot {
     pub damage: u32,
 }
 
+/// Air contacts arrive in owner and permanent aircraft ID order. Keep
+/// the first at equal distance and require both direct sight and range.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn stinger_lock(dx: f64, dz: f64, range: f64, sight: f64, best: f64) -> f64 {
+    let squared = dx * dx + dz * dz;
+    if range > 0. && sight > 0. && squared <= range.min(sight).powi(2) && squared < best {
+        squared
+    } else {
+        -1.
+    }
+}
+
 fn distance(a: Point, b: Point) -> f64 {
     host_length(a[0] - b[0], a[1] - b[1])
 }
@@ -683,6 +695,15 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stinger_needs_direct_sight_and_a_strictly_closer_target() {
+        assert_eq!(stinger_lock(0., 6., 6., 12., f64::INFINITY), 36.);
+        assert_eq!(stinger_lock(0., 6.0001, 6., 12., f64::INFINITY), -1.);
+        assert_eq!(stinger_lock(0., 6., 7., 5.9, f64::INFINITY), -1.);
+        assert_eq!(stinger_lock(0., 6., 7., 12., 36.), -1.);
+        assert_eq!(stinger_lock(f64::NAN, 0., 6., 12., 36.), -1.);
+    }
+
     #[test]
     fn airfield_clearance_and_research() {
         assert!(!airfield_available(0, 10, false));

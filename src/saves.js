@@ -575,7 +575,7 @@ export function checkSave(data){
       throw new IncompatibleSave('Unbekannte '+errors[id])
   }
   if(game.volley&&game.scenario||game.winner===-1&&
-    (game.volley!==1||!game.tick||game.victors!==undefined||game.wonderVictory||activeMask(game)))
+    (!game.volley||!game.tick||game.victors!==undefined||game.wonderVictory||activeMask(game)))
     throw new IncompatibleSave('Ungültiges Unentschieden')
   if(!validDiplomacy(game,replay))throw new IncompatibleSave('Ungültige Diplomatie')
   if(!validScenario(data))throw new IncompatibleSave('Ungültiges Szenario')

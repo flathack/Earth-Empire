@@ -1,6 +1,11 @@
 import {phase,airborne,aircraft} from '../web/sight-sources.js'
 export {aircraft}
 import {isDeepStrictEqual} from 'node:util'
+import {kernel} from '../web/kernel.js'
+import {catalogue} from '../web/army.js'
+import {levels,combatValue} from '../web/attributes.js'
+import {entitySight,sightBonus} from '../web/building-stats.js'
+import {damage} from './damage.js'
 import {runWing} from '../web/wing.js'
 import {fighter} from '../web/aviation.js'
 import {population,isPlayerRole} from '../web/population.js'
@@ -139,11 +144,52 @@ export function flightOrder(game,owner,cmd,units){
   return null
 }
 
+// Ground fire resolves before planes move or land. All defenders choose
+// from the same airborne snapshot, even when the first shot would kill.
+function defendAirspace(game,wings,hostile,aoc){
+  const targets=aircraft({aviation:game.aviation,wings})
+  if(!targets.length)return
+  const profile=game.settings.profile,unit=catalogue(profile).byId.get('stinger')
+  const hits=new Map()
+  for(const e of game.entities){
+    if(e.unit!=='stinger'||e.type!=='soldier'||e.hp<=0||e.cooldown||e.behaviour==='scout')continue
+    if(e.order?.type==='move'&&(!e.order.automatic||e.x!==e.order.x||e.z!==e.order.z))continue
+    const player=game.players[e.owner]
+    if(!player||player.resigned||player.epoch<unit.from)continue
+    const packed=levels(profile,player,unit)
+    const range=combatValue(player,unit,packed,3,unit.range)
+    const sight=entitySight(e,sightBonus(player),game.forts,player)
+    let target,best=Infinity
+    for(const p of targets){
+      if(!hostile(game,e.owner,p.owner))continue
+      const d=kernel.stinger_lock(p.x-e.x,p.z-e.z,range,sight,best)
+      if(d<0)continue
+      target=p
+      best=d
+    }
+    if(!target)continue
+    const points=damage(profile,unit.object,models[target.level].object,{
+      attackLevels:packed,attackMask:player.civilization?.mask,
+      computerDifficulty:game.roles?.[e.owner]==='computer'?game.settings.difficulty:undefined
+    })
+    if(!points)continue
+    e.cooldown=kernel.reload_ticks(unit.interval)
+    e.shot={tick:game.tick,air:true,x:target.x,z:target.z}
+    e.facing=Math.atan2(target.x-e.x,target.z-e.z)
+    hits.set(target,(hits.get(target)??0)+points)
+  }
+  for(const [{owner,id},amount] of hits){
+    const state=wings[owner]
+    state.wing=runWing(state.wing,aoc,{type:'damage',id,amount}).wing
+  }
+}
+
 export function stepFlights(game,hostile){
   if(!(game.aviation>=2)||!game.wings)return
   const aoc=expansion(game)
   const wings=game.wings.map((state,owner)=>
     state&&!game.players[owner].resigned?synchronized(game,owner):null)
+  if(game.volley===2)defendAirspace(game,wings,hostile,aoc)
   // All wings see the same start-of-tick positions. Use the row index only
   // inside this batch, since plane IDs can coincide across players.
   const targets=aircraft({aviation:game.aviation,wings})

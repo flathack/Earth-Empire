@@ -547,8 +547,8 @@ function reloadDuel(data){
   const {payload,format}=encodeMatch(data)
   const loaded=JSON.parse(JSON.stringify({...payload,format}))
   checkSave(loaded)
-  assert.equal(loaded.game.volley,1)
-  assert.equal(loaded.replay.initial.game.volley,1)
+  assert.equal(loaded.game.volley,2)
+  assert.equal(loaded.replay.initial.game.volley,2)
   assert.equal(checksum(loaded.game),checksum(data.game))
   return loaded
 }

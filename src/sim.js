@@ -113,7 +113,7 @@ export function createGame(count=2,input,scenario) {
   const layout=isGenerated(settings)?generatedMap(settings,large):startingMap(count,settings.seed)
   const game = { settings,movement:8,construction:2,harvest:scenario?1:2,hunting:1,fishing:1,ballistics:2,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
-    game.volley=1
+    game.volley=settings.endEpoch>=12?2:1
     game.heroes=5
     game.stable=3
     game.siege=5
@@ -1006,7 +1006,7 @@ export function step(game) {
   const moved=game.players.some(p=>p.camouflage===1)?new Set():null
   const permits=routePermits(game)
   const paths=new Map(),repairs=new Map(),sites=new Map(),contacts=contactIndex()
-  if(game.volley===1)contacts.volley=[]
+  if(game.volley)contacts.volley=[]
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
     if(e.type==='boat'){

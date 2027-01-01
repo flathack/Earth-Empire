@@ -283,3 +283,17 @@ test('broadcast reuse isolates private orders, hidden targets and wonder contact
   town.hp=8
   assert.equal(broadcastViews(game)(3,fog[3]).entities.find(e=>e.id===3).hp,8)
 })
+
+test('Stinger trails reveal no coordinates beyond the viewer’s sight',()=>{
+  const shooter={...entity(1,'soldier',1,10),unit:'stinger',shot:{tick:7,air:true,x:15,z:0}}
+  const viewer=entity(2,'soldier',0,0)
+  const game={...scenario(shooter,viewer),tick:7,volley:2,contactVision:1}
+  const fog=updateVision(game)
+  const enemy=playerView(game,0,fog[0]),own=playerView(game,1,fog[1])
+  assert.equal(enemy.entities.find(e=>e.id===1).shot,undefined)
+  assert.equal(enemy.airDefense,undefined)
+  assert.deepEqual(own.entities.find(e=>e.id===1).shot,shooter.shot)
+  assert.equal(own.airDefense,1)
+  shooter.shot.x=11
+  assert.deepEqual(playerView(game,0,fog[0]).entities.find(e=>e.id===1).shot,shooter.shot)
+})

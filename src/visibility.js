@@ -295,7 +295,12 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
       item.order = {...item.order}
       delete item.order.target
     }
-    for (const [item,shot] of shots) if (publicIDs.has(shot.target)) item.shot = shot
+    for (const [item,shot] of shots) {
+      if(shot.air){
+        if((spectator&&role!=='closed')||visible(vision,shot,width,exact))
+          item.shot={tick:shot.tick,air:true,x:shot.x,z:shot.z}
+      }else if(publicIDs.has(shot.target))item.shot=shot
+    }
   }
   for (const e of known) {
     if (!revealed.has(e.id)&&stationary(e)&&access(vision,e,width,false,true,exact)===MEMORY) entities.push({ ...sighting(e), remembered: true })
@@ -309,6 +314,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
     ...(game.contactVision?{contactVision:game.contactVision}:{}),
     ...(game.aviation>=2&&role!=='closed'?flightView(game,player,spectator,e=>visible(vision,e,width,exact)):{}),
     ...(game.aviation?{aviation:game.aviation}:{}),
+    ...(game.volley===2&&entities.some(e=>e.owner===player&&e.unit==='stinger')?{airDefense:1}:{}),
     ...(game.housing?{housing:game.housing}:{}),
     ...(game.shoreSites?{shoreSites:game.shoreSites}:{}),
     ...(game.submarines?{submarines:game.submarines}:{}),

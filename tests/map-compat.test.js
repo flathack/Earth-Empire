@@ -24,7 +24,7 @@ for(const [profile,mapType,expected] of starts){
         assert.equal(wonders,1)
         assert.equal(aviation,3)
         assert.equal(submarines,mapType==='river'?2:undefined)
-        assert.equal(volley,1)
+        assert.equal(volley,2)
         assert.equal(heroes,5)
         assert.equal(siege,5)
         assert.equal(stable,3)

@@ -2,6 +2,16 @@
 
 Das deterministische Rust-Modell [strategic.rs](../crates/earth-sim/src/strategic.rs) (`strategic_version() == 1`, Teil von #75) kapselt Flugabwehr, strategische Bomber, ballistische Raketen, Raketenabwehr sowie konzentrische Explosionsradien mit kontinuierlichen Weltkoordinaten ohne Bauraster. Es bleibt vom laufenden WebSocket-Freispiel getrennt, bis 3D-Modelle, Freispiel-Befehle und Laufzeitmessungen aus beiden Gold-Editionen vorliegen.
 
+## Stinger im Freispiel
+
+Ab Epoche XII verteidigen stehende Stinger-Schützen in neuen freien Partien den Luftraum automatisch. Der nächste sichtbare feindliche Jäger innerhalb der eigenen Reichweite ist das Ziel. Marschierende Schützen und Späher setzen aus. Verbündete und Maschinen im Hangar sind sicher.
+
+Alle Schützen wählen vor der Flugbewegung aus demselben Bestand. Mehrere Treffer auf ein Ziel werden gemeinsam abgerechnet. Der Server sendet die Flugspur nur bei Sicht auf beide Endpunkte und ohne Zielkennung. Der eigene Schütze zeigt die Fähigkeit im Auswahlfenster.
+
+Das Freispiel verwendet Objekt 19 mit Angriffsklasse 7 und den regulären Verbesserungen. Ohne Boni beträgt die Reichweite 6 m und jeder Treffer gegen einen Jäger verursacht 55 Schaden. Das Katalogintervall 4 entspricht acht Simulationstakten. Die Klasse 40 des isolierten Szenarios unten gilt hier nicht. Zielpriorität und Taktung sind noch gegen das Original zu messen.
+
+Neue freie Partien mit Endepoche ab XII nutzen `volley=2`. Ältere Spielstände und Wiederholungen behalten ihre bisherige Regel. Die Tests in `tests/flights.test.js` und `tests/visibility.test.js` prüfen unter anderem die Reichweitengrenze, gemeinsame Salven und den Kriegsnebel. Gegen einen laufenden Server mit gesetzter Variable `EARTH_URL` startet `STINGER=1 PROFILE=EE node tests/fighters-live.mjs` den Test mit zwei Browserprofilen. Für die Erweiterung `PROFILE=AoC` verwenden.
+
 ## Quellen und vorläufige Werte
 
 - **Epochengrenzen** folgen [epochen.csv](recherche/epochen.csv) und [einheiten.md](recherche/einheiten.md): Flugplatz, Jäger, konventionelle Bomber und Flak ab Epoche X, Nuklearbomber ab Epoche XI, tragbare Flugabwehr (Stinger), SAM-Batterien, Raketensilos und Raketenabwehr ab Epoche XII.
@@ -40,3 +50,7 @@ node tools/check-strategic.mjs
 
 - Laufzeitmessungen in EE Gold und AoC Gold für Flak-, SAM-, Stinger-, Bomber-, Atom- und Raketenabwehrwerte (Reichweiten, Nachladezeiten, Explosionsabfall, Gebäudeschaden, Treibstoff und Höhenregeln).
 - Freispiel-Integration mit Bauaufträgen, 3D-Modellen (#366), Server-Sichtfilterung, Spielständen, Replays und Browser-Steuerung.
+
+### Browserprüfung
+
+Zwei parallele Docker-Testpartien mit je zwei Chromium-Clients liefen bei 1920 × 1080 auf einer RTX 5070 Ti (ANGLE/Vulkan). Im Vordergrund wurden ab dem ersten Schuss über jeweils eine Sekunde rund 60 Bildintervalle pro Sekunde gemessen. In beiden Profilen sank die Stärke des Jägers nach zwei Treffern von 425 auf 315. Nach dem Wiederbeitritt ging der feindliche Jäger verloren und der eigene blieb im Hangar. Die kurze Messung gilt nur für diese kleine Szene.

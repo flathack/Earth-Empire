@@ -48,7 +48,7 @@ Angreifer kommen aus Kaserne, Schießplatz, Stall und Belagerungswerkstatt. Als 
 | EE | 72 | 5.169 | 4.523 | 1.078 |
 | AoC | 73 | 5.928 | 5.123 | 1.169 |
 
-In III trifft der Speerträger den Reiter mit 32 Punkten, der Reiter den Bogenschützen mit 26 und der Bogenschütze den Speerträger mit 14. Bei normiertem Angriff ergeben sich 210, 150 und 150. Die beiden Belagerungstürme haben keinen eigenen Direkttreffer. Der Stinger erreicht im Rechenmodell 55 gegen Jäger. Das belegt keine Zielwahl gegen Flugzeuge im Freispiel. Reichweite, Nachladen, Flächenschaden, noch fehlende Fahrzeuge und Roboter sowie der Originalabgleich sind getrennt zu prüfen.
+In III trifft der Speerträger den Reiter mit 32 Punkten, der Reiter den Bogenschützen mit 26 und der Bogenschütze den Speerträger mit 14. Bei normiertem Angriff ergeben sich 210, 150 und 150. Die beiden Belagerungstürme haben keinen eigenen Direkttreffer. Der [Stinger im Freispiel](luftabwehr.md#stinger-im-freispiel) trifft Jäger ohne Boni mit 55 Punkten. Reichweite, Nachladen, Flächenschaden, noch fehlende Fahrzeuge und Roboter sowie der Originalabgleich sind getrennt zu prüfen.
 
 ## Seegefechte
 
