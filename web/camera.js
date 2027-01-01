@@ -7,7 +7,7 @@ const clearance={
   granary:[1.65,4.9],house:[1.85,3.3],settlement:[2.6,4.2],tree:[2.6,6]
 }
 const modernHall=[3,9]
-const largePlot=[4,3.2],largeHouse=[4,4.6],largeBarracks=[6,6.3]
+const largePlot=[4,3.2],largeHouse=[4,5],largeBarracks=[6,6.3]
 const publicHalls={stable:[6,5],siege:[6,6],archery:[6,4.2],barracks:largeBarracks,temple:[6,9],hospital:[6,6.4],university:[6,8],granary:[6,7],settlement:[6,6],town:[6,12.7],capital:[6,13.1]}
 function continental(type,housing){
   if(type==='farm'&&housing===1)return largePlot

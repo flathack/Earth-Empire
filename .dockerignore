@@ -11,3 +11,6 @@
 !rust-toolchain.toml
 web/earth_sim.wasm
 web/near-worker.bundle.js
+
+# Local model trials must stay outside published images.
+web/modelle/
