@@ -313,3 +313,38 @@ fn narrow_road_near_a_long_hangar_checks_the_full_arc_and_endpoints() {
         Err(PlacementError::WrongBody)
     );
 }
+
+#[test]
+fn circular_foundations_keep_clearance_at_arbitrary_headings() {
+    for radius in [384., 2048., 12000.] {
+        let b = Body::new(0, radius).unwrap();
+        let p = b.pose([1., 0., 0.], [0., 1., 0.]).unwrap();
+        let heading = std::f64::consts::FRAC_PI_8;
+        let footprint = Footprint::Circle { radius: 10. };
+        for (distance, blocked) in [(19.9, true), (20.249, true), (20.251, false)] {
+            let q = p
+                .turn(heading)
+                .unwrap()
+                .advance(distance)
+                .unwrap()
+                .turn(-heading)
+                .unwrap();
+            for (first, second) in [(p, q), (q, p)] {
+                let existing = Structure {
+                    id: 1,
+                    pose: first,
+                    footprint,
+                };
+                let result = validate_structure(b, None, second, footprint, &[existing], &[], 0.25);
+                assert_eq!(
+                    result,
+                    if blocked {
+                        Err(PlacementError::Occupied)
+                    } else {
+                        Ok(())
+                    }
+                );
+            }
+        }
+    }
+}

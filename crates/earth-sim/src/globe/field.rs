@@ -340,12 +340,21 @@ pub fn validate_structure(
         if other.pose.body() != body {
             continue;
         }
-        // Mutual sample check handles circle-box and box-box overlaps across seams.
-        if samples.iter().any(|&p| disc_hits_structure(p, 0.25, other))
-            || structure_samples(other.pose, other.footprint)
-                .iter()
-                .any(|&p| disc_hits_structure(p, 0.25, candidate))
-        {
+        // A circular foundation is independent of its heading. Keep the
+        // same 25 cm building clearance for either placement order.
+        let occupied = match (footprint, other.footprint) {
+            (Footprint::Circle { radius }, _) => disc_hits_structure(pose, radius + 0.25, other),
+            (_, Footprint::Circle { radius }) => {
+                disc_hits_structure(other.pose, radius + 0.25, candidate)
+            }
+            _ => {
+                samples.iter().any(|&p| disc_hits_structure(p, 0.25, other))
+                    || structure_samples(other.pose, other.footprint)
+                        .iter()
+                        .any(|&p| disc_hits_structure(p, 0.25, candidate))
+            }
+        };
+        if occupied {
             return Err(PlacementError::Occupied);
         }
     }
