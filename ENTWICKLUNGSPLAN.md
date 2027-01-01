@@ -48,7 +48,7 @@ Die [Anforderungen an Planeten und Monde](docs/planeten.md) gehören zum ersten 
 
 ### 3. Vor dem Start zwischen beiden Formen wählen
 
-**[Lobby #488](https://github.com/flathack/Earth-Empire/issues/488)** bietet im Solo und Duell beide Formen an. [#611](https://github.com/flathack/Earth-Empire/issues/611) ergänzt drei Planetenradien bis 12 km. Die Voreinstellung bleibt vorerst rechteckig.
+**[Lobby #488](https://github.com/flathack/Earth-Empire/issues/488)** bietet im Solo und Duell beide Formen an. [#611](https://github.com/flathack/Earth-Empire/issues/611) ergänzt drei Planetenradien bis 12 km. Ohne gespeicherte Auswahl ist der Kugelplanet voreingestellt. Ältere Spielstände ohne Kartenform bleiben rechteckig.
 
 **Abnahme** – Neue freie Partien bieten standardmäßig **Kugelplanet** und alternativ **Rechteckige Karte**. Größe und Landschaft sind getrennte Optionen. Vorschau, Einladung und Server verwenden dieselbe Auswahl. Alte Daten ohne Kartenform bleiben rechteckig. Beide Varianten auf Deutsch und Englisch mit Speichern, Laden und Replay prüfen.
 

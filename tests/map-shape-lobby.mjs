@@ -53,6 +53,8 @@ async function open(lang,url){
 try{
   const host=await open('de',origin+'/?lang=de'+(process.env.GPU?'':'&lite=1'))
   await host.page.click('#home [data-mode=multi]')
+  assert.equal(await host.page.inputValue('[name=mapShape]'),'globe')
+  await host.page.selectOption('[name=mapShape]','rectangle')
   await host.page.fill('[name=room]',room)
   await host.page.fill('[name=count]','2')
   await host.page.check('[name=lobby]')
@@ -79,6 +81,7 @@ try{
   assert.equal(invite.searchParams.get('room'),room)
   assert.equal(invite.searchParams.get('lobby'),'1')
   assert.equal(invite.searchParams.get('mapShape'),'rectangle')
+  assert.equal(invite.searchParams.get('mapShapeVersion'),'1')
 
   // Join in English and verify server preserves the host's authoritative shape even if URL requests globe.
   invite.searchParams.set('lang','en')

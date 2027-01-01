@@ -40,7 +40,7 @@ function preview(canvas,seed,radius){
 
 export function globeLobby(lobby,submit){
   const form=lobby.querySelector('form')
-  const {mapShape,seed,room,count}=form.elements
+  const {mapShape,room,count}=form.elements
   const label=mapShape.closest('label')
   const globe=mapShape.querySelector('[value=globe]')
   const flat=form.querySelector('fieldset'),atlas=form.querySelector('#open-atlas')
@@ -106,7 +106,7 @@ export function globeLobby(lobby,submit){
     submit.textContent=!active?hostText:solo?say('Gegen Computer starten','Play against computer'):
       say('Einladungslink erstellen','Create invitation link')
     if(active){
-      if(!number.value)number.value=seed.value||random()
+      if(!number.value)number.value=random()
       number.setCustomValidity('')
       redraw()
     }else clearTimeout(timer)

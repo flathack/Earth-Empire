@@ -16,6 +16,13 @@ import {kernel} from './kernel.js'
 
 const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
+// Invitations describe the globe protocol. The dedicated server owns the match.
+function matchUrl(){
+  const url=new URL(location.href)
+  url.searchParams.set('mapShape','globe')
+  url.searchParams.set('mapShapeVersion',kernel.map_shape_version())
+  return url
+}
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
 export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
@@ -934,7 +941,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data)
       if(msg.invite){
-        const url=new URL(location.href)
+        const url=matchUrl()
         url.searchParams.set('seed',open.seed)
         url.searchParams.set('radius',open.radius)
         url.searchParams.set('startEpoch',open.epoch)
@@ -969,7 +976,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         t('Marsch nicht möglich. Prüfe, ob das Ziel über Land erreichbar ist.','Cannot move. Check whether the destination is reachable by land.'):t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
       else{
         if(!frame&&activeRoom){
-          const url=new URL(location.href)
+          const url=matchUrl()
           url.searchParams.set('seed',config.seed)
           url.searchParams.set('startEpoch',msg.player.start_epoch??15)
           url.searchParams.set('profile',msg.player.profile??'AoC')
