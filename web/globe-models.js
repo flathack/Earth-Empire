@@ -4,7 +4,9 @@ import {globeArrivals} from './globe-arrivals.js'
 import {lunarSupply,supplyModel} from './lunar-supplies.js'
 import {localBuildings} from './building-assets.js'
 import {models,colors} from './models.js'
-import {pose,detail} from './people.js'
+import {pose,detail,useFigures} from './people.js'
+import {actorBase} from './actor-preview.js'
+import {figureAssets} from './figure-assets.js'
 import {treeDetail} from './tree-model.js'
 import {releaseRig} from './rig.js'
 
@@ -43,7 +45,8 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
   function sync(frame,body,refresh){
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
-      loading=Promise.all([models(),localBuildings(renderer)]).then(([make,library])=>{
+      loading=Promise.all([models(),localBuildings(renderer),actorBase()]).then(([make,library,base])=>{
+        useFigures(base?figureAssets(renderer,base+'figuren/'):null)
         factory=make
         assets=library
         refresh()
@@ -86,6 +89,8 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
       let entry=entries.get(row.id)
       if(!entry){
         const e={id:row.id,type,owner:row.owner??-1,housing:2}
+        // Globe soldiers are generic melee troops. Match their spear and UI icon.
+        if(type==='soldier')e.unit='spearman'
         const root=new T.Group()
         root.scale.setScalar(1/radius)
         root.position.fromArray(row.up)

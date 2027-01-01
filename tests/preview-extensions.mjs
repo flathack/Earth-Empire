@@ -20,7 +20,7 @@ try{
       x:type==='airfield'?0:(i%4-1.5)*13,z:type==='airfield'?30:Math.floor(i/4)*11-14,
       housing:i<3?2:undefined}))
     const state=playerView(game,0,updateVision(game)[0])
-    const expected=game.entities.map(e=>assetId(e,epoch,state.aviation))
+    const expected=game.entities.map(e=>assetId(e,epoch,state))
     assert.ok(expected.every(Boolean))
     const page=await browser.newPage({viewport:{width:1440,height:900}})
     const errors=[]
@@ -62,7 +62,7 @@ try{
       }
       return nodes.map(n=>{
         let count=0
-        n?.getObjectByName('building-asset')?.traverseVisible(m=>{if(m.isMesh&&m.geometry.drawRange.count)count++})
+        n?.traverseVisible(m=>{if(m.isMesh&&m.userData.assetLevel!=null&&m.geometry.drawRange.count)count++})
         return count?n.userData.assetId:null
       })
     },state)

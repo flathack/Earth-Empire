@@ -229,6 +229,7 @@ export function renderShell(root,source,model,level,{team,tints,pieces,piecesKey
   }
   shell.skin.geometry=figureGeometry(model,level,pose.slots,team,tints)
   shell.skin.material=model.material
+  shell.skin.userData.figureId=model.id
   if(!pieces){
     if(shell.extra)shell.extra.visible=false
     shell.skin.userData.extra=null

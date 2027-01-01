@@ -77,49 +77,48 @@ test('preview publishes complete known sets, versions textures and omits broken 
 })
 
 test('all 15 ages resolve the matching continental set, including house variants',async()=>{
-  const {assetId,assetIds,styleIds}=await import('../web/building-assets.js')
+  const {assetId,styleIds}=await import('../web/building-assets.js')
   const ids=new Set()
   for(let epoch=1;epoch<=15;epoch++){
     const style=epoch<=5?0:epoch<=8?1:epoch<=11?2:3
     const buildings=[
       ...[0,1,2].map(id=>({type:'house',id,housing:1})),
-      ...['town','capital','settlement','granary','barracks','temple','hospital','university'].map(type=>({type,housing:2})),
+      ...['town','capital','settlement','granary','barracks','temple','hospital','university','archery','stable','siege'].map(type=>({type,housing:2})),
       {type:'farm',housing:1},{type:'colosseum',arena:2}
     ]
     const loaded=buildings.map(row=>assetId(row,epoch))
     assert.deepEqual(loaded,styleIds(style))
     for(const id of loaded)ids.add(id)
-    assert.equal(assetId({type:'house'},epoch),null)
-    assert.equal(assetId({type:'town',housing:1},epoch),null)
+    assert.equal(assetId({type:'house'},epoch),`house-s${style}-v1`)
+    assert.equal(assetId({type:'town',housing:1},epoch),`town-s${style}`)
   }
-  assert.equal(ids.size,52)
-  assert.deepEqual([...ids],assetIds)
+  assert.equal(ids.size,64)
 })
 
-test('preview respects footprint revisions and only uses late airfields and naval yards',async()=>{
-  const {previewIds,conceptIds,assetId,assetIds}=await import('../web/building-assets.js')
+test('preview covers coastal buildings, compact foundations and workshop concepts',async()=>{
+  const {previewIds,conceptIds,assetId,assetIds,compactIds}=await import('../web/building-assets.js')
   const ids=new Set(assetIds)
   for(const epoch of [3,7,10,15]){
     for(const type of ['archery','stable','siege']){
-      assert.equal(assetId({type},epoch),null)
-      ids.add(assetId({type,housing:2},epoch))
+      assert.ok(compactIds.includes(assetId({type},epoch)))
+      assert.ok(ids.has(assetId({type,housing:2},epoch)))
     }
     for(const type of ['wall','gate','tower','dock','alexandria','babel','ishtar','zeus','pharos'])
-      ids.add(assetId({type},epoch))
-    assert.equal(assetId({type:'airfield'},epoch,3),null)
+      assert.ok(ids.has(assetId({type},epoch)))
+    assert.ok(compactIds.includes(assetId({type:'airfield'},epoch,{aviation:3})))
     for(const type of ['airfield','navalYard']){
-      const id=assetId({type},epoch,4)
-      if(epoch<9)assert.equal(id,null)
-      else ids.add(id)
+      const id=assetId({type},epoch,{aviation:4})
+      assert.ok(ids.has(id))
+      assert.ok(id.includes(epoch===15?'-s3':'-s2'))
     }
   }
-  assert.equal(ids.size,104)
+  assert.equal(ids.size,104+compactIds.length)
   assert.equal(conceptIds.length,17)
   for(const type of conceptIds){
     assert.equal(assetId({type},15),null)
     ids.add(type)
   }
-  assert.equal(ids.size,121)
+  assert.equal(ids.size,121+compactIds.length)
   assert.equal(previewIds.length,ids.size)
   assert.deepEqual(new Set(previewIds),ids)
 })
