@@ -1,3 +1,4 @@
+import {home} from './home.js'
 import {reconHint,reconSight,reconReady} from './recon.js'
 import {matchRate,elapsedSeconds,remainingSeconds} from './hud-time.js'
 import {palisadesAvailable,palisadesReady,palisadesArmor,palisadesAction,palisadesHint,palisadesLabel} from './palisades.js'
@@ -1387,7 +1388,9 @@ function connect(){
     setTimeout(connect,1500)
   }
 }
-connect()
+$('go-home').href='/?lang='+lang
+if([...params.keys()].every(key=>['lang','lite','fps'].includes(key)))home(sound)
+else connect()
 const groups=new Map()
 const updateMembers=memberPanel($('members'),$('member-page'),lang,id=>{
   if(!game||graphicsLost||$('waiting').open||!ids.includes(id))return

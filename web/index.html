@@ -163,10 +163,24 @@
     <button id="tribute-send" disabled>Tribut senden</button>
   </div>
 </dialog>
+<dialog id="home" aria-labelledby="brand">
+  <h1 id="brand">Earth Empire</h1>
+  <small>2027 EDITION</small>
+  <nav>
+    <button data-mode="solo" data-en="Single player">Einzelspieler</button>
+    <button data-mode="multi" data-en="Multiplayer">Mehrspieler</button>
+    <a href="/campaigns.html" data-en="Tutorials and campaigns">Lernmissionen und Kampagnen</a>
+    <a href="/planet.html" data-en="Planet atlas · Preview">Planetenatlas · Vorschau</a>
+    <a href="/editor.html" data-en="Scenario editor">Szenarioeditor</a>
+    <button id="home-options" data-en="Controls and audio">Steuerung und Ton</button>
+  </nav>
+  <button id="home-lang">EN</button>
+</dialog>
 <dialog id="lobby" aria-labelledby="lobby-title">
   <form method="get">
     <div class="lobby-title">
       <h2 id="lobby-title">Flusswacht</h2>
+      <a id="go-home" href="/" data-en="Main menu">Hauptmenü</a>
       <a id="open-atlas" href="/atlas.html" target="_blank" rel="noopener" data-en="Map atlas">Kartenatlas</a>
       <label class="menu-size"><span>Oberfläche</span><select id="menu-scale"></select></label>
       <button id="language" type="button">EN</button>

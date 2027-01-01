@@ -86,3 +86,29 @@
   .campaigns nav button{padding:8px}
   .campaigns #chapters button{flex-wrap:wrap}
 }
+
+#home{
+  width:100vw;height:100dvh;max-width:none;max-height:none;border:0;margin:0;
+  background:linear-gradient(90deg,#061419ed,#09171caa 28%,transparent 73%),url('/valley.webp') center/cover;
+  padding:4vh 8vw;color:#fff4dc;text-shadow:0 2px 6px #000b
+}
+#home[open]{display:flex;flex-direction:column;justify-content:safe center;align-items:flex-start}
+#home h1{font:normal clamp(40px,6.1vw,106px)/1 Georgia,serif;letter-spacing:-.04em;margin:0}
+#home small{display:flex;align-items:center;gap:14px;font:16px Georgia;color:#ffdc95;letter-spacing:.32em;margin:15px 0 6vh}
+#home small::before,#home small::after{content:'';height:1px;width:55px;background:#d9b677}
+#home nav{display:grid;width:min(355px,100%);gap:3px}
+#home :is(button,a){
+  font:normal clamp(19px,1.8vw,32px)/1.25 Georgia,serif;
+  text-shadow:inherit;text-align:left;background:none;border:0;border-left:2px solid transparent;
+  padding:10px 16px;text-decoration:none;color:inherit;cursor:pointer
+}
+#home nav :is(button,a):nth-child(n+3),#home #home-lang{font:16px/1.35 system-ui;color:#efdfc3}
+#home nav a:first-of-type{margin-top:2vh;border-top:1px solid #deb56866;padding-top:16px}
+#home :is(button,a):is(:hover,:focus-visible){background:linear-gradient(90deg,#ce9b414f,transparent);border-left-color:#f5ce80;color:#ffe1a3}
+#home #home-lang{position:absolute;top:3vh;right:4vw;background:#091c22d9;border:1px solid #cead73}
+#lobby[data-mode=solo] .game-modes>:is(h3,p,.room-grid,.team-option,#room-locks),
+#lobby[data-mode=solo] button[type=submit],#lobby[data-mode=multi] :is(#solo,#solo-peoples,#stories),
+#lobby[data-mode=multi] label:has([name=speed]),#lobby[data-mode] #go-home{display:none}
+#lobby[data-mode] .lobby-actions{margin-top:16px}
+#go-home{color:#f2d89e}
+@media(max-width:650px){#home{background-position:65% center;background-image:linear-gradient(90deg,#061419ee,#06141980),url('/valley.webp')}}
