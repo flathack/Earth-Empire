@@ -4,6 +4,7 @@ import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
 import {readSession,writeSession,clearSession} from './planet-sessions.js'
+import {groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
 import {kernel} from './kernel.js'
 
@@ -120,6 +121,56 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     const extra=new Set(),squad=$('squad')
     const forms={Line:t('Linie','Line'),Wedge:t('Keil','Wedge'),Box:t('Block','Box')}
     let formation='Line'
+    const groups=$('groups'),assign=document.createElement('button')
+    let bank,slots=[],assigning=false
+    const buttons=Array.from({length:5},(_,i)=>{
+      const button=document.createElement('button')
+      button.onclick=event=>useSlot(i,assigning||event.shiftKey||!slots[i])
+      return button
+    })
+    assign.textContent=t('Belegen','Assign')
+    assign.title=t('Umschalt + 1–5 zum Speichern','Shift + 1–5 to save')
+    assign.onclick=()=>{assigning=!assigning;paintSlots()}
+    groups.ariaLabel=t('Einheitengruppen','Unit groups')
+    groups.replaceChildren(...buttons,assign)
+    function paintSlots(){
+      const canSave=mobile(current())
+      groups.hidden=!config.formationLimit||(!canSave&&!slots.some(Boolean))
+      assign.disabled=!canSave
+      assign.ariaPressed=String(assigning)
+      buttons.forEach((button,i)=>{
+        const ids=slots[i]?.ids,n=i+1
+        button.textContent=ids?n+'·'+ids.length:String(n)
+        button.disabled=assigning?!canSave:!ids&&!canSave
+        button.ariaPressed=String(!!ids&&ids[0]===selected&&ids.length===extra.size+1&&ids.slice(1).every(id=>extra.has(id)))
+        button.title=button.ariaLabel=t('Gruppe ','Group ')+n+(assigning||!ids?
+          t(' · Auswahl speichern',' · Save selection'):
+          t(' · Aufrufen, erneut zum Zentrieren',' · Recall, again to centre'))+' · '+assign.title
+      })
+    }
+    function useSlot(i,save){
+      const slot=slots[i]
+      if(save){
+        if(!mobile(current()))return
+        slots[i]={ids:[selected,...extra],formation}
+        bank.persist()
+        assigning=false
+        paintSlots()
+        $('notice').textContent=t('Gruppe '+(i+1)+' gespeichert.','Group '+(i+1)+' saved.')
+      }else if(slot){
+        const align=buttons[i].ariaPressed==='true'
+        watching=null
+        selected=slot.ids[0]
+        extra.clear()
+        for(const id of slot.ids.slice(1))extra.add(id)
+        formation=slot.formation
+        $('unit').value=selected
+        $('notice').textContent=''
+        centreOn(current(),align)
+        choices()
+        render()
+      }
+    }
     function groupSelection(row){
       if(!config.formationLimit||!mobile(row)||!mobile(current()))return
       if(row.id===selected){
@@ -189,7 +240,14 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       aimRally(false)
     }
     const escape=event=>{
+      if(!frame||finished||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return
+      if(event.target.matches?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return
+      if(config.formationLimit&&/^(Digit|Numpad)[1-5]$/.test(event.code)){
+        event.preventDefault()
+        return useSlot(Number(event.code.at(-1))-1,event.shiftKey||assigning)
+      }
       if(event.key!=='Escape')return
+      if(assigning){assigning=false;paintSlots();return}
       if(picking)aimRally(false)
       else if(extra.size)clearGroup()
     }
@@ -278,6 +336,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       if(picking&&picking!==e?.id)aimRally(false)
       box.replaceChildren()
       const add=(id,name)=>box.add(new Option(name,id))
+      assigning=false
+      paintSlots()
       squad.hidden=!mobile(e)||!config.formationLimit
       squad.textContent=extra.size?(extra.size+1)+t(' ausgewählt · Gruppe lösen',' selected · Ungroup'):
         t('Gleiche im Umkreis · 30 m','Same type nearby · 30 m')
@@ -380,6 +440,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           return label
         }))
         signature=key
+        bank??=groupSlots(activeRoom,config.seat)
+        slots=bank.visit(body.id,units.filter(mobile).map(row=>row.id),config.formationLimit)
+        if(config.formationLimit)bank.persist()
         $('unit').replaceChildren(...units.map(e=>new Option(kinds[e.kind]+' · '+e.id,e.id)))
         if(change)extra.clear()
         for(const id of extra)if(!units.some(row=>row.id===id&&mobile(row)))extra.delete(id)

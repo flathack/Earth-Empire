@@ -139,6 +139,7 @@ jobs:
       - run: node tests/planet-match.mjs
       - run: node tests/globe-controls.mjs
       - run: node tests/globe-formations.mjs
+      - run: node tests/planet-groups.mjs
       - run: node tests/globe-vision-scale.mjs
       - run: node tests/planet-match-reconnect.mjs
       - run: node tests/globe-field-browser.mjs
