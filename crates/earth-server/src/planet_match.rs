@@ -49,6 +49,8 @@ struct Open {
     v: u8,
     seed: Option<u32>,
     epoch: Option<u8>,
+    #[serde(default)]
+    solo: bool,
     join: Option<String>,
     room: Option<String>,
     token: Option<String>,
@@ -137,12 +139,15 @@ fn random_key(len: usize) -> Option<String> {
     Some(URL_SAFE_NO_PAD.encode(bytes))
 }
 
-fn authenticate(digests: &[String; 2], token: &str) -> Option<usize> {
+fn authenticate(game: &System, digests: &[String; 2], token: &str) -> Option<usize> {
     if token.is_empty() || token.len() > 128 {
         return None;
     }
     let digest = sha256_hex(token.as_bytes());
-    digests.iter().position(|d| d == &digest)
+    digests
+        .iter()
+        .position(|d| d == &digest)
+        .filter(|&seat| !game.players()[seat].ai)
 }
 
 fn save_match(
@@ -160,7 +165,7 @@ fn save_match(
         room: room.to_owned(),
         seed: game.seed(),
         seats: 2,
-        ai_mask: 0,
+        ai_mask: if game.players()[1].ai { 2 } else { 0 },
         epoch: game.players()[0].start_epoch.unwrap_or(15),
         seat_digests: seat_digests.clone(),
         snapshot: game.snapshot(),
@@ -196,7 +201,10 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     if p.version != SAVE_VERSION
         || p.room != room
         || p.seats != 2
-        || p.ai_mask != 0
+        || !matches!(p.ai_mask, 0 | 2)
+        || p.replay
+            .iter()
+            .any(|entry| entry.player > 1 || (entry.player == 1 && p.ai_mask == 2))
         || !(1..=15).contains(&p.epoch)
         || (p.epoch < 15) != (p.snapshot.version >= 3)
         || p.replay.len() > MAX_REPLAY_ORDERS
@@ -294,6 +302,7 @@ fn config_packet(
                 .filter(|&site| game.can_train(site,kind)).collect::<Vec<_>>()),
         }))),
         "seat": seat,
+        "solo":game.players()[1].ai,
     });
     if let Some(tok) = token {
         msg["token"] = json!(tok);
@@ -626,7 +635,7 @@ async fn run_room(
                 }
             }
             Step::Event(Some(RoomEvent::Attach { token, mut ws })) => {
-                let Some(seat) = authenticate(&seat_digests, &token) else {
+                let Some(seat) = authenticate(&game, &seat_digests, &token) else {
                     continue;
                 };
                 let mut cursor = Cursor::default();
@@ -789,6 +798,7 @@ pub async fn run(mut host: WebSocket) {
         v: 1,
         seed,
         epoch,
+        solo,
         join,
         room,
         token,
@@ -797,6 +807,9 @@ pub async fn run(mut host: WebSocket) {
         return;
     };
 
+    if solo && (seed.is_none() || room.is_some() || token.is_some() || join.is_some()) {
+        return;
+    }
     if epoch.is_some() && (seed.is_none() || !matches!(epoch, Some(1..=15))) {
         return;
     }
@@ -822,7 +835,7 @@ pub async fn run(mut host: WebSocket) {
         else {
             return;
         };
-        let Some(seat) = authenticate(&loaded.seat_digests, &tok) else {
+        let Some(seat) = authenticate(&loaded.game, &loaded.seat_digests, &tok) else {
             return;
         };
         let mut cursors: [Cursor; 2] = Default::default();
@@ -913,23 +926,30 @@ pub async fn run(mut host: WebSocket) {
     let Ok(permit) = ROOMS.clone().try_acquire_owned() else {
         return;
     };
-    let Some(key) = random_key(24) else {
-        return;
-    };
-    let (tx, rx) = oneshot::channel();
-    WAITING.lock().unwrap().insert(key.clone(), tx);
-    let guest = if send(&mut host, json!({"v":1,"invite":key})).await {
-        tokio::select! {
-            result = timeout(Duration::from_secs(300), rx) => result.ok().and_then(Result::ok),
-            _ = host.recv() => None,
-        }
-    } else {
+    let mut guest = if solo {
         None
+    } else {
+        let Some(key) = random_key(24) else {
+            return;
+        };
+        let (tx, rx) = oneshot::channel();
+        WAITING.lock().unwrap().insert(key.clone(), tx);
+        let guest = if send(&mut host, json!({"v":1,"invite":key})).await {
+            tokio::select! {
+                result = timeout(Duration::from_secs(300), rx) => result.ok().and_then(Result::ok),
+                _ = host.recv() => None,
+            }
+        } else {
+            None
+        };
+        WAITING.lock().unwrap().remove(&key);
+        let Some(guest) = guest else { return };
+        Some(guest)
     };
-    WAITING.lock().unwrap().remove(&key);
-    let Some(mut guest) = guest else { return };
-    let Ok(Some(game)) =
-        task::spawn_blocking(move || System::standard(seed, 2, 0, epoch.unwrap_or(15))).await
+    let Ok(Some(game)) = task::spawn_blocking(move || {
+        System::standard(seed, 2, if solo { 2 } else { 0 }, epoch.unwrap_or(15))
+    })
+    .await
     else {
         return;
     };
@@ -951,10 +971,14 @@ pub async fn run(mut host: WebSocket) {
     {
         return;
     }
-    for (seat, (ws, tok)) in [(&mut host, tok0.as_str()), (&mut guest, tok1.as_str())]
-        .into_iter()
-        .enumerate()
+    for (seat, (ws, tok)) in [
+        (Some(&mut host), tok0.as_str()),
+        (guest.as_mut(), tok1.as_str()),
+    ]
+    .into_iter()
+    .enumerate()
     {
+        let Some(ws) = ws else { continue };
         if !send(ws, config_packet(&game, &room_id, seat, Some(tok), false)).await {
             return;
         }
@@ -974,7 +998,7 @@ pub async fn run(mut host: WebSocket) {
             game,
             orders: Vec::new(),
         },
-        [Some(host), Some(guest)],
+        [Some(host), guest],
         ev_rx,
     ));
 }
@@ -1388,6 +1412,41 @@ mod tests {
     }
 
     #[test]
+    fn solo_ai_replays_without_a_human_socket_or_external_orders() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        for epoch in [1, 14, 15] {
+            let mut game = System::standard(42, 2, 2, epoch).unwrap();
+            let defenders = |g: &System| {
+                g.entities()
+                    .iter()
+                    .filter(|e| e.owner == Some(1) && e.kind == EntityKind::Soldier)
+                    .count()
+            };
+            let before = defenders(&game);
+            for _ in 0..200 {
+                game.step();
+            }
+            assert!(defenders(&game) > before);
+            save_match(dir.path(), "solo", &keys, &game, &[]).unwrap();
+            let loaded = load_match(dir.path(), "solo").unwrap();
+            assert_eq!(loaded.game.snapshot(), game.snapshot());
+            assert_eq!(authenticate(&loaded.game, &keys, "host"), Some(0));
+            assert_eq!(authenticate(&loaded.game, &keys, "computer"), None);
+
+            // Even a replay consistent with its snapshot must not drive the AI seat.
+            let order = RecordedCommand {
+                tick: game.tick(),
+                player: 1,
+                command: Command::SetCamera { body_id: 1 },
+            };
+            game.command(1, order.command.clone()).unwrap();
+            save_match(dir.path(), "solo", &keys, &game, &[order]).unwrap();
+            assert!(load_match(dir.path(), "solo").is_err());
+        }
+    }
+
+    #[test]
     fn persist_and_reload_mid_transfer_verifies_replay_and_tokens() {
         let dir = tempdir().unwrap();
         let mut game = System::standard(42, 2, 0, 15).unwrap();
@@ -1510,9 +1569,18 @@ mod tests {
         assert_eq!(approach["entities"], json!([]));
         assert_eq!(approach["flights"][0], *f);
         let transfer = loaded.game.transfers()[0].id;
-        assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-0"), Some(0));
-        assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-1"), Some(1));
-        assert_eq!(authenticate(&loaded.seat_digests, "wrong-token"), None);
+        assert_eq!(
+            authenticate(&loaded.game, &loaded.seat_digests, "secret-seat-0"),
+            Some(0)
+        );
+        assert_eq!(
+            authenticate(&loaded.game, &loaded.seat_digests, "secret-seat-1"),
+            Some(1)
+        );
+        assert_eq!(
+            authenticate(&loaded.game, &loaded.seat_digests, "wrong-token"),
+            None
+        );
 
         // Continue simulation after reload until landing on Moon and verify parity.
         while !loaded.game.transfers().is_empty() {

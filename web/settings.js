@@ -57,7 +57,7 @@ export function setupSettings(lobby, params) {
   function updateMap(){
     seed.disabled=mapType.value==='river'
     for(const field of [mapShape,terrainKind,mapSize]){
-      if(field===mapShape&&lobby.dataset.mode==='multi')continue
+      if(field===mapShape&&lobby.dataset.mode)continue
       field.disabled=mapType.value!=='generated'
       field.closest('label').hidden=field.disabled
     }

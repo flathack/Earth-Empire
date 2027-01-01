@@ -1,6 +1,14 @@
 # Planeten und Monde im ersten Release
 
-**Spielstand heute.** Unter **Mehrspieler → Kartenform** stehen die rechteckige Karte und die Kugelpartie für zwei Personen zur Wahl. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
+**Spielstand heute.** Unter **Einzelspieler** und **Mehrspieler** kannst du vor dem Start zwischen einer rechteckigen Karte und einem Kugelplaneten wählen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
+
+## Kugelpartie gegen den Computer
+
+Wähle **Einzelspieler → Kartenform → Kugelplanet · gegen KI**. Lege Startwert und Startepoche fest und klicke **Gegen Computer starten**. Du spielst auf denselben drei Himmelskörpern wie im Duell. Die Partie beginnt sofort. Über **Hauptmenü → Kugelpartie fortsetzen** kehrst du im selben Tab zurück. Sobald die einzige Verbindung getrennt ist, pausiert die Simulation.
+
+Der Computer bildet in seinen Siedlungen Verteidiger aus und schickt freie Soldaten gegen sichtbare Gegner in der Nähe. Er betreibt noch keine eigene Rohstoffwirtschaft, steigt nicht selbst durch die Epochen auf und besiedelt keine weiteren Himmelskörper. Die Schwierigkeitsstufen der rechteckigen Karten gelten hier noch nicht.
+
+Der Server akzeptiert beim Erstellen einer Partie auf `/planet-match` zusätzlich `"solo":true`, etwa `{"v":1,"seed":42,"epoch":14,"solo":true}`. Der Mensch steuert Sitz 0. Der Server versieht Sitz 1 im Speicherstand mit der KI-Maske 2 und lässt für diesen Sitz keine Verbindung oder externen Replay-Befehle zu. Die Simulation erzeugt KI-Aktionen beim Wiedergeben erneut. Bestehende Duelle behalten die Maske 0.
 
 ## Kugelpartie zu zweit
 

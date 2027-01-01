@@ -3,7 +3,8 @@ import {surfaceModels} from "./globe-models.js"
 import {globeVision} from './globe-vision.js'
 import {globeContacts} from './globe-contacts.js'
 import {setupMatch} from "./planet-match.js"
-const hosting=location.hash==='#host'
+const solo=location.hash==='#solo'
+const hosting=solo||location.hash==='#host'
 const joinKey=location.hash.match(/^#join=([A-Za-z0-9_-]{32})$/)?.[1]
 const matchRoom=location.hash.match(/^#match=([A-Za-z0-9_-]{1,48})$/)?.[1]
 import {openDistrict} from './district.js'
@@ -455,7 +456,7 @@ canvas.onkeydown=e=>{
   e.preventDefault()
 }
 new ResizeObserver(resize).observe(canvas)
-setupMatch({software,t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
+setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
   $('body').value=body.id
   $('radius').value=body.radius
   $('seed').value=worldSeed

@@ -36,7 +36,7 @@ export function home(sound){
   join.textContent=say('Raum öffnen oder beitreten','Host or join room')
   const configureShape=globeLobby(lobby,join)
   form.addEventListener('submit',event=>{
-    if(lobby.dataset.mode==='solo'){event.preventDefault();$('solo').click()}
+    if(!event.defaultPrevented&&lobby.dataset.mode==='solo'){event.preventDefault();$('solo').click()}
   })
   for(const button of title.querySelectorAll('[data-mode]'))button.onclick=()=>{
     const mode=button.dataset.mode

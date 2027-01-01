@@ -14,7 +14,7 @@ const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({software,t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
+export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
   for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
@@ -31,7 +31,7 @@ export function setupMatch({software,t,names,joinKey,matchRoom,hosting,contacts,
   const lunarOrders={Tree:t('Holz abholen','Collect lumber'),Berries:t('Nahrung abholen','Collect rations')}
   const lunarDeposits={...deposits,Tree:'#edb765',Berries:'#86bc85',Mineral:'#beaf9c'}
   $('duel').textContent=t('Kugelpartie · 2 Spieler','Globe match · 2 players')
-  $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value,epoch:+$('startAge').value})}
+  $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value,epoch:+$('startAge').value,...(solo?{solo:true}:{})})}
   if(hosting&&validAge)$('duel').click()
   else if(joinKey)connect({join:joinKey})
   else if(matchRoom){
@@ -864,6 +864,7 @@ export function setupMatch({software,t,names,joinKey,matchRoom,hosting,contacts,
         $('status').textContent=t('Link kopieren und innerhalb von fünf Minuten teilen.','Copy and share this link within five minutes.')
       }else if(msg.bodies){
         config=msg
+        if(msg.solo)$('title').textContent=t('Kugelpartie · gegen KI','Globe match · vs AI')
         setupTraining()
         if(msg.room){
           activeRoom=msg.room
