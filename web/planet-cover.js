@@ -9,15 +9,41 @@ import {planetWater} from './planet-water.js'
 const step=5.1,extent=100,refresh=10
 const woodCapacity=(Math.ceil(2*extent/step)+1)**2
 
+// In follow mode the orbit target is one metre above the selected feet.
+// Project foreground fragments onto that plane, so the opening follows
+// the citizen through zoom and rotation. Shadow passes keep the full tree.
+function sightPaint(source,depth){
+  const material=source.clone()
+  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-sight'
+  material.onBeforeCompile=(shader,renderer)=>{
+    source.onBeforeCompile(shader,renderer)
+    shader.uniforms.followDepth=depth
+    shader.vertexShader='varying vec3 sightPosition;\n'+shader.vertexShader
+      .replace('#include <project_vertex>',`#include <project_vertex>
+      sightPosition=mvPosition.xyz;`)
+    shader.fragmentShader='uniform float followDepth; varying vec3 sightPosition;\n'+shader.fragmentShader
+      .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+      if(followDepth>0. && -sightPosition.z<followDepth){
+        vec2 q=sightPosition.xy*(followDepth/-sightPosition.z);
+        q.y-=clamp(q.y,-.68,.54);
+        float coverage=smoothstep(.57,1.35,length(q));
+        float noise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        if(coverage<=noise)discard;
+      }`)
+  }
+  return material
+}
+
 // Ordered coverage in the last band keeps opaque depth writes and avoids
 // sorting instanced, intersecting leaves. The same mask covers the trunk.
 // Finish fading before a 10 m window refresh can remove an instance.
-function forestPaint(source,centre,msaa){
-  const material=source.clone()
+function forestPaint(source,centre,msaa,depth){
+  const material=sightPaint(source,depth)
+  const sight=material.onBeforeCompile
   material.alphaToCoverage=msaa
-  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-forest'
+  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-sight-forest'
   material.onBeforeCompile=(shader,renderer)=>{
-    source.onBeforeCompile(shader,renderer)
+    sight(shader,renderer)
     shader.uniforms.forestCentre={value:centre}
     shader.vertexShader='uniform vec2 forestCentre; varying float fringe;\n'+shader.vertexShader
       .replace('#include <project_vertex>',`#include <project_vertex>
@@ -63,11 +89,20 @@ export function planetCover(scene,config,land,travel,base,trees,msaa=false){
   const grass=batch(land.tuft,land.stalks,13000,false)
   const rocks=batch(land.rockGeo,land.rockMat,420,true)
   const centre=new T.Vector2()
+  const followDepth={value:0}
   const woods=trees.slice(0,3).map(tree=>['trunk','crown'].map(name=>{
     const mesh=tree.getObjectByName(name)
     const geometry=name==='crown'?woodlandCrown(mesh.geometry):mesh.geometry
-    return batch(geometry,forestPaint(mesh.material,centre,msaa),woodCapacity,true)
+    return batch(geometry,forestPaint(mesh.material,centre,msaa,followDepth),woodCapacity,true)
   }))
+  // Model templates are shared with other views. Keep overrides per visit.
+  const overrides=new Map(),restores=[]
+  for(const tree of trees)for(const name of ['trunk','crown']){
+    const mesh=tree.getObjectByName(name),source=mesh.material
+    if(!overrides.has(source))overrides.set(source,sightPaint(source,followDepth))
+    mesh.material=overrides.get(source)
+    restores.push([mesh,source])
+  }
   function put(mesh,tint){
     if(mesh.count>=mesh.instanceMatrix.count)return
     mesh.setMatrixAt(mesh.count,m.matrix)
@@ -142,8 +177,10 @@ export function planetCover(scene,config,land,travel,base,trees,msaa=false){
       mesh.computeBoundingSphere()
     }
   }
-  return {root,update,water,grass,rocks,woods,
+  return {root,update,water,grass,rocks,woods,followDepth,
     dispose(){
+      for(const [mesh,source] of restores)mesh.material=source
+      for(const paint of overrides.values())paint.dispose()
       for(const mesh of buffers)mesh.dispose()
       for(const pair of woods)for(const mesh of pair)mesh.material.dispose()
       sky.geometry.dispose()

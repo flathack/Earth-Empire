@@ -12,6 +12,7 @@ test('forest transitions retain every visible tree and leave harvestable models 
   })
   const geometry=new T.BufferGeometry(),material=new T.MeshBasicMaterial()
   const land={terrain:{geometry},groundAt:()=>2,tuft:geometry,stalks:material,rockGeo:geometry,rockMat:material}
+  const bark=trees[0].getObjectByName('trunk').material
   const cover=planetCover(new T.Scene(),{seed:42,radius:2048},land,{land:{visible:false}},{level:()=>0},trees)
   const original=trees[0].children[0]
   const [trunk,crown]=cover.woods[0]
@@ -27,6 +28,15 @@ test('forest transitions retain every visible tree and leave harvestable models 
     return s
   }
   const leaves=shader(crown.material,'lambert')
+  assert.equal(cover.followDepth.value,0)
+  for(const m of [crown,trunk,original,trees[0].getObjectByName('trunk')]){
+    const s=shader(m.material,m.name==='trunk'||m===trunk?'standard':'lambert')
+    assert.equal(s.uniforms.followDepth,cover.followDepth)
+    assert.match(s.fragmentShader,/-sightPosition.z<followDepth/)
+    assert.equal(m.castShadow,true)
+    assert.equal(m.customDepthMaterial,undefined)
+  }
+  assert.equal(shader(bark,'standard').uniforms.followDepth,undefined)
   const centre=leaves.uniforms.forestCentre.value
   assert.equal(centre,shader(trunk.material,'standard').uniforms.forestCentre.value)
   assert.match(leaves.fragmentShader,/threshold<fringe/)
@@ -58,4 +68,5 @@ test('forest transitions retain every visible tree and leave harvestable models 
   assert.equal(original.geometry.index.count,768*3)
   assert.equal(crown.geometry.index.count,384*3)
   cover.dispose()
+  assert.equal(trees[0].getObjectByName('trunk').material,bark)
 })

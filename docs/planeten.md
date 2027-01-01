@@ -108,6 +108,18 @@ Im Planetenatlas **Startplätze erkunden → Baufläche planen → 3D-Ansicht** 
 
 Tastenkürzel gelten bei fokussierter 3D-Ansicht. **Holz sammeln** wählt einen Baum automatisch. Die Karte nutzt dieselben Haus-, Hallen-, Figuren- und Rohstoffmodelle wie die rechteckigen Partien. Der [Renderer](../web/district-view.js) fragt die Höhe auf der Kugel in Rust ab und projiziert sie entlang der lokalen Hochachse. Die horizontalen Abstände bleiben die Meterkoordinaten des Planers. Die Fußpositionen folgen den Geländedreiecken. Der gerenderte Ausschnitt hat eine feste Grenze. Die Kamera kann noch nicht nahtlos zum gesamten Planeten herauszoomen. Die [Sektortests](#sektorwechsel) prüfen Wege über Sektorgrenzen.
 
+### Freie Sicht im Wald
+
+Mit **F** folgt die Kamera dem gewählten Bürger. [#516](https://github.com/flathack/Earth-Empire/issues/516) blendet überlagernde Blätter und Stämme vor dem Bürger in einem schmalen Bereich aus. Der Übergang ist gerastert, damit sich mehrere Lagen Laub ohne Sortierung überdecken können. Die Bäume hinter der Figur und die Schatten bleiben erhalten. Im vollständig ausgeblendeten Bereich fängt der Baum keinen Mausklick ab. **Pos1** und die Waldübersicht mit **G** stellen die normale Darstellung wieder her.
+
+| Vorher | Mit freier Sicht |
+| --- | --- |
+| [![Verdeckter Bürger](bilder/wald-516-alt.jpg)](bilder/wald-516-alt.jpg) | [![Bürger vor der Baumkrone](bilder/wald-516.jpg)](bilder/wald-516.jpg) |
+
+Der [Kameratest](../tests/district-canopy.mjs) läuft mit gesetzter `EARTH_URL` und `GPU=1 node tests/district-canopy.mjs`. Für den alten Stand 004a14f zusätzlich `BASELINE=1` setzen. Der Test hält in zwei Chromium-Profilen denselben Serverzustand auf dem Mond fest. Bei Startwert 2, Radius 384 m und Platz 8 ist Bürger 4 nach 54,4 m auf dem Weg nach Norden. Beide Kameras schwenken mit der normalen Verfolgungseinstellung ein. Die Simulation auf dem Server läuft während der Bildmessung weiter. Ein Farbstichprobentest am Oberkörper erkennt die Verdeckung an genau dieser Stelle. Bei Änderungen an Kleidung oder Kameraposition die Stichprobe anhand der PNGs neu prüfen.
+
+Auf der RTX 5070 Ti mit Vulkan bei 1.920 × 1.080 Pixeln erreichten beide Profile vor und nach der Änderung jeweils 60 FPS und 16,7 ms P95 über 120 Bilder am festgehaltenen Standort. Der [laufende Test](../tests/district-view.mjs) prüft separat die Baumwahl in der Übersicht, das Verfolgen während der Holzernte, den Wechsel zum Bauplan und die Rückkehr in eine neue Sitzung. `node --test tests/planet-woodland.test.js` prüft die Trennung von Farb- und Schattenmaterialien sowie die Wiederherstellung der Baumvorlagen.
+
 ### Materialien und Horizont
 
 Die Kugelsiedlung nutzt einen [prozeduralen Himmel](../web/planet-sky.js). Die Wolken folgen der Blickrichtung, ihre Verteilung hängt vom Startwert ab. Am Horizont geht der Himmel in die Nebelfarbe des Geländes über. Die Wolken bleiben während einer Partie statisch. Die Landschaft besteht weiterhin aus lokalen Ausschnitten. Die Baumgruppen am Waldrand variieren in Höhe, Farbe und Dichte. Dekorative Bäume liefern kein Holz. Das gilt auch für die Wiesenblumen, die abseits der Wege wachsen.

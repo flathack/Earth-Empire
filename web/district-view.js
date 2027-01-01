@@ -242,6 +242,15 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
     ray.setFromCamera(new T.Vector2((event.clientX-rect.left)*2/rect.width-1,1-(event.clientY-rect.top)*2/rect.height),camera)
     const hit=ray.intersectObjects(pickables.filter(n=>n.visible),true).find(h=>{
       for(let node=h.object;node;node=node.parent)if(!node.visible)return false
+      // Ignore the fully clipped core when picking through a resource tree.
+      if(following&&trees.includes(h.object.parent)){
+        const q=delta.copy(h.point).applyMatrix4(camera.matrixWorldInverse)
+        const depth=cover.followDepth.value
+        if(-q.z<depth){
+          q.multiplyScalar(depth/-q.z)
+          if(hypot(q.x,q.y-T.MathUtils.clamp(q.y,-.68,.54))<=.57)return false
+        }
+      }
       return true
     })
     if(travel.land.visible)return
@@ -337,6 +346,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
     for(const node of trees)treeDetail(node,camera.position.distanceTo(node.position),false)
     cover.update([p.x,p.z],construction,now*.001)
     animate(now*.001)
+    cover.followDepth.value=following?camera.position.distanceTo(controls.target):0
     renderer.render(scene,camera)
     canvas.dataset.grass=cover.grass.count
     canvas.dataset.rocks=cover.rocks.count
