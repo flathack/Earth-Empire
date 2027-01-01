@@ -327,6 +327,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
     ...(game.wonders?{wonders:game.wonders,populationShift:populationDelta(game,player),
       ...(game.wonderClocks?{wonderClocks:game.wonderClocks}:{}),
       ...(game.wonderVictory?{wonderVictory:true,victors:game.victors}:{})}:{}),
+    ...(game.footPace?{footPace:game.footPace}:{}),
     ...(game.movement>=7?{movement:game.movement}:{}),
     ...(game.construction>=3&&foundation(game,player)==='town'?{construction:game.construction}:{}),
     ...(game.harvest>=2?{harvest:game.harvest}:{}),

@@ -261,6 +261,11 @@ impl System {
         price: Stock,
         batch: bool,
     ) -> Result<(), CommandError> {
+        let free = if job.kind.unit().is_some() {
+            self.population(seat).map_or(usize::MAX, |p| p.free)
+        } else {
+            usize::MAX
+        };
         let site = self
             .entities
             .iter_mut()
@@ -271,7 +276,10 @@ impl System {
             return Err(CommandError::QueueFull);
         }
         let stock = &mut self.players[seat as usize].stock;
-        let (count, remaining) = stock.training_purchase(price, len, batch);
+        if free == 0 {
+            return Err(CommandError::PopulationFull);
+        }
+        let (count, remaining) = stock.training_purchase(price, len, batch, free);
         if count == 0 {
             return Err(CommandError::InsufficientResources);
         }

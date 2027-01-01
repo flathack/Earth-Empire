@@ -743,7 +743,7 @@ export async function view(canvas,map,onRecovered,measure){
         // before its staffing order reaches the next broadcast. Foreign
         // contacts expose neither staff counts nor private orders.
         const staffing=e=>e.owner===owner&&Object.hasOwn(civic,e.type)&&
-          Math.hypot(e.x-x,e.z-z)<=footprint(e)+.7+stride*.432
+          Math.hypot(e.x-x,e.z-z)<=footprint(e)+.7+stride*kernel.foot_step(.432,state.footPace===1)
         const staffed=type==='villager'&&(previous.entities.some(staffing)||state.entities.some(staffing))
         // A foundation may push its owner's figures beyond our vision.
         const displaced=owner!==viewer&&state.entities.some(e=>e.owner===owner&&

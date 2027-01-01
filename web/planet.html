@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" hidden>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Earth Empire · Planetenatlas</title>
@@ -276,5 +276,11 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 <div id="cameraHelp" hidden></div>
 </dialog>
 <dialog id="destination"><div class="pair"><h2 id="destinationTitle"></h2><button id="cancelDestination"></button></div><output id="destinationHelp"></output></dialog>
-<script type="module" src="./planet.js"></script>
+<script type="module">
+  import {routeAtlas} from './atlas-routing.js'
+  if(!routeAtlas('globe')){
+    document.documentElement.hidden=false
+    await import('./planet.js')
+  }
+</script>
 </html>

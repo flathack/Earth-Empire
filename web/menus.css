@@ -20,7 +20,7 @@
 .menu-page header a:first-child::before,#lobby h2::before{
   content:"";width:34px;height:34px;flex:none;background:url('/compass.svg') center/contain no-repeat
 }
-.campaigns header .menu-size{margin-left:auto}
+#lobby .menu-size,.campaigns header .menu-size{margin-left:auto}
 .menu-page .menu-size,#lobby .menu-size{display:flex;align-items:center;gap:8px;flex:none}
 .menu-page .menu-size select,#lobby .menu-size select{width:auto}
 .menu-page :is(button,input,select),#lobby :is(button,input,select){
@@ -78,10 +78,9 @@
 @media(max-width:560px){
   .menu-page header a:first-child,#lobby h2{width:100%}
   #lobby .lobby-title,#lobby form>fieldset,#lobby .game-modes{padding-inline:12px}
-  #lobby #open-atlas,.campaigns header .menu-size{margin-left:0}
+  #lobby .menu-size,.campaigns header .menu-size{margin-left:0}
   #lobby .match-grid,#lobby .difficulty-option{grid-template-columns:minmax(0,1fr)}
   #lobby .lobby-title{gap:9px}
-  #lobby #open-atlas{width:100%}
   .campaigns nav{grid-template-columns:repeat(2,minmax(0,1fr))}
   .campaigns nav button{padding:8px}
   .campaigns #chapters button{flex-wrap:wrap}
@@ -105,8 +104,8 @@
 #resume-matches:not(:empty){display:grid;width:min(355px,100%);gap:6px;max-height:24vh;overflow:auto;margin-bottom:1.5vh}
 #home #resume-matches a{color:#ffe1a3;background:linear-gradient(90deg,#bc8b3538,transparent);border-left-color:#d8ae6b}
 #resume-matches span{display:block;font:14px/1.5 system-ui;color:#efdfc3;margin-top:3px}
-#home nav :is(button,a):nth-child(n+3),#home #home-lang{font:16px/1.35 system-ui;color:#efdfc3}
-#home nav a:first-of-type{margin-top:2vh;border-top:1px solid #deb56866;padding-top:16px}
+#home nav :is(#home-campaigns,#home-options),#home #home-lang{font:16px/1.35 system-ui;color:#efdfc3}
+#home nav #home-campaigns{margin-top:2vh;border-top:1px solid #deb56866;padding-top:16px}
 #home :is(button,a):is(:hover,:focus-visible){background:linear-gradient(90deg,#ce9b414f,transparent);border-left-color:#f5ce80;color:#ffe1a3}
 #home #home-lang{position:absolute;top:3vh;right:4vw;background:#091c22d9;border:1px solid #cead73}
 #lobby[data-mode=solo] .game-modes>:is(h3,p,.room-grid,.team-option,#room-locks),

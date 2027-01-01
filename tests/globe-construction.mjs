@@ -36,7 +36,7 @@ async function client(url){
   return page
 }
 try{
-  const a=await client(base+'/planet.html?seed=42&startEpoch=14')
+  const a=await client(base+'/planet.html?seed=42&atlas=1&startEpoch=14')
   await a.click('#duel')
   await a.waitForSelector('#invite[href]')
   const b=await client((await a.getAttribute('#invite','href')).replace('?seed','?lang=en&seed'))

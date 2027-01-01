@@ -30,7 +30,7 @@ async function client(url){
   return page
 }
 try{
-  const a=await client(base+'/planet.html?seed=42')
+  const a=await client(base+'/planet.html?seed=42&atlas=1')
   await boardingPanelChecks(a)
   await a.click('#duel')
   await a.waitForSelector('#invite[href]')

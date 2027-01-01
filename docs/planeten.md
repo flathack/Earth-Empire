@@ -2,11 +2,15 @@
 
 **Karteneinstellungen (#488, #614, #620).** Im Hauptmenü teilen Kugel und Rechteck die Auswahl für Regelwerk, Startepoche, Startressourcen und Solotempo. Der Browser merkt sich die Einstellungen getrennt für Einzelspieler und Mehrspieler. Beim Wechsel der Form bleiben die gemeinsamen Werte stehen. Radius und Startwert der Kugel sowie Landschaft, Größe und Startwert der Rechteckkarte bleiben separat gespeichert.
 
+**Bevölkerung.** Im Hauptmenü gilt für beide Kartenformen dasselbe Weltbevölkerungslimit. Standard sind 200 Plätze pro Spieler. Ein gewähltes Weltlimit wird beim Start aufgeteilt, bei 100 also 50 je Spieler in einer Zweierpartie. Die Anzeige unten zählt eigene Einheiten auf allen Himmelskörpern und im Flug sowie reservierte Plätze in den Warteschlangen. Ein Abbruch gibt den Platz frei. Aufwertungen und Epochenwechsel brauchen keinen zusätzlichen Platz. Alte Kugelspielstände behalten ihre bisherigen Regeln.
+
 **Wirtschaft.** Neue Partien über das Hauptmenü starten mit Flusswacht-Vorräten oder auf Wunsch mit Deathmatch-Vorräten. Bei normalem [Spieltempo](#spieltempo) ohne Boni dauert die Ausbildung eines Bürgers 28 Sekunden. Zehn Holz brauchen 10 Sekunden reine Arbeit zuzüglich der Wege. An einer Mine oder Beerenstelle arbeiten in neuen Partien bis zu sechs Bürger ohne Bonus. Wer gerade liefert und danach weiterarbeiten soll, behält seinen Platz. Alte Spielstände behalten ihre damaligen Sammel- und Ausbildungsregeln. Direkte Atlasstarts ohne Vorratsauswahl behalten die bisherigen Anfangsbestände.
 
 **Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Die volle Auswahl an Gebäuden, Truppen, Zivilisationen, Forschung und Siegbedingungen der rechteckigen Karten fehlt noch.
 
-**Spielstand heute.** Unter **Einzelspieler** und **Mehrspieler** kannst du vor dem Start zwischen einer rechteckigen Karte und einem Kugelplaneten wählen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
+**Geteilte Kartenlinks.** Links auf `/planet.html` und `/atlas.html` öffnen die normalen Einzelspieler-Einstellungen. Der Startwert und die passende Kartengröße werden übernommen. Erst der Startknopf erstellt eine Partie. Für die Entwicklungswerkzeuge verwende `/planet.html?atlas=1` oder `/atlas.html?atlas=1`. Einladungen und gespeicherte Partien behalten ihre direkten Links.
+
+**Spielstand heute.** Unter **Einzelspieler** und **Mehrspieler** kannst du vor dem Start zwischen einer rechteckigen Karte und einem Kugelplaneten wählen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?atlas=1&seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
 
 ## Planetenradius wählen
 
@@ -50,7 +54,7 @@ Neue Solo-Spielstände speichern die Regel als `expedition_ai`. Fehlt sie, bleib
 2. Den Einladungslink kopieren und innerhalb von fünf Minuten im zweiten Browser öffnen. Er funktioniert einmal. Jeder Sitz erhält ein eigenes Sitz-Token im `sessionStorage` (nicht in der URL) und der Server speichert die gemeinsame Partie unter `SAVE_DIR/planet-matches/<room>.json`. Mit **Speichern** lässt sich der Spielstand jederzeit sichern. Bei Verbindungsabbruch oder Serverneustart verbinden sich beide Browser über **Neu verbinden** oder Neuladen im selben Tab wieder. Über **Hauptmenü** kannst du die Ansicht schließen. Wähle im selben Tab **Kugelpartie fortsetzen** mit deinem Startwert und Platz. Erst dieser Klick verbindet dich wieder. **Partie verlassen** löscht den lokalen Zugang nach Bestätigung. Auch beim Schließen des Tabs kann der Zugang verloren gehen. Solange ein Spieler verbunden ist, läuft die Partie weiter. Reguläre Lobby, KI, 3D-Einheiten und der vollständige Technologiebaum bleiben in diesem Modus noch offen.
 3. Über der kleinen Karte den Himmelskörper wählen. Zum Auswählen auf dem Globus oder der kleinen Karte eine eigene Einheit oder ein Gebäude anklicken oder die Liste darunter verwenden. Bei einem Bauauftrag hat die Platzierung Vorrang. Im Stadtzentrum bildet ein Klick auf das Porträt einen Bürger aus. Soldaten entstehen in der Kaserne. Beide Gebäude können gleichzeitig arbeiten. Mauszeiger und Tastaturfokus zeigen Kosten und Dauer. **Umschalt + Klick** oder **Umschalt + Eingabe** bestellt in Siedlung und Kaserne bis zu fünf Einheiten auf einmal. Die [Vorschau](bilder/mehrfachauftrag-568.jpg) zeigt die aktuell bezahlbare Anzahl und den Gesamtpreis. Der Server prüft beim Bestellen die Vorräte und die acht Auftragsplätze erneut. Jeder einzelne Auftrag lässt sich separat abbrechen. Die kleine Symbolreihe darunter zeigt die Auftragsfolge einschließlich Epochenaufstieg und die Restzeit des ersten Auftrags. Zeige auf ein kleines Symbol oder wähle es mit Tab, um die [Erstattung](bilder/auftrag-abbrechen-567.jpg) zu sehen. Linksklick, Rechtsklick oder Eingabetaste bricht genau diesen Auftrag ab. Du erhältst die vollen Kosten zurück, auch bei laufender Ausbildung und beim Aufstieg. **Zur Auswahl** richtet den Globus auf die Auswahl aus, **Übersicht** zeigt den ganzen Planeten. Die taktische Karte zeigt eigene Einheiten in Gold, Gegner in Rot, Holz in Grün und Erz in Grau. Mit **Gehen** ein Ziel, eine Quelle oder einen Gegner anklicken.
 4. Einen Bürger wählen und **Kaserne** auf dem Globus oder der kleinen Karte platzieren. Die erste Kaserne steht bereits. Jede weitere kostet 225 Holz. Klicke in der [Kaserne](bilder/kaserne-565.jpg) auf ein Einheitenbild. Beim Überfahren oder Tastaturfokus siehst du Name, Kosten und Dauer. Jede Kaserne hat acht Auftragsplätze und arbeitet auch während eines Aufstiegs im Stadtzentrum weiter. Der erste Aufstieg erfordert zwei fertige Kasernen, jeder weitere zwei mehr. Gebäude im Bau zählen erst nach Fertigstellung.
-5. Mit **Sammeln** einen Rohstoff auswählen und **Befehl** drücken. Der Bürger arbeitet an der nächsten sichtbaren Quelle dieser Art und bringt die Ladung wiederholt zum Stadtzentrum. Alternativ mit **Gehen** eine Quelle auf der Karte anklicken. Beeren liefern Nahrung. Die Farblegende unter der Karte zeigt die sichtbaren Vorkommen.
+5. Mit **Sammeln** einen Rohstoff auswählen und **Befehl** drücken. Der Bürger arbeitet an der nächsten sichtbaren Quelle dieser Art und bringt die Ladung wiederholt zum Stadtzentrum. Seit #629 gilt das auch für neue Direktstarts in Epoche XV. Wenn ein Vorkommen erschöpft ist, sucht jeder Bürger bis zu zwölf Meter um die alte Quelle nach derselben Rohstoffart. Er berücksichtigt nur erreichbare, selbst sichtbare Stellen auf demselben Himmelskörper mit einem freien Arbeitsplatz. Eine Restladung bringt er zuerst ins Lager. „Abliefern und stoppen“ beendet den Auftrag. Ältere Spielstände behalten die früheren Regeln. Alternativ mit **Gehen** eine Quelle auf der Karte anklicken. Beeren liefern Nahrung. Die Farblegende unter der Karte zeigt die sichtbaren Vorkommen.
 6. Über **Aufstieg** die nächste Epoche im Stadtzentrum beauftragen. Im laufenden Auftrag wartet der Aufstieg auf das Ende der aktuellen Ausbildung. Nur einmal pro Spieler bezahlen. Von XIV auf XV sind das 3.000 Nahrung, 1.500 Gold und 1.500 Eisen. Bei zehn Schritten pro Sekunde dauert dieser Aufstieg 38 Sekunden. Währenddessen kann der Mitspieler in seiner bisherigen Epoche bleiben.
 7. Zum Mondflug einen Bürger und **Startrampe** wählen, dann eine freie Stelle auf dem Globus oder der kleinen Karte anklicken. Den Bau abwarten. Innerhalb von 12 m zur Rampe **↗ Mond** wählen. Optional weitere Passagiere auswählen und **Befehl** drücken. Über **Anflug ansehen** zum Mond wechseln. Die andere Kamera bleibt unabhängig. Die Landestelle ist je Sitz vorgegeben.
 
@@ -101,6 +105,8 @@ Der [Grafiktest](../tests/globe-vision-scale.mjs) schwenkt bei 1.920 × 1.080 Pi
 ## Spieltempo
 
 Docker Compose und Hermes verwenden `EARTH_PACE=reference`. Der gemeinsame Takt beträgt 500 ms bei 1×. Die Beschleunigung der Solopartie wirkt zusätzlich. Das betrifft auch Laufwege, Kämpfe, Forschung und bestehende Partien. Die gespeicherten Befehle und Schrittzahlen ändern sich dadurch nicht. Direkt gestartete Entwicklungsserver nutzen ohne Umgebungsvariable weiterhin 100 ms.
+
+Neue Partien mit `reference` verwenden seit #630 längere Schritte für Bürger und Fußtruppen auf beiden Kartenformen. Bürger legen bei 1× ohne Boni 1,44 m pro Sekunde zurück, einfache Fußsoldaten 1,80 m. Die Arbeitsdauer je Ladung bleibt gleich. Kürzere Wegezeiten können den Gesamtertrag erhöhen. Gespeicherte Partien behalten ihre bisherige Schrittweite.
 
 | Auftrag ohne Bonus | Zeitfeld in beiden lokalen Tabellen | Schritte | Dauer bei 1× |
 | --- | ---: | ---: | ---: |
@@ -174,7 +180,7 @@ Der [Rust-Server](../crates/earth-server/src/planet_match.rs) akzeptiert auf `/p
 
 ## Gelände erkunden
 
-1. Im [Kartenatlas](http://127.0.0.1:8080/atlas.html) einen Startwert wählen und **Planeten erkunden** öffnen. Startwert und Spielerzahl werden übernommen. Landschaft und Größe der Rechteckkarte bleiben für den Rückweg gespeichert.
+1. Im [Kartenatlas](http://127.0.0.1:8080/atlas.html?atlas=1) einen Startwert wählen und **Planeten erkunden** öffnen. Startwert und Spielerzahl werden übernommen. Landschaft und Größe der Rechteckkarte bleiben für den Rückweg gespeichert.
 2. Heimatplanet, Mond oder zweiten Planeten wählen. Radius und Startwert einstellen, dann **Gelände anzeigen** drücken. Die drei Himmelskörper sind unabhängige Vorschauen. Sie gehören noch keiner gemeinsamen Simulation an.
 3. Durch Ziehen die Kugel auch über beide Pole drehen. Mit Mausrad oder zwei Fingern zoomen. Mit fokussierter Karte funktionieren auch die Pfeiltasten, Plus und Minus sowie die Eingabetaste für den Mittelpunkt.
 4. An Land einen Startpunkt und danach das Ziel anklicken. Ein goldener Punkt markiert den Start. Grün bedeutet Ankunft, Orange die Grenze des begehbaren Abschnitts. Ein Klick ins Meer ohne Startpunkt zeigt die Tiefe.
@@ -251,8 +257,8 @@ Mit **Zuschauerlink** öffnest du dieselbe Sitzung in einem zweiten Browser. Wer
 
 | Testwelt | Platz | Lager | Baum |
 | --- | --- | --- | --- |
-| [Heimatplanet, Radius 2.048 m, Startwert 0](http://127.0.0.1:8080/planet.html?seed=0&body=0&radius=2048&seats=8) | 1 | 4/33/32 | 4/34/32 |
-| [Mond, Radius 384 m, Startwert 2](http://127.0.0.1:8080/planet.html?seed=2&body=1&radius=384&seats=8) | 8 bei 84,34° Nord | 2/8/8 | 2/7/8 |
+| [Heimatplanet, Radius 2.048 m, Startwert 0](http://127.0.0.1:8080/planet.html?atlas=1&seed=0&body=0&radius=2048&seats=8) | 1 | 4/33/32 | 4/34/32 |
+| [Mond, Radius 384 m, Startwert 2](http://127.0.0.1:8080/planet.html?atlas=1&seed=2&body=1&radius=384&seats=8) | 8 bei 84,34° Nord | 2/8/8 | 2/7/8 |
 
 [Full-HD-Aufnahme vom Rückweg auf dem Mond](bilder/sektor-mond.jpg) · [Polquerung #499](https://github.com/flathack/Earth-Empire/issues/499)
 
@@ -324,9 +330,9 @@ Das sind Bildintervalle der kleinen Siedlung am 60-Hz-Limit. Sie messen weder di
 
 | Mond mit 384 m Radius | Platz | Befehl | Wendepunkt ab Zentrum |
 | --- | --- | --- | --- |
-| [Nordpol](http://127.0.0.1:8080/planet.html?seed=2&body=1&radius=384&seats=8) | 8 | Nach Norden | 57,96 m |
-| [Südpol](http://127.0.0.1:8080/planet.html?seed=22&body=1&radius=384&seats=8) | 3 | Nach Süden | 94,09 m |
-| [Würfelkante](http://127.0.0.1:8080/planet.html?seed=0&body=1&radius=384&seats=8) | 3 | Nach Süden | 83 m |
+| [Nordpol](http://127.0.0.1:8080/planet.html?atlas=1&seed=2&body=1&radius=384&seats=8) | 8 | Nach Norden | 57,96 m |
+| [Südpol](http://127.0.0.1:8080/planet.html?atlas=1&seed=22&body=1&radius=384&seats=8) | 3 | Nach Süden | 94,09 m |
+| [Würfelkante](http://127.0.0.1:8080/planet.html?atlas=1&seed=0&body=1&radius=384&seats=8) | 3 | Nach Süden | 83 m |
 
 Ein Rechtsklick auf freien Boden in 19 bis 100 m Entfernung vom Zentrum startet die Erkundung für den ausgewählten Bürger, wenn er frei ist und keine Ladung trägt. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung bleiben neue Bauplätze gesperrt. Die anderen Bürger können weiter Holz sammeln. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
 
@@ -336,7 +342,7 @@ Mit gesetzter `EARTH_URL` startet `GPU=1 node tests/district-patrol.mjs` die Nor
 
 ## Fernziel und Rückruf
 
-Öffne den [Heimatplaneten mit Startwert 42](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8) und wähle **Startplätze erkunden → Baufläche planen → 3D-Ansicht**. Wähle einen der vier Bürger im Bild oder in der Liste. Der Reisende muss frei sein und darf kein Holz tragen.
+Öffne den [Heimatplaneten mit Startwert 42](http://127.0.0.1:8080/planet.html?atlas=1&seed=42&body=0&radius=2048&seats=8) und wähle **Startplätze erkunden → Baufläche planen → 3D-Ansicht**. Wähle einen der vier Bürger im Bild oder in der Liste. Der Reisende muss frei sein und darf kein Holz tragen.
 
 1. Wähle **Fernziel**. Die türkisfarbene Markierung zeigt, wo der Bürger beim Öffnen der Karte stand. Drehe den Globus und klicke auf Land. Mit **Abbrechen** bleibt der aktuelle Auftrag erhalten.
 2. Die Kamera folgt dem Bürger. Die Anzeige nennt Restweg, zurückgelegte Entfernung und Sektor. Wähle unterwegs erneut **Fernziel**, um die Richtung zu ändern. Bei einem abgelehnten Ziel bleibt die bisherige Route erhalten.

@@ -38,6 +38,7 @@ pub enum Component {
     ShoreSites,
     Housing,
     MapShape,
+    FootPace,
 }
 
 impl Component {
@@ -106,6 +107,7 @@ mod tests {
             Component::ShoreSites,
             Component::Housing,
             Component::MapShape,
+            Component::FootPace,
         ] {
             assert!(component.compatible(None, None));
             assert!(component.compatible(Some(1), Some(1)));

@@ -32,15 +32,16 @@ pub struct Start {
     pub lock_observers: bool,
 }
 
+pub fn valid_world_limit(limit: u32) -> bool {
+    matches!(limit, 100 | 200 | 400 | 800 | 1200 | 1600)
+}
+
 impl Start {
     pub fn valid(self, kind: RoomKind) -> bool {
         self.first >= 1
             && self.first <= self.last
             && self.last <= if self.expansion { 15 } else { 14 }
-            && matches!(
-                self.world_limit,
-                None | Some(100 | 200 | 400 | 800 | 1200 | 1600)
-            )
+            && self.world_limit.is_none_or(valid_world_limit)
             && matches!(self.speed, 0.5 | 1. | 2.)
             && (self.speed == 1. || kind == RoomKind::Solo)
             && (self.difficulty.is_none()
@@ -89,6 +90,13 @@ pub extern "C" fn valid_start(
 pub extern "C" fn morale_cap(base: u32, mode: u32) -> u32 {
     // 0 scenario, 1 standard, 2 tournament.
     base.saturating_add(if mode == 1 { 2 } else { 0 }).min(10)
+}
+
+/// Metres per movement step. Only new games on the 500 ms clock opt in.
+/// Keep production, combat and work on their original step counts.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn foot_step(base: f64, brisk: bool) -> f64 {
+    if brisk { 2. * base } else { base }
 }
 
 /// Wall time only. Simulation ticks, saves and replay commands stay unchanged.

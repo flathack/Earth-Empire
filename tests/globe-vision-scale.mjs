@@ -9,7 +9,7 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-  await page.goto((process.env.EARTH_URL??'http://127.0.0.1:8080')+'/planet.html')
+  await page.goto((process.env.EARTH_URL??'http://127.0.0.1:8080')+'/planet.html?atlas=1')
   const result=await page.evaluate(async()=>{
     const T=await import('three')
     const {exploration,globeVision}=await import('/globe-vision.js')

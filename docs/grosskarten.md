@@ -1,6 +1,6 @@
 # Großkarten für freie Partien
 
-Im [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=7&seats=2&seed=42) oder in der Lobby eine generierte Landschaft wählen. Alle sieben Landschaften bieten die vier zusätzlichen Größen. Die Lobby erlaubt zwei bis acht Plätze, der Atlas auch eine Einzelvorschau. Der Szenarioeditor verwendet dieselbe Liste für zwei Seiten.
+Im [Atlas](http://127.0.0.1:8080/atlas.html?atlas=1&kind=1&size=7&seats=2&seed=42) oder in der Lobby eine generierte Landschaft wählen. Alle sieben Landschaften bieten die vier zusätzlichen Größen. Die Lobby erlaubt zwei bis acht Plätze, der Atlas auch eine Einzelvorschau. Der Szenarioeditor verwendet dieselbe Liste für zwei Seiten.
 
 | Größe | Index | Seitenlänge | Spielbare Koordinaten je Achse | Fläche gegenüber Gigantisch |
 | --- | ---: | ---: | ---: | ---: |
@@ -172,7 +172,7 @@ Für die zweite Messung mit Startwert 2 wurde der CPU-Drosselungsfaktor in Chrom
 
 ## Welt mit 3.072 Metern Seitenlänge
 
-Im [Atlas](http://127.0.0.1:8080/atlas.html?kind=3&size=9&seats=2&seed=42) oder im Raum unter Zufallskarte **Welt** wählen. Kontinental bleibt voreingestellt. Der Atlas zeigt unter der Karte das nächste Paar mit dem Abstand der tatsächlich erzeugten Stadtzentren in Metern. Flüsse, Berge und Umwege können die Marschstrecke verlängern. Bei nur einem Platz entfällt die Anzeige.
+Im [Atlas](http://127.0.0.1:8080/atlas.html?atlas=1&kind=3&size=9&seats=2&seed=42) oder im Raum unter Zufallskarte **Welt** wählen. Kontinental bleibt voreingestellt. Der Atlas zeigt unter der Karte das nächste Paar mit dem Abstand der tatsächlich erzeugten Stadtzentren in Metern. Flüsse, Berge und Umwege können die Marschstrecke verlängern. Bei nur einem Platz entfällt die Anzeige.
 
 Der [Startplatztest](../tests/world-map.test.js) vergleicht Welt mit Kontinental für alle sieben Landschaften, zwei bis acht Plätze und die Startwerte 0, 42 und 4294967295. Bei allen 147 Paaren steigt der kürzeste Abstand um mehr als 45 %. Die Startgebäude bleiben 13 m auseinander. Jeder Platz erhält vier Bürger, zwei Soldaten, zwölf Bäume, Beeren und je ein Vorkommen pro Mineral. In beiden Profilen passen auf der Ebene mit Startwert 42 an alle acht Plätze je ein Flugplatz mit 100 m Startbahn und mindestens 16 weitere Wohnhäuser mit freier Straßentrasse.
 

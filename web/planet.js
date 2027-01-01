@@ -247,7 +247,9 @@ function apply(){
   const atlas=new URLSearchParams(location.search)
   atlas.set('seats',seats)
   atlas.delete('body');atlas.delete('radius');atlas.set('seed',seed)
-  $('back').href='/atlas.html?'+atlas
+  const back=new URLSearchParams(atlas)
+  back.set('atlas','1')
+  $('back').href='/atlas.html?'+back
   atlas.set('body',id);atlas.set('radius',radius)
   history.replaceState(null,'','?'+atlas+(location.hash.startsWith('#match=')?location.hash:''))
   atlas.set('lang',t('en','de'))

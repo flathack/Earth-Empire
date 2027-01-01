@@ -40,7 +40,9 @@ pub struct Advancement {
 pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
     let mut queued = 0u32;
     let active = snapshot.players.first()?.infantry.is_some();
-    if active && !snapshot.shared_sites
+    if snapshot.continuous_gather
+        && (!snapshot.limited_workplaces || !snapshot.shared_economy || snapshot.version < 2)
+        || active && !snapshot.shared_sites
         || snapshot
             .players
             .iter()
@@ -57,17 +59,18 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         if e.queue.len() > 8 {
             return None;
         }
-        if snapshot.version < 3 {
-            if e.cargo.is_some()
+        if snapshot.version < 3
+            && ((!snapshot.continuous_gather && e.cargo.is_some())
                 || (e.kind as u32 > EntityKind::Mineral as u32
-                    && !(snapshot.shared_sites && e.kind == EntityKind::Barracks))
-            {
-                return None;
-            }
-        } else if e.carry > super::CARRY_CAP
-            || (e.carry != 0) != e.cargo.is_some()
-            || e.cargo
-                .is_some_and(|(kind, _)| !kind.is_resource() || e.kind != EntityKind::Villager)
+                    && !(snapshot.shared_sites && e.kind == EntityKind::Barracks)))
+        {
+            return None;
+        }
+        if (snapshot.version >= 3 || snapshot.continuous_gather)
+            && (e.carry > super::CARRY_CAP
+                || (e.carry != 0) != e.cargo.is_some()
+                || e.cargo
+                    .is_some_and(|(kind, _)| !kind.is_resource() || e.kind != EntityKind::Villager))
         {
             return None;
         }
@@ -317,9 +320,17 @@ impl System {
         let body = e.body_id;
         if let Some(r) = self
             .entity(next)
-            .filter(|r| r.kind.is_resource() && r.body_id == body && r.hp > 0)
+            .filter(|r| r.kind.is_resource() && r.body_id == body)
         {
-            let _ = self.start_gather(idx, next, r.up);
+            if r.hp > 0 {
+                let _ = self.start_gather(idx, next, r.up);
+            } else if self.continuous_gather {
+                // A coworker depleted the target earlier in this same tick.
+                self.entities[idx].order = EntityOrder::Gather {
+                    resource_id: next,
+                    effort: None,
+                };
+            }
         }
     }
 }

@@ -15,6 +15,11 @@ export function globeHud(t){
       $('stock').append(item)
       return [key,value]
     })
+  const population=document.createElement('span'),caption=document.createElement('small'),used=document.createTextNode('')
+  population.id='population'
+  caption.textContent=t('Bevölkerung','Population')
+  population.append(caption,used)
+  $('stock').append(population)
   const menus=controls.querySelector('.menus'),flight=$('flight').querySelector('span')
   controls.style.setProperty('--hud',readControls().scale/100)
   function show(active){
@@ -46,7 +51,13 @@ export function globeHud(t){
   function markAction(){
     for(const button of shortcuts.children)button.ariaPressed=String(button.dataset.build===box.value)
   }
-  function update(player,entity,age,flights,names,seconds){
+  function update(player,entity,age,flights,names,seconds,places){
+    population.hidden=!places
+    if(places){
+      const {active,reserved,capacity}=places
+      used.data=active+(reserved?'+'+reserved:'')+'/'+capacity
+      population.title=active+t(' aktiv · ',' active · ')+reserved+t(' reserviert · Limit ',' reserved · limit ')+capacity
+    }
     $('age').textContent=age
     $('seat').textContent=t('Spieler ','Player ')+(player.seat+1)
     for(const [key,value] of stock)value.data=player.stock[key]

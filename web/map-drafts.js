@@ -1,7 +1,7 @@
 // Home menu only. Never restore room names, credentials or invitation settings.
 export function mapDrafts(form,planetSeed,radius){
-  const {mapType,mapShape,seed,terrainKind,mapSize,profile,startEpoch,endEpoch,stock,speed}=form.elements
-  const fields={mapType,terrainKind,mapSize,profile,startEpoch,endEpoch,mapShape,radius,stock,speed}
+  const {mapType,mapShape,seed,terrainKind,mapSize,profile,startEpoch,endEpoch,worldLimit,stock,speed}=form.elements
+  const fields={mapType,terrainKind,mapSize,profile,startEpoch,endEpoch,mapShape,radius,worldLimit,stock,speed}
   const defaults=Object.fromEntries(Object.entries(fields).map(([name,node])=>[name,node.value]))
   // This is a new-match preference only. Legacy game data stays rectangular.
   defaults.mapShape='globe'
@@ -32,7 +32,7 @@ export function mapDrafts(form,planetSeed,radius){
   function validSeed(value){
     return typeof value==='string'&&/^\d{1,10}$/.test(value)&&Number(value)<=4294967295?value:''
   }
-  function restore(next){
+  function restore(next,setup){
     mode=next
     draft=drafts.get(mode)??read(mode)
     // Migrate the active shape's old profile and epoch once.
@@ -43,6 +43,7 @@ export function mapDrafts(form,planetSeed,radius){
     }
     delete draft.planetProfile
     delete draft.age
+    if(setup)draft={...draft,...setup}
     drafts.set(mode,draft)
     // Profile and first age rebuild the options of the following selects.
     for(const [name,node] of Object.entries(fields)){

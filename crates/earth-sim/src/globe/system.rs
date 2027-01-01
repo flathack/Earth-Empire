@@ -234,6 +234,14 @@ impl Setup {
     }
 }
 
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Population {
+    pub active: usize,
+    pub reserved: usize,
+    pub capacity: usize,
+    pub free: usize,
+}
+
 impl Stock {
     fn credit(&mut self, amount: Self) {
         self.food = self.food.saturating_add(amount.food);
@@ -253,10 +261,18 @@ impl Stock {
 
     /// Quote and settle against a copy, so HUD and command use the same
     /// affordable prefix without mutating resources on a failed order.
-    pub fn training_purchase(mut self, price: Self, length: u32, batch: bool) -> (usize, Self) {
+    pub fn training_purchase(
+        mut self,
+        price: Self,
+        length: u32,
+        batch: bool,
+        free: usize,
+    ) -> (usize, Self) {
         let slots = crate::production::production_batch(length);
         let limit = if batch { slots } else { slots.min(1) };
-        let count = (0..limit).take_while(|_| self.deduct(price)).count();
+        let count = (0..free.min(limit as usize))
+            .take_while(|_| self.deduct(price))
+            .count();
         (count, self)
     }
 
@@ -540,6 +556,13 @@ pub struct SystemSnapshot {
     pub shared_sites: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub limited_workplaces: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub continuous_gather: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub brisk_walk: bool,
+    /// Absent in legacy rooms, zero means the default per-seat allowance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub world_limit: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<Setup>,
     pub seed: u32,
@@ -562,6 +585,9 @@ pub struct System {
     shared_economy: bool,
     shared_sites: bool,
     limited_workplaces: bool,
+    continuous_gather: bool,
+    brisk_walk: bool,
+    world_limit: Option<u32>,
     setup: Option<Setup>,
     seed: u32,
     tick: u64,
@@ -594,6 +620,7 @@ pub enum CommandError {
     OutOfBoardingRange,
     InvalidPassengers,
     QueueFull,
+    PopulationFull,
     AgeUnavailable,
 }
 
@@ -721,6 +748,9 @@ impl System {
             shared_economy: true,
             shared_sites: false,
             limited_workplaces: true,
+            continuous_gather: false,
+            brisk_walk: false,
+            world_limit: None,
             setup: None,
             expedition_ai: ai_mask != 0,
             second_planet_ai: ai_mask != 0 && profile.expansion(),
@@ -798,6 +828,9 @@ impl System {
             shared_economy: self.shared_economy,
             shared_sites: self.shared_sites,
             limited_workplaces: self.limited_workplaces,
+            continuous_gather: self.continuous_gather,
+            brisk_walk: self.brisk_walk,
+            world_limit: self.world_limit,
             setup: self.setup,
             expedition_ai: self.expedition_ai,
             second_planet_ai: self.second_planet_ai,
@@ -811,6 +844,51 @@ impl System {
             transfers: self.transfers.clone(),
             victory: self.victory,
         }
+    }
+
+    pub fn with_world_limit(mut self, world: u32) -> Option<Self> {
+        if self.tick != 0 || (world != 0 && !crate::settings::valid_world_limit(world)) {
+            return None;
+        }
+        self.world_limit = Some(world);
+        Some(self)
+    }
+
+    pub fn population(&self, seat: u8) -> Option<Population> {
+        let capacity =
+            crate::production::population_limit(self.world_limit?, self.players.len() as u32)
+                as usize;
+        self.players.get(seat as usize)?;
+        let mut active = 0;
+        let mut reserved = 0;
+        for entity in self
+            .entities
+            .iter()
+            .chain(self.transfers.iter().flat_map(|t| &t.passengers))
+        {
+            if entity.owner != Some(seat) || entity.hp == 0 {
+                continue;
+            }
+            active += usize::from(entity.kind.is_mobile());
+            reserved += entity
+                .queue
+                .iter()
+                .filter(|j| j.kind.unit().is_some())
+                .count();
+        }
+        Some(Population {
+            active,
+            reserved,
+            capacity,
+            free: capacity.saturating_sub(active + reserved),
+        })
+    }
+
+    pub fn with_brisk_walk(mut self, enabled: bool) -> Self {
+        if self.tick == 0 {
+            self.brisk_walk = enabled;
+        }
+        self
     }
 
     /// Older rooms have no barracks when starting in XV. Append the
@@ -926,6 +1004,12 @@ impl System {
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
+        if snapshot
+            .world_limit
+            .is_some_and(|n| n != 0 && !crate::settings::valid_world_limit(n))
+        {
+            return None;
+        }
         if !matches!(snapshot.navigation, None | Some(1..=5))
             || !(1..=VERSION).contains(&snapshot.version)
             || snapshot.second_planet_ai && !snapshot.expedition_ai
@@ -1085,6 +1169,9 @@ impl System {
             shared_economy: snapshot.shared_economy,
             shared_sites: snapshot.shared_sites,
             limited_workplaces: snapshot.limited_workplaces,
+            continuous_gather: snapshot.continuous_gather,
+            brisk_walk: snapshot.brisk_walk,
+            world_limit: snapshot.world_limit,
             setup: snapshot.setup,
             expedition_ai: snapshot.expedition_ai,
             second_planet_ai: snapshot.second_planet_ai,
@@ -1835,6 +1922,14 @@ impl System {
         }
         self.step_ai();
         self.step_entities(hit);
+        if self.continuous_gather
+            && self
+                .entities
+                .iter()
+                .any(|e| e.hp <= 0 && e.kind.is_resource())
+        {
+            self.replace_depleted();
+        }
         self.entities.retain(|e| e.hp > 0);
         self.update_victory();
     }
@@ -2092,8 +2187,18 @@ impl System {
                         .iter()
                         .position(|e| e.id == resource_id && e.hp > 0 && e.body_id == body_id)
                     else {
+                        // Coordinate all affected workers before removing the old site.
+                        if self.continuous_gather
+                            && self.entity(resource_id).is_some_and(|e| {
+                                e.hp <= 0 && e.kind.is_resource() && e.body_id == body_id
+                            })
+                        {
+                            continue;
+                        }
                         // Another worker may take the last portion while we still carry a partial load.
-                        if self.version >= 3 && self.entities[idx].carry > 0 {
+                        if (self.version >= 3 || self.continuous_gather)
+                            && self.entities[idx].carry > 0
+                        {
                             self.return_or_wait(idx);
                         } else {
                             self.stop_order(idx);
@@ -2129,7 +2234,7 @@ impl System {
                         } else {
                             2.min(self.entities[r_idx].hp as u32)
                         };
-                        if self.version >= 3 {
+                        if self.version >= 3 || self.continuous_gather {
                             amount = amount.min(CARRY_CAP - self.entities[idx].carry);
                             self.entities[idx].cargo =
                                 Some((self.entities[r_idx].kind, resource_id));
@@ -2162,7 +2267,7 @@ impl System {
                     if dist > DEPOSIT_RANGE || !self.entities[idx].waypoints.is_empty() {
                         self.follow_route(idx, body, surface, depot_up, DEPOSIT_RANGE);
                     } else {
-                        if self.version >= 3 {
+                        if self.version >= 3 || self.continuous_gather {
                             self.deposit_cargo(idx);
                             continue;
                         }
@@ -2286,7 +2391,9 @@ impl System {
         if dist <= stop_margin {
             return Some(current);
         }
-        let step_budget = self.entities[idx].speed().min(dist - stop_margin).max(0.0);
+        let step_budget = crate::settings::foot_step(self.entities[idx].speed(), self.brisk_walk)
+            .min(dist - stop_margin)
+            .max(0.0);
         if step_budget <= 0.0 {
             return Some(current);
         }
@@ -2343,6 +2450,16 @@ impl System {
             }
         };
         mix_u64(u64::from(self.version));
+        if let Some(limit) = self.world_limit {
+            mix_u64(0x504f5055);
+            mix_u64(u64::from(limit));
+        }
+        if self.brisk_walk {
+            mix_u64(0x57414c4b)
+        }
+        if self.continuous_gather {
+            mix_u64(0x4841554c)
+        }
         if self.limited_workplaces {
             mix_u64(0x4d494e45)
         }

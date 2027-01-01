@@ -38,7 +38,7 @@ async function litFraction(page){
   },image.toString('base64'))
 }
 try{
-  const a=await client(base+'/planet.html?seed=42')
+  const a=await client(base+'/planet.html?seed=42&atlas=1')
   await a.click('#duel')
   await a.waitForSelector('#invite[href]')
   const b=await client((await a.getAttribute('#invite','href')).replace('?seed','?lang=en&seed'))

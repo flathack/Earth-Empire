@@ -15,7 +15,8 @@ try{
     await page.waitForTimeout(500)
     await page.screenshot({path:'build/globe-hud/'+width+'.jpg'})
     assert.deepEqual(await page.locator('#world').boundingBox(),{x:0,y:0,width,height})
-    assert.equal(await page.locator('#stock span').count(),5)
+    assert.equal(await page.locator('#stock span').count(),6)
+    assert.match(await page.innerText('#population'),/\d+\/200$/)
     const overflow=await page.evaluate(()=>['#controls header','#selection','#actions','#groups','#economy','#navigation'].filter(selector=>{
       const e=document.querySelector(selector)
       return e.scrollWidth>e.clientWidth||e.scrollHeight>e.clientHeight

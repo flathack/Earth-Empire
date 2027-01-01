@@ -2,8 +2,8 @@ import {setupMenuSize} from './controls.js'
 import {language,localized,say,toggleLanguage} from './locale.js'
 
 const labels={
-  'Oberfläche':'Interface',
-  'Szenarioeditor':'Scenario editor','Szenarioeditor →':'Scenario editor →','Kampagnen':'Campaigns',
+  'Oberfläche':'Interface','Neues Szenario':'New scenario',
+  'Karteneditor':'Map editor','Karteneditor →':'Map editor →','Kampagnen':'Campaigns',
   'Kampagnen →':'Campaigns →','Lernmissionen und Kampagnen':'Tutorials and campaigns',
   'Neun Reihen für Grundspiel (EE) und Erweiterung (AoC) mit getrennten Spielständen. Jeder Sieg öffnet das nächste Kapitel dieser Reihe.':
     'Nine series for base game (EE) and expansion (AoC) with separate saves. Each victory unlocks the next chapter in that series.',
