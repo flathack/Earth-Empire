@@ -101,3 +101,22 @@ test('hearth smoke tracks chimney variants, yields to fire and stops in fog',()=
     assert.equal(mesh.visible,false)
   }
 })
+
+test('imported structures use their own smoke socket, including mirrored variants',()=>{
+  const {mesh,update}=fixture()
+  const house={...building,type:'house',hp:500,housing:1}
+  const node=new Scene(),anchor=new Scene()
+  node.userData.external=true
+  anchor.name='anchor_smoke'
+  anchor.position.set(-1.35,5.1,-.75)
+  node.add(anchor)
+  const game={entities:[house],vision,players:[{epoch:6}]}
+  update(game,100,new Map([[house.id,node]]))
+  const vent=mesh.geometry.attributes.vent
+  assert.ok(Math.abs(vent.getX(0)-house.x+1.35)<.001)
+  assert.ok(Math.abs(vent.getY(0)-5.1)<.001)
+  const roof=new Scene()
+  roof.userData.external=true
+  update(game,200,new Map([[house.id,roof]]))
+  assert.equal(mesh.visible,false)
+})

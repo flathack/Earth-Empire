@@ -6,7 +6,15 @@ import * as T from 'three'
 // Keep these independent from the model cache and the simulation.
 // House coordinates follow the cap geometry in house.js, including the
 // 45 cm wall extension of the compact kit. No smoke from aerials or thatch.
-function hearth(e,style){
+const chimneyPoints=new WeakMap()
+function hearth(e,style,node){
+  if(node?.userData.external){
+    if(!chimneyPoints.has(node)){
+      const anchor=node.getObjectByName('anchor_smoke')
+      chimneyPoints.set(node,anchor?.position.toArray())
+    }
+    return chimneyPoints.get(node)
+  }
   if(e.type!=='house'||(style!==1&&style!==2))return
   if(e.housing===1)return [Math.abs(e.id)%3===1?-1.12:1.12,style===1?4.526:4.38,-.9]
   return style===1?[-.62,3.94,-.4]:[.68,4.15,-.42]
@@ -220,7 +228,7 @@ export function damageEffects(scene,height=()=>0){
   mesh.renderOrder=2
   scene.add(mesh)
 
-  return function update(game,ms){
+  return function update(game,ms,nodes){
     uniforms.seconds.value=ms*.001
     let used=0
     // Rebuild solely from the current public view. Never keep a particle
@@ -230,12 +238,12 @@ export function damageEffects(scene,height=()=>0){
       for(const e of game.entities){
         if(e.remembered||e.owner<0||e.buildLeft||e.planned||!(e.hp>0))continue
         if(domestic===!!(e.burning||e.hp<e.maxHp*.45))continue
-        if(domestic&&e.type!=='house')continue
+        if(domestic&&!vents.has(e.type))continue
         const style=epochStyle(game.players?.[e.owner]?.epoch??e.epoch)
         const continental=e.type==='house'&&e.housing===1?largeHouseVents:
           e.type==='farm'&&e.housing===1?largePlotVents:
           e.housing===2?hallVents.get(e.type):null
-        const vent=domestic?hearth(e,style):continental?continental[style]:
+        const vent=domestic?hearth(e,style,nodes?.get(e.id)):continental?continental[style]:
           e.burning&&e.type==='boat'?boatVent:vents.get(e.type)
         if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue
         const scale=100/worldSize(game.settings)

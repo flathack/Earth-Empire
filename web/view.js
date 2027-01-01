@@ -1245,7 +1245,7 @@ export async function view(canvas,map,onRecovered,measure){
       drawPreview()
       eruptions(game,visualTick)
       traces(nodes,world,visualTick)
-      damage(game,world)
+      damage(game,world,nodes)
       siteWrecks.update(world)
       siteBodies.update(world)
       measure?.hud?.('bars',health,ring.geometry)
