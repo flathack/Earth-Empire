@@ -9,8 +9,8 @@ import {stageTriangles} from './wonder-models.js'
 // node tools/assets/install-buildings.mjs copies them to web/modelle.
 // Without ?modelle=1, or for a missing file, the procedural model stays in use.
 const halls=['town','capital','settlement','granary','barracks','temple','hospital','university']
-// Styles 0 and 1 cover epochs I to V and VI to VIII.
-export const assetStyles=2
+// Epochs I to V, VI to VIII, IX to XI and XII to XV.
+export const assetStyles=4
 export const styleIds=style=>[
   ...[1,2,3].map(n=>`house-s${style}-v${n}-continental`),
   ...[...halls,'farm','colosseum'].map(type=>`${type}-s${style}-continental`)
