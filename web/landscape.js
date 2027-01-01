@@ -1,3 +1,4 @@
+import {tint} from './planet-biome.js'
 import {foliage} from './crown.js'
 import {gridHeight} from './mount-ground.js'
 import {terrainHeight,worldSize,isGenerated,terrainSegments} from './terrain-rules.js'
@@ -150,7 +151,11 @@ function surface(scene,ground,terrain,lite) {
       .lerp(bank,1-smooth(.28,1.9,s+noise(x,z)*.52))
       .lerp(wet,1-smooth(-.26,.42,s))
       .multiplyScalar((.76+.45*noise(x*1.32,z*1.32))*(1-.46*smooth(edge,width?width/2:64,max(abs(x),abs(z)))))
-    colors.push(c.r,c.g,c.b)
+    if(terrain.planet&&Math.max(abs(x),abs(z))>18){
+      const blend=smooth(18,30,max(abs(x),abs(z)))
+      const [r,g,b]=tint(x,z,s,terrain.seed)
+      colors.push(mix(c.r,r,blend),mix(c.g,g,blend),mix(c.b,b,blend))
+    }else colors.push(c.r,c.g,c.b)
     zones.push(pathMask,s)
   }
   geo.setAttribute('terrainZone',new THREE.Float32BufferAttribute(zones,2))
@@ -188,8 +193,8 @@ export async function prepareDistrictLand(){
       const turn=Math.max(Math.abs(Math.hypot(x-6.5,z)-6.9)-.77,6.2-x)
       return -Math.min(entrances,lane,turn)+.48*(noise(x*.42,z*.42)-.5)
     }
-    return buildLandscape(scene,false,grain,material(true),{
-      elevation,width,climate:0,dry:true,noise,shore:()=>5,road,grassRadius:32,scoutRadius:116
+    return buildLandscape(scene,false,grain,material(false,0),{
+      elevation,width,climate:0,dry:true,noise,shore:elevation.shore,road,grassRadius:32,planet:true,seed
     },seed)
   }
 }
@@ -252,7 +257,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     const half=width/2
     for(let i=0;i<(lite?3500:10500);i++){
       const x=range(-half,half),z=range(-half,half),y=elevation(x,z)
-      if(y<-.45||((dry||y>1.3)&&noise(x*.22,z*.22)<.67))continue
+      if((terrain.planet&&max(abs(x),abs(z))>23)||y<-.45||((dry||y>1.3)&&noise(x*.22,z*.22)<.67))continue
       const r=.035+random()**3*(dry||y>1.3?.14:.43)
       rock(x,y-r*.26,z,r,r*range(.44,.9),r*range(.62,1.3),
         new THREE.Color(0x898273).multiplyScalar(range(.52,1.19)),range(-.28,.28),random()*PI)
@@ -300,10 +305,10 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   const grass=batch(tuft,stalks,false)
   const fieldGrass=dry?batch(seedHeads(),stalks,false):null
   const count=lite?4800:18000
-  for(let i=0;i<count+(terrain.scoutRadius?42000:0);i++) {
-    const radius=i>=count?terrain.scoutRadius:terrain.grassRadius??(width?width/2:54)
+  for(let i=0;i<count;i++) {
+    const radius=terrain.grassRadius??(width?width/2:54)
     const x=range(-radius,radius),z=range(-radius,radius)
-    if(terrain.scoutRadius&&i<count&&random()<smooth(23,32,max(abs(x),abs(z))))continue
+    if(terrain.planet&&random()<smooth(20,32,max(abs(x),abs(z))))continue
     if(climate===2||shore(x,z)<1.12||road(x,z)>-.2||noise(x*.42,z*.42)<.37)continue
     const h=range(.07,.24)
     const color=new THREE.Color(climate===1?0x9ea398:dry?0x9a904d:0x788047).multiplyScalar(range(.62,1.14))
@@ -320,7 +325,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     return Object.assign((seconds,renderer,camera)=>{
       clock.value=seconds
       if(renderer)reflect?.(renderer,camera)
-    },{groundAt,terrain:mesh})
+    },{groundAt,terrain:mesh,tuft,stalks,rockGeo,rockMat,grain})
   }
   // Wooded foothills beyond the playable area.
   const trunk=batch(new THREE.CylinderGeometry(.33,1,1,7))

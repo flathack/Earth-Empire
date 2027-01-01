@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {kernel as k,floatView} from './kernel.js'
+import {planetCover} from './planet-cover.js'
 import {travelLand} from './travel-land.js'
 import {prepareDistrictLand} from './landscape.js'
 import {models,colors} from './models.js'
@@ -18,12 +19,16 @@ const {sin,cos,hypot,PI}=Math
 // is the projection onto the radial axis through the centre of the camp.
 function elevation({id,radius,seed},frame){
   const origin=k.globe_height(id,radius,seed,...frame.slice(0,3))
-  return (x,z)=>{
+  const level=(x,z)=>radius*(cos(hypot(x,z)/radius)-1)-origin
+  const ground=(x,z)=>{
     const d=hypot(x,z)
     const up=floatView(k.globe_step(id,radius,...frame,Math.atan2(x,z),d),7)
     const h=k.globe_height(id,radius,seed,up[0],up[1],up[2])
     return (radius+h)*cos(d/radius)-radius-origin
   }
+  ground.shore=(x,z,y=ground(x,z))=>(y-level(x,z))/cos(hypot(x,z)/radius)
+  ground.level=level
+  return ground
 }
 
 function foundation(node,type,x,z,yaw,height){
@@ -77,16 +82,21 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   scene.background=new T.Color(0xdce9ed)
   scene.fog=new T.FogExp2(0xdce9ed,.012)
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.35))
-  const animate=land(scene,Math.max(half,128)*2,config.seed,elevation(config,frame))
+  const base=elevation(config,frame)
+  const animate=land(scene,Math.max(half,128)*2,config.seed,base)
   const travel=travelLand(scene,config,frame,animate.terrain.material)
   const ground=(x,z)=>travel.land.visible?travel.ground(x,z):animate.groundAt(x,z)
-  const trees=[],actors=[],sites=[],pickables=[]
+  const trees=[],actors=[],sites=[],pickables=[],buildings=[]
   function add(type,id,x,z,yaw=0){
     const e={id,type,owner:config.seat,housing:type==='house'?1:2}
     const node=type==='airfield'?airfieldModel(colors[config.seat],12,true,4):model(e,undefined,3)
     node.position.set(x,ground(x,z),z)
     node.rotation.y=yaw
-    if(['town','barracks','house','airfield'].includes(type))foundation(node,type,x,z,yaw,ground)
+    if(['town','barracks','house','airfield'].includes(type)){
+      foundation(node,type,x,z,yaw,ground)
+      const normal=floatView(k.globe_step(config.id,config.radius,...frame,Math.atan2(x,z),hypot(x,z)),3).slice()
+      buildings.push({node,home:node.position.clone(),normal})
+    }
     if(type==='villager'||type==='soldier')actors.push({node,e})
     if(type==='tree')trees.push(node)
     pickables.push(node)
@@ -96,6 +106,8 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   const types=['town','barracks','villager','villager','villager','villager','soldier','soldier','berries','stone','iron','gold']
   objects.forEach(([x,z],i)=>add(types[i]??'tree',i+1,x,z,i<2?PI:i<8?PI+.4*sin(i*3):0))
   const citizen=actors[0].node
+  const cover=planetCover(scene,config,animate,travel,base,trees)
+  let construction=[]
   // Bones are hidden in the skinned rig. Copy the animated torso transform
   // to a visible sibling so the load follows the stride.
   const bundle=new T.Group()
@@ -124,8 +136,14 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   let renderedAt
   function remote(value){
     for(const child of scene.children){
-      if(child===citizen||child.isLight||child===sun.target||child===travel.land)continue
+      if(child===cover.root||child===citizen||child.isLight||child===sun.target||child===travel.land)continue
       child.visible=!value
+    }
+    for(const {node,home,normal} of buildings){
+      if(!value){node.position.copy(home);node.visible=true;continue}
+      const [x,z]=travel.project(normal)
+      node.visible=hypot(x,z)<130
+      if(node.visible)node.position.set(x,travel.ground(x,z)+home.y-animate.groundAt(home.x,home.z),z)
     }
     travel.land.visible=value
   }
@@ -133,6 +151,8 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   const target=new T.Vector3(),delta=new T.Vector3()
   function update(state,plots){
     const wasRemote=travel.land.visible
+    const added=sites.length!==plots.length
+    construction=plots
     travel.land.visible=false
     for(let i=sites.length;i<plots.length;i++){
       const {at:[x,z],yaw,airfield}=plots[i]
@@ -147,9 +167,12 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     }
     const local=far?travel.locate(state.journey.up):{at:state.at,changed:wasRemote}
     renderedAt=local.at
-    if(far!==wasRemote||far&&plots.length)remote(far)
+    if(local.changed||far&&added)remote(far)
     if(!worker||!visible||local.changed){
-      const [x,z]=renderedAt
+      // Project both ends of a moving step in the same frame so a
+      // window change never consumes one animation or camera step.
+      const prev=worker?.journey&&visible
+      const [x,z]=prev?(far?travel.project(worker.journey.up):worker.at):renderedAt
       citizen.position.set(x,ground(x,z),z)
     }
     if(!worker||state.tick!==worker.tick){
@@ -269,8 +292,13 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     carrier.position.copy(citizen.children[2].position)
     carrier.quaternion.copy(citizen.children[2].quaternion)
     for(const node of trees)treeDetail(node,camera.position.distanceTo(node.position),false)
+    cover.update([p.x,p.z],construction,now*.001)
     animate(now*.001)
     renderer.render(scene,camera)
+    canvas.dataset.grass=cover.grass.count
+    canvas.dataset.rocks=cover.rocks.count
+    canvas.dataset.grove=cover.woods.reduce((n,[trunk])=>n+trunk.count,0)
+    canvas.dataset.halls=buildings.filter(b=>b.node.visible).length
     canvas.dataset.loads=travel.loads
     canvas.dataset.remote=String(travel.land.visible)
     canvas.dataset.following=String(following)
@@ -292,6 +320,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     show(false)
     observer.disconnect()
     controls.dispose()
+    cover.dispose()
     travel.dispose()
     canvas.removeEventListener('contextmenu',pick)
     canvas.removeEventListener('keydown',key)
@@ -308,7 +337,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
         node.material.dispose()
       }
     })
-    for(const key of ['loads','remote','following','latitude','tick','sector','phase','buildings','trees','load'])delete canvas.dataset[key]
+    for(const key of ['grass','rocks','grove','halls','loads','remote','following','latitude','tick','sector','phase','buildings','trees','load'])delete canvas.dataset[key]
     renderer.renderLists.dispose()
     scene.clear()
   }

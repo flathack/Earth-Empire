@@ -1,3 +1,4 @@
+import {tint} from './planet-biome.js'
 import {kernel as k} from './kernel.js'
 
 // No scene objects or WebGL context here. Transfer a fixed-size patch and
@@ -16,8 +17,7 @@ export function sample({id,radius,seed,n,up,forward,right,shift}){
     const nz=up[2]*c+(right[2]*x+forward[2]*z)*s
     const h=k.globe_height(id,radius,seed,nx,ny,nz)
     positions.set([x,(radius+h)*c-radius-base,z],i*3)
-    const t=.9+.07*Math.sin(nx*radius*.73)+.08*Math.sin(nz*radius*.29)
-    colors.set(h<=0?[.035,.15,.19]:h<1?[.45,.39,.24]:[.27*t,.25*t,.087*t],i*3)
+    colors.set(tint(x+shift[0],z+shift[1],h,seed),i*3)
     zones.set([-2,h],i*2)
     uv.set([x+shift[0],z+shift[1]],i*2)
   }

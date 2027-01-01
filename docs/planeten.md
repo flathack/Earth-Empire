@@ -139,7 +139,9 @@ Der Server prüft Raum, Platz, Bürger, Himmelskörper und die normierte Zielric
 
 Die Wegsuche prüft zunächst den direkten Großkreisbogen. Steht ein Hindernis im Weg, untersucht sie alternative Richtungen mit kürzeren Schritten im Lager und an Küsten. Ein Hindernis blockiert auch dann, wenn nur das Innere eines Wegstücks seinen Schutzabstand verletzt. Der Körperradius beträgt 35 cm. Nur die Suche fasst benachbarte Kandidaten zusammen. Befehlsziel, Bewegung und Gebäude bleiben frei positioniert. Die Suche endet nach höchstens 4.096 entnommenen Kandidaten. Ein abgelehnter Auftrag beweist daher keine vollständige Trennung der Landflächen.
 
-Ab 85 m vom Zentrum wechselt die 3D-Ansicht zu einem mitgeführten Höhenfeld. Der Browser berechnet das nächste Fenster in einem Web Worker mit demselben WASM-Kern. Ein Fenster enthält 129 × 129 Höhenproben. Bei der Heimkehr übernimmt die Siedlungsansicht innerhalb von 70 m. Der Fernbereich zeigt noch keine detaillierte Vegetation oder Wasseroberfläche. [#501](https://github.com/flathack/Earth-Empire/issues/501) behandelt die sichtbaren Übergänge.
+Ab 85 m vom Zentrum wechselt die 3D-Ansicht zu einem mitgeführten Höhenfeld. Der Browser berechnet das nächste Fenster in einem Web Worker mit demselben WASM-Kern. Ein Fenster enthält 129 × 129 Höhenproben. Bei der Heimkehr übernimmt die Siedlungsansicht innerhalb von 70 m. Im Fernbereich bleiben [Gras, Felsen und Wald](bilder/fernweg-501.jpg) sowie die [Wasseroberfläche](bilder/kueste-501.jpg) sichtbar. Bäume außerhalb der Siedlung sind Kulisse. Die lokalen Fenster teilen ihre Verteilung auf einem Marsch. Die Wiederkehr nach einer ganzen Weltumrundung ist noch ungeprüft.
+
+Bei zwei Full-HD-Profilen mit Startwert 42, Platz 1 und Radius 2.048 m führte der Marsch über 604,66 m. Nach Rückruf lieferte der Bürger zehn Holz. Im ersten Fenster betrug der Median 16,7 ms, das 95. Perzentil 17,2 ms. Am Ziel meldeten die beiden JavaScript-Heaps 87,4 und 86,5 MB. Der gemeinsame Chromium-GPU-Prozess belegte 756 MiB Grafikspeicher. Messung mit `GPU=1 NVIDIA=1 node tests/district-travel.mjs` auf einer RTX 5070 Ti unter Vulkan.
 
 ### Messung und Wiederholung
 

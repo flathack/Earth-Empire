@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {gridHeight} from './mount-ground.js'
+import {kernel as k} from './kernel.js'
 import {sample} from './travel-samples.js'
 
 // Transport the chart without rotating the camera at the poles. Prepare
@@ -18,15 +19,16 @@ export function travelLand(scene,config,frame,ground){
   land.visible=false
   scene.add(land)
   const origin=new T.Vector3().fromArray(frame),north=new T.Vector3().fromArray(frame,3)
-  let height,loads=0,serial=0,active,pending,worker,failed=false
+  let height,datum,loads=0,serial=0,active,pending,worker,failed=false
   function axes(up){
-    const from=active?.up??origin
+    const anchor=origin.distanceTo(up)*radius<180?null:active
+    const from=anchor?.up??origin
     const turn=new T.Quaternion().setFromUnitVectors(from,up)
-    const forward=(active?.forward??north).clone().applyQuaternion(turn).normalize()
+    const forward=(anchor?.forward??north).clone().applyQuaternion(turn).normalize()
     const right=new T.Vector3().crossVectors(forward,up).normalize()
     forward.crossVectors(up,right).normalize()
-    const shift=local(up,active??{up:origin,forward:north,right:new T.Vector3().crossVectors(north,origin)})
-    if(active)shift.forEach((v,i)=>shift[i]=v+active.shift[i])
+    const shift=local(up,anchor??{up:origin,forward:north,right:new T.Vector3().crossVectors(north,origin)})
+    if(anchor)shift.forEach((v,i)=>shift[i]=v+anchor.shift[i])
     return {up,forward,right,shift}
   }
   function local(point,basis){
@@ -66,12 +68,16 @@ export function travelLand(scene,config,frame,ground){
       geo.computeBoundingSphere()
       height=gridHeight(geo.attributes.position,n)
       active=pending.basis
+      datum=k.globe_height(config.id,radius,config.seed,...active.up)
       pending=null
       land.visible=true
       loads++
     }
     return {changed,at:local(point,active)}
   }
-  return {land,prepare,locate,ground:(x,z)=>height(x,z),get loads(){return loads},
+  return {land,prepare,locate,get shift(){return active.shift},
+    level:(x,z)=>radius*(Math.cos(Math.hypot(x,z)/radius)-1)-datum,
+    project:normal=>local(new T.Vector3().fromArray(normal),active),
+    ground:(x,z)=>height(x,z),get loads(){return loads},
     reset(){active=pending=null},dispose(){worker?.terminate()}}
 }
