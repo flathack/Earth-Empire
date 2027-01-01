@@ -76,12 +76,14 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #match{width:min(100%,360px)}#match button,#match select{margin:.25rem 0;padding:.4rem}#match p{margin:.5rem 0}#invite{overflow-wrap:anywhere}
 [hidden]{display:none!important}
 #training{padding:.35rem .5rem;background:#0e2026;border:1px solid #485d61;border-radius:4px}
-#recruits,#jobs{display:flex;gap:4px}
-#recruits button,#jobs span{background:var(--art),#182c31;border:1px solid #ac925f;aspect-ratio:1;width:46px}
+#recruits,#jobs{display:flex;flex-wrap:wrap;gap:4px}
+#recruits button,#jobs button{background:var(--art),#182c31;border:1px solid #ac925f;aspect-ratio:1;width:46px}
 #recruits button:is(:hover,:focus-visible){outline:2px solid #ffdc94;outline-offset:1px}
 #recruits button[aria-disabled=true]{filter:grayscale(1);opacity:.65;cursor:help}
-#jobs span{width:24px;min-width:0;border-color:#485d61}
-#jobs span:first-child{border-color:#ffdc94}
+#match #jobs button{width:28px;padding:0;margin:0;position:relative;border-color:#526768}
+#match #jobs button:is(:hover,:focus-visible){outline:2px solid #ffc08c}
+#jobs button:is(:hover,:focus-visible)::after{content:"×";position:absolute;inset:0;background:#381912ad;color:#fff4d2;font:bold 22px/1.1 sans-serif}
+#match #jobs button:first-child{border-color:#ffdc94}
 #boarding{min-width:0;margin:.25rem 0;padding:.25rem .55rem .5rem;border:1px solid #66593d;background:#0e2026;border-radius:4px}
 #boarding legend{color:#ffdc94;font-size:.88rem}
 #boarding div{display:flex;flex-wrap:wrap;gap:4px;max-height:102px;overflow:auto}
@@ -150,7 +152,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
     <select id="unit"></select>
     <div id="training" hidden>
       <div id="recruits"></div>
-      <div id="jobs"></div>
+      <div id="jobs" role="group"></div>
       <small id="remaining"></small>
     </div>
     <div class="pair" id="orders"><select id="action"></select><button id="execute"></button></div>

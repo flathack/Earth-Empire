@@ -351,6 +351,13 @@ pub enum Command {
         building_id: u32,
         kind: EntityKind,
     },
+    CancelJob {
+        building_id: u32,
+        index: u32,
+        length: u32,
+        kind: JobKind,
+        seen_tick: u64,
+    },
     LaunchTransfer {
         passenger_ids: Vec<u32>,
         from_body: u32,
@@ -1137,6 +1144,18 @@ impl System {
                 Ok(())
             }
             Command::Advance { building_id } => self.advance_epoch(player, building_id),
+            Command::CancelJob {
+                building_id,
+                index,
+                length,
+                kind,
+                seen_tick,
+            } => {
+                if seen_tick > self.tick {
+                    return Err(CommandError::InvalidTarget);
+                }
+                self.cancel_job(player, building_id, index, length, kind)
+            }
             Command::Train { building_id, kind } => {
                 if !kind.is_mobile() {
                     return Err(CommandError::InvalidUnit);

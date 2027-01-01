@@ -66,15 +66,21 @@ try{
     assert.match(await page.textContent('#tip'),seat?/Villager.*50 food/:/Bürger.*50 Nahrung/)
     await page.keyboard.press('Enter')
     await soldier.click()
-    await page.waitForFunction(()=>document.querySelectorAll('#jobs span').length===2)
+    await page.waitForFunction(()=>document.querySelectorAll('#jobs button').length===2)
     await page.locator('#training').screenshot({path:'build/planet-atlas/training-'+seat+'.png'})
     await page.waitForFunction(n=>frameData.entities.filter(e=>e.owner===frameData.player.seat).length===n&&
-      !document.querySelector('#jobs span'),rows.filter(e=>e.owner===seat).length+2)
+      !document.querySelector('#jobs button'),rows.filter(e=>e.owner===seat).length+2)
   }
   const recruit=b.locator('[data-train=Villager]')
   await recruit.evaluate(el=>{for(let i=0;i<8;i++)el.click()})
   await b.waitForSelector('[data-train=Villager][aria-disabled=true]')
   assert.match(await recruit.getAttribute('aria-label'),/Queue full/)
+  const refund=b.locator('#jobs button').last()
+  await refund.hover()
+  assert.match(await b.innerText('#tip'),/Cancel .*Villager .*Refund 50 food/)
+  const paid=await b.evaluate(()=>frameData.player.stock.food)
+  await refund.click({button:'right'})
+  await b.waitForFunction(food=>frameData.player.stock.food===food+50,paid)
   await b.waitForSelector('[data-train=Villager][aria-disabled=false]')
   assert.equal(await b.inputValue('#seed'),'42')
   assert.equal(await a.evaluate(key=>new Promise(resolve=>{

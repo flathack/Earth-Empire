@@ -343,3 +343,64 @@ fn barracks_train_soldiers_in_parallel_and_replay_after_save() {
         replay(start, &log, restored.tick()).unwrap().snapshot()
     );
 }
+
+#[test]
+fn cancel_paid_jobs_without_advancing_or_charging_twice() {
+    let mut game = System::standard(42, 2, 0, 14).unwrap();
+    let start = game.snapshot();
+    let mut log = vec![];
+    build(&mut game, &mut log, Barracks);
+    let town = own(&game, TownCentre);
+    let barracks = own(&game, Barracks);
+    let funds = game.players()[0].stock;
+    for (building_id, kind) in [(town, Villager), (town, Soldier), (barracks, Soldier)] {
+        order(&mut game, &mut log, Command::Train { building_id, kind });
+    }
+    order(&mut game, &mut log, Command::Advance { building_id: town });
+    game.step();
+    let tick = game.tick();
+    let cancel = |building_id, index, length, kind| Command::CancelJob {
+        building_id,
+        index,
+        length,
+        kind,
+        seen_tick: tick,
+    };
+    let age = cancel(town, 1, 3, JobKind::Advance);
+    let before = game.snapshot();
+    assert_eq!(game.command(1, age.clone()), Err(CommandError::NotOwned));
+    for cmd in [
+        cancel(town, 1, 2, JobKind::Advance),
+        cancel(town, 0, 3, JobKind::Soldier),
+        cancel(town, u32::MAX, 3, JobKind::Advance),
+    ] {
+        assert_eq!(game.command(0, cmd), Err(CommandError::InvalidTarget));
+    }
+    assert_eq!(game.snapshot(), before);
+    order(&mut game, &mut log, age.clone());
+    assert_eq!(game.command(0, age), Err(CommandError::InvalidTarget));
+    assert!(game.advancement(0).unwrap().remaining.is_none());
+    order(&mut game, &mut log, cancel(town, 1, 2, JobKind::Soldier));
+    assert_eq!(
+        game.entity(town).unwrap().queue[0].ticks_left,
+        Villager.build_ticks() - 1
+    );
+    order(&mut game, &mut log, cancel(town, 0, 1, JobKind::Villager));
+    order(
+        &mut game,
+        &mut log,
+        cancel(barracks, 0, 1, JobKind::Soldier),
+    );
+    assert_eq!(game.players()[0].stock, funds);
+    order(&mut game, &mut log, Command::Advance { building_id: town });
+    game.step();
+    let mut game = System::restore(game.snapshot()).unwrap();
+    order(&mut game, &mut log, cancel(town, 0, 1, JobKind::Advance));
+    assert_eq!(game.players()[0].stock, funds);
+    assert_eq!(game.players()[0].epoch, 14);
+    game.step();
+    assert_eq!(
+        game.snapshot(),
+        replay(start, &log, game.tick()).unwrap().snapshot()
+    );
+}

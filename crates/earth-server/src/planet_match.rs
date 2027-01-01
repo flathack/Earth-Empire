@@ -344,6 +344,35 @@ fn view(game: &System, seat: u8) -> Value {
     json!({"v":1,"tick":game.tick(),"player":player,"advance":game.advancement(seat),"entities":objects,"flights":flights,"victory":game.victory()})
 }
 
+// Frames are sent before stepping. A completion changes the length checked
+// in Rust simulation, but a subsequent purchase can restore the same length
+// and kind. Reject edits based on the old frame even in that case.
+fn current_queue(cmd: &Command, orders: &[RecordedCommand]) -> bool {
+    let Command::CancelJob {
+        building_id,
+        seen_tick,
+        ..
+    } = cmd
+    else {
+        return true;
+    };
+    // A regular frame already includes all orders recorded at its own tick.
+    !orders
+        .iter()
+        .rev()
+        .take_while(|entry| entry.tick > *seen_tick)
+        .any(|entry| match &entry.command {
+            Command::Train {
+                building_id: id, ..
+            }
+            | Command::Advance { building_id: id }
+            | Command::CancelJob {
+                building_id: id, ..
+            } => id == building_id,
+            _ => false,
+        })
+}
+
 fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
     let body = game.players()[seat as usize].viewed_body;
     let ids = game.visible_entities(seat, body);
@@ -364,7 +393,9 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
             builder_id,
             ..
         } => *body_id == body && own(builder_id),
-        Command::Advance { building_id } | Command::Train { building_id, .. } => own(building_id),
+        Command::Advance { building_id }
+        | Command::Train { building_id, .. }
+        | Command::CancelJob { building_id, .. } => own(building_id),
         Command::LaunchTransfer {
             passenger_ids,
             from_body,
@@ -570,7 +601,9 @@ async fn run_room(
                             Some(cmd) if orders.len() < MAX_REPLAY_ORDERS => {
                                 let tick = game.tick();
                                 let is_camera = matches!(cmd, Command::SetCamera { .. });
-                                if submit(&mut game, seat as u8, cmd.clone()) {
+                                if current_queue(&cmd, &orders)
+                                    && submit(&mut game, seat as u8, cmd.clone())
+                                {
                                     orders.push(RecordedCommand {
                                         tick,
                                         player: seat as u8,
@@ -836,6 +869,29 @@ mod tests {
     use earth_sim::globe::system::EntityKind;
     use std::os::unix::fs::PermissionsExt;
     use tempfile::tempdir;
+
+    #[test]
+    fn stale_cancel_cannot_hit_an_identical_replacement() {
+        let cancel = |seen_tick| Command::CancelJob {
+            building_id: 4,
+            index: 0,
+            length: 1,
+            kind: earth_sim::globe::system::JobKind::Soldier,
+            seen_tick,
+        };
+        let purchase = |building_id, tick| RecordedCommand {
+            tick,
+            player: 0,
+            command: Command::Train {
+                building_id,
+                kind: EntityKind::Soldier,
+            },
+        };
+        let log = [purchase(4, 8), purchase(7, 10)];
+        assert!(!current_queue(&cancel(7), &log));
+        assert!(current_queue(&cancel(8), &log));
+        assert!(current_queue(&cancel(9), &log));
+    }
 
     #[test]
     fn only_observed_targets_and_same_body_orders() {

@@ -131,11 +131,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       $('tip').hidden=!!active
     }
     $('action').onchange=updateBoarding
-    const recruits=$('recruits')
+    const recruits=$('recruits'),jobs=$('jobs'),panel=$('training')
     const describe=event=>{
       if($('training').hidden)return
-      const focus=recruits.querySelector('button:focus-visible')
-      const button=event?.type==='focus'?event.target:recruits.querySelector('button:hover')??focus
+      const focus=panel.querySelector('button:focus-visible')
+      const button=event?.type==='focus'?event.target:panel.querySelector('button:hover')??focus
       $('tip').textContent=button?.ariaLabel??trainingHint
     }
     function setupTraining(){
@@ -153,7 +153,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         }
         return button
       }))
-      recruits.onpointerover=recruits.onpointerleave=describe
+      panel.onpointerover=panel.onpointerleave=describe
+      jobs.setAttribute('aria-label',t('Warteschlange','Production queue'))
     }
     let queueKey
     function training(queue,stock){
@@ -171,17 +172,29 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           describe()
         }
       })
-      const key=queue.map(job=>job.kind).join(',')
+      const building_id=selected,length=queue.length
+      const key=building_id+':'+queue.map(job=>job.kind).join(',')
       if(key!==queueKey){
         queueKey=key
-        $('jobs').replaceChildren(...queue.map(({kind})=>{
-          const icon=document.createElement('span')
+        jobs.replaceChildren(...queue.map(({kind},index)=>{
+          const icon=document.createElement('button')
+          icon.type='button'
           icon.style.setProperty('--art',art(kind))
-          icon.title=kinds[kind]??t('Aufstieg','Advance')
-          icon.setAttribute('role','img')
-          icon.setAttribute('aria-label',icon.title)
+          const price=kind==='Advance'?frame.advance.price:config.training.find(item=>item.kind===kind).cost
+          const refund=Object.entries(price).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id]).join(' + ')
+          const name=kinds[kind]??t('Aufstieg','Advance')
+          icon.ariaLabel=t('Abbrechen','Cancel')+' · '+(index+1)+' · '+name+t(' · Erstattung ',' · Refund ')+refund
+          icon.onfocus=icon.onblur=describe
+          const cancel=()=>{
+            if(selected!==building_id||queueKey!==key)return
+            $('notice').textContent=''
+            send({CancelJob:{building_id,index,length,kind,seen_tick:frame.tick}})
+          }
+          icon.onclick=cancel
+          icon.oncontextmenu=event=>{event.preventDefault();cancel()}
           return icon
         }))
+        describe()
       }
       const job=queue[0]
       $('remaining').textContent=job?(kinds[job.kind]??t('Aufstieg','Advance'))+' · '+
