@@ -343,3 +343,287 @@ fn barracks_train_soldiers_in_parallel_and_replay_after_save() {
         replay(start, &log, restored.tick()).unwrap().snapshot()
     );
 }
+
+#[test]
+fn cancel_paid_jobs_without_advancing_or_charging_twice() {
+    let mut game = System::standard(42, 2, 0, 14).unwrap();
+    let start = game.snapshot();
+    let mut log = vec![];
+    build(&mut game, &mut log, Barracks);
+    let town = own(&game, TownCentre);
+    let barracks = own(&game, Barracks);
+    let funds = game.players()[0].stock;
+    for (building_id, kind) in [(town, Villager), (town, Soldier), (barracks, Soldier)] {
+        order(&mut game, &mut log, Command::Train { building_id, kind });
+    }
+    order(&mut game, &mut log, Command::Advance { building_id: town });
+    game.step();
+    let tick = game.tick();
+    let cancel = |building_id, index, length, kind| Command::CancelJob {
+        building_id,
+        index,
+        length,
+        kind,
+        seen_tick: tick,
+    };
+    let age = cancel(town, 1, 3, JobKind::Advance);
+    let before = game.snapshot();
+    assert_eq!(game.command(1, age.clone()), Err(CommandError::NotOwned));
+    for cmd in [
+        cancel(town, 1, 2, JobKind::Advance),
+        cancel(town, 0, 3, JobKind::Soldier),
+        cancel(town, u32::MAX, 3, JobKind::Advance),
+    ] {
+        assert_eq!(game.command(0, cmd), Err(CommandError::InvalidTarget));
+    }
+    assert_eq!(game.snapshot(), before);
+    order(&mut game, &mut log, age.clone());
+    assert_eq!(game.command(0, age), Err(CommandError::InvalidTarget));
+    assert!(game.advancement(0).unwrap().remaining.is_none());
+    order(&mut game, &mut log, cancel(town, 1, 2, JobKind::Soldier));
+    assert_eq!(
+        game.entity(town).unwrap().queue[0].ticks_left,
+        Villager.build_ticks() - 1
+    );
+    order(&mut game, &mut log, cancel(town, 0, 1, JobKind::Villager));
+    order(
+        &mut game,
+        &mut log,
+        cancel(barracks, 0, 1, JobKind::Soldier),
+    );
+    assert_eq!(game.players()[0].stock, funds);
+    order(&mut game, &mut log, Command::Advance { building_id: town });
+    game.step();
+    let mut game = System::restore(game.snapshot()).unwrap();
+    order(&mut game, &mut log, cancel(town, 0, 1, JobKind::Advance));
+    assert_eq!(game.players()[0].stock, funds);
+    assert_eq!(game.players()[0].epoch, 14);
+    game.step();
+    assert_eq!(
+        game.snapshot(),
+        replay(start, &log, game.tick()).unwrap().snapshot()
+    );
+}
+
+#[test]
+fn shift_training_limits_payment_to_queue_capacity_and_available_resources() {
+    let mut game = System::standard(42, 2, 0, 14).unwrap();
+    let start = game.snapshot();
+    let barracks = own(&game, Barracks);
+    let batch = Command::TrainFive {
+        building_id: barracks,
+        kind: Soldier,
+    };
+    assert_eq!(game.command(1, batch.clone()), Err(CommandError::NotOwned));
+    assert_eq!(
+        game.command(
+            0,
+            Command::TrainFive {
+                building_id: barracks,
+                kind: Villager
+            }
+        ),
+        Err(CommandError::InvalidTarget)
+    );
+    assert_eq!(game.snapshot(), start);
+    let mut poor = start.clone();
+    poor.players[0].stock.iron = 89;
+    let mut poor = System::restore(poor).unwrap();
+    poor.command(0, batch.clone()).unwrap();
+    assert_eq!(poor.entity(barracks).unwrap().queue.len(), 2);
+    assert_eq!(poor.players()[0].stock.iron, 29);
+    let before = poor.snapshot();
+    assert_eq!(
+        poor.command(0, batch.clone()),
+        Err(CommandError::InsufficientResources)
+    );
+    assert_eq!(poor.snapshot(), before);
+
+    let mut log = vec![];
+    for count in [5, 8] {
+        order(&mut game, &mut log, batch.clone());
+        assert_eq!(game.entity(barracks).unwrap().queue.len(), count);
+        assert_eq!(
+            game.players()[0].stock.iron,
+            start.players[0].stock.iron - 30 * count as u32
+        );
+        assert_eq!(
+            game.players()[0].stock.food,
+            start.players[0].stock.food - 30 * count as u32
+        );
+    }
+    let before = game.snapshot();
+    assert_eq!(game.command(0, batch), Err(CommandError::QueueFull));
+    assert_eq!(game.snapshot(), before);
+    order(
+        &mut game,
+        &mut log,
+        Command::CancelJob {
+            building_id: barracks,
+            index: 4,
+            length: 8,
+            kind: JobKind::Soldier,
+            seen_tick: 0,
+        },
+    );
+    assert_eq!(
+        game.players()[0].stock.iron,
+        start.players[0].stock.iron - 210
+    );
+    game.step();
+    let mut game = System::restore(game.snapshot()).unwrap();
+    for _ in 1..7 * Soldier.build_ticks() {
+        game.step();
+    }
+    assert_eq!(game.entities().len(), start.entities.len() + 7);
+    assert_eq!(
+        game.snapshot(),
+        replay(start, &log, game.tick()).unwrap().snapshot()
+    );
+}
+
+#[test]
+fn rally_is_private_to_the_site_and_taken_at_exit() {
+    for (epoch, site, unit) in [(14, Barracks, Soldier), (15, TownCentre, Villager)] {
+        let mut game = System::standard(42, 2, 0, epoch).unwrap();
+        let start = game.snapshot();
+        let mut log = vec![];
+        let building_id = own(&game, site);
+        let body = game.body(0).unwrap();
+        let origin = game.entity(building_id).unwrap().pose(body).unwrap();
+        let goal = origin.advance(12.).unwrap();
+        let rally = |target_up| Command::SetRally {
+            building_id,
+            body_id: 0,
+            target_up,
+        };
+        let set = rally(Some(goal.up()));
+        let water = (0..128)
+            .map(|i| origin.advance(f64::from(i) * 100.).unwrap().up())
+            .find(|&up| game.surface(0).unwrap().height(up).unwrap() < 0.)
+            .unwrap();
+        assert_eq!(
+            game.command(0, rally(Some(water))),
+            Err(CommandError::NotDryLand)
+        );
+        assert_eq!(
+            game.command(0, rally(Some([0.; 3]))),
+            Err(CommandError::InvalidTarget)
+        );
+        assert_eq!(game.command(1, set.clone()), Err(CommandError::NotOwned));
+        assert_eq!(
+            game.command(
+                0,
+                Command::SetRally {
+                    building_id,
+                    body_id: 1,
+                    target_up: None
+                }
+            ),
+            Err(CommandError::WrongBody)
+        );
+        assert_eq!(
+            game.command(
+                0,
+                Command::SetRally {
+                    building_id: own(&game, Villager),
+                    body_id: 0,
+                    target_up: Some(goal.up())
+                }
+            ),
+            Err(CommandError::InvalidTarget)
+        );
+        assert_eq!(game.snapshot(), start);
+        for _ in 0..2 {
+            order(
+                &mut game,
+                &mut log,
+                Command::Train {
+                    building_id,
+                    kind: unit,
+                },
+            );
+        }
+        let hash = game.sim_hash();
+        order(&mut game, &mut log, set);
+        assert_ne!(hash, game.sim_hash());
+        let mut game = System::from_json(&game.to_json().unwrap()).unwrap();
+        for _ in 0..unit.build_ticks() {
+            game.step();
+        }
+        let first = game.entities().last().unwrap().id;
+        assert!(matches!(
+            game.entity(first).unwrap().order,
+            EntityOrder::MoveTo { .. }
+        ));
+        order(&mut game, &mut log, rally(None));
+        for _ in 0..unit.build_ticks() {
+            game.step();
+        }
+        let second = game.entities().last().unwrap();
+        assert_ne!(first, second.id);
+        assert_eq!(second.order, EntityOrder::Idle);
+        let exit = second.up;
+        for _ in 0..100 {
+            game.step();
+        }
+        assert_eq!(game.entities().last().unwrap().up, exit);
+        assert!(
+            game.entity(first)
+                .unwrap()
+                .pose(body)
+                .unwrap()
+                .distance(goal)
+                .unwrap()
+                < 0.11
+        );
+        assert_eq!(
+            game.snapshot(),
+            replay(start, &log, game.tick()).unwrap().snapshot()
+        );
+    }
+}
+
+#[test]
+fn rally_reserves_distinct_destinations_for_a_batch() {
+    let mut game = System::standard(42, 2, 0, 14).unwrap();
+    let building_id = own(&game, Barracks);
+    let body = game.body(0).unwrap();
+    let goal = game
+        .entity(building_id)
+        .unwrap()
+        .pose(body)
+        .unwrap()
+        .advance(16.)
+        .unwrap();
+    let start = game.entities().len();
+    game.command(
+        0,
+        Command::SetRally {
+            building_id,
+            body_id: 0,
+            target_up: Some(goal.up()),
+        },
+    )
+    .unwrap();
+    game.command(
+        0,
+        Command::TrainFive {
+            building_id,
+            kind: Soldier,
+        },
+    )
+    .unwrap();
+    for _ in 0..160 {
+        game.step();
+    }
+    let group = &game.entities()[start..];
+    assert_eq!(group.len(), 5);
+    for (index, e) in group.iter().enumerate() {
+        let pose = e.pose(body).unwrap();
+        assert!(pose.distance(goal).unwrap() < 3.);
+        for other in &group[..index] {
+            assert!(pose.distance(other.pose(body).unwrap()).unwrap() > 0.8);
+        }
+    }
+}

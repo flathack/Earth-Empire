@@ -76,12 +76,20 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #match{width:min(100%,360px)}#match button,#match select{margin:.25rem 0;padding:.4rem}#match p{margin:.5rem 0}#invite{overflow-wrap:anywhere}
 [hidden]{display:none!important}
 #training{padding:.35rem .5rem;background:#0e2026;border:1px solid #485d61;border-radius:4px}
-#recruits,#jobs{display:flex;gap:4px}
-#recruits button,#jobs span{background:var(--art),#182c31;border:1px solid #ac925f;aspect-ratio:1;width:46px}
+/* Keep the icons and Save button still when the pointer leaves a price hint. */
+#training:not([hidden])~#tip{min-height:4lh;line-height:1.35}
+#remaining{display:block;min-height:1lh}
+#jobs{min-height:28px}
+#recruits,#jobs{display:flex;flex-wrap:wrap;gap:4px}
+#rallyTools{display:flex;gap:4px}
+#rallyTools button[aria-pressed=true]{outline:2px solid #ffdc94}
+#rallyTools button,#recruits button,#jobs button{background:var(--art),#182c31;border:1px solid #ac925f;aspect-ratio:1;width:46px}
 #recruits button:is(:hover,:focus-visible){outline:2px solid #ffdc94;outline-offset:1px}
 #recruits button[aria-disabled=true]{filter:grayscale(1);opacity:.65;cursor:help}
-#jobs span{width:24px;min-width:0;border-color:#485d61}
-#jobs span:first-child{border-color:#ffdc94}
+#match #jobs button{width:28px;padding:0;margin:0;position:relative;border-color:#526768}
+#match #jobs button:is(:hover,:focus-visible){outline:2px solid #ffc08c}
+#jobs button:is(:hover,:focus-visible)::after{content:"×";position:absolute;inset:0;background:#381912ad;color:#fff4d2;font:bold 22px/1.1 sans-serif}
+#match #jobs button:first-child{border-color:#ffdc94}
 #boarding{min-width:0;margin:.25rem 0;padding:.25rem .55rem .5rem;border:1px solid #66593d;background:#0e2026;border-radius:4px}
 #boarding legend{color:#ffdc94;font-size:.88rem}
 #boarding div{display:flex;flex-wrap:wrap;gap:4px;max-height:102px;overflow:auto}
@@ -105,6 +113,10 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #contacts .deposit{background:var(--pin);border-color:#182220}
 #contacts .modelled{background:none;box-shadow:none;border-color:transparent}
 #contacts .modelled.enemy{border-color:#ff6c58}
+#rallyFlag{position:absolute;left:0;top:0;width:20px;height:29px;z-index:2;
+  filter:drop-shadow(0 1px 2px #071116);border-left:2px solid #ffedc0}
+#rallyFlag::before{content:"";position:absolute;inset:0 0 52%;background:#ffbf40;clip-path:polygon(0 0,100% 0,75% 50%,100% 100%,0 100%)}
+#rallyFlag::after{content:"";position:absolute;bottom:-3px;left:-5px;width:8px;height:5px;border:1px solid #ffedc0;border-radius:50%}
 #contacts .selected{z-index:1;outline:2px solid white;outline-offset:3px}
 #globeTools{position:absolute;top:12px;right:12px;display:flex;gap:6px}
 #globeTools button{margin:0;width:auto;font-size:.86rem;background:#112128eb;color:#ffdc94}
@@ -149,10 +161,14 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
     <div id="legend"></div>
     <select id="unit"></select>
     <div id="training" hidden>
-      <div id="recruits"></div>
-      <div id="jobs"></div>
+      <div class="pair"><div id="recruits"></div><div id="rallyTools">
+        <button id="rally" type="button" aria-pressed="false"></button>
+        <button id="clearRally" type="button" hidden></button>
+      </div></div>
+      <div id="jobs" role="group"></div>
       <small id="remaining"></small>
     </div>
+    <small id="routeInfo" hidden></small>
     <div class="pair" id="orders"><select id="action"></select><button id="execute"></button></div>
     <fieldset id="boarding" hidden><legend></legend><div></div><small></small><output></output></fieldset>
     <p id="tip"></p>

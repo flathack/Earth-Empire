@@ -52,6 +52,28 @@ struct Field {
     surface: Surface,
     obstacles: Vec<(Vector, f64)>,
 }
+/// Shared terrain-only search for match units. Keep the same 35 cm disc as
+/// the scout. Stop at a deterministic slice limit on inaccessible islands.
+pub(in crate::globe) fn land_route(
+    surface: Surface,
+    start: Pose,
+    end: Pose,
+) -> Option<Vec<Vector>> {
+    let field = Field {
+        surface,
+        obstacles: Vec::new(),
+    };
+    let mut plan = std::pin::pin!(field.search(start, end, 24.));
+    for _ in 0..64 {
+        if let Poll::Ready(result) = plan.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            // The final destination already lives in MoveTo. Pop intermediate
+            // waypoints from the back in travel order.
+            return Some(result?.into_iter().skip(1).map(|p| p.up()).collect());
+        }
+    }
+    None
+}
+
 fn facing(start: Pose, end: Pose) -> Pose {
     let dir = end.up();
     start.body().pose(start.up(), dir).unwrap_or(start)
@@ -123,6 +145,10 @@ impl Field {
     }
 
     async fn route(&self, start: Pose, end: Pose) -> Option<Vec<Pose>> {
+        self.search(start, end, 64.).await
+    }
+
+    async fn search(&self, start: Pose, end: Pose, divisions: f64) -> Option<Vec<Pose>> {
         let mut budget = Budget::default();
         let r = start.body().radius();
         if !self.open(end, 0.) || !self.open(start, 0.) {
@@ -151,7 +177,7 @@ impl Field {
             if i == 0 && self.water_ring(end, d, &mut budget.probes) {
                 return None;
             }
-            let mut stride = (r / 64.).clamp(4., 128.).min(d.max(1.));
+            let mut stride = (r / divisions).clamp(4., 128.).min(d.max(1.));
             // Resolve narrow gaps around structures at walking scale.
             if self
                 .obstacles
