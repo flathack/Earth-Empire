@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {kernel} from './kernel.js'
 import {buildStage} from './globe-sites.js'
 import {launchEffects} from './launch-effects.js'
 import {globeArrivals} from './globe-arrivals.js'
@@ -108,6 +109,35 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       entry.e.resource=resource==='tree'?'wood':resource
     }
   }
+  // The visual root follows the interpolated feet and its Y axis is the
+  // surface normal. Shared bands sit just above the local tangent plane.
+  const foundations={town:4.4,barracks:kernel.barracks_radius(),launchpad:4.8}
+  const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
+  const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)
+  const bands=new Map()
+  function highlight({node,row}){
+    const entry=entries.get(row.id)
+    if(!entry?.root.visible)return
+    const classes=node.classList
+    const color=classes.contains('inBox')?0xffbe47:classes.contains('selected')?0xffe09b:
+      classes.contains('attackTarget')||classes.contains('enemy')?0xff755d:classes.contains('workTarget')?0x93e7ac:null
+    if(!color){
+      if(entry.band)entry.band.visible=false
+      return
+    }
+    if(!bands.has(color))bands.set(color,new T.MeshBasicMaterial({color,toneMapped:false}))
+    const material=bands.get(color),foundation=foundations[entry.e.type]
+    if(!entry.band){
+      const band=new T.Mesh(foundation?largeBand:smallBand,material)
+      band.position.y=.018
+      band.raycast=()=>{} // Visual feedback must never intercept a ground command.
+      entry.root.add(band)
+      entry.band=band
+    }
+    entry.band.visible=true
+    entry.band.material=material
+    entry.band.scale.setScalar(foundation??(entry.person?Math.max(.63,entry.metres*.012):1.24))
+  }
   const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere()
   function update(marks,metres){
     let count=0
@@ -116,7 +146,8 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       .multiply(sphere.matrix))
     localEye.copy(camera.position).applyQuaternion(sphere.quaternion.clone().invert())
     if(world)wear?.globe(sites,world,new T.Vector3(0,0,1).applyQuaternion(sphere.quaternion.clone().invert()))
-    for(const {node:pin,row} of marks.values()){
+    for(const mark of marks.values()){
+      const {node:pin,row}=mark
       const entry=entries.get(row.id)
       // A roof or crown can remain on screen after its base has left it.
       bounds.center.fromArray(row.up)
@@ -142,6 +173,8 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       normal.fromArray(row.up)
       if(!root.visible||!entry.person)root.position.copy(normal)
       root.visible=true
+      entry.metres=metres
+      highlight(mark)
       forward.fromArray(row.forward).projectOnPlane(normal).normalize()
       root.quaternion.setFromRotationMatrix(basis.makeBasis(side.crossVectors(normal,forward),normal,forward))
       const distance=normal.distanceTo(localEye)*radius
@@ -193,5 +226,5 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     for(const entry of entries.values())remove(entry)
     update(new Map(),Infinity)
   }
-  return {sync,update,pick,clear}
+  return {sync,update,pick,clear,highlight,preview:(e,epoch)=>factory?.(e,undefined,epoch)}
 }

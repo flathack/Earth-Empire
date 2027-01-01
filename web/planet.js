@@ -1,5 +1,6 @@
 import {settlementWear,wearShader} from './settlement-wear.js'
 import {terrainBand} from './globe-band.js'
+import {blueprint} from './globe-blueprint.js'
 import {surfaceModels} from "./globe-models.js"
 import {globeVision} from './globe-vision.js'
 import {globeContacts} from './globe-contacts.js'
@@ -151,7 +152,9 @@ scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
-const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere,software,submit,wear))
+const models=surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
+const placement=blueprint(sphere,models,canvas,projectCursor,submit)
+const contacts=globeContacts($('contacts'),sphere,camera,models)
 const vision=globeVision(renderer,camera,sphere)
 // Camera gestures, visibility changes and animation all submit through
 // one queue. Retain the newest scene while a software frame is in flight.
@@ -201,6 +204,7 @@ const draw=()=>{
   if(software&&!$('match').hidden)dirtyVision=true
   else vision.render()
   contacts.update()
+  placement.refresh()
   submit()
 }
 const surface=new T.Sphere(new T.Vector3(),1)
@@ -340,16 +344,21 @@ function chooseDestination(worker,send){
   canvas.focus()
 }
 const ray=new T.Raycaster()
-function pick(x,y,extend=false,button='tap'){
+function projectCursor(x,y){
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
+  const hit=ray.ray.intersectSphere(surface,new T.Vector3())
+  if(!hit)return
+  const inverse=sphere.quaternion.clone().invert()
+  const up=hit.applyQuaternion(inverse).normalize()
+  const forward=new T.Vector3(0,1,0).applyQuaternion(inverse).projectOnPlane(up).normalize()
+  return {x:x-rect.left,y:y-rect.top,up:up.toArray(),forward:forward.toArray()}
+}
+function pick(x,y,extend=false,button='tap'){
+  const cursor=projectCursor(x,y)
   if(!$('match').hidden){
-    const hit=ray.ray.intersectSphere(surface,new T.Vector3())
-    if(!hit)return
-    const inverse=sphere.quaternion.clone().invert()
-    const up=hit.applyQuaternion(inverse).normalize()
-    const forward=new T.Vector3(0,1,0).applyQuaternion(inverse).projectOnPlane(up).normalize()
-    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray,extend,button)
+    if(!cursor)return
+    contacts.pick(cursor.x,cursor.y,cursor.up,cursor.forward,ray,extend,button)
     return
   }
   const hit=ray.intersectObject(sphere,false)[0]
@@ -401,10 +410,12 @@ function zoom(scale){
     T.MathUtils.clamp(1+(camera.position.z-1)*scale,1+12/radius,5)
   draw()
 }
+let handlePan
 function rotate(x,y){
   sphere.rotateOnWorldAxis(new T.Vector3(0,1,0),x)
   sphere.rotateOnWorldAxis(new T.Vector3(1,0,0),y)
   draw()
+  handlePan?.()
 }
 const {bindings}=readControls()
 const held=new Set()
@@ -502,7 +513,14 @@ canvas.onkeydown=e=>{
   e.preventDefault()
 }
 new ResizeObserver(resize).observe(canvas)
-setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
+setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},
+onPan(handler){handlePan=handler},
+view(){
+  const inverse=sphere.quaternion.clone().invert()
+  const metres=(camera.position.z-1)*radius*2*Math.tan(camera.fov*Math.PI/360)
+  return {up:new T.Vector3(0,0,1).applyQuaternion(inverse),north:new T.Vector3(0,1,0).applyQuaternion(inverse),metres}
+},
+focus(body,worldSeed,point,forward,metres){
   $('body').value=body.id
   $('radius').value=body.radius
   $('seed').value=worldSeed

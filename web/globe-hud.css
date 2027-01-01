@@ -112,3 +112,6 @@ main:has(#controls:not([hidden])) #globeTools{top:calc(var(--bar,48px) + 10px)}
 #recruits.tiers{display:grid;grid-auto-columns:42px}
 #recruits button[data-train=Upgrade]{position:relative;border-color:#ffc967}
 #recruits button[data-train=Upgrade]::after{content:"▲";position:absolute;right:0;bottom:0;background:#112127;color:#ffda8c;padding:0 3px}
+
+#navigation #mapScale{font-size:11px;padding:0 3px;color:#ffdf91;background:#172a2c;border:1px solid #897957}
+@media(max-width:810px){#navigation #idle{font-size:10px}#navigation #mapScale{font-size:9px;padding:0 1px}}

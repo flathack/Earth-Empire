@@ -143,7 +143,6 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #contacts .enemy{border:2px solid #ff6c58}
 #contacts .deposit{background:var(--pin);border-color:#182220}
 #contacts .modelled{background:none;box-shadow:none;border-color:transparent}
-#contacts .modelled.enemy{border-color:#ff6c58}
 #contacts .site::after{content:attr(data-progress);position:absolute;left:50%;bottom:calc(100% + 3px);transform:translateX(-50%);font:600 11px/1.45 system-ui;color:#ffe1a3;background:#132025eb;border-bottom:2px solid #e6b369;border-radius:3px;padding:0 5px}
 #contacts .site:not(.modelled){border-style:dashed}
 #contacts .workTarget{outline:2px solid #93e7ac;outline-offset:4px}
@@ -155,7 +154,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #rallyFlag::before{content:"";position:absolute;inset:0 0 52%;background:#ffbf40;clip-path:polygon(0 0,100% 0,75% 50%,100% 100%,0 100%)}
 #rallyFlag::after{content:"";position:absolute;bottom:-3px;left:-5px;width:8px;height:5px;border:1px solid #ffedc0;border-radius:50%}
 #contacts .selected{z-index:1;outline:2px solid white;outline-offset:3px}
-#contacts:has(.selected~.selected) .selected.modelled{outline-offset:-5px}
+#contacts span.modelled{outline:none}
 #globeTools{position:absolute;top:12px;right:12px;display:flex;gap:6px}
 #globeTools button{margin:0;width:auto;font-size:.86rem;background:#112128eb;color:#ffdc94}
 #globeTools button:hover{border-color:#ffdc94}
@@ -248,7 +247,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
       <div id="navigation">
         <canvas id="localMap" width="600" height="600"></canvas>
         <div id="legend"></div>
-        <div id="map-tools"><button id="idle" type="button" disabled></button></div>
+        <div id="map-tools"><button id="idle" type="button" disabled></button><button id="mapScale" type="button"></button></div>
       </div>
     </footer>
   </div>

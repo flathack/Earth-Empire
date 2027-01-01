@@ -28,12 +28,14 @@ try{
   const flat=await page.evaluate(async()=>new Promise((resolve,reject)=>{
     const ws=new WebSocket(new URL('/ws',location.href.replace(/^http/,'ws')))
     ws.onopen=()=>ws.send(JSON.stringify({type:'join',room:'clock-'+Date.now(),solo:true,settings:{profile:'AoC'}}))
-    let ms,first
+    let ms,first,initial
     ws.onmessage=({data})=>{
       const msg=JSON.parse(data)
       if(msg.type==='error')reject(Error(msg.message))
       if(msg.type==='welcome')ms=msg.tickMs
       if(msg.type==='state'){
+        if(initial===undefined){initial=msg.game.tick;return}
+        if(msg.game.tick===initial)return
         first??={time:performance.now(),tick:msg.game.tick}
         if(msg.game.tick-first.tick>=5){
           resolve([ms,(performance.now()-first.time)/(msg.game.tick-first.tick)])

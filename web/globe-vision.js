@@ -199,17 +199,17 @@ export function tacticalMask(software=false){
         fog.globalAlpha=opacity
         fog.beginPath()
         for(const {up,sight} of stamps){
-          if(centre.x*up[0]+centre.y*up[1]+centre.z*up[2]<0)continue
-          const [x,y]=project(up),r=sight*scale
+          if(vision.body.radius*scale*Math.PI>=850&&centre.x*up[0]+centre.y*up[1]+centre.z*up[2]<0)continue
+          const [x,y]=project(up),r=Math.max(1,sight*scale)
           if(x<-r||y<-r||x>600+r||y>600+r)continue
           fog.moveTo(x+r,y)
           fog.arc(x,y,r,0,Math.PI*2)
         }
         fog.fill()
       }
-      // The local view spans 80 m. The extra margin accounts for curvature.
+      // The chart is equidistant from its centre. Include the far corners.
       const originMetres=centre.clone().multiplyScalar(vision.body.radius)
-      circles(vision.history.values(originMetres,60),.5)
+      circles(vision.history.values(originMetres,425/scale),.5)
       circles(vision.live,1)
     }
     ctx.drawImage(mask,0,0)
