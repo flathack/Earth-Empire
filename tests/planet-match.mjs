@@ -177,6 +177,7 @@ try{
     if(await a.evaluate(()=>frameData.entities.some(e=>e.order?.FoundBuilding)))break
   }
   await a.waitForFunction(()=>frameData.entities.some(e=>e.kind==='Launchpad'))
+  assert.equal(await a.locator('#contacts .site').count(),0)
   const pad=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Launchpad').id)
   await a.locator('#world').focus()
   for(let i=0;i<10;i++)await a.keyboard.press('+')

@@ -4,6 +4,7 @@ import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
 import {readSession,writeSession,clearSession} from './planet-sessions.js'
+import {constructionSites} from './globe-sites.js'
 import {groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
 import {kernel} from './kernel.js'
@@ -95,7 +96,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     socket.onopen=()=>send({v:1,...open})
     const canvas=$('localMap'),ctx=canvas.getContext('2d')
     let config,frame,body,centre,right,north,selected,signature,ground,finished
-    let labels=kinds,resources=deposits
+    let labels=kinds,resources=deposits,sites=[]
     const remember=exploration(),shade=tacticalMask()
     const scale=7.5 // pixels per metre across an 80 m local view
     const project=up=>{
@@ -555,7 +556,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       construction(e)
       const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
-      contacts.sync(frame,body,selected,labels,resources,globePick,extra,config.formationLimit&&!finished?selectBox:null)
+      sites=constructionSites(frame)
+      const display=sites.length?{...frame,entities:frame.entities.concat(sites)}:frame
+      contacts.sync(display,body,selected,labels,resources,globePick,extra,config.formationLimit&&!finished?selectBox:null)
       ctx.putImageData(ground,0,0)
       shade(ctx,vision,centre,project,scale)
       const point=e?.order?.Rally?.target_up
@@ -599,6 +602,20 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         ctx.stroke()
         const r=extra.size?5:14
         if(vec(goal).dot(centre)>0)ctx.strokeRect(x-r,y-r,2*r,2*r)
+      }
+      for(const site of sites){
+        if(vec(site.up).dot(centre)<=0)continue
+        const [x,y]=project(site.up)
+        ctx.save()
+        ctx.strokeStyle=site.builder===selected?'#fff':'#ffe1a3'
+        ctx.fillStyle='#503e26'
+        ctx.lineWidth=3
+        ctx.setLineDash([6,4])
+        ctx.fillRect(x-22,y-22,44,44)
+        ctx.strokeRect(x-22,y-22,44,44)
+        ctx.fillStyle='#ffce74'
+        ctx.fillRect(x-18,y+12,36*site.progress,6)
+        ctx.restore()
       }
       for(const row of frame.entities){
         const [x,y]=project(row.up)
@@ -666,6 +683,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     function globePick(up,forward,hit,extend){
       if(picking)return placeRally(up)
       if(hit?.owner===config.seat&&(extra.size||!mobile(current())||$('action').value==='move')){
+        if(hit.builder)return selectEntity(own().find(row=>row.id===hit.builder),false)
         if(extend&&config.formationLimit&&mobile(hit)&&mobile(current()))return groupSelection(hit)
         return selectEntity(hit,false)
       }
@@ -715,13 +733,14 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       if(picking)return placeRally(unproject(...point))
       // Explicit placement and targeting modes take precedence over selection.
       if(extra.size||!mobile(current())||$('action').value==='move'){
-        const hit=frame.entities.filter(row=>row.owner!=null&&vec(row.up).dot(centre)>0).map(row=>{
+        const hit=frame.entities.concat(sites).filter(row=>row.owner!=null&&vec(row.up).dot(centre)>0).map(row=>{
           const [x,y]=project(row.up),dx=Math.abs(point[0]-x),dy=Math.abs(point[1]-y)
           const distance=Math.hypot(dx,dy)
-          const inside=mobile(row)?distance<=12:row.kind==='Barracks'?dx<=31&&dy<=21:dx<=21&&dy<=21
+          const inside=row.builder?dx<=22&&dy<=22:mobile(row)?distance<=12:row.kind==='Barracks'?dx<=31&&dy<=21:dx<=21&&dy<=21
           return {row,distance,inside}
         }).filter(item=>item.inside).sort((a,b)=>a.distance-b.distance)[0]
         if(hit){
+          if(hit.row.builder)return selectEntity(own().find(row=>row.id===hit.row.builder))
           if(hit.row.owner!==config.seat)return order(hit.row.up,north.toArray(),hit.row)
           if(ev.shiftKey&&config.formationLimit&&mobile(hit.row)&&mobile(current()))return groupSelection(hit.row)
           return selectEntity(hit.row)

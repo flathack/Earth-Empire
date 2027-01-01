@@ -1,3 +1,4 @@
+import {Vector3} from 'three'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {launch} from '../tools/bench/launch.js'
@@ -9,6 +10,7 @@ const selected='#contacts .selected'
 async function client(url){
   const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:process.env.GPU?1:0.375})
   page.setDefaultTimeout(process.env.GPU?15000:45000)
+  page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',ws=>{
     ws.on('framesent',({payload})=>{
@@ -23,6 +25,7 @@ async function client(url){
         if(!this.url.endsWith('/planet-match'))return
         this.addEventListener('message',({data})=>{
           const m=JSON.parse(data)
+          if(m.bodies)window.bodies=m.bodies
           if(m.player)window.frameData=m
           if(m.rejected)window.rejects=(window.rejects||0)+1
         })
@@ -54,6 +57,31 @@ try{
     }
     await page.waitForSelector('#construction')
     assert.ok(await (seat?a:b).isHidden('#construction'))
+    assert.equal(await (seat?a:b).locator('#contacts .site').count(),0)
+    const site=page.locator('#contacts .site[data-builder="'+worker+'"]')
+    await site.waitFor()
+    if(process.env.GPU){
+      await page.click('#idle')
+      assert.notEqual(await page.inputValue('#unit'),String(worker))
+      assert.ok(await page.isHidden('#construction'))
+      if(!seat){
+        const marker=await site.boundingBox()
+        await page.mouse.click(marker.x+marker.width/2,marker.y+marker.height/2)
+      }else{
+        const {origin,target,radius}=await page.evaluate(id=>({
+          origin:frameData.entities.find(e=>e.id===Number(document.querySelector('#unit').value)),
+          target:frameData.entities.find(e=>e.id===id).order.FoundBuilding.target_up,
+          radius:bodies[0].radius
+        }),worker)
+        const up=new Vector3(...origin.up)
+        const right=new Vector3(...origin.forward).cross(up).normalize()
+        const delta=new Vector3(...target).sub(up).multiplyScalar(radius/80)
+        const map=await page.locator('#localMap').boundingBox()
+        await page.mouse.click(map.x+map.width*(.5+delta.dot(right)),map.y+map.height*(.5-delta.dot(up.clone().cross(right))))
+      }
+      assert.equal(await page.inputValue('#unit'),String(worker))
+      await page.waitForSelector('#construction')
+    }
     assert.equal(await page.evaluate(()=>frameData.player.stock.wood),before-225)
     assert.equal(await page.innerText('#cancelBuild'),seat?'Cancel construction':'Bau abbrechen')
     await page.waitForFunction(()=>document.querySelector('#buildProgress').value>0)
@@ -64,9 +92,14 @@ try{
     assert.equal(quote.max,90)
     const refund=Math.floor(225*(quote.max-quote.value)/quote.max)
     assert.equal(quote.label,seat?'Cancel to recover · '+refund+' wood':'Bei Abbruch · '+refund+' Holz')
-    if(process.env.GPU)await page.screenshot({path:'build/planet-atlas/construction-'+seat+'.jpg'})
+    if(process.env.GPU){
+      await page.waitForFunction(()=>document.querySelector('#buildProgress').value>=40)
+      assert.ok(await site.evaluate(el=>el.classList.contains('modelled')&&parseInt(el.dataset.progress)>0))
+      await page.screenshot({path:'build/planet-atlas/construction-'+seat+'.jpg'})
+    }
     await page.click('#cancelBuild')
     await page.waitForSelector('#construction',{state:'hidden'})
+    assert.equal(await site.count(),0)
     assert.equal(orders[seat].builder_id,worker)
     assert.equal(orders[seat].kind,'Barracks')
     const after=await page.evaluate(()=>frameData.player.stock.wood)
