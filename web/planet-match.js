@@ -1,0 +1,168 @@
+import {Vector3} from 'three'
+import {kernel} from './kernel.js'
+
+const $=id=>document.getElementById(id)
+const vec=a=>new Vector3(...a)
+const mobile=e=>['Villager','Soldier'].includes(e?.kind)
+
+export function setupMatch({t,names,joinKey,focus}){
+  const kinds={
+    Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
+    TownCentre:t('Siedlung','Town centre'),Launchpad:t('Startrampe','Launchpad'),
+    Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
+  }
+  $('duel').textContent=t('Kugelpartie · 2 Spieler','Globe match · 2 players')
+  $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value})}
+  if(joinKey)connect({join:joinKey})
+
+  function connect(open){
+    for(const node of document.querySelectorAll('form,aside>section,nav,#lang'))node.hidden=true
+    $('match').hidden=false
+    $('title').textContent=t('Kugelpartie','Globe match')
+    $('intro').textContent=t('Epoche XV · Die Partie endet beim Verlassen.','Epoch XV · Leaving ends the match.')
+    $('exitMatch').textContent=t('Partie verlassen','Leave match')
+    $('exitMatch').href=location.pathname+location.search
+    $('status').textContent=t('Verbinden …','Connecting …')
+    $('execute').textContent=t('Befehl','Order')
+    names.forEach((name,i)=>$('orbit').add(new Option(name,i)))
+    const socket=new WebSocket('/planet-match')
+    const send=cmd=>socket.send(JSON.stringify(cmd))
+    $('resign').textContent=t('Aufgeben','Resign')
+    $('resign').onclick=()=>{if(confirm(t('Partie aufgeben?', 'Resign this match?')))send('Resign')}
+    socket.onopen=()=>send({v:1,...open})
+    const canvas=$('localMap'),ctx=canvas.getContext('2d')
+    let config,frame,body,centre,right,north,selected,signature,ground,finished
+    const scale=7.5 // pixels per metre across an 80 m local view
+    const project=up=>{
+      const delta=vec(up).sub(centre).multiplyScalar(body.radius*scale)
+      return [300+delta.dot(right),300-delta.dot(north)]
+    }
+    const unproject=(x,y)=>centre.clone().addScaledVector(right,(x-300)/scale/body.radius)
+      .addScaledVector(north,(300-y)/scale/body.radius).normalize().toArray()
+    function centreOn(e){
+      centre=vec(e.up)
+      right=vec(e.forward).cross(centre).normalize()
+      north=centre.clone().cross(right)
+      focus(body,config.seed,e.up)
+      for(let y=0;y<600;y+=6)for(let x=0;x<600;x+=6){
+        const h=kernel.globe_height(body.id,body.radius,config.seed,...unproject(x,y))
+        ctx.fillStyle=h<=0?'#184960':body.id===1?'#434858':'#28473d'
+        ctx.fillRect(x,y,6,6)
+      }
+      ground=ctx.getImageData(0,0,600,600)
+    }
+    const own=()=>frame.entities.filter(e=>e.owner===config.seat)
+    const current=()=>own().find(e=>e.id===selected)
+    function choices(){
+      const e=current(),box=$('action')
+      box.replaceChildren()
+      const add=(id,name)=>box.add(new Option(name,id))
+      if(mobile(e)){
+        add('move',t('Gehen','Move'))
+        if(e.kind==='Villager')for(const kind of ['Launchpad','TownCentre'])add(kind,kinds[kind])
+        names.forEach((name,i)=>{if(i!==body.id)add('fly'+i,'↗ '+name)})
+      }else if(e?.kind==='TownCentre')for(const kind of ['Villager','Soldier'])add(kind,kinds[kind])
+      $('execute').disabled=!box.length
+      if(!e){
+        $('tip').textContent=t('Keine eigenen Einheiten auf diesem Himmelskörper.','No units of yours on this body.')
+        return
+      }
+      if(!mobile(e)){
+        $('tip').textContent=e.kind==='TownCentre'?t('Einheit wählen und Ausbildung beauftragen.','Choose a unit and order training.'):
+          t('Zum Start eine Einheit in der Nähe auswählen.','Select a nearby unit to launch.')
+        return
+      }
+      $('tip').textContent=t('Karte anklicken zum Gehen, Bauen, Sammeln oder Angreifen. Für Reisen bis 12 m an die Rampe gehen.',
+        'Click map to move, build, gather or attack. For flights, move within 12 m of a pad.')
+    }
+    function render(){
+      const p=frame.player,change=body?.id!==p.viewed_body
+      body=config.bodies[p.viewed_body]
+      $('orbit').value=body.id
+      const units=own(),key=body.id+':'+units.map(e=>e.id).join(',')
+      if(key!==signature){
+        signature=key
+        $('unit').replaceChildren(...units.map(e=>new Option(kinds[e.kind]+' · '+e.id,e.id)))
+        if(!current())selected=units.find(mobile)?.id??units[0]?.id
+        $('unit').value=selected
+        choices()
+      }
+      const e=current(),site=config.landings[body.id]
+      if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
+        centreOn(e??{up:site.landing_up,forward:site.landing_forward})
+      ctx.putImageData(ground,0,0)
+      const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
+      if(target){
+        const [x,y]=project(target)
+        ctx.strokeStyle='#ffda88'
+        ctx.lineWidth=2
+        ctx.beginPath()
+        ctx.moveTo(...project(e.up))
+        ctx.lineTo(x,y)
+        ctx.stroke()
+        ctx.strokeRect(x-14,y-14,28,28)
+      }
+      for(const row of frame.entities){
+        const [x,y]=project(row.up)
+        if(vec(row.up).dot(centre)<0)continue
+        const mine=row.owner===p.seat
+        ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':row.kind==='Tree'?'#86bc85':'#beaf9c'
+        ctx.beginPath()
+        if(row.kind==='TownCentre'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
+        else ctx.arc(x,y,mobile(row)?9:6,0,Math.PI*2)
+        ctx.fill()
+        if(row.id===selected){
+          ctx.strokeStyle='#fff';ctx.lineWidth=3
+          ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke()
+        }
+      }
+      $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Holz ','Wood ')+p.stock.wood,
+        t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+' '+(f.ticks/10).toFixed(1)+' s')].join(' · ')
+      if(frame.victory!=='Ongoing'){
+        finished=true
+        $('status').textContent=frame.victory==='Draw'?t('Unentschieden','Draw'):
+          frame.victory.TeamWon===p.team?t('Sieg','Victory'):t('Niederlage','Defeat')
+        $('controls').hidden=true
+      }
+    }
+    $('unit').onchange=()=>{selected=+$('unit').value;centreOn(current());choices();render()}
+    $('orbit').onchange=()=>send({SetCamera:{body_id:+$('orbit').value}})
+    function order(point){
+      const e=current(),action=$('action').value
+      if(!e||point&&(!mobile(e)||action.startsWith('fly')))return
+      $('notice').textContent=''
+      if(e.kind==='TownCentre')return send({Train:{building_id:e.id,kind:action}})
+      if(!mobile(e))return
+      if(action.startsWith('fly')){
+        const to_body=Number(action.slice(3))
+        return send({LaunchTransfer:{passenger_ids:[e.id],from_body:body.id,to_body,...config.landings[to_body]}})
+      }
+      if(!point){$('notice').textContent=t('Ziel auf der kleinen Karte anklicken.','Click a target on the small map.');return}
+      const target_up=unproject(...point)
+      if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward:north.toArray()}})
+      const target=frame.entities.find(row=>row.owner!==config.seat&&vec(row.up).distanceTo(vec(target_up))*body.radius<1.6)
+      if(target?.owner===null)return send({Gather:{unit_id:e.id,resource_id:target.id}})
+      if(target)return send({Attack:{unit_id:e.id,target_id:target.id}})
+      send({Move:{unit_id:e.id,body_id:body.id,target_up}})
+    }
+    $('execute').onclick=()=>order()
+    canvas.onclick=ev=>order([ev.offsetX*600/canvas.clientWidth,ev.offsetY*600/canvas.clientHeight])
+    socket.onmessage=({data})=>{
+      const msg=JSON.parse(data)
+      if(msg.invite){
+        $('invite').href=location.href.split('#')[0]+'#join='+msg.invite
+        $('invite').textContent=t('Einladungslink für Spieler 2','Invite link for player 2')
+        $('status').textContent=t('Link kopieren und innerhalb von fünf Minuten teilen.','Copy and share this link within five minutes.')
+      }else if(msg.bodies){
+        config=msg
+        $('invite').removeAttribute('href')
+        $('invite').hidden=true
+      }else if(msg.rejected)$('notice').textContent=t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
+      else{frame=msg;$('controls').hidden=false;render()}
+    }
+    socket.onclose=()=>{
+      if(!finished)$('status').textContent=t('Verbindung beendet oder Einladung ungültig.','Disconnected or invalid invitation.')
+      $('invite').hidden=$('controls').hidden=true
+    }
+  }
+}

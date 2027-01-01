@@ -1,6 +1,15 @@
 # Planeten und Monde im ersten Release
 
-**Spielstand heute.** Die aktuell spielbaren Landschaften haben weiterhin rechteckige Grenzen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Reguläre Partien verwenden weiterhin die bisherigen Karten.
+**Spielstand heute.** Die reguläre Lobby startet weiterhin rechteckige Karten. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
+
+## Kugelpartie zu zweit
+
+1. Im Planetenatlas **Kugelpartie · 2 Spieler** wählen. Nur der Startwert wird aus der Vorschau übernommen. Der Server startet in Epoche XV mit Heimatplanet, Mond und zweitem Planeten (Radien 2.048, 384 und 2.048 m).
+2. Den Einladungslink kopieren und innerhalb von fünf Minuten im zweiten Browser öffnen. Er funktioniert einmal. Bei einer Trennung endet die temporäre Partie für beide. Es gibt noch keine Speicherung, Wiederverbindung, KI oder Epochenwechsel in diesem Modus.
+3. Über der kleinen Karte den Himmelskörper wählen. Darunter eine eigene Einheit auswählen. Die große Kugel markiert das Zentrum des 80 m breiten Ausschnitts. Die taktische Karte zeigt eigene Einheiten in Gold, Gegner in Rot, Holz in Grün und Erz in Grau. Mit **Gehen** ein Ziel, eine Quelle oder einen Gegner anklicken. Zum Ausbilden die Siedlung wählen und den Befehl bestätigen.
+4. Zum Mondflug einen Bürger und **Startrampe** wählen, dann eine freie Stelle auf der kleinen Karte anklicken. Den Bau abwarten. Innerhalb von 12 m zur Rampe **↗ Mond** wählen und **Befehl** drücken. Oben auf den Mond wechseln. Die andere Kamera bleibt unabhängig. Die Landestelle ist je Sitz vorgegeben.
+
+Der [Rust-Server](../crates/earth-server/src/planet_match.rs) akzeptiert auf `/planet-match` zuerst `{"v":1,"seed":42}` oder `{"v":1,"join":"…"}`. Der Sitz ist an die Verbindung gebunden. Danach gelten die Befehle von [System](../crates/earth-sim/src/globe/system.rs), etwa `{"SetCamera":{"body_id":1}}`. Pro 100 ms wird die Sicht je Sitz und Himmelskörper gefiltert. Nur eigene Aufträge, Vorräte und Flüge werden übertragen. [Browserprüfung](../tests/planet-match.mjs) mit gesetzter `EARTH_URL` über `node tests/planet-match.mjs` ausführen.
 
 ## Gelände erkunden
 

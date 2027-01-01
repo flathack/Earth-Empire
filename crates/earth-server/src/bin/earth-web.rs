@@ -9,6 +9,9 @@ mod gateway;
 #[path = "../host.rs"]
 mod host;
 #[cfg(unix)]
+#[path = "../planet_match.rs"]
+mod planet_match;
+#[cfg(unix)]
 #[path = "../rooms.rs"]
 mod rooms;
 #[cfg(unix)]

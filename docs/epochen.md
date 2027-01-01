@@ -4,7 +4,7 @@
 
 Neue Räume wählen im Dialog Grundspiel oder Erweiterung. Das Grundspiel umfasst Vorzeit bis Nanozeit, die Erweiterung zusätzlich die Weltraumzeit. Start und Ende dürfen gleich sein. Die Eröffnung eines bestehenden Raums übernimmt dessen gespeicherte Optionen. Ältere Spielstände ohne Regelprofil behalten das bisherige Kupfer- bis Bronzezeit-Szenario.
 
-Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](infanterie.md). Spätere Zeitalter verwenden weiterhin die frühen Gebäudemodelle. Es fehlen insbesondere die weiteren Truppengattungen und Weltallregeln.
+Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](infanterie.md). Für viele Gebäude, Boote und Menschen fasst der [Renderer](../web/epoch-style.js) die Epochen in vier Stilgruppen zusammen (I–V, VI–VIII, IX–XI, XII–XV). Ein Epochenwechsel innerhalb einer Gruppe ändert daher nicht jedes Modell. [#69](https://github.com/flathack/Earth-Empire/issues/69) verfolgt die verbleibenden Regel- und Vergleichsfragen. Die [Kugelpartie](planeten.md#kugelpartie-zu-zweit) beginnt separat in XV. Sie ist noch nicht über einen Aufstieg in der regulären Partie erreichbar.
 
 ## Quellen und Vergleich
 
@@ -15,6 +15,12 @@ Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](i
 - Das Szenario zählt aktuell zwei zusätzliche fertige Kasernen je Aufstieg. Die bisher vorhandene Kaserne zählt beim ersten Aufstieg mit. Ob zerstörte Bauten noch zählen, bleibt offen. Der Aufstieg folgt dem bereits laufenden Auftrag und hat Vorrang vor den übrigen. Der Abbruch des laufenden Auftrags erstattet im Szenario die Kosten vollständig. Das genaue Erstattungsverhalten der Referenz ist offen.
 - Die Tabellen beider Profile nennen beim Deathmatch 15.000 Nahrung und Holz, 5.000 Stein und je 10.000 Gold und Eisen. Die kleineren Vorräte der Flusswacht sind eigene Szenariowerte. Als vorläufige Kapazitäten dienen 500 je Baum, 2.500 je Busch und 300.000 je Mine aus den lokalen Objektfeldern. Die Referenzwerte sind noch nicht in vollständigen Partien vermessen.
 - Pro Mine sind höchstens sechs Bergleute vorgesehen. Jeder Kornspeicher versorgt bis zu acht Felder, jedes Feld beschäftigt einen Bürger. Die Feldreichweite beträgt bei großen Speichern ab Version 6 maximal 13,50 m, in Version 4 und 5 maximal 10,35 m und bei kleinen Speichern 6 m. Solange Feld und Kornspeicher bestehen, verbraucht eine Ernte keine Gebäudetrefferpunkte.
+
+## Stand der Prüfung
+
+- Die lokalen Tabellenprüfungen decken 14/14 und 15/15 Epochen mit 116 Zahlenfeldern ab. Der Verlaufstest prüft zusätzlich die reale Reihenfolge, die Kosten und das Laden vor dem Wechsel.
+- `node tools/check-progression.mjs --local` ordnet im Grundspiel 88 Forschungsstufen, 63 Freischaltungen und 105 Attributzeilen zu. Bei den Typwechseln erfasst der Prüfer 82 von 157 Referenzzeilen einschließlich der Befestigungen. Die übrigen 75 Zeilen sind durch diesen Vergleich nicht belegt. Die Quote beschreibt nur die Abdeckung dieser Tabelle.
+- Die Prüfung des Forschungsstands mit `node tools/check-research.mjs` umfasst 42 Technologien je Profil. Für Flugplatz, Marinewerft, Stall, Belagerungswerkstatt, Tempel und Krankenhaus fehlen dort noch Laufzeitproben der Gebäudeforschung. Die Weltraumreparatur ist in der Erweiterung noch offen.
 
 ## Reproduzierbare Tests
 

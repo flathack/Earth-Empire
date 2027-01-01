@@ -336,6 +336,12 @@ async fn upgrade(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    if uri.path() == "/planet-match" {
+        return ws
+            .max_message_size(1024)
+            .max_frame_size(1024)
+            .on_upgrade(crate::planet_match::run);
+    }
     if uri.path() == "/district" {
         return ws
             .max_message_size(512)
@@ -367,6 +373,7 @@ pub async fn run(path: String, integrity: String) -> io::Result<()> {
             }),
         )
         .route("/ws", get(upgrade))
+        .route("/planet-match", get(upgrade))
         .route("/district", get(upgrade))
         .nest_service(
             "/vendor/three/build",

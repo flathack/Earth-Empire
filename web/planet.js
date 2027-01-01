@@ -1,3 +1,5 @@
+import {setupMatch} from "./planet-match.js"
+const joinKey=location.hash.match(/^#join=([A-Za-z0-9_-]{32})$/)?.[1]
 import {openDistrict} from './district.js'
 import * as T from 'three'
 import {kernel as k,floatView} from './kernel.js'
@@ -229,6 +231,7 @@ function chooseDestination(worker,send){
 }
 const ray=new T.Raycaster()
 function pick(x,y){
+  if(!$("match").hidden)return
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
   const hit=ray.intersectObject(sphere,false)[0]
@@ -327,3 +330,16 @@ if(invitation&&Number(invitation[2])<seats){
     openDistrict({id,radius,seed,seat},rows.slice(base,base+6),rows[base+6],t,invitation[1])
   }
 }
+
+setupMatch({t,names,joinKey,focus(body,worldSeed,point){
+  $('body').value=body.id
+  $('radius').value=body.radius
+  $('seed').value=worldSeed
+  $('seats').value=2
+  if(id!==body.id||radius!==body.radius||seed!==worldSeed)apply()
+  clear()
+  const up=new T.Vector3(...point)
+  sphere.quaternion.setFromUnitVectors(up,new T.Vector3(0,0,1))
+  marker(up,0xffcb71)
+  draw()
+}})

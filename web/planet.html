@@ -66,6 +66,9 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #travelError{color:#ffd69a;background:#112128;padding:.4rem}
 .spatial #travelError:not(:empty){position:absolute;left:1rem;bottom:7.5rem;z-index:2}
 #travelError:empty{display:none}
+#localMap{height:auto;aspect-ratio:1;cursor:crosshair;border:1px solid #485d61}
+#match{width:min(100%,360px)}#match button,#match select{margin:.25rem 0;padding:.4rem}#match p{margin:.5rem 0}#invite{overflow-wrap:anywhere}
+[hidden]{display:none!important}
 </style>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <main>
@@ -88,8 +91,23 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 <dl><dt id="circ"></dt><dd id="length"></dd></dl>
 <dl><dt id="area"></dt><dd id="surface"></dd></dl>
 <button type="button" id="camp"></button>
+<button type="button" id="duel"></button>
 <button type="button" id="plan" hidden></button>
 <output id="result" aria-live="polite"></output>
+</section>
+<section hidden id="match">
+  <a id="invite" target="_blank" rel="noopener"></a>
+  <p id="status"></p>
+  <div hidden id="controls">
+    <select id="orbit"></select>
+    <canvas id="localMap" width="600" height="600"></canvas>
+    <select id="unit"></select>
+    <div class="pair"><select id="action"></select><button id="execute"></button></div>
+    <p id="tip"></p>
+    <div id="notice" role="status"></div>
+    <button id="resign"></button>
+  </div>
+  <a id="exitMatch" href="planet.html"></a>
 </section>
 <nav><a id="back"></a><button type="button" id="reset"></button></nav>
 </aside>

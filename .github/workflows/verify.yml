@@ -107,6 +107,7 @@ jobs:
       - run: SMOKE=1 node tests/district-view.mjs
       - run: node tests/atlas.mjs
       - run: node tests/multi-body-browser.mjs
+      - run: node tests/planet-match.mjs
       - run: node tests/globe-field-browser.mjs
       - run: node tests/refits.mjs
       - run: node tests/submarine.mjs
