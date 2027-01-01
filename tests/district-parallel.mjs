@@ -50,13 +50,13 @@ try{
   for(const client of [owner,watcher]){
     const p=client.page
     await p.waitForSelector('#timber[data-citizen="'+(scout+1)+'"]:not([data-phase=Idle])',{state:'attached'})
-    assert.ok(await p.isDisabled('#crew'))
+    assert.ok(await p.isEnabled('#crew'))
     if(process.env.GPU&&(!patrol||p!==page))await p.click('#view3d')
   }
   for(const client of [owner,watcher]){
     await client.page.waitForFunction(()=>+document.querySelector('#timber').dataset.wood>=10,null,{timeout:45000})
     assert.match(await client.page.textContent('#timber'),/Holz im Lager|Wood stored/)
-    assert.ok(await client.page.isDisabled('#crew'))
+    assert.ok(await client.page.isEnabled('#crew'))
   }
   if(process.env.GPU){
     await mkdir('build/planet-atlas',{recursive:true})

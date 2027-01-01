@@ -158,7 +158,7 @@ Das sind Bildintervalle der kleinen Siedlung am 60-Hz-Limit. Sie messen weder di
 | [Südpol](http://127.0.0.1:8080/planet.html?seed=22&body=1&radius=384&seats=8) | 3 | Nach Süden | 94,09 m |
 | [Würfelkante](http://127.0.0.1:8080/planet.html?seed=0&body=1&radius=384&seats=8) | 3 | Nach Süden | 83 m |
 
-Ein Rechtsklick auf freien Boden in 19 bis 100 m Entfernung vom Zentrum startet die Erkundung für den ausgewählten Bürger, wenn er frei ist und keine Ladung trägt. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung ruhen Bau und Holzaufträge. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
+Ein Rechtsklick auf freien Boden in 19 bis 100 m Entfernung vom Zentrum startet die Erkundung für den ausgewählten Bürger, wenn er frei ist und keine Ladung trägt. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung bleiben neue Bauplätze gesperrt. Die anderen Bürger können weiter Holz sammeln. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
 
 [Aufnahme am Nordpol](bilder/patrouille-nord.jpg) · [Aufnahme am Südpol](bilder/patrouille-sued.jpg) · [Zuschaueransicht auf dem Rückweg](bilder/patrouille-kante.jpg)
 
@@ -177,7 +177,17 @@ Mit gesetzter `EARTH_URL` startet `GPU=1 node tests/district-patrol.mjs` die Nor
 
 ### Auswahl während der Reise
 
-Pro Siedlung kann zurzeit ein Bürger außerhalb des Lagers unterwegs sein. Während einer Erkundung oder Fernreise folgt die Auswahl in beiden Browsern dem Reisenden. Auch beim Wechsel vom Bauplan zurück zur 3D-Ansicht folgt die Kamera wieder diesem Bürger. Bereits erteilte Lauf- und Ernteaufträge laufen im Lager weiter. Den aktuellen Holzbestand siehst du auch unterwegs. Erst nach der Rückkehr lässt sich ein anderer Bürger auswählen.
+Pro Siedlung kann zurzeit ein Bürger auf Erkundung oder Fernreise sein. Mit der Bürgerliste kannst du jederzeit zwischen Lager und Reisendem wechseln. Wähle im Lager einen anderen Bürger für **Holz sammeln**, **Arbeit stoppen**, **Abliefern und stoppen** oder einen Laufauftrag. Wähle den Reisenden wieder aus, um sein **Fernziel** zu ändern oder ihn zurückzurufen. Bis zur Rückkehr bleiben weitere Fernreisen und Erkundungen gesperrt.
+
+Die Kamera des Zuschauers folgt dem Aufbruch automatisch, bis er selbst einen Bürger wählt. Die Auswahl bleibt dann unabhängig vom Besitzer, auch beim Rückruf. Der Zuschauer kann weiterhin keine Aufträge erteilen. Beide sehen denselben Holzbestand.
+
+| Besitzer im Lager | Zuschauer auf der Fernreise |
+| --- | --- |
+| [![Bürger 1 fällt Holz](bilder/orders-517-camp.jpg)](bilder/orders-517-camp.jpg) | [![Bürger 4 unterwegs](bilder/orders-517-scout.jpg)](bilder/orders-517-scout.jpg) |
+
+Die Aufnahmen zeigen dieselbe laufende Docker-Sitzung bei Startwert 42, Platz 1 und Radius 2.048 m. Beide Profile folgen ihrem gewählten Bürger mit der Standardkamera in 1.920 × 1.080 Pixeln auf einer RTX 5070 Ti.
+
+Der [Test für getrennte Ansichten](../tests/district-orders.mjs) läuft mit gesetzter `EARTH_URL` über `node tests/district-orders.mjs`. Mit `GPU=1` wartet er auf den Wechsel zum entfernten Gelände und prüft beide Kameras in Full HD. Der Besitzer lässt Bürger 1 im Lager Holz sammeln und nach zehn Holz stoppen, während der Zuschauer Bürger 4 auf seiner Fernreise beobachtet. Dann wechselt der Zuschauer zu Bürger 2 und der Besitzer ruft Bürger 4 zurück.
 
 **[Parallelbetrieb testen](bilder/parallel-515.jpg)** – Schicke drei Bürger zum Holzfällen und wähle für den vierten **Fernziel** oder **Nach Norden**. Beim Aufbruch erhält der Reisende Vorrang. Würde der nächste Schritt eines Kollegen die geplante Strecke blockieren, wartet der Kollege, bis die Strecke wieder frei ist. Bei einer Erkundung bleibt der radiale Rückweg bis zur Heimkehr reserviert. Bei der Suche nach einem neuen Fernweg oder der erneuten Prüfung nach einem Bau pausiert die Simulation noch kurz.
 

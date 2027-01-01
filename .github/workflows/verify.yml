@@ -99,6 +99,7 @@ jobs:
       - run: node tests/district-recall.mjs
       - run: SCOUT=2 node tests/district-recall.mjs
       - run: node tests/district-parallel.mjs
+      - run: node tests/district-orders.mjs
       - run: node tests/district-planning.mjs
       - run: node tests/district-sectors.mjs
       - run: SMOKE=1 node tests/district-view.mjs

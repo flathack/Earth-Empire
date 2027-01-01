@@ -229,20 +229,28 @@ impl Logging {
         worker: u32,
         command: impl FnOnce(&mut Self) -> bool,
     ) -> bool {
+        let slot = worker as usize;
+        let owner = self.slot;
         if !(2..=5).contains(&worker)
             || body != self.district.centre.body()
-            || self.march.is_some()
-            || self.state.journey.is_some()
+            || slot == owner && (self.march.is_some() || self.state.journey.is_some())
         {
             return false;
         }
-        let slot = worker as usize;
+        // Restore the same route owner even when the local order fails.
+        // swap_hand always exchanges a helper with the canonical first slot.
+        if owner != 2 {
+            self.swap_hand(owner);
+        }
         if slot != 2 {
-            self.swap_hand(slot)
+            self.swap_hand(slot);
         }
         let ok = command(self);
         if slot != 2 {
-            self.swap_hand(slot)
+            self.swap_hand(slot);
+        }
+        if owner != 2 {
+            self.swap_hand(owner);
         }
         ok
     }
@@ -267,7 +275,7 @@ impl Logging {
     pub fn assign(&mut self, body: Body, worker: u32, tree: Option<usize>) -> bool {
         self.with_worker(body, worker, |game| {
             if let Some(tree) = tree {
-                return game.start(body, tree);
+                return game.start_selected(tree);
             }
             game.path.clear();
             // Halting a walk keeps the cargo on the citizen. A separate
@@ -322,12 +330,10 @@ impl Logging {
             })
     }
     pub fn start(&mut self, body: Body, tree: usize) -> bool {
-        if self.state.journey.is_some()
-            || self.march.is_some()
-            || body != self.district.centre.body()
-            || tree >= TREES
-            || self.state.stock[tree] == 0
-        {
+        self.assign(body, 2, Some(tree))
+    }
+    fn start_selected(&mut self, tree: usize) -> bool {
+        if tree >= TREES || self.state.stock[tree] == 0 {
             return false;
         }
         let source = self.address(self.district.fixed[FIRST + tree].0);
@@ -797,7 +803,7 @@ mod crew_tests {
             assert!(!finish(game.travel_sliced(body, other, None)));
             assert!(!finish(game.travel_sliced(body, other, Some(goal))));
             assert!(!game.patrol_for(body, other, [0., 70.]));
-            assert!(!game.walk(body, other, [0., -13.]));
+            assert!(!game.walk(body, slot, [0., -13.]));
             assert_eq!(before, game.workers().map(Clone::clone));
             let next = game.district.centre.advance(420.).unwrap().up();
             assert!(finish(game.travel_sliced(body, slot, Some(next))));
@@ -1003,6 +1009,66 @@ mod crew_tests {
         assert_eq!(game.worker().phase, Phase::Idle);
         assert!(dist(game.worker().at, target) < 1e-7);
         assert_eq!(game.workers()[3].phase, Phase::Exploring);
+    }
+
+    #[test]
+    fn new_camp_orders_preserve_the_scout_and_cargo() {
+        let body = Body::new(0, 2048.).unwrap();
+        for scout in 2..=5 {
+            for patrol in [true, false] {
+                let mut g = Logging::new(District::new(body, 42, 0).unwrap());
+                if patrol {
+                    assert!(g.patrol_for(body, scout, [0., 83.]));
+                } else {
+                    let goal = g.district.centre.advance(550.).unwrap().up();
+                    assert!(finish(g.travel_sliced(body, scout, Some(goal))));
+                }
+                for _ in 0..35 {
+                    g.tick()
+                }
+                let i = scout as usize - 2;
+                let before = g.workers()[i].clone();
+                assert!(!g.assign(body, scout, None));
+                assert!(!g.assign(body, scout, Some(11)));
+                assert!(!g.walk(body, scout, [0., -13.]));
+                for id in (2..=5).filter(|&id| id != scout) {
+                    assert!(!g.assign(body, id, Some(TREES)));
+                    assert!(g.walk(body, id, [0., -13.]));
+                    assert!(g.assign(body, id, None));
+                    assert!(g.assign(body, id, Some([11, 10, 8, 6][id as usize - 2])));
+                    assert_eq!(&before, g.workers()[i]);
+                    assert_eq!(g.slot, scout as usize);
+                }
+                let mut stopped = [false; 4];
+                for _ in 0..300 {
+                    g.tick();
+                    for (j, done) in stopped.iter_mut().enumerate() {
+                        if !*done && g.workers()[j].load == 10 {
+                            assert!(g.assign(body, j as u32 + 2, None));
+                            *done = true;
+                        }
+                    }
+                    if g.worker().wood == 30 {
+                        break;
+                    }
+                }
+                assert_eq!(g.worker().wood, 30);
+                assert_ne!(g.workers()[i].phase, Phase::Idle);
+                if !patrol {
+                    assert!(finish(g.travel_sliced(body, scout, None)))
+                }
+                for _ in 0..650 {
+                    g.tick()
+                }
+                assert!(!g.active());
+                assert_eq!(g.slot, 2);
+                assert!(
+                    g.workers()
+                        .iter()
+                        .all(|w| w.wood == 30 && w.load == 0 && w.phase == Phase::Idle)
+                );
+            }
+        }
     }
 
     #[test]

@@ -42,7 +42,7 @@ try{
   await page.waitForSelector('#timber[data-phase=Travelling]')
   for(const client of [owner,watcher]){
     await client.page.waitForSelector('#timber[data-phase=Travelling][data-citizen="'+scout+'"]')
-    assert.ok(await client.page.isDisabled('#crew'))
+    assert.ok(await client.page.isEnabled('#crew'))
   }
   const map=page.locator('#siteMap'),box=await map.boundingBox()
   await map.click({position:{x:box.width*.5,y:box.height*(.5+26/64)}})

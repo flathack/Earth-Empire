@@ -160,6 +160,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
   let worker,raf,following=false,visible=false
   const target=new T.Vector3(),delta=new T.Vector3()
   function update(state,plots,workers=[state],index=0){
+    const switched=selected!==index
     selected=index
     const wasRemote=travel.land.visible
     const added=sites.length!==plots.length
@@ -179,21 +180,25 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
     const local=far?travel.locate(state.journey.up):{at:state.at,changed:wasRemote}
     renderedAt=local.at
     if(local.changed||far&&added)remote(far)
-    if(!worker||!visible||local.changed){
+    if(!worker||!visible||local.changed||switched){
       // Project both ends of a moving step in the same frame so a
       // window change never consumes one animation or camera step.
       const citizen=crew[selected]
-      const prev=citizen.state?.journey&&visible
+      const prev=!switched&&citizen.state?.journey&&visible
       const [x,z]=prev?(far?travel.project(citizen.state.journey.up):citizen.state.at):renderedAt
       citizen.node.position.set(x,ground(x,z),z)
     }
     for(const [i,w] of workers.entries()){
       const actor=crew[i]
-      if(!actor.state||w.tick!==actor.state.tick||local.changed){
+      // Never project a remote traveller into the camp's flat height grid.
+      const shown=i===selected||!far&&(!w.journey||hypot(...w.at)<=85)
+      const reappeared=shown&&!actor.node.visible
+      actor.node.visible=shown
+      if(!actor.state||w.tick!==actor.state.tick||local.changed||reappeared||switched&&i===selected){
         const now=performance.now()
         actor.duration=actor.state?T.MathUtils.clamp(now-actor.started,75,260):100
         actor.started=now
-        if(i!==selected&&(!visible||!actor.state||wasRemote&&!far))actor.node.position.set(w.at[0],ground(...w.at),w.at[1])
+        if(shown&&i!==selected&&(!visible||!actor.state||wasRemote&&!far||reappeared))actor.node.position.set(w.at[0],ground(...w.at),w.at[1])
         actor.from=[actor.node.position.x,actor.node.position.z]
       }
       actor.state=w
