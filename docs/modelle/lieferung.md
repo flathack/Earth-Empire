@@ -93,6 +93,8 @@ SCENE=luft GPU=1 node tests/unit-assets.mjs
 EPOCH=7 HERITAGE=1 GPU=1 node tests/figure-assets.mjs
 ```
 
+`GPU=1 node tests/epoch-lineup.mjs` stellt für jede der 15 Epochen alle dort verfügbaren Bürger, Truppen, Helden, Reiter, Geschütze, Schiffe und Jagdflugzeuge auf. Der Test schlägt fehl, sobald eines davon noch das bisherige Modell zeigt. Die Bilder liegen in `build/epoch-lineup/`. `EPOCHS=7,8` prüft einzelne Epochen.
+
 ## Statische GLB mit Blender vorbereiten
 
 Der [Blender-Helfer](../../tools/assets/prepare-building.py) für [#514](https://github.com/flathack/Earth-Empire/issues/514) verarbeitet vertrauenswürdige lokale GLB mit statischen Gebäuden. Er liest den Modellnamen aus dem Katalog, übernimmt die Welttransformationen und skaliert alle Achsen mit demselben Faktor. Die horizontale Lage zum Baupunkt bleibt erhalten. Der Exportordner `build/prepared/<id>/` wird bei Wiederholung aktualisiert. Quellen und handbearbeitete Modelle getrennt aufbewahren. Die Ableitungen bleiben lokal.
