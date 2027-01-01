@@ -1,0 +1,304 @@
+use earth_sim::globe::{
+    Pose,
+    settlement::camps,
+    surface::Progress,
+    system::{Command, CommandError, EntityKind, EntityOrder, RecordedCommand, System, replay},
+};
+
+// The atlas expedition fixture crosses a real bay on the seeded Moon.
+fn coast(kind: EntityKind) -> (System, u32, Pose, Pose, Pose) {
+    let game = System::standard(2, 2, 0, 15).unwrap();
+    let moon = game.body(1).unwrap();
+    let centre = camps(moon, 2, 8).unwrap()[7].centre;
+    let start = centre.advance(25.).unwrap();
+    let end = start.advance(250.).unwrap();
+    let island = centre
+        .turn(24. * std::f64::consts::TAU / 36.)
+        .unwrap()
+        .advance(948.)
+        .unwrap();
+    let mut snap = game.snapshot();
+    let e = snap
+        .entities
+        .iter_mut()
+        .find(|e| e.owner == Some(0) && e.kind == kind)
+        .unwrap();
+    e.up = start.up();
+    e.forward = start.forward();
+    e.body_id = 1;
+    let id = e.id;
+    (System::restore(snap).unwrap(), id, start, end, island)
+}
+fn go(id: u32, p: Pose) -> Command {
+    Command::Move {
+        unit_id: id,
+        body_id: 1,
+        target_up: p.up(),
+    }
+}
+
+#[test]
+fn march_crosses_sectors_on_dry_arcs_and_replays_after_save() {
+    let (mut game, id, start, end, _) = coast(EntityKind::Villager);
+    let initial = game.snapshot();
+    let surface = game.surface(1).unwrap();
+    assert_eq!(
+        surface.walk_disc(start, 250., 0.35).unwrap().progress,
+        Progress::Coast
+    );
+    let cmd = go(id, end);
+    game.command(0, cmd.clone()).unwrap();
+    assert!(!game.entity(id).unwrap().waypoints.is_empty());
+    let first = game.address_of(id).unwrap().sector();
+    let mut previous = start;
+    for tick in 1..=2400 {
+        game.step();
+        if tick == 10 {
+            assert!(!game.entity(id).unwrap().waypoints.is_empty());
+            game = System::from_json(&game.to_json().unwrap()).unwrap();
+        }
+        let e = game.entity(id).unwrap();
+        let now = e.pose(start.body()).unwrap();
+        let distance = previous.distance(now).unwrap();
+        assert!(distance <= 0.360001);
+        let heading = start
+            .body()
+            .pose(previous.up(), now.up())
+            .unwrap_or(previous);
+        assert_eq!(
+            surface.walk_disc(heading, distance, 0.35).unwrap().progress,
+            Progress::Complete
+        );
+        previous = now;
+        if e.order == EntityOrder::Idle {
+            break;
+        }
+    }
+    assert!(previous.distance(end).unwrap() < 0.11);
+    assert_ne!(first, game.address_of(id).unwrap().sector());
+    assert!(game.entity(id).unwrap().waypoints.is_empty());
+    let log = [RecordedCommand {
+        tick: 0,
+        player: 0,
+        command: cmd,
+    }];
+    assert_eq!(
+        game.snapshot(),
+        replay(initial, &log, game.tick()).unwrap().snapshot()
+    );
+}
+
+#[test]
+fn island_is_rejected_without_cancelling_previous_route_and_redirection_clears_it() {
+    let (mut game, id, start, end, island) = coast(EntityKind::Villager);
+    game.command(0, go(id, end)).unwrap();
+    game.step();
+    let before = game.snapshot();
+    assert_eq!(
+        game.command(0, go(id, island)),
+        Err(CommandError::BlockedSite)
+    );
+    assert_eq!(game.snapshot(), before);
+    game.command(0, go(id, start)).unwrap();
+    assert!(game.entity(id).unwrap().waypoints.is_empty());
+    game.step();
+    assert_eq!(game.entity(id).unwrap().order, EntityOrder::Idle);
+}
+
+#[test]
+fn old_save_keeps_direct_route_until_coast() {
+    let (game, id, _, end, _) = coast(EntityKind::Villager);
+    let mut snap = game.snapshot();
+    snap.navigation = None;
+    let mut game = System::restore(snap).unwrap();
+    let raw = game.to_json().unwrap();
+    assert!(!raw.contains("navigation") && !raw.contains("waypoints"));
+    game = System::from_json(&raw).unwrap();
+    game.command(0, go(id, end)).unwrap();
+    assert!(game.entity(id).unwrap().waypoints.is_empty());
+    for _ in 0..800 {
+        game.step();
+        if game.entity(id).unwrap().order == EntityOrder::Idle {
+            break;
+        }
+    }
+    assert!(
+        game.entity(id)
+            .unwrap()
+            .pose(end.body())
+            .unwrap()
+            .distance(end)
+            .unwrap()
+            > 1.
+    );
+}
+
+#[test]
+fn rally_recruits_go_around_water() {
+    let (mut game, id, _, end, _) = coast(EntityKind::TownCentre);
+    game.command(
+        0,
+        Command::SetRally {
+            building_id: id,
+            body_id: 1,
+            target_up: Some(end.up()),
+        },
+    )
+    .unwrap();
+    game.command(
+        0,
+        Command::Train {
+            building_id: id,
+            kind: EntityKind::Soldier,
+        },
+    )
+    .unwrap();
+    for _ in 0..EntityKind::Soldier.build_ticks() {
+        game.step();
+    }
+    let new = game.entities().last().unwrap();
+    assert_eq!(new.kind, EntityKind::Soldier);
+    assert!(!new.waypoints.is_empty());
+    let soldier = new.id;
+    for _ in 0..2200 {
+        game.step();
+        if game.entity(soldier).unwrap().order == EntityOrder::Idle {
+            break;
+        }
+    }
+    assert!(
+        game.entity(soldier)
+            .unwrap()
+            .pose(end.body())
+            .unwrap()
+            .distance(end)
+            .unwrap()
+            < 0.11
+    );
+}
+
+fn logging_site(isolated: bool) -> (System, u32, Command, Pose) {
+    let (_, _, start, end, island) = coast(EntityKind::Villager);
+    let mut snap = System::standard(2, 2, 0, 14).unwrap().snapshot();
+    let mut place = |kind, pose: Pose| {
+        let e = snap
+            .entities
+            .iter_mut()
+            .find(|e| e.kind == kind && e.body_id == 0 && e.owner.unwrap_or(0) == 0)
+            .unwrap();
+        e.body_id = 1;
+        e.up = pose.up();
+        e.forward = pose.forward();
+        if kind == EntityKind::Tree {
+            e.hp = 13;
+        }
+        e.id
+    };
+    let unit_id = place(EntityKind::Villager, start);
+    place(EntityKind::TownCentre, start);
+    let resource_id = place(EntityKind::Tree, if isolated { island } else { end });
+    (
+        System::restore(snap).unwrap(),
+        unit_id,
+        Command::Gather {
+            unit_id,
+            resource_id,
+        },
+        end,
+    )
+}
+
+#[test]
+fn logging_round_trip_delivers_full_and_partial_loads_after_restart() {
+    let (mut game, id, cmd, _) = logging_site(false);
+    let initial = game.snapshot();
+    let wood = game.players()[0].stock.wood;
+    game.command(0, cmd.clone()).unwrap();
+    assert!(!game.entity(id).unwrap().waypoints.is_empty());
+    let mut restarted = false;
+    for _ in 0..6000 {
+        game.step();
+        let worker = game.entity(id).unwrap();
+        if worker.order == EntityOrder::Idle {
+            break;
+        }
+        if !restarted && worker.carry == 10 {
+            assert!(!worker.waypoints.is_empty());
+            game = System::from_json(&game.to_json().unwrap()).unwrap();
+            restarted = true;
+        }
+    }
+    assert!(restarted);
+    assert_eq!(game.players()[0].stock.wood, wood + 13);
+    assert_eq!(game.entity(id).unwrap().carry, 0);
+    let log = [RecordedCommand {
+        tick: 0,
+        player: 0,
+        command: cmd,
+    }];
+    assert_eq!(
+        game.snapshot(),
+        replay(initial, &log, game.tick()).unwrap().snapshot()
+    );
+}
+
+#[test]
+fn island_jobs_preserve_route_and_stock_and_old_workers_go_direct() {
+    let (mut game, id, cmd, end) = logging_site(true);
+    game.command(0, go(id, end)).unwrap();
+    let before = game.snapshot();
+    assert!(game.command(0, cmd.clone()).is_err());
+    let (_, _, _, _, island) = coast(EntityKind::Villager);
+    assert!(
+        game.command(
+            0,
+            Command::FoundBuilding {
+                builder_id: id,
+                kind: EntityKind::Barracks,
+                body_id: 1,
+                target_up: island.up(),
+                target_forward: island.forward()
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(game.snapshot(), before);
+    let mut legacy = before;
+    legacy.navigation = Some(1);
+    let mut old = System::restore(legacy).unwrap();
+    old.command(0, cmd).unwrap();
+    assert!(old.entity(id).unwrap().waypoints.is_empty());
+}
+
+#[test]
+fn builder_takes_land_route_and_finishes_after_reload() {
+    let (mut game, id, cmd, end) = logging_site(false);
+    game.command(0, cmd).unwrap();
+    let site = end.advance(12.).unwrap();
+    game.command(
+        0,
+        Command::FoundBuilding {
+            builder_id: id,
+            kind: EntityKind::Barracks,
+            body_id: 1,
+            target_up: site.up(),
+            target_forward: site.forward(),
+        },
+    )
+    .unwrap();
+    assert!(!game.entity(id).unwrap().waypoints.is_empty());
+    game = System::from_json(&game.to_json().unwrap()).unwrap();
+    for _ in 0..2500 {
+        game.step();
+        if game.entity(id).unwrap().order == EntityOrder::Idle {
+            break;
+        }
+    }
+    assert!(
+        game.entities()
+            .iter()
+            .any(|e| e.kind == EntityKind::Barracks
+                && e.body_id == 1
+                && e.pose(site.body()).unwrap().distance(site).unwrap() < 0.01)
+    );
+}

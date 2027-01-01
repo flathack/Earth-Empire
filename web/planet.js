@@ -138,6 +138,7 @@ let id,radius,seed,start,seats,site
 const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere))
 const vision=globeVision(renderer,camera,sphere)
 const draw=()=>{
+  if(id===undefined)return
   const altitude=camera.position.z-1
   const tilt=$('match').hidden?0:.88*(1-T.MathUtils.smoothstep(altitude*radius,24,105))
   camera.position.y=-altitude*Math.tan(tilt)
@@ -176,7 +177,7 @@ function reset(){
   camera.position.z=3.72
   sphere.rotation.set(.16,-.48,0)
   $('result').textContent=prompt
-  resize()
+  if($('match').hidden)resize()
 }
 $('reset').onclick=reset
 function apply(){
@@ -340,6 +341,7 @@ function pick(x,y){
 const pointers=new Map()
 let click
 function zoom(scale){
+  if(id===undefined)return
   camera.position.z=$('match').hidden?T.MathUtils.clamp(camera.position.z*scale,1.26,5):
     T.MathUtils.clamp(1+(camera.position.z-1)*scale,1+12/radius,5)
   draw()
@@ -385,19 +387,6 @@ canvas.onkeydown=e=>{
   e.preventDefault()
 }
 new ResizeObserver(resize).observe(canvas)
-apply()
-
-if(invitation&&Number(invitation[2])<seats){
-  site=Number(invitation[2])
-  $('camp').click()
-  if(!$('plan').hidden){
-    const ptr=k.globe_camps(id,radius,seed,seats)
-    const seat=Number(invitation[2]),base=seat*175
-    const rows=floatView(ptr,seats*175)
-    openDistrict({id,radius,seed,seat},rows.slice(base,base+6),rows[base+6],t,invitation[1])
-  }
-}
-
 setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
   $('body').value=body.id
   $('radius').value=body.radius
@@ -425,5 +414,21 @@ setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(visi
   $('globeTools').hidden=false
   $('hint').textContent=t('Klicken zum Auswählen oder Befehlen · Ziehen zum Drehen · Mausrad zum Zoomen',
     'Click to select or give orders · Drag to rotate · Scroll to zoom')
-  draw()
+  resize()
 }})
+
+// A join URL can contain a different seed or body. Wait for the first
+// authoritative focus before sampling the globe or drawing any terrain.
+if($('match').hidden)apply()
+else if(joinKey||hosting)history.replaceState(null,'',location.pathname+location.search)
+
+if(invitation&&Number(invitation[2])<seats){
+  site=Number(invitation[2])
+  $('camp').click()
+  if(!$('plan').hidden){
+    const ptr=k.globe_camps(id,radius,seed,seats)
+    const seat=Number(invitation[2]),base=seat*175
+    const rows=floatView(ptr,seats*175)
+    openDistrict({id,radius,seed,seat},rows.slice(base,base+6),rows[base+6],t,invitation[1])
+  }
+}

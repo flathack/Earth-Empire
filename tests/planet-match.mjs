@@ -66,15 +66,42 @@ try{
     assert.match(await page.textContent('#tip'),seat?/Villager.*50 food/:/Bürger.*50 Nahrung/)
     await page.keyboard.press('Enter')
     await soldier.click()
-    await page.waitForFunction(()=>document.querySelectorAll('#jobs span').length===2)
+    await page.waitForFunction(()=>document.querySelectorAll('#jobs button').length===2)
     await page.locator('#training').screenshot({path:'build/planet-atlas/training-'+seat+'.png'})
     await page.waitForFunction(n=>frameData.entities.filter(e=>e.owner===frameData.player.seat).length===n&&
-      !document.querySelector('#jobs span'),rows.filter(e=>e.owner===seat).length+2)
+      !document.querySelector('#jobs button'),rows.filter(e=>e.owner===seat).length+2)
   }
   const recruit=b.locator('[data-train=Villager]')
-  await recruit.evaluate(el=>{for(let i=0;i<8;i++)el.click()})
+  const saveY=(await b.locator('#saveMatch').boundingBox()).y
+  await recruit.hover()
+  assert.equal((await b.locator('#saveMatch').boundingBox()).y,saveY)
+  assert.match(await b.innerText('#tip'),/Shift .*5 × Villager .*250 food/)
+  const beforeBatch=await b.evaluate(()=>frameData.player.stock.food)
+  // The next click must occur before a citizen leaves the queue, even
+  // on software GPUs where a single frame can take over a second.
+  await recruit.evaluate(el=>{
+    window.batchLabels=[]
+    const observer=new MutationObserver(()=>{
+      if(!el.ariaLabel.includes('3 × Villager'))return
+      observer.disconnect()
+      window.batchLabels.push(el.ariaLabel,frameData.player.stock.food)
+      el.dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}))
+    })
+    observer.observe(el,{attributes:true,attributeFilter:['aria-label']})
+  })
+  await recruit.click({modifiers:['Shift']})
   await b.waitForSelector('[data-train=Villager][aria-disabled=true]')
+  const [offer,afterFirst]=await b.evaluate(()=>batchLabels)
+  assert.match(offer,/3 × Villager .*150 food/)
+  assert.equal(afterFirst,beforeBatch-250)
   assert.match(await recruit.getAttribute('aria-label'),/Queue full/)
+  const refund=b.locator('#jobs button').last()
+  await refund.hover()
+  assert.match(await b.innerText('#tip'),/Cancel .*Villager .*Refund 50 food/)
+  const paid=await b.evaluate(()=>frameData.player.stock.food)
+  assert.equal(paid,beforeBatch-400)
+  await refund.click({button:'right'})
+  await b.waitForFunction(food=>frameData.player.stock.food===food+50,paid)
   await b.waitForSelector('[data-train=Villager][aria-disabled=false]')
   assert.equal(await b.inputValue('#seed'),'42')
   assert.equal(await a.evaluate(key=>new Promise(resolve=>{
@@ -90,6 +117,18 @@ try{
     connection.send(JSON.stringify({Attack:{unit_id:mine.id,target_id:id}}))
   },other)
   await a.waitForFunction(()=>window.rejects===2)
+  // At seed 42 the second camp's first soldier faces a 750 m route across a bay.
+  const scout=await b.evaluate(()=>frameData.entities.find(e=>e.kind==='Soldier').id)
+  await b.selectOption('#unit',String(scout))
+  await b.evaluate(unit_id=>{
+    const target_up=[-0.966091039382183,0.20577467266545368,-0.15596437963483464]
+    connection.send(JSON.stringify({Move:{unit_id,body_id:0,target_up}}))
+  },scout)
+  await b.waitForSelector('#routeInfo:visible')
+  assert.match(await b.innerText('#routeInfo'),/Land route .* m left/)
+  assert.ok(await b.evaluate(id=>frameData.entities.find(e=>e.id===id).via.length>0,scout))
+  assert.ok(await a.evaluate(()=>frameData.entities.every(e=>!e.via)))
+  await b.screenshot({path:'build/planet-atlas/land-route.jpg'})
   await b.selectOption('#orbit','2')
   await b.waitForFunction(()=>frameData.player.viewed_body===2&&!frameData.entities.length)
   assert.equal(await a.inputValue('#orbit'),'0')

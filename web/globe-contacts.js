@@ -7,7 +7,9 @@ const images={TownCentre:'town',Villager:'villager',Soldier:'spearman',Barracks:
 // positions for picking and drawing, including while dragging around a pole.
 export function globeContacts(layer,sphere,camera,models){
   const marks=new Map(),point=new Vector3()
-  let act,radius
+  const flag=document.createElement('i')
+  flag.id='rallyFlag'
+  let act,radius,rally
   function update(){
     const width=layer.clientWidth,height=layer.clientHeight
     const metres=(camera.position.z-1)*radius*2*Math.tan(camera.fov*Math.PI/360)
@@ -27,10 +29,21 @@ export function globeContacts(layer,sphere,camera,models){
       node.style.width=diameter+'px'
       node.style.transform='translate('+entry.x+'px,'+entry.y+'px) translate(-50%,-50%)'
     }
+    flag.hidden=true
+    if(rally){
+      point.fromArray(rally).applyQuaternion(sphere.quaternion)
+      if(point.dot(camera.position)>1){
+        point.project(camera)
+        flag.hidden=false
+        flag.style.transform='translate('+(point.x+1)*width/2+'px,'+(1-point.y)*height/2+'px) translate(-1px,-100%)'
+      }
+    }
     models.update(marks,metres)
   }
   function sync(frame,body,id,kinds,colors,onPick){
     act=onPick
+    rally=frame.entities.find(row=>row.id===id)?.order?.Rally?.target_up
+    if(rally&&!flag.parentNode)layer.append(flag)
     models.sync(frame,body,update)
     radius=body.radius
     const ids=new Set(frame.entities.map(row=>row.id))
@@ -72,6 +85,7 @@ export function globeContacts(layer,sphere,camera,models){
     models.clear()
     layer.replaceChildren()
     act=null
+    rally=null
   }
   return {sync,update,pick,clear}
 }

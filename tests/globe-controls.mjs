@@ -67,7 +67,7 @@ try{
   assert.equal(await a.inputValue('#unit'),await town.getAttribute('data-contact'))
   await click(villager)
   await a.click('#centreUnit')
-  const start=orders.length
+  let start=orders.length
   await world.focus()
   await a.keyboard.press('ArrowRight')
   await a.keyboard.press('+')
@@ -76,6 +76,16 @@ try{
   assert.deepEqual(await town.boundingBox(),townPosition)
   assert.equal(await a.inputValue('#unit'),await town.getAttribute('data-contact'))
   assert.ok(await a.isVisible('#training'))
+  await a.click('#rally')
+  await a.mouse.click(close.x+close.width*.7,close.y+close.height*.52)
+  await a.waitForSelector('#rallyFlag:visible')
+  assert.equal(orders.at(-1).SetRally.building_id,Number(await a.inputValue('#unit')))
+  assert.ok(await b.isHidden('#rallyFlag'))
+  await a.click('#clearRally')
+  await a.waitForSelector('#rallyFlag',{state:'hidden'})
+  assert.equal(orders.at(-1).SetRally.target_up,null)
+  assert.equal(orders.length,start+2)
+  start=orders.length
   assert.equal(await b.inputValue('#unit'),before)
   await click(villager)
   assert.equal(await a.inputValue('#unit'),await villager.getAttribute('data-contact'))
