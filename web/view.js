@@ -420,7 +420,7 @@ export async function view(canvas,map,onRecovered,measure){
     // A seat change can remove ships from the view without sinking them.
     const sameSeat=viewer>=0&&previous?.players?.findIndex(Boolean)===viewer
     if(!sameSeat||state.tick<previous.tick)siteWrecks.reset()
-    flights.sync(state.aircraft,state.tick,continuous&&sameSeat)
+    flights.sync(state.aircraft,state.tick,continuous&&sameSeat,state.aviation===4)
     chartDirty=true
     // Light the visual footprint of verified contacts in partial terrain cells.
     // The authoritative exploration and target checks remain unchanged.

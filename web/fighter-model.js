@@ -3,6 +3,10 @@ import {workshop} from './fishing.js'
 
 const {PI,sin,cos}=Math
 const templates=new Map(),liveries=new Map()
+// Continental airframes (aviation === 4, 100 x 8 m runway) scale each tier to
+// realistic human proportions (0.65-0.78 m canopy width, 8.76-11.69 m span)
+// while sharing the compact PBR geometries.
+const continentalScale=[2.9,3.2,3.4,3.5,3.5,3.5]
 const black=0x20272a,steel=0x626f72,cream=0xeee7d2,brass=0xeaa83b
 const enamel=new T.MeshStandardMaterial({vertexColors:true,metalness:.38,roughness:.48})
 const glass=new T.MeshStandardMaterial({vertexColors:true,metalness:.24,roughness:.14})
@@ -183,12 +187,23 @@ function build(n){
   return root
 }
 
-export function fighterModel(level,team){
+export function fighterScale(level,continental=false){
+  const n=Number.isInteger(level)&&wings[level]?level:0
+  return continental?continentalScale[n]:1
+}
+
+export function fighterModel(level,team,continental=false){
   const n=Number.isInteger(level)&&wings[level]?level:0
   if(!templates.has(n))templates.set(n,build(n))
   if(!liveries.has(team))liveries.set(team,new T.MeshStandardMaterial({color:team,metalness:.24,roughness:.39}))
   const root=templates.get(n).clone()
   root.traverse(part=>{if(part.material===trim)part.material=liveries.get(team)})
+  const scale=fighterScale(n,continental)
+  if(continental){
+    root.scale.setScalar(scale)
+    root.userData.continental=true
+    root.userData.scale=scale
+  }
   return root
 }
 
@@ -217,8 +232,8 @@ export function fighterLayer(height,colors,maxHp){
   const spark=new T.SpriteMaterial({map,color:0xffbb53,blending:T.AdditiveBlending,depthWrite:false})
   const tracer=new T.MeshBasicMaterial({color:0xffedac})
   const line=new T.CylinderGeometry(.012,.021,1,6).rotateX(PI/2).translate(0,0,.5)
-  function create(e){
-    const group=new T.Group(),model=fighterModel(e.level,colors[e.owner])
+  function create(e,continental){
+    const group=new T.Group(),model=fighterModel(e.level,colors[e.owner],continental)
     const trail=new T.Group(),hit=new T.Sprite(spark),beam=new T.Mesh(line,tracer)
     trail.name='smoke'
     hit.name='impact'
@@ -226,16 +241,17 @@ export function fighterLayer(height,colors,maxHp){
     for(const material of smoke)trail.add(new T.Sprite(material))
     group.add(model,trail,hit,beam)
     root.add(group)
-    return {group,model,rotor:model.getObjectByName('propeller'),trail,hit,beam,hp:maxHp(e.level)}
+    return {group,model,rotor:model.getObjectByName('propeller'),trail,hit,beam,
+      hp:maxHp(e.level),continental,scale:fighterScale(e.level,continental)}
   }
-  function sync(aircraft=[],tick,continuous=false){
+  function sync(aircraft=[],tick,continuous=false,continental=false){
     for(const contact of contacts.values())contact.seen=false
     for(const e of aircraft){
       const key=e.owner+':'+e.id
       let c=contacts.get(key)
-      if(!c||c.e.level!==e.level){
+      if(!c||c.e.level!==e.level||c.continental!==continental){
         if(c)root.remove(c.group)
-        c=create(e)
+        c=create(e,continental)
         contacts.set(key,c)
       }
       c.seen=true
@@ -255,28 +271,30 @@ export function fighterLayer(height,colors,maxHp){
   }
   function animate(visualTick){
     for(const c of contacts.values()){
-      const {e,prev,model,rotor,trail,hit,beam,shot}=c
+      const {e,prev,model,rotor,trail,hit,beam,shot,continental,scale}=c
       const t=visualTick*.1,phase=t*2+e.id+e.owner*1.73
       const f=T.MathUtils.clamp(visualTick-c.tick,0,1)
       const x=T.MathUtils.lerp(prev.x,e.x,f),z=T.MathUtils.lerp(prev.z,e.z,f)
       const delta=e.facing-prev.facing,turn=Math.atan2(sin(delta),cos(delta))
       const yaw=prev.facing+turn*f
-      model.position.set(x,height(x,z)+3.6+.12*sin(phase),z)
+      const altitude=continental?7.6:3.6,fx=1+(scale-1)*.45
+      model.position.set(x,height(x,z)+altitude+.12*sin(phase),z)
       model.rotation.set(.019*cos(phase),yaw,.043*sin(phase)-.44*Math.tanh(turn*3)*sin(PI*f),'YXZ')
       if(rotor)rotor.rotation.z=t*47
       if(trail.visible)trail.children.forEach((p,i)=>{
-        const age=(i+t*9%1)/smoke.length,d=1+age*2.7
-        p.position.set(x-sin(yaw)*d,model.position.y+.4*age+.08*sin(i+phase),z-cos(yaw)*d)
-        p.scale.setScalar(.43+age*.83)
+        const age=(i+t*9%1)/smoke.length,d=(1+age*2.7)*scale
+        p.position.set(x-sin(yaw)*d,model.position.y+.4*age*scale+.08*sin(i+phase),z-cos(yaw)*d)
+        p.scale.setScalar((.43+age*.83)*fx)
       })
       const age=shot?(visualTick-shot.tick)/2:1
       hit.visible=beam.visible=age>=0&&age<1
       if(hit.visible){
-        hit.position.set(shot.x,height(shot.x,shot.z)+3.6,shot.z)
-        hit.scale.setScalar(1.48*(1-age))
+        hit.position.set(shot.x,height(shot.x,shot.z)+altitude,shot.z)
+        hit.scale.setScalar(1.48*fx*(1-age))
         beam.position.copy(model.position)
         beam.lookAt(hit.position)
-        beam.scale.set(1-age,1-age,beam.position.distanceTo(hit.position))
+        const beamWidth=(1-age)*(1+(scale-1)*.35)
+        beam.scale.set(beamWidth,beamWidth,beam.position.distanceTo(hit.position))
       }
     }
   }

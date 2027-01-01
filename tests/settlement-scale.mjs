@@ -8,6 +8,7 @@ import {playerView,updateVision} from '../src/visibility.js'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 const range=Number(process.env.SCALE_RANGE||0)
 const field=!!process.env.SCALE_FIELD,fort=!!process.env.SCALE_FORT
+const fighter=Number(process.env.SCALE_FIGHTER||0)
 const yard=Number(process.env.SCALE_YARD||0)
 const care=Number(process.env.SCALE_CARE||0)
 const academy=Number(process.env.SCALE_ACADEMY||0)
@@ -153,6 +154,11 @@ const scenes={
     positions:[[-18.68,12.64],[-16.52,12.14],[-20.8,12.2],[-15,12.4]],
     buildings:[[300,'airfield',-18,12]]
   },
+  fighter:{
+    epoch:fighter>=4?13:11,center:15.2,distances:[52,32],suffix:'-fighter-'+fighter+(process.env.SCALE_BASELINE?'-before':''),
+    positions:[[-19.5,13.0],[-16.5,13.0],[-21.5,13.4],[-14.5,13.4]],
+    buildings:[[300,'airfield',-18,12]]
+  },
   range:{
     epoch:range,center:13,distances:[25,8],suffix:'-range-'+range,
     positions:[[-17.45,12.58],[-16,14.4],[-20.8,12],[-21,14.8]],
@@ -164,13 +170,13 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({barracks,housing,range,siege,riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,plot,stag,marine,dock,motors,zeus,alexandria,pharos,colosseum,arena})
+const selected=Object.entries({barracks,housing,range,siege,riders,babel,ishtar,ocean,field,fighter,fort,yard,care,academy,grain,plot,stag,marine,dock,motors,zeus,alexandria,pharos,colosseum,arena})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
-const game=createGame(2,{profile:'AoC',startEpoch:epoch,...ocean?{mapType:'generated',mapSize:8,terrainKind:1,seed:42}:arena||housing||barracks||plot?{mapType:'generated',mapSize:8,terrainKind:3,seed:42}:{}})
+const game=createGame(2,{profile:'AoC',startEpoch:epoch,...ocean?{mapType:'generated',mapSize:8,terrainKind:1,seed:42}:arena||housing||barracks||plot||fighter?{mapType:'generated',mapSize:8,terrainKind:3,seed:42}:{}})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 for(const [i,e] of citizens.entries())[e.x,e.z]=positions[i]
 game.entities=[...citizens]
@@ -195,7 +201,12 @@ if(siege)for(const [i,unit,x,z,facing] of [
 if(fort)game.entities.push({type:'soldier',unit:'cavalry-archer',id:305,x:-18,z:12,owner:0,hp:100,maxHp:100})
 for(const [id,type,x,z] of buildings)
   game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[],...arena?{arena:2}:housing||barracks||plot?{housing:type==='town'&&compactTown?undefined:type==='house'||type==='farm'?1:2}:{}})
+if(fighter)game.aviation=4
 const state=playerView(game,0,updateVision(game)[0])
+if(fighter){
+  state.aviation=4
+  state.aircraft=[{id:1,owner:0,x:-11.5,z:16.26,facing:Math.PI/2,hp:500,level:fighter-1}]
+}
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
@@ -349,7 +360,30 @@ try{
         if(mesh.isMesh&&mesh.name.startsWith('field-'))
           triangles+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3
       })
-      return {fields:fields.length,triangles,distance:client.listener().distance,heights,door,gate,fps:Math.round(60000/(frames.at(-1)-frames[0]))}
+      const airGroup=scene.getObjectByName('aircraft')
+      let aircraft
+      if(airGroup?.children.length){
+        const model=airGroup.children[0].children[0]
+        const bounds=new Box3().setFromObject(model,true)
+        const size=bounds.getSize(new Vector3())
+        const point=new Vector3()
+        model.traverse(mesh=>{
+          if(!mesh.isMesh)return
+          const p=mesh.geometry.attributes.position
+          for(let i=0;i<p.count;i++){
+            point.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld).project(activeCamera)
+            if(Math.abs(point.x)>.99||Math.abs(point.y)>.99)throw Error('cropped fighter at '+distance+' m')
+          }
+        })
+        aircraft={
+          span:+size.z.toFixed(3),
+          length:+size.x.toFixed(3),
+          height:+size.y.toFixed(3),
+          minY:+bounds.min.y.toFixed(3),
+          maxY:+bounds.max.y.toFixed(3)
+        }
+      }
+      return {fields:fields.length,triangles,distance:client.listener().distance,heights,door,gate,aircraft,fps:Math.round(60000/(frames.at(-1)-frames[0]))}
     }
   },{state,center})
   for(const distance of distances){
