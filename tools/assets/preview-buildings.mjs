@@ -12,7 +12,7 @@ const levels=id=>[id,'lod1','lod2','lod3'].map(name=>id+'/'+name+'.glb')
 function check(ok,message){
   if(!ok)throw new Error(message)
 }
-export function texturePaths(bytes){
+export function parseModel(bytes){
   const n=bytes.readUInt32LE(12),bin=n+28
   check(bytes.toString('ascii',0,4)==='glTF'&&bytes.readUInt32LE(4)===2&&
     bytes.readUInt32LE(8)===bytes.length&&bytes.toString('ascii',16,20)==='JSON'&&
@@ -30,6 +30,10 @@ export function texturePaths(bytes){
   for(const mesh of doc.meshes)for(const p of mesh.primitives){
     check(doc.accessors[p.indices]?.count>0&&doc.accessors[p.attributes.POSITION]?.count>0,'geometry')
   }
+  return {doc,bin}
+}
+export function texturePaths(bytes){
+  const {doc}=parseModel(bytes)
   return doc.images.map(image=>{
     const path=typeof image.uri==='string'&&textureName.exec(image.uri)?.[1]
     check(path&&image.mimeType==='image/ktx2'&&!('bufferView' in image),'texture path')

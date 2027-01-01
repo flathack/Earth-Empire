@@ -153,3 +153,75 @@ test('host watcher waits for all levels and retains the last valid model on fail
   await assert.rejects(update(root,target,'',entries,encode),/changed during packing/)
   assert.deepEqual(await readFile(live),triangle())
 })
+
+test('actor import ignores incomplete, test and linked exports',async t=>{
+  const {scan}=await import('../tools/assets/watch-actors.mjs')
+  const root=await mkdtemp(join(tmpdir(),'actors-'))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  for(const id of ['horse','probe-horse','broken']){
+    const dir=join(root,id,'export')
+    await mkdir(dir,{recursive:true})
+    for(const file of [id+'.glb','lod1.glb','einheit.json'])await writeFile(join(dir,file),'x')
+    if(id==='broken')await symlink(join(dir,'lod1.glb'),join(dir,'lod2.glb'))
+    else await writeFile(join(dir,'lod2.glb'),'x')
+  }
+  assert.deepEqual([...await scan(root)].map(([key])=>key),['einheiten/horse'])
+})
+
+test('actor releases preserve previous models on bad texture and concurrent changes',async t=>{
+  const {scan,refresh}=await import('../tools/assets/watch-actors.mjs')
+  const root=await mkdtemp(join(tmpdir(),'actors-')),target=join(root,'_actors')
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  await mkdir(target)
+  for(const name of ['pack-units.py','pack-figures.py'])await writeFile(join(root,name),'')
+  const dir=join(root,'guard','export')
+  await mkdir(dir,{recursive:true})
+  const file=join(dir,'guard.glb')
+  await writeFile(file,'v1')
+  await writeFile(join(dir,'figur.json'),'{}')
+  const index=async()=>JSON.parse(await readFile(join(target,'public/index.json'))).version
+  const pack=async(_,src,out)=>{
+    const dest=join(out,'figuren'),mode=await readFile(join(src,'guard/export/guard.glb'),'utf8')
+    await writeFile(join(dest,'figuren.json'),'{"guard":[3,2,1]}')
+    const data=triangle('unused'),doc=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)))
+    doc.nodes=[0,1,2].map(n=>({name:'lod'+n}))
+    doc.extras={gelenke:{}}
+    doc.images=['color','normal','surface'].map(k=>({uri:'guard-'+k+'.ktx2',mimeType:'image/ktx2'}))
+    for(const image of doc.images)await writeFile(join(dest,image.uri),mode==='bad'?texture().subarray(0,100):texture())
+    const text=JSON.stringify(doc),n=Math.ceil(text.length/4)*4
+    const bytes=Buffer.concat([data.subarray(0,20),Buffer.from(text.padEnd(n)),data.subarray(-52)])
+    bytes.writeUInt32LE(n,12)
+    bytes.writeUInt32LE(bytes.length,8)
+    await writeFile(join(dest,'guard.glb'),bytes)
+    if(mode==='race')await writeFile(file,'v2')
+  }
+  const run=async()=>refresh(root,target,root,'',await scan(root),pack)
+  assert.equal((await run()).size,1)
+  const first=await index()
+  for(const mode of ['bad','race']){
+    await writeFile(file,mode)
+    assert.equal((await run()).size,0)
+    assert.equal(await index(),first)
+  }
+  assert.equal((await run()).size,1)
+  assert.notEqual(await index(),first)
+  assert.deepEqual(await readFile(join(target,'public',first,'figuren/guard-color.ktx2')),texture())
+})
+
+test('actor preview pins one release and respects opt-out and manual installs',async t=>{
+  const {actorBase}=await import('../web/actor-preview.js')
+  const version='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+  const original=globalThis.location
+  t.after(()=>{if(original)globalThis.location=original;else delete globalThis.location})
+  globalThis.location={search:'?modelle=0'}
+  let data={version}
+  const request=t.mock.method(globalThis,'fetch',async()=>Response.json(data))
+  assert.equal(await actorBase(),null)
+  assert.equal(request.mock.callCount(),0)
+  location.search=''
+  assert.equal(await actorBase(),'/actor-preview/'+version+'/')
+  data={version:'../invalid'}
+  assert.equal(await actorBase(),null)
+  location.search='?modelle=1'
+  assert.equal(await actorBase(),'/modelle/')
+})

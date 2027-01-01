@@ -135,3 +135,24 @@ Die horizontale Fläche bei etwa −0,183 liegt unter der Standfläche der Händ
 | 3 | 8.000 | 256 | 473.076 | 8,620 |
 
 Der [Browsertest](../../tests/prepared-market.mjs) prüft die tatsächlichen Exporte mit Chromium. Alle Unterkanten liegen weniger als einen Millimeter von Y=0 entfernt. Bei 2.000 Dreiecken verzogen sich Dach und Verkaufsstände und die Unterkante lag 30 cm über Grund. Diese Stufe wurde verworfen. Auch bei 8.000 Dreiecken gehen Details an den Ständen verloren. Diese Variante ist nur für große Entfernung vorgesehen. Die AO-Zuordnung und die Klärung der kommerziellen Nutzung bleiben offen. Keine der Ableitungen wird automatisch ins Spiel oder Repository übernommen.
+
+### Figuren und Einheiten in der lokalen Docker-Vorschau (#596)
+
+Die Erweiterung baut auf dem Gebäudeimport aus #576 auf. Sie benötigt die beiden Python-Packer und die Client-Loader aus #366. Solange diese getrennt entwickelt werden, funktioniert die automatische Anzeige nur im kombinierten Teststand. Im normalen Image sind keine privaten Modelle enthalten.
+
+1. Vertrauenswürdige Exporte in `local/modelle/<id>/export/` ablegen. Figuren benötigen `figur.json` und `<id>.glb` mit drei Detailstufen und Gelenken. Einheiten benötigen `einheit.json`, `<id>.glb`, `lod1.glb` und `lod2.glb`. Kennungen mit `probe-` bleiben privat außerhalb der Vorschau.
+2. Auf dem Host Python mit Pillow und NumPy sowie KTX bereitstellen. Einen Beobachter je Ausgabe starten und laufen lassen. Der zweite Parameter ist das Verzeichnis mit `pack-figures.py` und `pack-units.py`.
+
+```sh
+node tools/assets/watch-actors.mjs local/modelle tools/assets /pfad/zu/ktx
+```
+
+3. Nach der ersten Ausgabe unter `local/modelle/_actors/public/index.json` den schreibgeschützten Zusatz einbinden. Für Gebäude wie oben auch `compose.models.yaml` verwenden.
+
+```sh
+docker compose -f compose.yaml -f compose.models.yaml -f compose.actors.yaml up -d
+```
+
+Die Prüfung läuft alle fünf Sekunden. Erst nach zwei unveränderten Messungen gehen vollständige Sätze an die Packer. Vorhandene Ergebnisse in `_spiel` beschleunigen den ersten Lauf. Geänderte Quellen während des Packens, fehlerhafte Ausgaben und entfernte Dateien lassen den letzten gültigen Stand bestehen. Nach einem Werkzeugfehler den Beobachter neu starten. Für eine vollständige Neuaufbereitung nach Änderungen der Packer ein frisches Ausgabeverzeichnis verwenden.
+
+Die Vorschau veröffentlicht gemeinsam geprüfte Stände per atomarem Indexwechsel. Unveränderte Dateien teilen sich den Speicher über Hardlinks. Der vorherige Stand bleibt erhalten. Ältere Stände werden frühestens nach 24 Stunden bei einer weiteren Veröffentlichung aufgeräumt. Nach einem Export die Seite neu laden. Mit `?modelle=0` lässt sich die Vorschau ausschalten. Der kombinierte Client verwendet auf Kontinentalkarten `actorBase()` aus `web/actor-preview.js` einmal beim Start und übergibt den Pfad mit `figuren/` bzw. `einheiten/` an die beiden Loader. Die Kugelansicht lädt bislang nur externe Gebäude. Die Veröffentlichung eines Modells allein erzeugt keine neue spielbare Einheit.
