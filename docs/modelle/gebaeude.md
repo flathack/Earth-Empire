@@ -1,6 +1,6 @@
 # 3D-Gebäude für Earth Empire
 
-[Produktionsliste als CSV](gebaeude.csv) · [Bildauswahl zum lokalen Öffnen](gebaeude.html) · [Lieferstandard](lieferung.md) · [Maßstab und Zugänge](../bauen.md)
+[Druckfassung vom 01.01.2027](gebaeude.pdf) · [Produktionsliste als CSV](gebaeude.csv) · [Bildauswahl zum lokalen Öffnen](gebaeude.html) · [Lieferstandard](lieferung.md) · [Maßstab und Zugänge](../bauen.md)
 
 **25 Gebäudetypen** stehen im Spielkatalog. Dazu kommen **14 Motive in der Produktionsplanung**, darunter ein Handelsmarkt mit GLB im Archiv. Weitere Sonderbauten und Landschaftselemente stehen unten separat. Für einen ersten externen Auftrag empfehle ich das Wohnhaus, die drei aufeinander aufbauenden Verwaltungsgebäude, die Kaserne und das Feld. Damit lässt sich der Maßstab eines ganzen Dorfes prüfen.
 
