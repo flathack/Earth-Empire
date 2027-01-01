@@ -213,7 +213,8 @@ export function openDistrict(config,pose,half,t,watch=null){
       info.dataset.load=worker.load
       info.textContent=labels[worker.phase]+t(' · Ladung ',' · Load ')+worker.load+
         t(' · Holz im Lager ',' · Wood stored ')+worker.wood+
-        (worker.phase==='Idle'?'':t(' · Baum ',' · Tree ')+worker.stock[worker.tree])
+        (worker.phase==='Idle'?'':t(' · Baum ',' · Tree ')+worker.stock[worker.tree])+
+        t(' · Sektor ',' · Sector ')+worker.location.sector.join('/')
       if(!spatial)render()
       return
     }

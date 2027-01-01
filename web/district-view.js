@@ -244,6 +244,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree){
     animate(now*.001)
     renderer.render(scene,camera)
     canvas.dataset.tick=worker?.tick??0
+    canvas.dataset.sector=worker?.location.sector.join('/')??''
     canvas.dataset.phase=worker?.phase??'Idle'
     canvas.dataset.buildings=sites.length
     canvas.dataset.trees=trees.filter(t=>t.visible).length
@@ -274,7 +275,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree){
         node.material.dispose()
       }
     })
-    for(const key of ['tick','phase','buildings','trees','load'])delete canvas.dataset[key]
+    for(const key of ['tick','sector','phase','buildings','trees','load'])delete canvas.dataset[key]
     renderer.renderLists.dispose()
     scene.clear()
   }

@@ -2,7 +2,7 @@
 //! simulation ticks. The local chart is bounded by the certified dry area.
 use super::{District, Failure, PERSON, Plot, Point};
 use crate::{
-    globe::Body,
+    globe::{Body, sector::Address},
     harvest::{gather, harvest_base},
     haul::rank_sources,
     navigation::{self, Obstacle, approach::Target, speed::land_citizen_speed},
@@ -25,6 +25,9 @@ pub enum Phase {
 pub struct Worker {
     pub tick: u64,
     pub at: Point,
+    pub location: Address,
+    pub town: Address,
+    pub source: Option<Address>,
     pub phase: Phase,
     pub tree: usize,
     pub load: u32,
@@ -37,6 +40,7 @@ pub struct Logging {
     effort: f64,
     path: Vec<Point>,
 }
+#[cfg(test)]
 fn dist(a: Point, b: Point) -> f64 {
     crate::host_length(a[0] - b[0], a[1] - b[1])
 }
@@ -44,10 +48,15 @@ fn dist(a: Point, b: Point) -> f64 {
 impl Logging {
     pub fn new(district: District) -> Self {
         let at = district.fixed[2].0;
+        let location = district.position(at).unwrap().into();
+        let town = district.position(district.fixed[0].0).unwrap().into();
         Self {
             district,
             state: Worker {
                 tick: 0,
+                location,
+                town,
+                source: None,
                 at,
                 phase: Phase::Idle,
                 tree: 0,
@@ -73,24 +82,31 @@ impl Logging {
         self.path.clear();
         Ok(())
     }
-    fn visible(&self, i: usize) -> bool {
-        let tree = self.district.fixed[FIRST + i].0;
+    fn address(&self, p: Point) -> Address {
+        self.district.position(p).unwrap().into()
+    }
+    fn visible(&self, tree: Address) -> bool {
         self.district.fixed[..8]
             .iter()
             .enumerate()
             .any(|(j, &(p, _, mobile))| {
-                let observer = if j == 2 { self.state.at } else { p };
-                dist(observer, tree) <= f64::from(vision_radius(!mobile, j == 0, 0))
+                let observer = if j == 2 {
+                    self.state.location
+                } else {
+                    self.address(p)
+                };
+                observer.distance(tree).unwrap() <= f64::from(vision_radius(!mobile, j == 0, 0))
             })
     }
     pub fn start(&mut self, body: Body, tree: usize) -> bool {
-        if body != self.district.centre.body()
-            || tree >= TREES
-            || self.state.stock[tree] == 0
-            || !self.visible(tree)
-        {
+        if body != self.district.centre.body() || tree >= TREES || self.state.stock[tree] == 0 {
             return false;
         }
+        let source = self.address(self.district.fixed[FIRST + tree].0);
+        if !self.visible(source) {
+            return false;
+        }
+        self.state.source = Some(source);
         if self.state.tree != tree {
             self.effort = 0.;
         }
@@ -133,11 +149,22 @@ impl Logging {
         // The grove and town are within twelve metres of the centre. Bound
         // the local graph while retaining every obstacle that can touch it.
         let edge = self.edge();
+        let scale = self.clearance_scale();
+        for [_, _, r] in &mut out {
+            *r = (*r + PERSON) * scale - PERSON;
+        }
         out.retain(|[x, z, r]| x.abs().max(z.abs()) <= edge + r + PERSON);
         out
     }
+    // The chart contracts transverse distances by sin(theta)/theta.
+    // The 32 m graph and all touching obstacles (radius <= 6 m)
+    // fit inside a convex cap of radius 56 m, even on a small moon.
+    fn clearance_scale(&self) -> f64 {
+        let theta = 56. / self.district.centre.body().radius();
+        theta / libm::sin(theta)
+    }
     fn edge(&self) -> f64 {
-        (self.district.half - PERSON).min(32.)
+        (self.district.half - PERSON * self.clearance_scale()).min(32.)
     }
     fn plan(&self, target: &Target) -> Option<Vec<Point>> {
         let from = self.state.at;
@@ -167,8 +194,9 @@ impl Logging {
             .filter(|&i| self.state.stock[i] > 0)
             .filter_map(|i| {
                 let [x, z] = self.district.fixed[FIRST + i].0;
-                (dist(self.state.at, [x, z]) <= f64::from(vision_radius(false, false, 0)))
-                    .then_some([x, z, i as f64])
+                (self.state.location.distance(self.address([x, z])).unwrap()
+                    <= f64::from(vision_radius(false, false, 0)))
+                .then_some([x, z, i as f64])
             })
             .collect();
         let count = rank_sources(old, &mut sites);
@@ -183,6 +211,7 @@ impl Logging {
                 .is_some()
             {
                 self.state.tree = i;
+                self.state.source = Some(self.address(point));
                 return;
             }
         }
@@ -195,12 +224,18 @@ impl Logging {
         self.state.tick += 1;
         let returning = self.state.phase == Returning;
         let i = self.state.tree;
-        let (point, r, _) = self.district.fixed[if returning { 0 } else { FIRST + i }];
+        let destination = if returning {
+            self.state.town
+        } else {
+            self.state.source.unwrap()
+        };
+        let r = self.district.fixed[if returning { 0 } else { FIRST + i }].1;
+        let point = destination.local(self.district.centre).unwrap();
         let target = Target {
             point,
             reach: r + if returning { 0.4 } else { 0.7 },
         };
-        if !target.reached(self.state.at) {
+        if self.state.location.distance(destination).unwrap() > target.reach + 1e-8 {
             if self.path.is_empty() {
                 let Some(path) = self.plan(&target) else {
                     self.state.phase = Blocked;
@@ -213,7 +248,14 @@ impl Logging {
                 reach: 0.,
             };
             let (at, pop) = step.advance(self.state.at, land_citizen_speed(false, 0, 0), true);
-            self.state.at = at;
+            if at.iter().any(|v| v.abs() > self.edge())
+                || !navigation::clear(self.state.at, at, &self.obstacles(), false)
+            {
+                self.state.phase = Blocked;
+                return;
+            }
+            self.state.location = self.address(at);
+            self.state.at = self.state.location.local(self.district.centre).unwrap();
             if pop {
                 self.path.pop();
             }
@@ -251,6 +293,49 @@ impl Logging {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sector_delivery() {
+        for (id, r, seed, seat) in [(0, 2048., 0, 0), (1, 384., 2, 7)] {
+            let b = Body::new(id, r).unwrap();
+            let mut g = Logging::new(District::new(b, seed, seat).unwrap());
+            assert!(g.start(b, 11));
+            let source = g.state.source.unwrap();
+            let home = g.state.town.sector();
+            assert_ne!(home, source.sector());
+            let mut crossings = [false; 2];
+            for _ in 0..400 {
+                let old = g.state.location;
+                g.tick();
+                let w = &g.state;
+                assert_eq!(w.source, Some(source));
+                assert_eq!(w.tree, 11);
+                assert_eq!(w.stock[11] + w.load + w.wood, 500);
+                assert!(old.distance(w.location).unwrap() <= 0.360001);
+                assert!(g.district.surface.height(w.location.up()).unwrap() > 0.);
+                if id == 1 {
+                    assert!(w.location.up()[1] > 0.98)
+                }
+                for (j, &(p, r, _)) in g.district.fixed.iter().enumerate() {
+                    if j != 2 {
+                        assert!(w.location.distance(g.address(p)).unwrap() >= r + PERSON - 1e-8)
+                    }
+                }
+                if old.sector() != w.location.sector() {
+                    match (w.phase, w.load) {
+                        (Phase::Outbound, 0) => crossings[0] = true,
+                        (Phase::Returning, 10) => crossings[1] = true,
+                        _ => panic!("unexpected crossing {w:?}"),
+                    }
+                }
+                if w.wood > 0 {
+                    break;
+                }
+            }
+            assert_eq!(crossings, [true; 2], "{:?}", g.state);
+            assert_eq!(g.state.wood, 10);
+            assert_eq!(g.state.location.sector(), home);
+        }
+    }
     #[test]
     fn round_trip_respects_body_sight_load_and_new_foundations() {
         for radius in [384., 2048., 12000.] {

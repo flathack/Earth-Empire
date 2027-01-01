@@ -3,6 +3,7 @@
 //! it, so neither the poles nor a longitude seam need special transitions.
 use std::f64::consts::TAU;
 pub mod district;
+pub mod sector;
 pub mod settlement;
 pub mod surface;
 

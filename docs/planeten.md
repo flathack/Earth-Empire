@@ -61,6 +61,23 @@ Mit **Zuschauerlink** öffnest du dieselbe Sitzung in einem zweiten Browser. Wer
 - Die Wegsuche berücksichtigt 35 cm Körperradius, Gebäude, Rohstoffe und die Piste. Neue Fundamente verwerfen den bisherigen Weg. Bei blockiertem Rückweg bleibt die Ladung erhalten. Nach Erschöpfung sucht der Bürger eine erreichbare sichtbare Ersatzquelle. Leere Baumstellen bleiben derzeit als Hindernisse bestehen.
 - Die Wegsuche ist auf das lokale Startlager bis 32 m je Achse beschränkt. Es gibt noch keine Fahrt zwischen Startgebieten, keine dauerhafte Partie und keinen zweiten steuernden Spieler. Die Bilder zeigen die technische Draufsicht.
 
+## Sektorwechsel
+
+Öffne eine der beiden Testrouten und wähle mit **Startplätze erkunden** den angegebenen Platz. Gehe auf **Baufläche planen → 3D-Ansicht → Bürger folgen → Holz sammeln**. Die Nummer neben der Ladung zeigt die Würfelfläche und die beiden Sektorindizes. Beobachte den Wechsel auf dem Hinweg und mit zehn Holz auf dem Rückweg.
+
+| Testwelt | Platz | Lager | Baum |
+| --- | --- | --- | --- |
+| [Heimatplanet, Radius 2.048 m, Startwert 0](http://127.0.0.1:8080/planet.html?seed=0&body=0&radius=2048&seats=8) | 1 | 4/33/32 | 4/34/32 |
+| [Mond, Radius 384 m, Startwert 2](http://127.0.0.1:8080/planet.html?seed=2&body=1&radius=384&seats=8) | 8 bei 84,34° Nord | 2/8/8 | 2/7/8 |
+
+[Full-HD-Aufnahme vom Rückweg auf dem Mond](bilder/sektor-mond.jpg) · [Nächster Schritt über den Pol #499](https://github.com/flathack/Earth-Empire/issues/499)
+
+Der [Rust-Kern](../crates/earth-sim/src/globe/sector.rs) projiziert die Oberfläche auf sechs Würfelflächen. Jede Position enthält Himmelskörper, Radius, Sektor und zwei kontinuierliche Koordinaten innerhalb des Sektors. Damit bleiben auch beide Pole eindeutig. Die Sektoren dienen der Ortsangabe. Gebäude bleiben frei platzierbar.
+
+Sicht und Reichweite nutzen die kürzeste Entfernung auf der Kugel. Für die Wegsuche rechnet der Server die Position ins lokale Koordinatensystem des trockenen Startgebiets um. Er vergrößert die Hindernisradien um die maximale Verzerrung der Projektion im betroffenen Bereich und prüft jedes Wegstück. Die Reichweite des lokalen Wegplaners bleibt auf 32 m je Achse begrenzt. Die Tests zeigen einen Sektorwechsel innerhalb derselben Siedlung. Fernreisen zwischen Siedlungen und ein Marsch über den Pol bleiben offen.
+
+Mit gesetzter `EARTH_URL` prüft `node tests/district-sectors.mjs` beide Lieferungen in zwei Browserprofilen. `GPU=1 node tests/district-sectors.mjs` öffnet zusätzlich beide 3D-Ansichten und speichert Full-HD-Bilder in `build/planet-atlas/`.
+
 ## 3D-Siedlung
 
 Im Planetenatlas **Startplätze erkunden → Baufläche planen → 3D-Ansicht** wählen. Über **Zum Bauplan** kannst du ein Haus oder einen Flugplatz bauen. Beim Wechsel der Ansicht bleiben die Sitzung und die laufenden Aufträge erhalten. Ein Zuschauer hat eine eigene Kamera und sieht denselben Serverstand.

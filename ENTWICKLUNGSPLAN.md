@@ -1,6 +1,6 @@
 # Entwicklungsplan für Earth Empire · 2027 Edition
 
-**Nächster gemeinsamer Schritt** ist eine spielbare Siedlung auf einer Kugel. Ein Bürger soll im Browser über eine Sektorgrenze laufen, einen Rohstoff abbauen und ihn zurückbringen. Der Besitzer gibt den Auftrag. Ein zweites Browserprofil beobachtet die Lieferung über den schreibgeschützten Zuschauerlink. Damit prüfen wir Bewegung, Kamera, Wirtschaft, Sicht und Server gemeinsam.
+**Nächster gemeinsamer Schritt** ist ein [Marsch über den Pol](https://github.com/flathack/Earth-Empire/issues/499). Die Testsiedlung zeigt bereits einen [Holztransport über Sektorgrenzen](docs/planeten.md#sektorwechsel), auch in Polnähe. Jetzt soll der Bürger das lokale Startgebiet verlassen können. Der Besitzer gibt das Ziel vor. Ein zweites Browserprofil beobachtet den Weg über den schreibgeschützten Zuschauerlink.
 
 [Startanleitung](README.md) · [Regeln für Beiträge](AGENTS.md) · [Offene Issues](https://github.com/flathack/Earth-Empire/issues) · [Pull Requests](https://github.com/flathack/Earth-Empire/pulls) · [Technische Roadmap](ROADMAP.md)
 
@@ -28,7 +28,7 @@ Die lokale Holzlieferung funktioniert in der [3D-Ansicht](docs/planeten.md#3d-si
 
 | Aufgabe | Abnahme |
 | --- | --- |
-| [#497 · Bewegung und Server](https://github.com/flathack/Earth-Empire/issues/497) | Hin- und Rückweg über eine Sektorgrenze auch in Polnähe prüfen. Der Bürger bleibt auf trockenem Boden, weicht Hindernissen aus und behält Ziel und Ladung. Besitzer und Zuschauer sehen dieselbe Einlagerung. |
+| [#499 · Bewegung und Server](https://github.com/flathack/Earth-Empire/issues/499) | Einen Bürger über den geografischen Pol und in einem zweiten Test über eine Würfelkante führen. Ziel und Laufrichtung bleiben erhalten. Kamera und Zuschauer folgen dem gesamten Weg. |
 | [#498 · Materialien und Horizont](https://github.com/flathack/Earth-Empire/issues/498) | Dächer, Boden, Waldränder und Ferne bei identischer Kamera vor und nach der Änderung vergleichen. Startwert 42, Radius 2.048 m, Full HD und Bildzeiten dokumentieren. |
 
 Gemeinsamer Test ist der [vollständige Browserdurchlauf](AGENTS.md#änderungen-prüfen). Bei Änderungen am Format der Serverdaten zuerst ein Beispiel im Issue hinterlegen, damit beide Beiträge zusammenpassen.
@@ -39,7 +39,7 @@ Die [Anforderungen an Planeten und Monde](docs/planeten.md) gehören zum ersten 
 
 ### 1. Gemeinsame Weltkoordinaten und Gelände
 
-**[Simulation #486](https://github.com/flathack/Earth-Empire/issues/486)** baut auf der [Rust-Geometrie](crates/earth-sim/src/globe.rs) auf. [Gelände und Küstengrenzen #491](https://github.com/flathack/Earth-Empire/issues/491) sind im [Planetenatlas #492](https://github.com/flathack/Earth-Empire/issues/492) prüfbar. [Startgebiete #493](docs/planeten.md#startgebiete) bieten trockene Flächen und Rohstoffe für bis zu acht Spieler. Der [Bauplaner #494](docs/planeten.md#bauplaner) prüft freie Fundamente und Zugänge. Ein Bürger kann in einer temporären Sitzung [Holz einlagern #495](docs/planeten.md#holztransport). Die [3D-Nahansicht #496](docs/planeten.md#3d-siedlung) zeigt dieselben Aufträge und Serverdaten. Als Nächstes soll der Bürger einen [Weg über die Sektorgrenze #497](https://github.com/flathack/Earth-Empire/issues/497) zurücklegen. Bei der Integration müssen Simulation, Netzwerk und Renderer jede Position eindeutig einem Himmelskörper zuordnen.
+**[Simulation #486](https://github.com/flathack/Earth-Empire/issues/486)** baut auf der [Rust-Geometrie](crates/earth-sim/src/globe.rs) auf. [Gelände und Küstengrenzen #491](https://github.com/flathack/Earth-Empire/issues/491) sind im [Planetenatlas #492](https://github.com/flathack/Earth-Empire/issues/492) prüfbar. [Startgebiete #493](docs/planeten.md#startgebiete) bieten trockene Flächen und Rohstoffe für bis zu acht Spieler. Der [Bauplaner #494](docs/planeten.md#bauplaner) prüft freie Fundamente und Zugänge. Ein Bürger kann in einer temporären Sitzung [Holz einlagern #495](docs/planeten.md#holztransport). Die [3D-Nahansicht #496](docs/planeten.md#3d-siedlung) zeigt dieselben Aufträge und Serverdaten. Beim [Holztransport #497](docs/planeten.md#sektorwechsel) überquert der Bürger eine Sektorgrenze innerhalb des Startgebiets. Bei der Integration müssen Simulation, Netzwerk und Renderer jede Position eindeutig einem Himmelskörper zuordnen.
 
 **Abnahme** – Ein Weg über die Datumsgrenze nutzt die kurze Strecke. Am Pol bleibt die Marschrichtung erhalten. Eine Straße und ein frei ausgerichtetes Gebäude lassen sich über Sektorgrenzen hinweg platzieren. Kollision, Reichweite, Sicht und KI verwenden dieselben Entfernungen. Einheiten auf einem anderen Himmelskörper bleiben außer Reichweite.
 
