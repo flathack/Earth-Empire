@@ -1,3 +1,4 @@
+import {yardDetail} from './continental-yard.js'
 import {groundRing} from './ground-ring.js'
 import {metalPrice} from './metallurgy.js'
 import {wardrobe,portrait as civicPortrait} from './civilization-portrait.js'
@@ -586,9 +587,9 @@ export async function view(canvas,map,onRecovered,measure){
       }else if(e.type==='airfield'){
         node.rotation.y=e.runway?.yaw??0
         airfieldProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
-      }else if(e.type==='stable'){
+      }else if(e.type==='stable'&&!e.housing){
         stableProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
-      }else if(e.type==='university'||e.type==='siege'){
+      }else if(e.type==='university'||(e.type==='siege'&&!e.housing)){
         const progress=e.buildLeft?1-e.buildLeft/e.buildTotal:1
         for(const child of node.children){
           const phase=child.userData.phase
@@ -1048,7 +1049,8 @@ export async function view(canvas,map,onRecovered,measure){
       }
       for(const e of game.entities){
         const node=nodes.get(e.id)
-        if(e.type==='stable')stableDetail(node,camera.position.distanceTo(node.position),lite)
+        if(e.housing===2&&(e.type==='stable'||e.type==='siege'))yardDetail(node,camera.position.distanceTo(node.position),lite)
+        else if(e.type==='stable')stableDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='farm'&&e.housing===1)fieldDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='tree'){

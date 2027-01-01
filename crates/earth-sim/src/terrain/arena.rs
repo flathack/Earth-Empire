@@ -21,6 +21,24 @@ pub extern "C" fn barracks_radius() -> f64 {
     f64::from(BARRACKS)
 }
 
+/// Match revisions enable larger foundations by combat object ID.
+/// Zero means the legacy footprint, including every scenario without housing.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn housing_tag(object: u32, revision: u32) -> u32 {
+    let (since, tag) = match object {
+        37 => (1, 1),           // house
+        34 => (2, 2),           // barracks
+        39 | 62 | 60 => (3, 2), // temple, hospital, university
+        52 => (4, 2),           // granary
+        43 | 35 | 41 => (5, 2), // settlement and upgrades
+        42 => (6, 1),           // field
+        54 => (7, 2),           // archery
+        64 | 63 => (8, 2),      // stable, siege workshop
+        _ => return 0,
+    };
+    if revision >= since { tag } else { 0 }
+}
+
 // Entity tags are independent of the match revision. A house in a match
 // with large barracks keeps its four metre contact radius.
 pub(crate) fn housing_edge(tag: u32) -> u32 {
@@ -123,6 +141,13 @@ mod tests {
     fn house_checks_unrounded_border_coast_and_interior_relief() {
         let plain = Terrain::new(Kind::Plains as u32, 8, 8, 42).unwrap();
         assert_eq!(housing_radius(), 4.);
+        for object in [63, 64] {
+            assert_eq!(housing_tag(object, 7), 0);
+            assert_eq!(housing_edge(housing_tag(object, 8)), 6);
+        }
+        assert_eq!(housing_tag(54, 7), 2);
+        assert_eq!(housing_tag(42, 8), 1);
+        assert_eq!(housing_tag(36, 8), 0);
         assert!(plain.house([13.6347, -21.382]));
         assert!(plain.house([-1020., 1020.]));
         assert!(!plain.house([-1020.00001, 0.]));

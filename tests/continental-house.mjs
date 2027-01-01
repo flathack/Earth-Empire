@@ -11,7 +11,7 @@ const profile=process.env.PROFILE||'EE'
 const kind=process.env.HALL??(process.env.BARRACKS?'barracks':'house')
 const tag=kind==='house'?1:2
 const room=kind+'-'+profile+'-'+Date.now()
-const url=origin+'/?room='+room+'&profile='+profile+'&stock=deathmatch&speed=2&count=2&frameProbe=1&mapType=generated&terrainKind=3&mapSize=8&startEpoch=3&seed=42'
+const url=origin+'/?room='+room+'&profile='+profile+'&stock=deathmatch&speed=2&count=2&frameProbe=1&mapType=generated&terrainKind=3&mapSize=8&startEpoch='+(kind==='siege'?4:3)+'&seed=42'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
@@ -43,7 +43,7 @@ async function join(){
   })
   await page.goto(url)
   await wait(()=>client.game?.tick>0,'first state')
-  assert.equal(client.game.housing,7)
+  assert.equal(client.game.housing,8)
   return client
 }
 try{
@@ -138,6 +138,16 @@ try{
     await page.mouse.click(...await at(site.x,site.z))
     await page.locator('#info').filter({hasText:/\b8 m\b/}).waitFor({timeout:5000})
   }
+  const recruit=kind==='stable'?'horseman':kind==='siege'?'ram':null
+  const trained=()=>host.game.entities.find(e=>e.owner===0&&e.unit===recruit)
+  if(recruit){
+    await page.mouse.click(...await at(site.x,site.z))
+    await page.locator('#actions [data-unit="'+recruit+'"][data-command=soldier]').click({timeout:5000})
+    await wait(trained,'recruitment')
+    const unit=trained()
+    assert.ok(Math.hypot(unit.x-site.x,unit.z-site.z)>=6)
+    assert.ok(!guest.game.entities.some(e=>e.id===unit.id),'fog leaked recruit')
+  }
   await snap('complete')
   if(kind==='granary'){
     await page.locator('#idle').click()
@@ -200,7 +210,8 @@ try{
   const {tick}=host.game,ids=sites(host.game).map(e=>e.id),previous=host.source
   await page.reload()
   await wait(()=>host.source!==previous&&host.game.tick>tick,'reconnect')
-  assert.equal(host.game.housing,7)
+  assert.equal(host.game.housing,8)
+  if(recruit)assert.ok(trained(),'lost recruit on reconnect')
   assert.deepEqual(sites(host.game).map(e=>[e.id,e.housing]),ids.map(id=>[id,tag]))
   if(kind==='settlement')assert.ok(host.game.entities.some(e=>e.id===town.id&&e.type==='capital'&&e.housing===2&&e.staff===15))
   if(kind==='granary')assert.ok(host.game.entities.some(e=>e.granary===site.id&&e.housing===1&&!e.buildLeft))

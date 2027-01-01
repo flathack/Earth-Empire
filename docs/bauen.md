@@ -340,7 +340,7 @@ Der [Bautest](../tests/continental-arena.mjs) platziert das Gebäude frei mit vi
 
 ## Wohnhaus auf Kontinentalkarten
 
-Die Spielversionen `housing:1` bis `housing:7` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
+Die Spielversionen `housing:1` bis `housing:8` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
 
 | Maß | Bisher | Kontinental |
 | --- | ---: | ---: |
@@ -381,13 +381,26 @@ EARTH_URL=http://127.0.0.1:8081 SCALE_BARRACKS=3 node tests/settlement-scale.mjs
 
 ## Schießplatz auf Kontinentalkarten
 
-Neue freie Partien auf der 2.048-m-Karte verwenden `housing:7`. Der [Bogenschießplatz neben vier Bürgern](bilder/schiessplatz-kontinental-nah.jpg) hat mit der Kennung `housing:2` einen Bauradius von 6 m. Frühere Partien behalten das kompakte Modell mit 2 m Radius. Die Bauposition bleibt frei. Die [beiden Schießbahnen](bilder/schiessplatz-kontinental-fern.jpg) sind Teil des Modells. Ihre Länge bestimmt keine Kampfreichweite.
+Auf der 2.048-m-Karte gilt der große Schießplatz ab `housing:7`. Der [Bogenschießplatz neben vier Bürgern](bilder/schiessplatz-kontinental-nah.jpg) hat mit der Kennung `housing:2` einen Bauradius von 6 m. Frühere Partien behalten das kompakte Modell mit 2 m Radius. Die Bauposition bleibt frei. Die [beiden Schießbahnen](bilder/schiessplatz-kontinental-fern.jpg) sind Teil des Modells. Ihre Länge bestimmt keine Kampfreichweite.
 
 Die geschlossene Doppeltür misst 1,80 × 2,20 m. Der Zugang in der Mitte bleibt zwischen den beiden Scheiben frei. Die Scheibenmitten liegen 1,31 m über der Platte. [Messstrahlen](../tests/continental-archery.test.js) prüfen die Tür, die freie Annäherung und die Zielflächen. Alle vier Baustile passen auf das 8,64 × 7,08 m große Fundament.
 
 Mit `EARTH_URL`, `GPU=1` und `HALL=archery` erzeugt `SCALE_BARRACKS=3 node tests/settlement-scale.mjs` die Vergleichsbilder. In Chromium mit Docker bei 1.920 × 1.080 auf einer GeForce RTX 5070 Ti erreichten die Aufstellungen der Epochen III, VI, IX und XII in der Nähe 62 und in der Strategieansicht 60 bis 61 Bilder pro Sekunde. Die Figuren maßen 1,65 bis 1,88 m. Das ist eine Einzelaufstellung mit Wohnhaus. In regulären Partien endet das Ausbildungsangebot in Epoche VI.
 
 Mit denselben Umgebungsvariablen prüfen `PROFILE=EE node tests/continental-house.mjs` und `PROFILE=AoC node tests/continental-house.mjs` die freie Platzierung, den abgewiesenen zweiten Bau bei 6 m Abstand, den Kriegsnebel und den Wiederbeitritt. Je zwei Clients erreichten im aktiven Fenster 60,3 bzw. 60,7 FPS. Die Szenen enthalten zwei fertige Schießplätze.
+
+## Stall und Belagerungswerkstatt auf Kontinentalkarten
+
+Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:8`. [Rust](../crates/earth-sim/src/terrain/arena.rs) ordnet Stall und Werkstatt ab dieser Version die große Baufläche mit 6 m Radius zu. Beim Laden und im Replay behalten ältere Partien ihre bisherige Zuordnung. Ohne große Bauflächen bleiben beide Modelle kompakt mit 2 m Radius.
+
+Die zwei Seitentrakte stehen auf 8,64 × 7,08 m. In beiden Detailstufen lassen sie mittig mindestens 3,40 m ohne Dach oder Querbalken frei. Die Seitentür des Lagers misst 1,10 × 2,20 m. Der [Geometrietest](../tests/continental-yard.test.js) prüft den gesamten Mittelraum einschließlich der Dachüberstände und vergleicht ihn mit den Modellen aller Reiter und Belagerungsgeräte in Transportstellung. Der Hof dient der Darstellung. Für die Wegfindung bleibt das gesamte Gebäude ein Hindernis. Neue Einheiten erscheinen außerhalb des Fundaments.
+
+- Beim [Stall mit Kriegselefant](bilder/stall-kontinental-nah.jpg) hat der linke Flügel zwei rund 3 m tiefe Bereiche für Pferd und Futter. Das Stallpferd verwendet in beiden Detailstufen das Pferdemodell mit Faktor 1,00, das Reitpferd mit 1,02. Die [Fernansicht](bilder/stall-kontinental-fern.jpg) spart unter anderem Details an Dach und Geschirr.
+- Die [Werkstatt mit schwerem Belagerungsturm](bilder/werkstatt-kontinental-nah.jpg) hat links zwei Werkbänke und Ersatzräder. Der Rammbock mit Besatzung benötigt rund 2,68 m Breite. Der schwere Turm erreicht in Fahrtstellung 6,33 m Höhe. In der [späten Werkstatt](bilder/werkstatt-kontinental-fern.jpg) kommen Entlüftung und Abgasrohre hinzu.
+
+Für die Vergleichsbilder bei gesetztem `EARTH_URL` und `GPU=1` jeweils `HALL=stable SCALE_BARRACKS=3 node tests/settlement-scale.mjs` oder `HALL=siege SCALE_BARRACKS=6 node tests/settlement-scale.mjs` ausführen. Die Aufstellung mit vier Bürgern, Wohnhaus und großer Einheit ist ein Maßstabsvergleich unabhängig von den Freischaltungen. In Chromium 161 bei 1.920 × 1.080 auf einer RTX 5070 Ti erreichten die vier Stall- und sechs Werkstattvarianten aus 21 und 37 m Entfernung 61 bis 62 Bilder pro Sekunde. Der Stall wechselt von 7.176 auf 3.148 Dreiecke, die Werkstatt je nach Epoche von 3.444–3.528 auf 1.716–1.800. Eine Großschlacht wurde damit nicht gemessen.
+
+`HALL=stable PROFILE=EE node tests/continental-house.mjs` prüft mit Docker und zwei Browsern die Platzierung ohne Raster, die abgelehnte Überschneidung, den Bau, die Ausbildung eines Reiters, den Kriegsnebel und den Wiederbeitritt. Mit `HALL=siege` wird stattdessen ein Rammbock gebaut. Für die Erweiterung jeweils `PROFILE=AoC` verwenden. Im aktiven Fenster lagen die vier Messungen zwischen 60,3 und 60,8 FPS.
 
 ## Tempel, Hospital und Universität
 

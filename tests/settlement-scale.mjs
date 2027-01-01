@@ -29,12 +29,13 @@ const riders=process.env.SCALE_RIDERS
 const siege=!!process.env.SCALE_SIEGE
 const housing=Number(process.env.SCALE_HOUSE||0)
 const hall=process.env.HALL||'barracks'
-assert.ok(['barracks','archery','hospital','temple','university','granary','settlement','town','capital'].includes(hall))
+assert.ok(['barracks','archery','stable','siege','hospital','temple','university','granary','settlement','town','capital'].includes(hall))
+const trainingYard=hall==='stable'||hall==='siege'
 const barracks=Number(process.env.SCALE_BARRACKS||0)
 const scenes={
   barracks:{
     epoch:barracks,center:11.5,distances:['town','capital'].includes(hall)?[45,33]:[37,hall==='barracks'?17:hall==='temple'?26:21],suffix:'-'+hall+'-'+barracks,
-    positions:hall==='archery'?[[-18,12.85],[-17.18,13.4],[-20.65,15.8],[-14.9,15.8]]:[[-18,15.55],[-20,15.65],[-14.5,15.8],[-12.6,15.8]],
+    positions:trainingYard?[[-15,15.65],[-14,16],[-20.8,15.85],[-13,15.85]]:hall==='archery'?[[-18,12.85],[-17.18,13.4],[-20.65,15.8],[-14.9,15.8]]:[[-18,15.55],[-20,15.65],[-14.5,15.8],[-12.6,15.8]],
     buildings:[[300,hall,-18,12],[301,'house',-6,12]]
   },
   housing:{
@@ -175,6 +176,7 @@ if(ocean){
 if(motors)for(const level of [3,4])game.entities.push({type:'boat',owner:0,id:300+level,
   x:level===3?-19.85:-16.15,z:-1.4,hp:100,maxHp:100,level,facing:Math.PI/2})
 if(stag)game.entities.push({type:'deer',owner:-1,id:-2,x:-18.64,z:12,hp:12,maxHp:12,facing:1.04})
+if(trainingYard&&barracks)game.entities.push({type:'soldier',unit:hall==='stable'?'war-elephant':'heavy-siege-tower',id:305,x:-18,z:15.5,owner:0,hp:100,maxHp:100,facing:0})
 if(riders)for(const [i,unit] of [riders,'cavalry-archer','chariot-archer'].entries())
   game.entities.push({type:'soldier',unit,id:305+i,x:[-18,-20.65,-15.35][i],z:i?14.1:12,owner:0,hp:74,maxHp:100})
 if(siege)for(const [i,unit,x,z,facing] of [
@@ -344,7 +346,7 @@ try{
     }
     if(barracks){
       const [width,height]=result.gate
-      assert.ok(Math.abs(width-1.8)<.01&&Math.abs(height-2.2)<.01)
+      assert.ok(Math.abs(width-(trainingYard?1.1:1.8))<.01&&Math.abs(height-2.2)<.01)
       assert.ok(height-Math.max(...result.heights)>.2)
     }
     if(!process.env.SCALE_BASELINE&&buildings.some(([,type])=>type==='house')){

@@ -2,7 +2,7 @@
 //! their original generators. Horizontal coordinates and heights are metres.
 mod arena;
 pub(crate) use arena::housing_edge;
-pub use arena::{arena_radius, barracks_radius, housing_radius};
+pub use arena::{arena_radius, barracks_radius, housing_radius, housing_tag};
 pub mod expedition;
 pub mod fields;
 pub mod fleet;

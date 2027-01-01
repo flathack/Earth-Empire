@@ -632,27 +632,28 @@ test('continental towns and barracks clear all eight rotating camps on all seven
   }
 })
 
-for(const revision of [6,7])test('continental archery training and replay in housing revision '+revision,t=>{
-  const game=createGame(2,{...arenaOptions,startEpoch:3})
+for(const [kind,unit,epoch,since] of [['archery','bowman',3,7],['stable','horseman',3,8],['siege','ram',4,8]])
+for(const revision of [since-1,since])test('continental '+kind+' training and replay in housing revision '+revision,t=>{
+  const game=createGame(2,{...arenaOptions,startEpoch:epoch})
   game.housing=revision
   const data=room(game)
-  order(data,{...arenaOrder,kind:'archery'})
-  const site=game.entities.at(-1),r=revision===7?6:2
+  order(data,{...arenaOrder,kind})
+  const site=game.entities.at(-1),r=revision===since?6:2
   assert.deepEqual([site.x,site.z,footprint(site)],[arenaOrder.x,arenaOrder.z,r])
-  const adjacent={...arenaOrder,kind:'archery',x:site.x+7}
-  assert.equal(checkSite(game.entities,0,'archery',adjacent,game.settings,Infinity,game.aviation,game.wonders,revision).error??null,revision===7?'occupied':null)
-  if(revision===7)assert.equal(command(game,0,adjacent),'occupied')
+  const adjacent={...arenaOrder,kind,x:site.x+7}
+  assert.equal(checkSite(game.entities,0,kind,adjacent,game.settings,Infinity,game.aviation,game.wonders,revision).error??null,revision===since?'occupied':null)
+  if(revision===since)assert.equal(command(game,0,adjacent),'occupied')
   for(let i=0;i<500&&site.buildLeft;i++)tick(data)
   assert.equal(site.buildLeft,0)
   const id=game.nextId
-  order(data,{type:'train',kind:'bowman',ids:[site.id]})
+  order(data,{type:'train',kind:unit,ids:[site.id]})
   for(let i=0;i<300&&site.queue.length;i++)tick(data)
-  const archer=game.entities.find(e=>e.id===id)
-  assert.equal(archer.unit,'bowman')
-  assert.ok(Math.hypot(archer.x-site.x,archer.z-site.z)>=r+footprint(archer))
+  const recruit=game.entities.find(e=>e.id===id)
+  assert.equal(recruit.unit,unit)
+  assert.ok(Math.hypot(recruit.x-site.x,recruit.z-site.z)>=r+footprint(recruit))
   const loaded=restore(t,data)
   assert.deepEqual(replay(loaded.replay,game.tick),game)
-  loaded.game.entities.find(e=>e.id===site.id).housing=revision===7?undefined:2
+  loaded.game.entities.find(e=>e.id===site.id).housing=revision===since?undefined:2
   assert.throws(()=>checkSave(loaded),/Gebäudegrundriss/)
 })
 
@@ -753,7 +754,7 @@ for(const large of [true,false])test('continental house preserves '+(large?'larg
   const build={...arenaOrder,kind:'house'}
   order(data,build)
   const site=game.entities.at(-1),view=playerView(game,0,data.fog[0])
-  assert.equal(view.housing,large?7:undefined)
+  assert.equal(view.housing,large?8:undefined)
   assert.equal(footprint(view.entities.find(e=>e.id===site.id)),large?4:1.65)
   const other={...build,x:site.x+6}
   const preview=checkSite(view.entities,0,'house',other,game.settings,Infinity,game.aviation,game.wonders,view.housing)

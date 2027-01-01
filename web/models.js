@@ -1,3 +1,4 @@
+import {yardModel} from './continental-yard.js'
 import {continentalUniversity} from './continental-university.js'
 import {continentalTown} from './continental-town.js'
 import {continentalGranary} from './continental-granary.js'
@@ -67,6 +68,7 @@ export async function models(benchmark=false){
     if(e.type==='temple')return (e.housing===2?continentalTemple:templeModel)(colors[e.owner],epoch)
     if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type,epoch,heritage)
     if(e.type==='hospital')return (e.housing===2?continentalHospital:hospitalModel)(colors[e.owner],epoch)
+    if(e.housing===2&&(e.type==='stable'||e.type==='siege'))return yardModel(e.type,colors[e.owner],epoch)
     if(e.type==='stable')return stableModel(colors[e.owner],epoch)
     if(e.type==='siege')return siegeWorkshopModel(colors[e.owner],epoch)
     if(e.type==='soldier'&&gear==='field-gun')return gunModel(e.unit,colors[e.owner])

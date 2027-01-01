@@ -74,16 +74,15 @@ export function refund(site,resource='wood',revision=fortLatest,player){
 
 export const isShoreBuilding=type=>type==='dock'||type==='navalYard'
 
-// The room revision enables successive models. Entity tags stay stable
-// when a later revision adds a different building to the same map.
+// The Rust kernel versions footprints by combat object, independent of the
+// training command. Omit the tag on compact maps and legacy saves.
+const housingObjects=new Map(Object.entries({
+  house:37,barracks:34,temple:39,hospital:62,university:60,granary:52,
+  settlement:43,town:35,capital:41,farm:42,archery:54,stable:64,siege:63
+}))
 export function housingVersion(type,revision){
-  if(type==='house'&&revision>=1)return 1
-  if(type==='barracks'&&revision>=2)return 2
-  if(revision>=7&&type==='archery')return 2
-  if(revision>=6&&type==='farm')return 1
-  if(revision>=5&&(type==='settlement'||isTown(type)))return 2
-  if(revision>=4&&type==='granary')return 2
-  if(revision>=3&&(type==='temple'||type==='hospital'||type==='university'))return 2
+  const object=housingObjects.get(type)
+  if(object&&revision>0)return kernel.housing_tag(object,revision)||undefined
 }
 
 export function footprint(e){

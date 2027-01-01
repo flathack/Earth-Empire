@@ -42,11 +42,11 @@ pub enum Component {
 impl Component {
     pub fn compatible(self, current: Option<u32>, initial: Option<u32>) -> bool {
         let latest = match self {
-            Self::Movement => 8,
+            Self::Movement | Self::Housing => 8,
             Self::Navy | Self::Stable | Self::MarchRouting | Self::Construction => 3,
             Self::Submarines | Self::Scenario | Self::Forts | Self::Aviation => 4,
             Self::Transport => 6,
-            Self::Housing | Self::Fishing | Self::ShoreSites => 7,
+            Self::Fishing | Self::ShoreSites => 7,
             Self::Heroes | Self::Siege => 5,
             Self::Faith => 8,
             Self::Wonders | Self::Harvest | Self::Attributes | Self::Ballistics => 2,
@@ -113,7 +113,8 @@ mod tests {
         }
         assert!(Component::Housing.compatible(Some(7), Some(7)));
         assert!(!Component::Housing.compatible(Some(7), Some(6)));
-        assert!(!Component::Housing.compatible(Some(8), Some(8)));
+        assert!(Component::Housing.compatible(Some(8), Some(8)));
+        assert!(!Component::Housing.compatible(Some(8), Some(7)));
         assert!(Component::Wonders.compatible(Some(2), Some(2)));
         assert!(!Component::Wonders.compatible(Some(2), Some(1)));
         assert!(!Component::Wonders.compatible(Some(3), Some(3)));

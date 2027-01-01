@@ -42,7 +42,7 @@ Für #313 ergaben 4.032 Abfragen für Militärgebäude und 17.756 für Minenlage
 
 Die KI sucht auf neuen Kontinentalkarten in 64 Richtungen. Die zusätzlichen Suchringe für Kasernen liegen 12,5, 14,5 und 16 m vom Stadtzentrum entfernt. Für kleinere Werkstätten gibt es auch Ringe mit 9 und 12 m Radius. Minenlager halten 7,25 m Abstand zum Vorkommen.
 
-`node tools/verify-camp-sites.mjs` prüft bei Startwert 42 den Schießplatz in Epoche III und die übrigen Vorhaben in Epoche IX auf sieben Landschaften je acht Plätze in beiden Profilen. Für die KI-Entscheidung simuliert der Test eine Rückkehr vom Eisen oder verbrauchte Beeren. Der Server prüft die Bauaufträge mit sämtlichen Hindernissen der unveränderten Karte. 560 Einzelaufträge und 112 Paare aus Kaserne und reserviertem Eisendepot wurden angenommen.
+`node tools/verify-camp-sites.mjs` prüft bei Startwert 42 den Schießplatz in Epoche III, Stall und Belagerungswerkstatt sowie die übrigen Vorhaben in Epoche IX auf sieben Landschaften je acht Plätze in beiden Profilen. Für die KI-Entscheidung simuliert der Test eine Rückkehr vom Eisen oder verbrauchte Beeren. Der Server prüft die Bauaufträge mit sämtlichen Hindernissen der unveränderten Karte. 672 Einzelaufträge und 112 Paare aus Kaserne und reserviertem Eisendepot wurden angenommen.
 
 ## Feldwirtschaft
 
