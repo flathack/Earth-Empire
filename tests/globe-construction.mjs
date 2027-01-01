@@ -84,11 +84,16 @@ try{
     }
     assert.equal(await page.evaluate(()=>frameData.player.stock.wood),before-225)
     assert.equal(await page.innerText('#cancelBuild'),seat?'Cancel construction':'Bau abbrechen')
-    await page.waitForFunction(()=>document.querySelector('#buildProgress').value>0)
-    const quote=await page.evaluate(()=>{
+    await page.waitForFunction(()=>document.querySelector('#buildProgress').value>0,null,{polling:25})
+    const quote=await page.evaluate(software=>{
       const {value,max}=document.querySelector('#buildProgress')
-      return {value,max,label:document.querySelector('#buildRefund').textContent}
-    })
+      const label=document.querySelector('#buildRefund').textContent
+      // On SwiftShader, the next stable paint can arrive after completion.
+      // Activate the same button on the observed tick. GPU also tests pointer input.
+      if(software)document.querySelector('#cancelBuild').click()
+      return {value,max,label}
+    },!process.env.GPU)
+    assert.ok(quote.value>0&&quote.value<quote.max)
     assert.equal(quote.max,90)
     const refund=Math.floor(225*(quote.max-quote.value)/quote.max)
     assert.equal(quote.label,seat?'Cancel to recover · '+refund+' wood':'Bei Abbruch · '+refund+' Holz')
@@ -96,8 +101,8 @@ try{
       await page.waitForFunction(()=>document.querySelector('#buildProgress').value>=40)
       assert.ok(await site.evaluate(el=>el.classList.contains('modelled')&&parseInt(el.dataset.progress)>0))
       await page.screenshot({path:'build/planet-atlas/construction-'+seat+'.jpg'})
+      await page.click('#cancelBuild')
     }
-    await page.click('#cancelBuild')
     await page.waitForSelector('#construction',{state:'hidden'})
     assert.equal(await site.count(),0)
     assert.equal(orders[seat].builder_id,worker)
