@@ -6,13 +6,13 @@ use super::{
 };
 
 impl System {
-    pub(super) fn work_route(
+    pub(super) fn route_within_range(
         &self,
         index: usize,
         target: Vector,
         reach: f64,
     ) -> Result<Vec<Vector>, CommandError> {
-        if self.navigation != Some(2) {
+        if self.navigation < Some(2) {
             return Ok(vec![]);
         }
         let e = &self.entities[index];
@@ -35,7 +35,7 @@ impl System {
         resource_id: u32,
         target: Vector,
     ) -> Result<(), CommandError> {
-        let path = self.work_route(index, target, GATHER_RANGE)?;
+        let path = self.route_within_range(index, target, GATHER_RANGE)?;
         let worker = &mut self.entities[index];
         worker.waypoints = path;
         worker.order = EntityOrder::Gather { resource_id };
@@ -60,7 +60,7 @@ impl System {
             .collect();
         sites.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         for (_, depot_id, up) in sites {
-            if let Ok(path) = self.work_route(index, up, DEPOSIT_RANGE) {
+            if let Ok(path) = self.route_within_range(index, up, DEPOSIT_RANGE) {
                 let worker = &mut self.entities[index];
                 worker.waypoints = path;
                 worker.order = EntityOrder::ReturnResource { depot_id };
@@ -70,14 +70,14 @@ impl System {
         Err(CommandError::InvalidTarget)
     }
 
-    pub(super) fn stop_work(&mut self, index: usize) {
+    pub(super) fn stop_order(&mut self, index: usize) {
         self.entities[index].waypoints.clear();
         self.entities[index].order = EntityOrder::Idle;
     }
 
     pub(super) fn return_or_wait(&mut self, index: usize) {
         if self.send_to_depot(index).is_err() {
-            self.stop_work(index);
+            self.stop_order(index);
         }
     }
 
@@ -93,7 +93,7 @@ impl System {
         let goal = via.unwrap_or(target);
         let margin = if via.is_some() { 0. } else { margin };
         let Some(next) = self.walk_toward(index, body, surface, goal, margin) else {
-            self.stop_work(index);
+            self.stop_order(index);
             return;
         };
         let entity = &mut self.entities[index];
