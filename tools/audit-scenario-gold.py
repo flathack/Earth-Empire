@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 import struct
 
@@ -44,8 +45,57 @@ def measure(data):
                 negative=sum(v < 0 for v in values), samples=count)
 
 
+def capitals(data):
+    """Only intact, full-health Capitols from new editor scenarios."""
+    end = 4 + struct.unpack_from('<I', data)[0]
+    start = data.find(b'PK01', 4, end)
+    version = struct.unpack_from('<I', data, start-12)[0]
+    marker = struct.pack('<II', version, 5)
+    chunks = list(re.finditer(re.escape(marker) + b'....PK01', data[:end], re.DOTALL))
+    if len(chunks) != 1:
+        raise ValueError('expected one player block')
+    pos = chunks[0].end() - 4
+    size, _, length = struct.unpack_from('<III', data, pos-4)
+    if not 12 <= size <= end-pos or not 1 <= length <= 16_000_000:
+        raise ValueError('invalid player block')
+    records = dclimplode.decompressobj().decompress(data[pos+12:pos+size])
+    if len(records) != length:
+        raise ValueError('truncated player block')
+    return centres(records)
+
+
+def centres(records):
+    # A match for object 41 alone also occurs in the technology tables.
+    header = struct.pack('<IIBB', 1, 41, 1, 1)
+    result = []
+    for match in re.finditer(re.escape(header), records):
+        pos = match.start() + 4
+        if pos + 198 > len(records):
+            continue
+        x, z = struct.unpack_from('<ii', records, pos+6)
+        owner = records[pos+17]
+        if (1 <= owner <= 8 and
+                struct.unpack_from('<I', records, pos+194)[0] == 5000 and
+                struct.unpack_from('<f', records, pos+77)[0] == x+1 and
+                struct.unpack_from('<f', records, pos+93)[0] == z+1):
+            result.append((owner, x+1, z+1))
+    return sorted(result)
+
+
+def spacing(data):
+    result = measure(data)
+    points = capitals(data)
+    if [p[0] for p in points] != [1, 2]:
+        raise ValueError('expected one Capitol per side on a two-player map')
+    distance = math.dist(points[0][1:], points[1][1:])
+    result['capital_pitches'] = round(distance/2, 2)
+    return result
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--spacing', action='store_true', help='two-player Plains starts only')
     parser.add_argument('quicksaves', type=Path, nargs='+')
-    for path in parser.parse_args().quicksaves:
-        print(json.dumps(measure(path.read_bytes())))
+    args = parser.parse_args()
+    for path in args.quicksaves:
+        print(json.dumps((spacing if args.spacing else measure)(path.read_bytes())))

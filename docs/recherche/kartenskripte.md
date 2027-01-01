@@ -76,3 +76,22 @@ Eine weitere EE-Karte mit Continental, Gigantic und Startwert 962514 ergab 220 �
 Der Leser begrenzt die Auswertung auf die deklarierte Dateilänge. Nach erneutem Speichern einer kleineren Karte können am Ende alte Daten verbleiben. Der erste komprimierte Geländeabschnitt hat in diesen 14 Proben den Typ 4 und nach dem Entpacken genau 102 × Breite × Höhe + 61 × (Breite + Höhe) + 41 Bytes. Andere Layouts verwirft der Leser.
 
 Die vermuteten Höhenwerte am Ende des Abschnitts sind eine Arbeitshypothese. Alle 2.026 Stichproben der leeren Karte waren null. Auf den zwölf Ebenen waren sämtliche Werte positiv. Auf der Continental-Karte lagen 30.157 von 98.121 Werten unter null. Daraus lässt sich noch kein Wasser- oder Bauflächenanteil ableiten. Es fehlen Kontrollmessungen mit gezielt veränderter Höhe, Wiederholungen je Landschaft, Klima, Startressourcen und Wasserzugang sowie der Viererfall der Turnierinseln.
+
+## Startabstände der Hauptstädte
+
+Auf der leeren Startkarte des Grundspieleditors mit gespeicherter Breite und Höhe 58 standen zwei Hauptstädte mit Mittelpunkten (54, 58) und (56, 58) direkt nebeneinander. Eine überlappende Platzierung wurde rot und änderte die Zahl der Gebäude nach dem Klick nicht. Einen weiteren Anhaltspunkt liefert die Differenz von jeweils einer Koordinateneinheit zwischen dem ganzzahligen Ursprung und dem Mittelpunkt des Bauwerks. Als Mindestabstand verwenden wir deshalb zwei interne Einheiten.
+
+Die vier an den Ecken platzierten Hauptstädte hatten die Mittelpunkte (2, 58), (58, 114), (114, 58) und (58, 2). Die Seiten des Spielfeldes verlaufen diagonal zu den internen Achsen. Zwischen zwei benachbarten Eckgebäuden liegen 56 × √2 Koordinateneinheiten. Mit den beiden Randanteilen ergibt sich als Modell für eine Karte mit N Feldern die Seitenlänge N × √2. Für N = 220 sind das rund 155,56 Mindestabstände. Die Hochrechnung setzt dieselbe Geometrie auf den anderen Größen voraus. Die folgenden Startabstände werden direkt aus den Positionen berechnet und sind unabhängig von der Hochrechnung.
+
+| Ebene | EE | AoC | Earth Empire, beide Profile |
+| --- | ---: | ---: | ---: |
+| Tiny | 23,93 | 24,99 | 13,52 |
+| Small | 27,59 | 37,58 | 16,90 |
+| Medium | 42,71 | 40,22 | 21,96 |
+| Large | 69,73 | 77,93 | 28,72 |
+| Huge | 118,88 | 110,72 | 37,17 |
+| Gigantic | 143,93 | 174,84 | 47,31 |
+
+Jeweils Luftlinie zwischen den Startzentren geteilt durch den Mindestabstand zweier Hauptstädte. Originale wie oben, eigenes Spiel mit Startwert 42. Auch unsere Startzentren reservieren bereits die spätere Baufläche der Hauptstadt. [Größere Karten und Einschränkungen](../grosskarten.md#wie-viel-platz-bleibt-zwischen-zwei-spielern).
+
+Für die Originale mit zwei Spielern `python tools/audit-scenario-gold.py --spacing local/map334/plains?.scn local/map334/aoc?.scn` ausführen. Der Leser sucht im Spielerblock nach Objekt 41, prüft 5.000 Lebenspunkte, Ursprung, Mittelpunkt und Besitzer und verlangt genau eine intakte Hauptstadt je Spieler. Der Filter gilt für frisch erzeugte Startkarten. Er ist kein allgemeiner Objektleser. Für das eigene Spiel nach dem Kernel-Build `node tools/bench-town-spacing.mjs` ausführen.

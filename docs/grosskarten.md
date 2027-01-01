@@ -15,7 +15,21 @@ Die drei Großkarten sind eigene Erweiterungen. Die bisherigen Indizes 0 bis 5, 
 
 In den beiden Originaleditoren hat die größte Zufallskarte auf der Ebene **220 × 220 Felder**. Der [Messbericht](recherche/kartenskripte.md#seitenlängen-im-szenarioeditor) enthält alle sechs Größen und die Kontrollmessung. Im Original hat die größte Ebene 27,44-mal die Fläche der kleinsten. In Earth Empire wächst die Fläche von 128 m auf 2.048 m Seitenlänge um den Faktor 256.
 
-Die 20,90 in der Tabelle vergleichen zwei unserer Karten. Ein Originalfeld hat keine gesicherte Entsprechung in Metern. Bei 2.048 / 220 ≈ 9,31 Metern pro Feld wären beide größten Karten gleich breit. Um den tatsächlichen Bauplatz zu vergleichen, fehlen Messungen zur Breite identischer Gebäudetypen und zur bebaubaren Fläche im Original.
+### Wie viel Platz bleibt zwischen zwei Spielern?
+
+Als Vergleich dient der kleinste Abstand zwischen den Mittelpunkten zweier direkt benachbarter Hauptstädte. Auf Kontinental sind das 12,25 m einschließlich 25 cm Abstand zwischen den Bauflächen. Der [Vergleichstest](../tools/bench-town-spacing.mjs) prüft in beiden Profilen die Platzierung am Grenzwert und einen Zentimeter davor. Die kleineren Karten verwenden noch die kompakten Bauflächen mit 6,25 m Mindestabstand.
+
+| Ebene mit zwei Spielern | Startabstand in Mindestabständen |
+| --- | ---: |
+| Empire Earth, Gigantic | 143,93 |
+| The Art of Conquest, Gigantic | 174,84 |
+| Earth Empire, Gigantisch | 47,31 |
+| Earth Empire, Titanisch | 108,13 |
+| Earth Empire, Kontinental | 110,87 |
+
+Auf unserer größten Karte liegen die beiden Städte bei Startwert 42 rund 1.358 m auseinander. Gemessen am Platzbedarf der Hauptstädte ist das weniger als bei den beiden [gemessenen Originalstarts](recherche/kartenskripte.md#startabstände-der-hauptstädte). Die Startpositionen wechseln mit dem Startwert. Jede Tabellenzeile beschreibt eine Stichprobe.
+
+Für die gesamte Seitenlänge ergibt sich eine andere Reihenfolge. Die [Eckmessung](recherche/kartenskripte.md#startabstände-der-hauptstädte) ergibt für die größte Originalebene rechnerisch rund 156 Mindestabstände. Kontinental bietet rund 167, also etwa 7 % mehr. Das ist eine Schätzung anhand eines Gebäudetyps. Hänge, Ressourcen, Straßen und Wasser reduzieren die tatsächlich nutzbare Fläche. Der Faktor 20,90 aus der ersten Tabelle gilt nur innerhalb von Earth Empire.
 
 ### Wie lange läuft ein Bürger über die Karte?
 
