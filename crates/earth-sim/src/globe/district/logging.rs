@@ -26,8 +26,8 @@ fn finish<T>(job: impl Future<Output = T>) -> T {
 }
 
 type Outcome = (Logging, Result<(), Failure>);
-/// Own the simulation until a complete order can be committed or rolled
-/// back. No observer can see a half-placed structure or a partial route.
+/// Search on a snapshot. The live camp can continue producing while the
+/// scout holds position. Only a fully validated route or plot is committed.
 pub struct Planning(Pin<Box<dyn Future<Output = Outcome> + Send>>);
 impl Planning {
     pub fn travel(game: Logging, body: Body, goal: Option<crate::globe::Vector>) -> Self {
@@ -56,6 +56,14 @@ impl Planning {
             let status = game.place_sliced(body, plot).await;
             (game, status)
         }))
+    }
+    /// Poll the snapshot without replacing live workers or inventories.
+    /// The caller serializes orders and advances only tick_camp between polls.
+    pub fn advance_live(&mut self, live: &mut Logging) -> Poll<Result<(), Failure>> {
+        let Poll::Ready((plan, status)) = self.advance() else {
+            return Poll::Pending;
+        };
+        Poll::Ready(status.and_then(|()| live.commit_plan(plan)))
     }
     /// Run one fixed slice. Poll again next planning tick only if pending.
     pub fn advance(&mut self) -> Poll<Outcome> {
@@ -313,6 +321,43 @@ impl Logging {
         }
         Ok(())
     }
+    fn commit_plan(&mut self, plan: Self) -> Result<(), Failure> {
+        let plot = plan.plots().get(self.plots().len()).copied();
+        if let Some(p) = plot
+            && self.workers().iter().any(|w| p.hits(w.at, PERSON, true))
+        {
+            return Err(Failure::Occupied);
+        }
+        if let Some(journey) = plan.state.journey {
+            // Terrain and buildings were locked during the search, but a
+            // colleague may now be standing on a previously clear segment.
+            for slot in 2..=5 {
+                let at = self.actor(slot).at;
+                if slot != plan.slot
+                    && at != plan.actor(slot).at
+                    && !plan.allows_camp_step(journey, at)
+                {
+                    return Err(Failure::Access);
+                }
+            }
+            if self.actor(plan.slot).at != plan.state.at || !self.select_scout(plan.slot as u32) {
+                return Err(Failure::Access);
+            }
+            self.state.journey = Some(journey);
+            self.state.phase = plan.state.phase;
+            self.state.patrol = None;
+            self.state.source = None;
+            self.route = plan.route;
+        }
+        if let Some(p) = plot {
+            self.district.plots.push(p);
+            self.path.clear();
+            for h in &mut self.helpers {
+                h.path.clear();
+            }
+        }
+        Ok(())
+    }
     fn address(&self, p: Point) -> Address {
         self.district.position(p).unwrap().into()
     }
@@ -462,11 +507,27 @@ impl Logging {
         }
     }
     pub fn tick(&mut self) {
+        self.tick_workers(true);
+    }
+    pub fn camp_active(&self) -> bool {
+        self.workers().iter().any(|w| {
+            matches!(
+                w.phase,
+                Phase::Walking | Phase::Outbound | Phase::Cutting | Phase::Returning
+            )
+        })
+    }
+    pub fn tick_camp(&mut self) {
+        self.tick_workers(false);
+    }
+    fn tick_workers(&mut self, advance_scout: bool) {
         // Step the scout first. Restore canonical slot order for camp work,
         // skipping the scout even on the exact tick of returning home.
         let scout = (self.march.is_some() || self.state.journey.is_some()).then_some(self.slot);
         if let Some(slot) = scout {
-            self.step(None);
+            if advance_scout {
+                self.step(None);
+            }
             if slot != 2 {
                 self.swap_hand(slot);
             }
@@ -785,6 +846,95 @@ mod tests {
 #[cfg(test)]
 mod crew_tests {
     use super::*;
+    fn commit(job: &mut Planning, g: &mut Logging) -> Result<(), Failure> {
+        loop {
+            if let Poll::Ready(status) = job.advance_live(g) {
+                return status;
+            }
+        }
+    }
+
+    #[test]
+    fn live_search_preserves_work_on_cancel_retarget_and_build() {
+        let b = Body::new(1, 384.).unwrap();
+        let mut g = Logging::new(District::new(b, 2, 7).unwrap());
+        let target = g.district.centre.advance(275.).unwrap().up();
+        assert!(g.assign(b, 2, Some(11)));
+        let mut cancelled = Planning::travel_for(g.clone(), b, 5, Some(target));
+        assert!(cancelled.advance_live(&mut g).is_pending());
+        for _ in 0..50 {
+            g.tick_camp()
+        }
+        drop(cancelled);
+        assert!(g.actor(5).journey.is_none());
+        let mut route = Planning::travel_for(g.clone(), b, 5, Some(target));
+        assert!(route.advance_live(&mut g).is_pending());
+        for _ in 0..200 {
+            g.tick_camp();
+            if g.worker().wood > 0 {
+                break;
+            }
+        }
+        let delivered = g.worker().clone();
+        assert_eq!(delivered.wood, 10);
+        commit(&mut route, &mut g).unwrap();
+        assert_eq!(g.worker(), &delivered);
+        assert_eq!(g.actor(5).wood, 10);
+        assert_eq!(g.actor(5).tick, 0);
+        for _ in 0..10 {
+            g.tick()
+        }
+        let old = g.actor(5).journey;
+        let mut rejected = Planning::travel_for(g.clone(), b, 5, Some([0.; 3]));
+        g.tick_camp();
+        let latest = g.worker().clone();
+        assert_eq!(commit(&mut rejected, &mut g), Err(Failure::Access));
+        assert_eq!(g.actor(5).journey, old);
+        assert_eq!(g.worker(), &latest);
+        let plot = Plot {
+            at: [0., 26.],
+            yaw: 0.,
+            airfield: false,
+        };
+        let mut building = Planning::place(g.clone(), b, plot);
+        for _ in 0..5 {
+            g.tick_camp()
+        }
+        let latest = g.worker().clone();
+        commit(&mut building, &mut g).unwrap();
+        assert_eq!(g.plots(), &[plot]);
+        assert_eq!(g.worker(), &latest);
+        assert_eq!(g.actor(5).tick, 10);
+        assert!(g.actor(5).journey.is_some());
+    }
+
+    #[test]
+    fn stale_foundation_and_destination_are_rejected_without_rollback() {
+        let body = Body::new(0, 2048.).unwrap();
+        let mut g = Logging::new(District::new(body, 42, 0).unwrap());
+        let at = [13., 12.];
+        assert!(g.walk(body, 4, at));
+        let plot = Plot {
+            at,
+            yaw: 0.,
+            airfield: false,
+        };
+        let mut build = Planning::place(g.clone(), body, plot);
+        let goal = g.district.position(at).unwrap().up();
+        let mut travel = Planning::travel_for(g.clone(), body, 5, Some(goal));
+        assert!(g.clone().place(body, plot).is_ok());
+        assert!(finish(g.clone().travel_sliced(body, 5, Some(goal))));
+        for _ in 0..200 {
+            g.tick_camp()
+        }
+        assert!(dist(g.actor(4).at, at) < 1e-6);
+        assert_eq!(commit(&mut build, &mut g), Err(Failure::Occupied));
+        assert_eq!(commit(&mut travel, &mut g), Err(Failure::Access));
+        assert!(dist(g.actor(4).at, at) < 1e-6);
+        assert!(g.plots().is_empty());
+        assert!(g.actor(5).journey.is_none());
+    }
+
     #[test]
     fn each_scout_keeps_its_identity_through_retarget_recall_and_work() {
         let body = Body::new(0, 2048.).unwrap();

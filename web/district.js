@@ -52,7 +52,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   log.textContent=t('Holz sammeln','Gather wood')
   info.textContent=''
   if(watch)$('districtHelp').textContent=t('Liveansicht · Du schaust zu.','Live view · Spectator mode.')
-  let workers=[],selected=0,manual=false
+  let workers=[],selected=0,manual=false,planning=false
   const patrolling=w=>!!w?.patrol&&w.phase!=='Idle'
   const away=w=>!!w?.journey||patrolling(w)
   const picker=$('crew'),stop=$('stopWood')
@@ -80,7 +80,8 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   recall.textContent=t('Zurückrufen','Recall')
   function journey(destination){
     if(!ready||watch||ws.readyState!==WebSocket.OPEN)return
-    picker.disabled=true
+    planning=true
+    present()
     notice.textContent=t('Weg wird geprüft …','Checking route …')
     sound.respond('order','villager',1)
     ws.send(JSON.stringify({id,seat,worker:selected+2,destination}))
@@ -177,7 +178,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
       disk(x,z,Math.max(.35,3.5/scale),member.load?'#ffc458':index===selected?'#58ebff':'#fbfaf3')
     }
     for(const plot of placed)drawPlot(plot,'#efca82')
-    if(!ready||pending)return
+    if(!ready||pending||planning)return
     if(watch||workers.some(patrolling)||(!hover&&worker?.phase!=='Idle')){
       status.textContent=t('Gebaut ','Built ')+placed.length
       return
@@ -239,7 +240,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   const live={...config,live:true}
   ws.onopen=()=>ws.send(JSON.stringify(watch?{watch,config:live}:live))
   function groundOrder(x,z){
-    if(watch||!ready||marching()||worker.journey||ws.readyState!==WebSocket.OPEN)return
+    if(watch||!ready||planning||marching()||worker.journey||ws.readyState!==WebSocket.OPEN)return
     if(Math.hypot(x,z)>=19){
       if(workers.some(away)){
         notice.textContent=t('Es ist bereits ein Bürger unterwegs.','A citizen is already scouting.')
@@ -266,7 +267,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
     ws.send(JSON.stringify({id,seat,worker:selected+2,patrol:[x,z]}))
   }
   function gather(tree){
-    if(marching()||worker?.journey)return
+    if(planning||marching()||worker?.journey)return
     if(!ready||watch||ws.readyState!==WebSocket.OPEN)return
     notice.textContent=''
     setZoom(true)
@@ -299,7 +300,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   function present(){
     view?.update(worker,placed,workers,selected)
     const busy=workers.some(away)
-    picker.disabled=false
+    picker.disabled=planning
     workers.forEach((w,i)=>{
       if(!picker.options[i])picker.add(new Option('',String(i)))
       const title=t('Bürger ','Citizen ')+(i+1)+' · '+labels[w.phase]
@@ -309,11 +310,12 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
     travel.disabled=busy&&!worker.journey||worker.load>0||worker.phase!=='Idle'&&!worker.journey
     recall.hidden=!!watch||!worker.journey
     recall.disabled=worker.phase==='Recalling'
-    $('north').disabled=$('south').disabled=busy||worker.load>0||worker.phase!=='Idle'
+    $('north').disabled=$('south').disabled=planning||busy||worker.load>0||worker.phase!=='Idle'
     $('buildTools').hidden=!!watch||workers.some(patrolling)
     stop.hidden=!!watch||!worker.load&&!['Walking','Outbound','Cutting','Returning','Blocked'].includes(worker.phase)
+    stop.disabled=planning
     stop.textContent=worker.walk?t('Anhalten','Halt'):worker.load?t('Abliefern und stoppen','Deliver and stop'):t('Arbeit stoppen','Stop work')
-    log.disabled=!['Idle','Blocked'].includes(worker.phase)||!worker.walk&&!worker.stock.some(Boolean)
+    log.disabled=planning||!['Idle','Blocked'].includes(worker.phase)||!worker.walk&&!worker.stock.some(Boolean)
     log.textContent=worker.phase==='Blocked'?t('Erneut versuchen','Retry'):t('Holz sammeln','Gather wood')
     info.dataset.citizen=selected+1
     info.dataset.tick=worker.tick
@@ -344,7 +346,8 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
     }
     if(packet.planning){
       notice.textContent=t('Weg wird gesucht · Neues Ziel möglich …','Finding route · You can change destination …')
-      log.disabled=$('north').disabled=$('south').disabled=true
+      planning=true
+      present()
       return
     }
     if(packet.worker){
@@ -358,13 +361,14 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
         if(packet.worker.wood>worker.wood||packet.plots.length>placed.length)sound.effect('complete')
         if(next.some((w,i)=>w.phase==='Cutting'&&workers[i]?.phase!=='Cutting'))sound.effect('wood')
       }
+      planning=!!packet.campUpdate&&!watch
       workers=next
       worker=next[selected]
       ready=true
       placed.splice(0,placed.length,...packet.plots)
       present()
       if((!wasMarching&&marching()||!wasAway&&worker.journey)&&spatial)view.follow()
-      if(!wasAway&&worker.journey||notice.textContent.endsWith('…'))notice.textContent=''
+      if(!planning&&(!wasAway&&worker.journey||notice.textContent.endsWith('…')))notice.textContent=''
       return
     }
     if(packet.rejected){notice.textContent=status.textContent=t('Auftrag abgelehnt','Order declined');return}

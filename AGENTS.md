@@ -78,7 +78,7 @@ Für Änderungen am Erscheinungsbild der Kugelsiedlung mit gesetzter `EARTH_URL`
 
 Für Änderungen am Wald im [Fernbereich](docs/planeten.md#wald-im-fernbereich) den Test mit `GROVE_SAMPLE=1 GPU=1 node tests/district-travel.mjs` bis zum zweiten Geländewechsel ausführen. Mit `NVIDIA=1` zusätzlich den Speicher des GPU-Prozesses messen.
 
-Für [Fernziele](docs/planeten.md#fernziel-und-rückruf) bei Standardtempo `GPU=1 node tests/district-travel.mjs` ausführen. Die Messung umfasst Zielwechsel, Halt, Rückruf und erneute Holzernte.
+Für [Fernziele](docs/planeten.md#fernziel-und-rückruf) bei Standardtempo `GPU=1 node tests/district-travel.mjs` ausführen. Die Messung umfasst Zielwechsel, Halt, Rückruf und erneute Holzernte. Mit `node tests/district-live-planning.mjs` den Fortschritt im selben Lager während der Suche prüfen.
 
 Der Großkartentest läuft standardmäßig mit Software-Rendering und kann länger dauern. Auf einem Rechner mit Vulkan-Unterstützung lässt er sich mit `GPU=1 MAP_SIZE=9 node tests/generated-match.mjs` beschleunigen.
 

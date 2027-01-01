@@ -201,16 +201,22 @@ pub async fn run(mut ws: WebSocket) {
     let mut building = false;
     let mut announced = false;
     let mut remaining = 1024;
+    let mut camp_update = false;
     loop {
-        if pending.is_none()
+        if (pending.is_none() || camp_update)
             && let Some(room) = &room
         {
-            let text = serde_json::json!({"worker":game.worker(),"workers":game.workers(),"plots":game.plots()}).to_string();
+            let mut packet = serde_json::json!({"worker":game.worker(),"workers":game.workers(),"plots":game.plots()});
+            if camp_update {
+                packet["campUpdate"] = true.into();
+            }
+            let text = packet.to_string();
             room.1.send_replace(text.clone());
             if !send(&mut ws, text).await {
                 return;
             }
         }
+        camp_update = false;
         if remaining == 0 {
             return;
         }
@@ -222,7 +228,7 @@ pub async fn run(mut ws: WebSocket) {
         }
         let event = tokio::select! {
             _=clock.tick(),if pending.is_some()=>Event::Plan,
-            _=timer.tick(),if active && pending.is_none()=>Event::Tick,
+            _=timer.tick(),if active && (pending.is_none() || game.camp_active())=>Event::Tick,
             result=timeout(Duration::from_secs(300),ws.recv()),if !building=>match result {
                 Ok(Some(Ok(message)))=>Event::Input(message),
                 _=>return,
@@ -230,8 +236,13 @@ pub async fn run(mut ws: WebSocket) {
         };
         let msg = match event {
             Event::Tick => {
+                camp_update = pending.is_some();
                 let Ok(updated) = tokio::task::spawn_blocking(move || {
-                    game.tick();
+                    if camp_update {
+                        game.tick_camp();
+                    } else {
+                        game.tick();
+                    }
                     game
                 })
                 .await
@@ -243,14 +254,15 @@ pub async fn run(mut ws: WebSocket) {
             }
             Event::Plan => {
                 let mut plan = pending.take().unwrap();
-                let Ok((plan, result)) = tokio::task::spawn_blocking(move || {
-                    let result = plan.advance();
-                    (plan, result)
+                let Ok((updated, plan, result)) = tokio::task::spawn_blocking(move || {
+                    let result = plan.advance_live(&mut game);
+                    (game, plan, result)
                 })
                 .await
                 else {
                     return;
                 };
+                game = updated;
                 match result {
                     std::task::Poll::Pending => {
                         pending = Some(plan);
@@ -261,8 +273,7 @@ pub async fn run(mut ws: WebSocket) {
                             announced = true;
                         }
                     }
-                    std::task::Poll::Ready((updated, status)) => {
-                        game = updated;
+                    std::task::Poll::Ready(status) => {
                         announced = false;
                         planning_worker = None;
                         if building {
