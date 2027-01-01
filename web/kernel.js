@@ -25,3 +25,9 @@ async function load(){
   }
 }
 export const kernel=(await load()).instance.exports
+
+// A Rust allocation can grow WebAssembly.Memory and detach the previous
+// ArrayBuffer. Resolve the pointer before reading the current buffer.
+export function floatView(ptr,length){
+  return new Float64Array(kernel.memory.buffer,ptr,length)
+}

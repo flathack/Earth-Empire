@@ -1,4 +1,4 @@
-import {kernel} from '../web/kernel.js'
+import {floatView,kernel} from '../web/kernel.js'
 import {mutual} from '../web/diplomacy.js'
 import {isStrategist,patients} from '../web/warriors.js'
 
@@ -11,7 +11,7 @@ export function fieldCare(game,byId=new Map(game.entities.map(e=>[e.id,e]))){
   const n=game.entities.length
   const indexOf=new Map(game.entities.map((e,i)=>[e.id,i]))
   const size=HEADER+STRIDE*n
-  const buf=new Float64Array(kernel.memory.buffer,kernel.field_care_buffer(n),size)
+  const buf=floatView(kernel.field_care_buffer(n),size)
   const seats=Math.min(8,game.players?.length??game.teams?.length??8)
   for(let a=0;a<8;a++){
     let mask=0
@@ -33,7 +33,7 @@ export function fieldCare(game,byId=new Map(game.entities.map(e=>[e.id,e]))){
     buf[b+7]=0
   }
   kernel.field_care_run(revision,n)
-  const out=new Float64Array(kernel.memory.buffer,kernel.field_care_buffer(n),size)
+  const out=floatView(kernel.field_care_buffer(n),size)
   for(let i=0;i<n;i++){
     const e=game.entities[i],b=HEADER+STRIDE*i
     e.hp=out[b+3]

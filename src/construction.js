@@ -1,5 +1,5 @@
 import {shiftPrice} from '../web/metallurgy.js'
-import {kernel} from '../web/kernel.js'
+import {floatView,kernel} from '../web/kernel.js'
 import {buildPrice,refund} from '../web/construction.js'
 import {resources} from '../web/tribute.js'
 
@@ -72,7 +72,7 @@ export function repairQuote(maxHp,missing,workers,cost){
 export function repair(site,workers,player,cost){
   if(!workers.length)return
   const size=HEADER+3*workers.length
-  const buf=new Float64Array(kernel.memory.buffer,kernel.crew_buffer(workers.length),size)
+  const buf=floatView(kernel.crew_buffer(workers.length),size)
   buf[0]=site.hp
   buf[1]=site.maxHp
   for(const [i,key] of resources.entries()){
@@ -87,7 +87,7 @@ export function repair(site,workers,player,cost){
   }
   const changed=kernel.repair_step(workers.length,player.metallurgy===1)
   // Reacquire the view after WASM calls that can grow linear memory.
-  const out=new Float64Array(kernel.memory.buffer,kernel.crew_buffer(workers.length),size)
+  const out=floatView(kernel.crew_buffer(workers.length),size)
   if(changed){
     site.hp=out[0]
     const mask=out[12]>>>0
@@ -107,7 +107,7 @@ export function repair(site,workers,player,cost){
 export function construct(site,crew){
   if(!site.hp||!crew.length)return
   const size=HEADER+3*crew.length
-  const buf=new Float64Array(kernel.memory.buffer,kernel.crew_buffer(crew.length),size)
+  const buf=floatView(kernel.crew_buffer(crew.length),size)
   buf[0]=site.hp
   buf[1]=site.maxHp
   buf[2]=site.buildTotal
@@ -120,7 +120,7 @@ export function construct(site,crew){
     buf[base+2]=order.pending?.length?1:0
   }
   const completed=kernel.construct_step(crew.length,site.type==='farm')
-  const out=new Float64Array(kernel.memory.buffer,kernel.crew_buffer(crew.length),size)
+  const out=floatView(kernel.crew_buffer(crew.length),size)
   if(completed){
     site.hp=out[0]
     site.buildLeft=0

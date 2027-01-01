@@ -81,6 +81,21 @@ Die WASM-Funktionen für Arbeit und Zahlung liefern kurzlebige Ergebnisse. Die A
 
 `node --test tests/production-parity.test.js` vergleicht auf Fluss und Ebene beide Regelprofile mit 468a97c. Die Prüfsumme über je 400 Schritte erfasst Aufträge, Baufortschritt, Belegung, Trefferpunkte, Warteschlangen, Nahrung, Holz und Stein. Diese Messung prüft die Migration. Für einen Abgleich mit den Referenzspielen sind weitere kontrollierte Partien nötig.
 
+### Speicherwachstum bei großen Gruppen
+
+Rust kann beim Reservieren eines größeren Gruppenpuffers den linearen WASM-Speicher erweitern. Der bisherige `ArrayBuffer` wird dabei ungültig. JavaScript wertet Argumente von links nach rechts aus. Wer im Konstruktor zuerst `kernel.memory.buffer` und dann die reservierende Funktion aufruft, kann dadurch eine bereits ungültige Ansicht anlegen.
+
+Für Feldheilung, Schlachtruf, Bau, Reparatur und Propheteneffekte löst [floatView](../web/kernel.js) die Adresse vor dem Speicherzugriff auf. Nach dem Simulationstakt werden die Ergebnisse aus einer frischen Ansicht gelesen. Bei mehreren Puffern alle Adressen vor der ersten gemeinsamen Ansicht reservieren oder die erste Ansicht vor der nächsten Reservierung vollständig verarbeiten.
+
+```sh
+npm run build:kernel
+node --test tests/group-memory.test.js tests/faith-memory.test.js
+```
+
+Der [Gruppentest](../tests/group-memory.test.js) startet jeden Vorgang mit einer eigenen WASM-Instanz. Die Eingabe ist größer als der gesamte Anfangsspeicher. Geprüft werden der letzte Eintrag, der zweite Takt und bei Reparatur auch der Holzverbrauch. Die Gruppengrößen erzwingen Speicherwachstum und sind kein Leistungstest.
+
+Bei der gesonderten Docker-Prüfung mit 2.048 Einheiten (#477) wuchs der Speicher im ersten Heilungstakt von 1.179.648 auf 1.507.328 Byte. Die letzte Einheit erhielt erst 25 und dann 20 Trefferpunkte zurück (20 → 45 → 65). Der Auftrag endete ohne weitere Speichererweiterung. Spielregeln und Speicherformat blieben unverändert.
+
 ## Spielstände nach Containerwechsel
 
 `tests/save-restart.mjs` startet unter Linux isolierte Container mit einem temporären Verzeichnis und prüft über Chromium Sitzplatz, Auftrag und Abbuchung nach Neustarts. Für einen echten Versionswechsel zusätzlich `EARTH_V1_IMAGE` auf die lokale Image-ID des vorherigen Servers setzen. Ohne diese Variable erzeugt der Test das v1-Format aus einem aktuellen Spielstand. Fehlerfälle prüfen bytegenau, dass die Datei unverändert bleibt.

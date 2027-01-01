@@ -1,5 +1,5 @@
 import {concealed} from './emissaries.js'
-import {kernel} from '../web/kernel.js'
+import {floatView,kernel} from '../web/kernel.js'
 import {isStrategist} from '../web/warriors.js'
 
 const HEADER=8,STRIDE=8
@@ -33,7 +33,7 @@ export function cryStep(game,byId,hostile){
     if(unit.passengers)for(const p of unit.passengers)rows.push({unit:p,passenger:true})
   }
   const n=rows.length,size=HEADER+STRIDE*n
-  const buf=new Float64Array(kernel.memory.buffer,kernel.cry_buffer(n),size)
+  const buf=floatView(kernel.cry_buffer(n),size)
   const seats=Math.min(8,game.players?.length??game.teams?.length??8)
   for(let a=0;a<8;a++){
     let mask=0
@@ -58,7 +58,7 @@ export function cryStep(game,byId,hostile){
     }
   }
   kernel.cry_run(n)
-  const out=new Float64Array(kernel.memory.buffer,kernel.cry_buffer(n),size)
+  const out=floatView(kernel.cry_buffer(n),size)
   for(let i=0;i<n;i++){
     const {unit,passenger}=rows[i],b=HEADER+STRIDE*i
     const wait=out[b+4],shaken=out[b+5],left=out[b+6]

@@ -2,7 +2,7 @@ import {concealed} from './emissaries.js'
 import {buildTicks} from '../web/construction.js'
 import {isHero} from '../web/warriors.js'
 import {babelTargets} from '../web/wonder-effects.js'
-import {kernel} from '../web/kernel.js'
+import {floatView,kernel} from '../web/kernel.js'
 import {conversionDelay} from '../web/civilizations.js'
 import {wardAt,targetedSpell,fireClass,statusSpell,susceptible,hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
 import {isFort} from '../web/forts.js'
@@ -107,15 +107,9 @@ function convert(game,owner,target){
   }
 }
 
-// A Rust allocation can grow WebAssembly.Memory and detach the previous
-// ArrayBuffer. Resolve the pointer before reading the current buffer.
-function faithView(ptr,length){
-  return new Float64Array(kernel.memory.buffer,ptr,length)
-}
-
 function writeWards(game,wards){
   if(!wards.length)return 0
-  const buf=faithView(kernel.faith_wards_buffer(wards.length),4*wards.length)
+  const buf=floatView(kernel.faith_wards_buffer(wards.length),4*wards.length)
   for(let i=0;i<wards.length;i++){
     const w=wards[i],b=4*i
     buf[b]=w.owner
@@ -197,7 +191,7 @@ function advanceDisasters(game,activeWards,hostile){
   const fields=game.disasters,units=game.entities
   const wardCount=writeWards(game,activeWards())
   const fSize=8+6*fields.length
-  const fBuf=faithView(kernel.faith_fields_buffer(fields.length),fSize)
+  const fBuf=floatView(kernel.faith_fields_buffer(fields.length),fSize)
   const seats=Math.min(8,game.players.length)
   for(let a=0;a<8;a++){
     let mask=0
@@ -214,7 +208,7 @@ function advanceDisasters(game,activeWards,hostile){
     fBuf[b+5]=f.left
   }
   const uSize=6*units.length
-  const uBuf=faithView(kernel.faith_units_buffer(uSize),uSize)
+  const uBuf=floatView(kernel.faith_units_buffer(uSize),uSize)
   for(let i=0;i<units.length;i++){
     const e=units[i],b=6*i
     uBuf[b]=e.owner
@@ -226,13 +220,13 @@ function advanceDisasters(game,activeWards,hostile){
   }
   const half=fields.some(f=>f.kind==='volcano'&&f.next===game.tick)?worldSize(game.settings)/2:50
   kernel.faith_disasters_run(game.faith,game.tick,half,wardCount,fields.length,units.length)
-  const fOut=faithView(kernel.faith_fields_buffer(fields.length),fSize)
+  const fOut=floatView(kernel.faith_fields_buffer(fields.length),fSize)
   for(let i=0;i<fields.length;i++){
     const f=fields[i],b=8+6*i
     f.next=fOut[b+4]
     f.left=fOut[b+5]
   }
-  const uOut=faithView(kernel.faith_units_buffer(uSize),uSize)
+  const uOut=floatView(kernel.faith_units_buffer(uSize),uSize)
   for(let i=0;i<units.length;i++)units[i].hp=uOut[6*i+3]
 }
 
@@ -243,7 +237,7 @@ function advanceFires(game,activeWards){
   if(!units.some(e=>e.burning))return
   const wardCount=writeWards(game,activeWards())
   const size=6*units.length
-  const buf=faithView(kernel.faith_units_buffer(size),size)
+  const buf=floatView(kernel.faith_units_buffer(size),size)
   for(let i=0;i<units.length;i++){
     const e=units[i],b=6*i
     buf[b]=e.owner
@@ -254,7 +248,7 @@ function advanceFires(game,activeWards){
     buf[b+5]=e.burning??0
   }
   kernel.faith_fires_run(game.faith,wardCount,units.length)
-  const out=faithView(kernel.faith_units_buffer(size),size)
+  const out=floatView(kernel.faith_units_buffer(size),size)
   for(let i=0;i<units.length;i++){
     const e=units[i],b=6*i
     e.hp=out[b+3]
@@ -274,7 +268,7 @@ function advanceStatuses(game,activeWards){
   if(!units.some(e=>e.affliction))return
   const wardCount=writeWards(game,activeWards())
   const size=8*units.length
-  const buf=faithView(kernel.faith_units_buffer(size),size)
+  const buf=floatView(kernel.faith_units_buffer(size),size)
   for(let i=0;i<units.length;i++){
     const e=units[i],b=8*i,status=e.affliction
     buf[b]=e.owner
@@ -287,7 +281,7 @@ function advanceStatuses(game,activeWards){
     buf[b+7]=status?.left??0
   }
   kernel.faith_statuses_run(game.faith,wardCount,units.length)
-  const out=faithView(kernel.faith_units_buffer(size),size)
+  const out=floatView(kernel.faith_units_buffer(size),size)
   for(let i=0;i<units.length;i++){
     const e=units[i],b=8*i
     e.hp=out[b+3]
