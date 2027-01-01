@@ -25,6 +25,45 @@ Der Bericht steht in `build/load-chromium-continental-1080p.json`. Zum Vergleich
 
 Ein zweiter Lauf mit acht WebSocket-Clients (`ARMY_CONTINENTAL=1 COMPARE=1 EARTH_IMAGE=earth:continental node tests/army-load.mjs`) verglich komprimierten Versand mit reinem JSON. Die 800 Zustände pro Profil hatten nach dem Entpacken jeweils dieselbe Prüfsumme. Die übertragene Nutzlast sank von 117,59 auf 29,59 MB je Profil.
 
+## Dauerbeschuss am Stadtrand
+
+Der bisherige Test mit Infanterie misst auch die Zeit nach dem Gefecht. Für #147 gibt es zusätzlich eine zweite Aufstellung mit acht Städten und 1.024 gegnerischen Granatwerferpaaren in Epoche X. Größere Abstände zwischen den Paaren begrenzen den Flächenschaden. Lebenspunkte, Schaden und Nachladezeit stammen unverändert aus dem Spiel. Die Aufstellung überschreitet die Bevölkerungsgrenze. In der Sicht von Platz 0 müssen alle 2.048 Soldaten in jedem der vier Abschnitte von je 25 Takten Lebenspunkte verlieren und am Ende noch leben.
+
+### Messung wiederholen
+
+Mit gebautem Kernel und Docker-Image aus dem Projektverzeichnis ausführen. Für einen Vergleich die Ergebnisdatei nach jedem Lauf unter anderem Namen sichern und alle Dateien gemeinsam an das Auswertungsprogramm übergeben.
+
+```sh
+EARTH_IMAGE=$(docker compose images -q earth) ARMY_CONTINENTAL=1 \
+  ARMY_SUSTAINED=1 ARMY_BROWSER=1 ARMY_RESOLUTION=1920x1080 node tests/army-load.mjs
+node tools/bench/sustained.mjs build/load-chromium-sustained-continental-1080p.json
+```
+
+Der [Auswerter](../tools/bench/sustained.mjs) prüft die Messfenster, die Anzahl der Nachrichten, die Browserkonfiguration und die Prüfsumme über alle entpackten Nachrichten aller acht Plätze je Profil. Der Test selbst vergleicht jeden zuletzt gespeicherten Zustand mit seiner Wiederholung. Der Server darf zwischen Takt 100 und dem Anhalten weitere Schritte ausführen.
+
+### Aufwand der Wildbewegung
+
+Die Bewegung der Hirsche prüfte für jeden Schritt selbst am anderen Kartenende die Entfernung und den Radius aller stehenden Objekte. Jetzt verwirft der Server Objekte außerhalb des größten möglichen Baukreises plus Tierradius zunächst über die Koordinaten. Im Nahbereich bleibt die bisherige Kreisprüfung einschließlich ihrer Reihenfolge bestehen. Der [Grenztest](../tests/hunting.test.js) prüft beide Seiten der Kolosseumgrenze im Abstand von einem Millimeter.
+
+Im isolierten Vergleich mit `906fc6c` liefen zwei Kopien derselben Startpartie abwechselnd zuerst. Nach jeweils 25 Takten waren die Spielzustände identisch. Für 100 Aufrufe von `step` sank die Gesamtdauer in EE von 1.506 auf 987 ms und in AoC von 1.542 auf 914 ms. Diese Einzelmessung umfasst keine Sichtaktualisierung, Speicherung oder Netzwerkübertragung.
+
+### Docker mit acht verbundenen Plätzen
+
+[Full-HD-Aufnahme nach Takt 100](bilder/stadtrand-dauerbeschuss.jpg) und [Messwerte je Durchlauf](bench/army-147-sustained.jsonl). Ein Chromium-161-Client mit Vulkan und sieben WebSocket-Clients spielten auf einem Ryzen 7 7800X3D mit RTX 5070 Ti bei 1.920 × 1.080. Die Kamera zeigte einen Ausschnitt der Formation. Der Browser erfasste Bildintervalle nach dem Kamerasprung, der Server alle 100 Takte. Das entspricht zehn Sekunden Spielzeit.
+
+Je Profil und Stand gab es drei Durchläufe. Die Läufe 1, 4 und 5 nutzten das bisherige Image, die Läufe 2, 3 und 6 das Image mit der Änderung aus `35e98d3`. Zwei vorangegangene Starts scheiterten beim Laden von Browsermodulen mit `ERR_NETWORK_CHANGED`. Der Test wartet jetzt vor dem ersten Seitenaufruf zwei Sekunden, damit Chromium die neue Docker-Netzwerkschnittstelle übernehmen kann. Die Fehlerprüfung bleibt aktiv.
+
+Die Tabelle zeigt die Spanne der mittleren Bildraten, je den Median der drei gemessenen Perzentile in Millisekunden und die Überschreitungen über alle Takte. „Simulation“ enthält auch Sichtaktualisierung und Sicherung. Der Gesamttakt umfasst zusätzlich die Aufbereitung und Übergabe der Ansichten.
+
+| Profil | FPS | Bild p50 / p95 / p99 | Simulation p95 | Gesamttakt p95 | Takte über 100 ms | Maximum |
+|---|---:|---:|---:|---:|---:|---:|
+| EE vorher | 60,00–60,02 | 16,70 / 20,60 / 24,00 | 40,98 | 58,88 | 2 / 300 | 102,76 |
+| EE danach | 58,40–60,05 | 16,80 / 21,50 / 26,20 | 36,72 | 70,69 | 2 / 300 | 102,71 |
+| AoC vorher | 59,99–60,03 | 16,70 / 20,90 / 23,40 | 32,22 | 52,30 | 2 / 300 | 106,76 |
+| AoC danach | 56,44–60,01 | 16,80 / 21,40 / 30,80 | 39,65 | 73,76 | 6 / 300 | 151,83 |
+
+Die Daten aller acht Plätze stimmen vor und nach der Änderung für jedes Profil überein. Alle zwölf Replays bestätigten den jeweiligen Spielstand. Die Ersparnis des isolierten Schritts schlug sich in dieser Serie nicht zuverlässig im Gesamttakt nieder. Die gemessenen p95-Gesamtzeiten waren nach der Änderung höher. Auch die Last anderer Prozesse auf dem Rechner schwankte. Die Ursache bleibt offen. In acht von zwölf Überschreitungen fiel die Verzögerung auf den Speichertakt 100. [#478](https://github.com/flathack/Earth-Empire/issues/478) verfolgt die getrennte Zeitmessung. Für einen stabilen Betrieb mit 60 FPS, längere Partien und Mittelklassehardware fehlen weitere Nachweise.
+
 ## Messmatrix für die Freigabe
 
 Die [Browserprüfung der freien Partien](freigabe.md) ergänzt diese Lastmessung um Funktionstests beider Profile.

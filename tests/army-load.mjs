@@ -21,12 +21,14 @@ const resolution=process.env.ARMY_RESOLUTION??'1280x800'
 assert.ok(['1280x800','1920x1080'].includes(resolution)&&(!process.env.ARMY_RESOLUTION||render))
 const viewport=resolution==='1920x1080'?{width:1920,height:1080}:{width:1280,height:800}
 const cities=process.env.ARMY_CONTINENTAL==='1'
-const suffix=(cities?'-continental':'')+(resolution==='1920x1080'?'-1080p':'')
+const sustained=process.env.ARMY_SUSTAINED==='1'
+assert.ok(!sustained||cities,'ARMY_SUSTAINED requires ARMY_CONTINENTAL=1')
+const suffix=(sustained?'-sustained':'')+(cities?'-continental':'')+(resolution==='1920x1080'?'-1080p':'')
 const cap=Number(process.env.ARMY_FPS??0)
 assert.ok(Number.isInteger(cap)&&cap>=0&&cap<=240&&(!cap||render))
 const results=[]
 mkdirSync('build',{recursive:true})
-const report='build/load-'+(render?'chromium'+suffix+(cap?'-'+cap:''):cities?'server-continental':'server')+'.json'
+const report='build/load-'+(render?'chromium'+suffix+(cap?'-'+cap:''):'server'+suffix)+'.json'
 rmSync(report,{force:true})
 const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
 const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
@@ -46,7 +48,16 @@ async function run(profile,ai,packed){
   }
   const errors=[]
   try{
-    const {start,center}=cities?continentalArmy(profile):{start:fixture(profile)}
+    const {start,center}=cities?continentalArmy(profile,sustained):{start:fixture(profile)}
+    const pressure=[]
+    const health=new Map(start.game.entities.filter(e=>e.type==='soldier').map(e=>[e.id,e.hp]))
+    function sampleFire(msg){
+      if(!sustained||msg.game.tick%25)return
+      const soldiers=msg.game.entities.filter(e=>e.type==='soldier')
+      const damaged=soldiers.filter(e=>e.hp<health.get(e.id)).length
+      for(const e of soldiers)health.set(e.id,e.hp)
+      pressure.push({tick:msg.game.tick,visible:soldiers.length,damaged})
+    }
     const {mapType,seed,startEpoch,stock}=start.game.settings
     saveMatch(file,start)
     id=docker('run','--detach','--pull=never','--publish','127.0.0.1::8080','--user',user,
@@ -67,6 +78,7 @@ async function run(profile,ai,packed){
       streams.push(stream)
       const client=await connectTo(Number(address.split(':')[1]),30000,(msg,size,body,binary)=>{
         if(msg.type!=='state'||msg.lobby||msg.game.tick<1||msg.game.tick>100)return
+        if(i===0)sampleFire(msg)
         checkFrame(i,msg.game.tick,size,body,binary)
         const now=performance.now()
         if(last!==undefined)gaps.push(now-last)
@@ -98,6 +110,8 @@ async function run(profile,ai,packed){
         checkFrame(7,msg.game.tick,binary?payload.length:body.length,body,binary)
         if(binary)binaryFrames++
       }))
+      // Let Chromium finish processing the new Docker network interface before loading modules.
+      await delay(2000)
       await page.goto('http://'+address+'/?room='+room+'&count=8&lobby=1&frameProbe=1'+(cap?'&fps='+cap:''))
       await page.click('#ready')
       await page.waitForSelector('#ready[aria-pressed=true]')
@@ -170,6 +184,10 @@ async function run(profile,ai,packed){
     if(ai)assert.ok(aiOrders>0)
     const troops=saved.game.entities.filter(e=>e.type==='soldier')
     assert.ok(troops.length<2048||troops.some(e=>e.hp<e.maxHp))
+    if(sustained){
+      assert.deepEqual(pressure,[25,50,75,100].map(tick=>({tick,visible:2048,damaged:2048})))
+      console.log({profile,pressure})
+    }
     const ticks=logs.split('\n').filter(l=>l.startsWith('EARTH_TICK ')).map(l=>JSON.parse(l.slice(11))).slice(0,100)
     assert.deepEqual(ticks.map(t=>t.tick),Array.from({length:100},(_,i)=>i+1))
     const sockets=logs.split('\n').filter(l=>l.startsWith('EARTH_WS ')).map(l=>JSON.parse(l.slice(9)))
@@ -192,6 +210,7 @@ async function run(profile,ai,packed){
     assert.equal(frames,clients.length*100)
     if(packed)results.push({profile,image,mapType,seed,startEpoch,stock,ai,aiOrders,clients:clients.length,
       ...(cities?{center,wireHash,mapSize:start.game.settings.mapSize,entities:start.game.entities.length}:{}),
+      ...(sustained?{pressure,hash}:{}),
       soldiers:start.game.entities.filter(e=>e.type==='soldier').length,frames,bytes,decoded,memory,
       gaps,tickMs:ticks.map(t=>t.totalMs),simMs:ticks.map(t=>t.simulationMs),phases,graphics})
     return {decoded,wireHash}

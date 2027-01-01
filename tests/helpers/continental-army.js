@@ -3,6 +3,7 @@ import {command,createGame} from '../../src/sim.js'
 import {updateVision,playerView} from '../../src/visibility.js'
 import {footprint} from '../../web/construction.js'
 import {landPoint} from '../../web/terrain-rules.js'
+import {catalogue} from '../../web/army.js'
 import {kernel} from '../../web/kernel.js'
 
 // A synthetic initial save, well above the production population cap.
@@ -52,7 +53,7 @@ function district(game,town){
   player.epoch=current
 }
 
-export function continentalArmy(profile){
+export function continentalArmy(profile,sustained=false){
   const game=createGame(8,{profile,startEpoch:10,stock:'deathmatch',mapType:'generated',terrainKind:3,mapSize:8,seed:42})
   const base=game.entities.find(e=>e.type==='soldier')
   game.entities=game.entities.filter(e=>e.type!=='soldier')
@@ -68,9 +69,16 @@ export function continentalArmy(profile){
       Math.hypot(e.x-x,e.z-z)<footprint(e)+.75)
   }
   // Interleave opponents so all eight observers see the front line.
+  // Leave enough space between opposing pairs to keep splash damage
+  // from ending the firefight before the measurement window closes.
+  const extent=sustained?64:44
+  if(sustained){
+    const unit=catalogue(profile).byId.get('grenade-launcher')
+    Object.assign(base,{unit:unit.id,hp:unit.hp,maxHp:unit.hp})
+  }
   let pairs=0
-  for(let z=-44;z<=44&&pairs<1024;z+=2.5){
-    for(let x=-44;x<=44&&pairs<1024;x+=1.25){
+  for(let z=-extent;z<=extent&&pairs<1024;z+=sustained?3.8:2.5){
+    for(let x=-extent;x<=extent&&pairs<1024;x+=sustained?2.45:1.25){
       const px=center.x+x,pz=center.z+z
       if(!clear(px,pz)||!clear(px,pz+1.1))continue
       const id=game.nextId
