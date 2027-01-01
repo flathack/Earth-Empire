@@ -1164,7 +1164,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       for(const e of animated){
         const node=nodes.get(e.id)
-        if(assets&&e.housing&&assets.detail(node,camera.position.distanceTo(node.position),lite));
+        if(assets&&(e.housing||e.arena)&&assets.detail(node,camera.position.distanceTo(node.position),lite));
         else if(e.housing===2&&(e.type==='stable'||e.type==='siege'))yardDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='stable')stableDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='farm'&&e.housing===1)fieldDetail(node,camera.position.distanceTo(node.position),lite)
