@@ -45,7 +45,13 @@ $('body').onchange=()=>{$('radius').value=radii[+$('body').value]}
 const canvas=$('world')
 canvas.setAttribute('aria-label',$('title').textContent)
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
-renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+// A CPU rasterizer can queue seconds of globe draws while the network
+// continues to deliver input. Keep CSS coordinates and picking unchanged.
+const context=renderer.getContext()
+const info=context.getExtension('WEBGL_debug_renderer_info')
+const software=!!info&&/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL))
+const density=Math.min(2,devicePixelRatio)
+renderer.setPixelRatio(density)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.01,20)
 const w=1536,h=w/2,data=new Uint8Array(w*h*4)
 const relief=new T.DataTexture(data,w,h)
@@ -135,8 +141,30 @@ scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
-const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere))
+const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere,software,submit))
 const vision=globeVision(renderer,camera,sphere)
+// Camera gestures, visibility changes and animation all submit through
+// one queue. Retain the newest scene while a software frame is in flight.
+let pending=0,fence,dirtyVision=false
+function flush(){
+  pending=0
+  if(fence){
+    if(context.clientWaitSync(fence,0,0)===context.TIMEOUT_EXPIRED){
+      pending=requestAnimationFrame(flush)
+      return
+    }
+    context.deleteSync(fence)
+    fence=null
+  }
+  if(dirtyVision)vision.render()
+  dirtyVision=false
+  renderer.render(scene,camera)
+  fence=context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE,0)
+}
+function submit(){
+  if(!software||$('match').hidden)return renderer.render(scene,camera)
+  if(!pending)pending=requestAnimationFrame(flush)
+}
 const draw=()=>{
   if(id===undefined)return
   const altitude=camera.position.z-1
@@ -146,9 +174,10 @@ const draw=()=>{
   camera.near=$('match').hidden?.01:.001
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
-  vision.render()
+  if(software&&!$('match').hidden)dirtyVision=true
+  else vision.render()
   contacts.update()
-  renderer.render(scene,camera)
+  submit()
 }
 const surface=new T.Sphere(new T.Vector3(),1)
 const closeZoom=(metres=80)=>1+metres/(radius*2*Math.tan(camera.fov*Math.PI/360))
@@ -157,6 +186,8 @@ $('centreUnit').textContent=t('Zur Auswahl','Centre selection')
 $('overview').onclick=()=>{camera.position.z=3.72;draw()}
 function resize(){
   const {clientWidth:x,clientHeight:y}=canvas
+  const ratio=software&&!$('match').hidden?Math.min(density,640/Math.max(1,x,y)):density
+  if(ratio!==renderer.getPixelRatio())renderer.setPixelRatio(ratio)
   renderer.setSize(x,y,false)
   camera.aspect=x/y
   camera.updateProjectionMatrix()
