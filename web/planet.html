@@ -46,8 +46,21 @@ dialog p{margin:.5rem 0;width:auto}
 dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #focusCamp{background:#193239;color:#eee}
 #timber{font-size:.92rem;color:#c3dfda;margin:.15rem 0 .45rem;font-variant-numeric:tabular-nums}
+#district.spatial{width:100vw;max-width:none;height:100dvh;max-height:none;padding:0;border:0;overflow:hidden}
+#district.spatial :is(#buildTools,#siteMap,#verdict,#focusCamp,#districtHelp){display:none}
+#district.spatial .pair:first-child,#district.spatial #woodTools,#district.spatial #timber,#cameraHelp{
+  position:absolute;z-index:1;left:1rem;background:#07171ee6;border:1px solid #77847c88;padding:.55rem .8rem;border-radius:6px;max-width:calc(100% - 2rem)}
+#district.spatial .pair:first-child{top:1rem}
+#district.spatial #woodTools{top:5.25rem}
+#district.spatial #timber{bottom:3.85rem}
+#district.spatial #woodTools{max-width:min(660px,calc(100% - 2rem))}
+#cameraHelp{bottom:1rem;font-size:.86rem;color:#deebe6}
+#village{width:100%;height:100%;cursor:grab;outline-offset:-3px}
+#village:active{cursor:grabbing}
+#view3d{background:#d7e8d2}
+@media(max-width:600px){#district.spatial #timber{bottom:5rem}#district.spatial h2{font-size:1.15rem}}
 </style>
-<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <main>
 <aside>
 <header>EARTH EMPIRE <a id="lang"></a></header>
@@ -78,7 +91,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 <dialog id="district" aria-labelledby="districtTitle">
 <div class="pair"><h2 id="districtTitle"></h2><button id="leave"></button></div>
 <p id="districtHelp"></p>
-<div id="woodTools"><button id="logging"></button><button id="focusCamp"></button><a id="observe" target="_blank" rel="noopener"></a></div>
+<div id="woodTools"><button id="view3d"></button><button id="followWorker" hidden></button><button id="resetCamera" hidden></button><button id="logging"></button><button id="focusCamp"></button><a id="observe" target="_blank" rel="noopener"></a></div>
 <div id="timber"></div>
 <div id="buildTools" class="pair">
 <label><span id="structureLabel"></span><select id="structure"></select></label>
@@ -86,6 +99,8 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 </div>
 <canvas id="siteMap" width="768" height="768" tabindex="0"></canvas>
 <output id="verdict" aria-live="polite"></output>
+<canvas id="village" hidden tabindex="0"></canvas>
+<div id="cameraHelp" hidden></div>
 </dialog>
 <script type="module" src="./planet.js"></script>
 </html>

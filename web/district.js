@@ -59,6 +59,26 @@ export function openDistrict(config,pose,half,t,watch=null){
   }
   setZoom(zoom)
   focus.onclick=()=>{setZoom(!zoom);render()}
+  const toggle=$('view3d'),village=$('village'),help=$('cameraHelp')
+  let view,spatial=false
+  function switchView(value){
+    spatial=value
+    dialog.classList.toggle('spatial',value)
+    village.hidden=help.hidden=$('followWorker').hidden=$('resetCamera').hidden=!value
+    $('districtTitle').textContent=(value?t('Siedlung','Settlement'):t('Bauplan','Site plan'))+t(' · Platz ',' · Seat ')+(seat+1)
+    toggle.textContent=value?t('Zum Bauplan','Site plan'):t('3D-Ansicht','3D view')
+    toggle.disabled=false
+    view?.show(value)
+    if(!value&&ready)render()
+  }
+  $('followWorker').textContent=t('Bürger folgen','Follow worker')
+  $('resetCamera').textContent=t('Übersicht','Overview')
+  $('followWorker').onclick=()=>{view?.follow();village.focus()}
+  $('resetCamera').onclick=()=>{view?.reset();village.focus()}
+  help.textContent=t('Ziehen zum Drehen · Mausrad zum Zoomen · G zum Wald · F zum Bürger · Pos1 zur Übersicht',
+    'Drag to orbit · Scroll to zoom · G for grove · F to follow · Home to reset')
+  if(!watch)help.textContent+=t(' · Rechtsklick zum Fällen',' · Right-click to chop')
+  village.setAttribute('aria-label',help.textContent)
   const objects=[]
   const placed=[]
   let cursor=[0,0],ready=false,pending=null
@@ -119,13 +139,40 @@ export function openDistrict(config,pose,half,t,watch=null){
   const url=new URL('/district',location.href)
   url.protocol=location.protocol==='https:'?'wss:':'ws:'
   const ws=new WebSocket(url)
-  const closeSession=()=>ws.close()
+  function closeSession(){
+    view?.dispose()
+    view=null
+    switchView(false)
+    ws.close()
+  }
+  switchView(false)
+  toggle.onclick=async()=>{
+    if(view){switchView(!spatial);return}
+    toggle.disabled=true
+    toggle.textContent=t('Lade Modelle …','Loading models …')
+    try{
+      const {districtView}=await import('./district-view.js')
+      if(!dialog.open||dialog.onclose!==closeSession)return
+      const next=await districtView(village,config,pose,half,objects,gather)
+      if(!dialog.open||dialog.onclose!==closeSession){next.dispose();return}
+      view=next
+      view.update(worker,placed)
+      switchView(true)
+    }catch(error){
+      console.error(error)
+      if(dialog.onclose===closeSession){
+        switchView(false)
+        status.textContent=t('3D-Ansicht nicht verfügbar','3D view unavailable')
+      }
+    }
+  }
   dialog.onclose=closeSession
   const live={...config,live:true}
   ws.onopen=()=>ws.send(JSON.stringify(watch?{watch,config:live}:live))
   function gather(tree){
     if(!ready||watch||ws.readyState!==WebSocket.OPEN)return
     setZoom(true)
+    if(spatial)village.focus()
     ws.send(JSON.stringify({id,seat,worker:2,tree}))
   }
   log.onclick=()=>gather(worker?.phase==='Blocked'?worker.tree:worker?.stock[11]?11:worker.stock.findIndex(n=>n>0))
@@ -139,6 +186,7 @@ export function openDistrict(config,pose,half,t,watch=null){
   ws.onclose=()=>{
     if(dialog.open&&dialog.onclose===closeSession){
       ready=false;log.disabled=invite.hidden=true
+      if(spatial)switchView(false)
       status.textContent=t('Verbindung beendet. Plan neu öffnen.','Disconnected. Reopen the plan.')
     }
   }
@@ -155,6 +203,7 @@ export function openDistrict(config,pose,half,t,watch=null){
       worker=packet.worker
       ready=true
       placed.splice(0,placed.length,...packet.plots)
+      view?.update(worker,placed)
       log.disabled=!['Idle','Blocked'].includes(worker.phase)||!worker.stock.some(Boolean)
       log.textContent=worker.phase==='Blocked'?t('Erneut versuchen','Retry'):t('Holz sammeln','Gather wood')
       info.dataset.tick=worker.tick
@@ -165,7 +214,7 @@ export function openDistrict(config,pose,half,t,watch=null){
       info.textContent=labels[worker.phase]+t(' · Ladung ',' · Load ')+worker.load+
         t(' · Holz im Lager ',' · Wood stored ')+worker.wood+
         (worker.phase==='Idle'?'':t(' · Baum ',' · Tree ')+worker.stock[worker.tree])
-      render()
+      if(!spatial)render()
       return
     }
     if(packet.rejected){status.textContent=t('Auftrag abgelehnt','Order declined');return}

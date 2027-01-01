@@ -55,6 +55,7 @@ node tests/globe-browser.mjs
 node tests/planet-atlas.mjs
 node tests/district.mjs
 node tests/district-logging.mjs
+SMOKE=1 node tests/district-view.mjs
 MAP_SIZE=9 node tests/generated-match.mjs
 ```
 

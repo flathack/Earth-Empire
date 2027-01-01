@@ -176,6 +176,24 @@ export async function prepareLandscape(lite=false){
   }
 }
 
+// Use the normal scanned materials and wind animation for a local
+// spherical chart, independent of the currently loaded rectangular map.
+export async function prepareDistrictLand(){
+  const grain=grainMap(),material=await prepareGround(grain,false)
+  return (scene,width,seed,elevation)=>{
+    const road=(x,z)=>{
+      const edge=Math.abs(Math.abs(x)-6.5)
+      const entrances=Math.max(edge-1.6,Math.abs(z+4)-3)
+      const lane=Math.max(Math.abs(z+6.6)-1.2,Math.abs(x)-13)
+      const turn=Math.max(Math.abs(Math.hypot(x-6.5,z)-6.9)-.77,6.2-x)
+      return -Math.min(entrances,lane,turn)+.48*(noise(x*.42,z*.42)-.5)
+    }
+    return buildLandscape(scene,false,grain,material(true),{
+      elevation,width,climate:0,dry:true,noise,shore:()=>5,road,grassRadius:32
+    },seed)
+  }
+}
+
 export async function landscape(scene,lite=false) {
   return (await prepareLandscape(lite))(scene)
 }
@@ -282,7 +300,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   const grass=batch(tuft,stalks,false)
   const fieldGrass=dry?batch(seedHeads(),stalks,false):null
   for(let i=0;i<(lite?4800:18000);i++) {
-    const radius=width?width/2:54
+    const radius=terrain.grassRadius??(width?width/2:54)
     const x=range(-radius,radius),z=range(-radius,radius)
     if(climate===2||shore(x,z)<1.12||road(x,z)>-.2||noise(x*.42,z*.42)<.37)continue
     const h=range(.07,.24)

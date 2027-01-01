@@ -1,0 +1,282 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {kernel as k,floatView} from './kernel.js'
+import {prepareDistrictLand} from './landscape.js'
+import {models,colors} from './models.js'
+import {detail,pose} from './people.js'
+import {treeDetail} from './tree-model.js'
+import {airfieldModel} from './airfield.js'
+import {releaseRig} from './rig.js'
+import {finish} from './house.js'
+import {supports} from './foundation.js'
+
+let assets,renderer
+const {sin,cos,hypot,PI}=Math
+
+// Preserve the simulation's local metre coordinates. Vertical displacement
+// is the projection onto the radial axis through the centre of the camp.
+function elevation({id,radius,seed},frame){
+  const origin=k.globe_height(id,radius,seed,...frame.slice(0,3))
+  return (x,z)=>{
+    const d=hypot(x,z)
+    const up=floatView(k.globe_step(id,radius,...frame,Math.atan2(x,z),d),7)
+    const h=k.globe_height(id,radius,seed,up[0],up[1],up[2])
+    return (radius+h)*cos(d/radius)-radius-origin
+  }
+}
+
+function foundation(node,type,x,z,yaw,height){
+  const hall=type==='town'||type==='barracks',strip=type==='airfield'
+  const side=hall?4.32:strip?k.airfield_radius():2.64
+  const depth=hall?3.54:side
+  const ground=(u,v)=>height(x+u*cos(yaw)+v*sin(yaw),z+v*cos(yaw)-u*sin(yaw))
+  let bottom=Infinity,level=-Infinity
+  function include(u,v){
+    const y=ground(u,v)
+    level=Math.max(level,y+.055)
+    bottom=Math.min(bottom,y-.2)
+  }
+  for(let i=0;i<=20;i++)for(let j=0;j<=20;j++)include(side*(i/10-1),depth*(j/10-1))
+  if(strip){
+    const length=k.runway_dimension(4,0),width=k.runway_dimension(4,1),mid=k.runway_dimension(4,2)
+    for(let i=0;i<=length;i++)for(let j=0;j<=width;j++)include(i-length/2,j+mid-width/2)
+  }
+  const base=supports(type,null,4,0,hall?2:1)
+  node.add(base)
+  base.place(null,node,{x,z},{x,z,ground,level,bottom,side,angle:yaw})
+}
+
+export async function districtView(canvas,config,frame,half,objects,onTree){
+  assets??=Promise.all([models(),prepareDistrictLand()]).catch(error=>{assets=null;throw error})
+  const [model,land]=await assets
+  if(!renderer){
+    renderer=new T.WebGLRenderer({canvas,antialias:true})
+    renderer.shadowMap.enabled=true
+    renderer.shadowMap.type=T.PCFShadowMap
+    renderer.toneMapping=T.ACESFilmicToneMapping
+    renderer.toneMappingExposure=1.1
+  }
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.12,360)
+  const controls=new OrbitControls(camera,canvas)
+  controls.mouseButtons={LEFT:T.MOUSE.ROTATE,MIDDLE:T.MOUSE.PAN,RIGHT:null}
+  controls.minDistance=3.5
+  controls.maxDistance=Math.min(half*1.25,92)
+  controls.maxPolarAngle=PI*.466
+  controls.screenSpacePanning=false
+  controls.enableDamping=true
+  controls.dampingFactor=.14
+  const sun=new T.DirectionalLight(0xffe6bc,3.05)
+  sun.position.set(-26,38,-21)
+  sun.castShadow=true
+  sun.shadow.mapSize.setScalar(2048)
+  Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:115})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.normalBias=.023
+  sun.shadow.bias=-.00015
+  scene.background=new T.Color(0xdce9ed)
+  scene.fog=new T.FogExp2(0xdce9ed,.012)
+  scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.35))
+  const animate=land(scene,half*2,config.seed,elevation(config,frame))
+  const ground=animate.groundAt
+  const trees=[],actors=[],sites=[],pickables=[]
+  function add(type,id,x,z,yaw=0){
+    const e={id,type,owner:config.seat,housing:type==='house'?1:2}
+    const node=type==='airfield'?airfieldModel(colors[config.seat],12,true,4):model(e,undefined,3)
+    node.position.set(x,ground(x,z),z)
+    node.rotation.y=yaw
+    if(['town','barracks','house','airfield'].includes(type))foundation(node,type,x,z,yaw,ground)
+    if(type==='villager'||type==='soldier')actors.push({node,e})
+    if(type==='tree')trees.push(node)
+    pickables.push(node)
+    scene.add(node)
+    return node
+  }
+  const types=['town','barracks','villager','villager','villager','villager','soldier','soldier','berries','stone','iron','gold']
+  objects.forEach(([x,z],i)=>add(types[i]??'tree',i+1,x,z,i<2?PI:i<8?PI+.4*sin(i*3):0))
+  const citizen=actors[0].node
+  // Bones are hidden in the skinned rig. Copy the animated torso transform
+  // to a visible sibling so the load follows the stride.
+  const bundle=new T.Group()
+  const timber=finish('wood').clone(),binding=new T.MeshStandardMaterial({color:0xc2a675})
+  timber.color.setHex(0x754320)
+  timber.vertexColors=false
+  for(let i=0;i<5;i++){
+    const stick=new T.Mesh(new T.CylinderGeometry(.043,.052,.7+.04*(i%3),12),timber)
+    stick.rotation.z=PI/2+.03*sin(i)
+    stick.position.set(.03*sin(i*3),i*.088,.015*cos(i))
+    stick.castShadow=true
+    bundle.add(stick)
+  }
+  for(const x of [-.21,.21]){
+    const band=new T.Mesh(new T.TorusGeometry(.098,.012,6,24),binding)
+    band.rotation.y=PI/2
+    band.scale.y=2.45
+    band.position.set(x,.176,0)
+    bundle.add(band)
+  }
+  bundle.position.set(0,.085,-.235)
+  const carrier=new T.Group()
+  citizen.add(carrier)
+  carrier.add(bundle)
+  bundle.visible=false
+  let worker,from,started=0,duration=100,raf,following=false,visible=false
+  const target=new T.Vector3(),delta=new T.Vector3()
+  function update(state,plots){
+    for(let i=sites.length;i<plots.length;i++){
+      const {at:[x,z],yaw,airfield}=plots[i]
+      sites.push(add(airfield?'airfield':'house',100+i,x,z,airfield?yaw:yaw+PI))
+    }
+    if(!state)return
+    if(!worker||!visible){
+      const [x,z]=state.at
+      citizen.position.set(x,ground(x,z),z)
+    }
+    if(!worker||state.tick!==worker.tick){
+      const now=performance.now()
+      duration=worker?T.MathUtils.clamp(now-started,75,260):100
+      started=now
+      from=[citizen.position.x,citizen.position.z]
+    }
+    worker=state
+    trees.forEach((tree,i)=>{tree.visible=state.stock[i]>0})
+  }
+  function focus(x,z,dx,dy,dz){
+    controls.target.set(x,ground(x,z)+1,z)
+    camera.position.copy(controls.target).add(delta.set(dx,dy,dz))
+    controls.update()
+  }
+  function reset(){
+    following=false
+    focus(0,0,-13,16,-24)
+  }
+  reset()
+  let autoOrbit=false
+  controls.addEventListener('start',()=>{autoOrbit=false})
+  function follow(){
+    following=true
+    autoOrbit=true
+    focus(citizen.position.x,citizen.position.z,5.6,2.4,-3.6)
+  }
+  function resize(){
+    if(!visible)return
+    const {clientWidth:w,clientHeight:h}=canvas
+    if(!w||!h)return
+    renderer.setPixelRatio(Math.min(1.5,devicePixelRatio))
+    renderer.setSize(w,h,false)
+    camera.aspect=w/h
+    camera.updateProjectionMatrix()
+  }
+  const observer=new ResizeObserver(resize)
+  observer.observe(canvas)
+  const ray=new T.Raycaster()
+  function pick(event){
+    event.preventDefault()
+    const rect=canvas.getBoundingClientRect()
+    ray.setFromCamera(new T.Vector2((event.clientX-rect.left)*2/rect.width-1,1-(event.clientY-rect.top)*2/rect.height),camera)
+    const hit=ray.intersectObjects(pickables.filter(n=>n.visible),true).find(h=>{
+      for(let node=h.object;node;node=node.parent)if(!node.visible)return false
+      return true
+    })
+    if(!hit)return
+    let node=hit.object
+    while(node.parent!==scene)node=node.parent
+    const index=trees.indexOf(node)
+    if(index>=0&&node.visible)onTree(index)
+  }
+  canvas.addEventListener('contextmenu',pick)
+  function key(e){
+    if(e.key==='Home')reset()
+    else if(e.key.toLowerCase()==='g'){
+      following=false
+      focus(5,9,5,14,9)
+    }
+    else if(e.key.toLowerCase()==='f')follow()
+    else return
+    e.preventDefault()
+  }
+  canvas.addEventListener('keydown',key)
+  function draw(now){
+    if(!visible)return
+    const p=citizen.position
+    let moving=false
+    if(worker){
+      const alpha=T.MathUtils.clamp((now-started)/duration,0,1)
+      const [x,z]=worker.at,dx=x-from[0],dz=z-from[1]
+      p.x=from[0]+alpha*dx;p.z=from[1]+alpha*dz
+      p.y=ground(p.x,p.z)
+      moving=dx*dx+dz*dz>1e-8&&['Returning','Outbound'].includes(worker.phase)
+      if(moving)citizen.rotation.y=Math.atan2(dx,dz)
+      if(worker.phase==='Cutting'){
+        const t=trees[worker.tree].position
+        citizen.rotation.y=Math.atan2(t.x-p.x,t.z-p.z)
+      }
+      bundle.visible=worker.phase==='Returning'&&worker.load>0
+      const e=actors[0].e
+      e.order=worker.phase==='Cutting'?{type:'gather'}:moving?{type:'move'}:null
+      e.resource='wood'
+    }
+    if(following)target.copy(p).y+=1
+    else{
+      const {x,z}=controls.target
+      const limit=half-1
+      target.set(T.MathUtils.clamp(x,-limit,limit),0,T.MathUtils.clamp(z,-limit,limit))
+      target.y=ground(target.x,target.z)+1
+    }
+    delta.subVectors(target,controls.target)
+    camera.position.add(delta)
+    controls.target.copy(target)
+    if(following&&autoOrbit){
+      // Stay outside the halls when crossing behind the barracks.
+      const turn=T.MathUtils.smoothstep(p.x,1,13)
+      const bearing=p.z>0?1.18+.42*turn:2.96-1.36*turn
+      delta.set(5.8*sin(bearing),2.2,5.8*cos(bearing)).add(target)
+      camera.position.lerp(delta,.075)
+    }
+    controls.update()
+    camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+.9)
+    for(const {node,e} of actors){
+      detail(node,camera.position.distanceTo(node.position))
+      pose(node,e,now,node===citizen&&moving,ground)
+    }
+    carrier.position.copy(citizen.children[2].position)
+    carrier.quaternion.copy(citizen.children[2].quaternion)
+    for(const node of trees)treeDetail(node,camera.position.distanceTo(node.position),false)
+    animate(now*.001)
+    renderer.render(scene,camera)
+    canvas.dataset.tick=worker?.tick??0
+    canvas.dataset.phase=worker?.phase??'Idle'
+    canvas.dataset.buildings=sites.length
+    canvas.dataset.trees=trees.filter(t=>t.visible).length
+    canvas.dataset.load=bundle.visible?worker.load:0
+    raf=requestAnimationFrame(draw)
+  }
+  function show(value){
+    visible=value
+    cancelAnimationFrame(raf)
+    if(value){resize();canvas.focus();raf=requestAnimationFrame(draw)}
+  }
+  function dispose(){
+    show(false)
+    observer.disconnect()
+    controls.dispose()
+    canvas.removeEventListener('contextmenu',pick)
+    canvas.removeEventListener('keydown',key)
+    sun.shadow.dispose()
+    for(const {node} of actors)releaseRig(node)
+    for(const child of bundle.children)child.geometry.dispose()
+    timber.dispose()
+    binding.dispose()
+    // Model templates and texture maps are shared across visits.
+    scene.traverse(node=>{
+      if(node.isInstancedMesh)node.dispose()
+      if(node.material?.userData.opaqueGround||node.parent===scene&&node.isInstancedMesh){
+        node.geometry.dispose()
+        node.material.dispose()
+      }
+    })
+    for(const key of ['tick','phase','buildings','trees','load'])delete canvas.dataset[key]
+    renderer.renderLists.dispose()
+    scene.clear()
+  }
+  return {update,show,reset,follow,dispose}
+}

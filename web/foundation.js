@@ -150,10 +150,10 @@ export function supports(type,preview,aviation,arena,housing){
     }
   }
   let plan
-  mesh.place=(settings,node,point)=>{
+  mesh.place=(settings,node,point,localPlan)=>{
     const yaw=point.runway?.yaw??0
     if(!plan||point.x!==plan.x||point.z!==plan.z||extended&&plan.angle!==yaw){
-      plan=foundationPlan(settings,type,point.x,point.z,extended,yaw,aviation,arena,housing)
+      plan=localPlan??foundationPlan(settings,type,point.x,point.z,extended,yaw,aviation,arena,housing)
       mesh.count=0
       if(dock)timber(plan)
       else masonry(plan)

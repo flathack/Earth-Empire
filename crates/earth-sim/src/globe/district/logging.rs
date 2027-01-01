@@ -113,8 +113,11 @@ impl Logging {
             .district
             .fixed
             .iter()
-            .filter(|o| !o.2)
-            .map(|&([x, z], r, _)| [x, z, r])
+            // Only the active worker moves. Waiting citizens and guards
+            // cannot yield yet, so their body radii must block shortcuts.
+            .enumerate()
+            .filter(|(index, _)| *index != 2)
+            .map(|(_, &([x, z], r, _))| [x, z, r])
             .collect();
         for &p in self.district.plots() {
             out.push([p.at[0], p.at[1], p.radius()]);
@@ -291,6 +294,27 @@ mod tests {
             assert_eq!(game.state.wood, 10);
             assert_eq!(game.state.load, 0);
             assert!(dist(game.state.at, [-6.5, 0.]) <= 6.40001);
+        }
+    }
+    #[test]
+    fn far_tree_trip_keeps_waiting_people_clear() {
+        let b = Body::new(0, 2048.).unwrap();
+        for seat in 0..8 {
+            let mut game = Logging::new(District::new(b, 42, seat).unwrap());
+            assert!(game.start(b, 11));
+            let waiting = game.district.fixed[3..8]
+                .iter()
+                .map(|&([x, z], r, _)| [x, z, r])
+                .collect::<Vec<_>>();
+            for _ in 0..400 {
+                let old = game.state.at;
+                game.tick();
+                assert!(navigation::clear(old, game.state.at, &waiting, false));
+                if game.state.wood == 10 {
+                    break;
+                }
+            }
+            assert_eq!(game.state.wood, 10);
         }
     }
     #[test]

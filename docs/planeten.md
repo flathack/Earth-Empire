@@ -1,6 +1,6 @@
 # Planeten und Monde im ersten Release
 
-**Spielstand heute.** Die aktuell spielbaren Landschaften haben weiterhin rechteckige Grenzen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Der Server startet noch keine Partie auf der Kugel. Einheiten, Gebäude und Lobby verwenden weiterhin die bisherigen Karten.
+**Spielstand heute.** Die aktuell spielbaren Landschaften haben weiterhin rechteckige Grenzen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) einen Bürger beim Holztransport. Das ist eine eigene temporäre Serversitzung. Reguläre Partien verwenden weiterhin die bisherigen Karten.
 
 ## Gelände erkunden
 
@@ -46,7 +46,7 @@ Jeder Platz erhält dieselbe Ausstattung wie auf der Kontinentalkarte. Neben den
 Die Karte zeigt eine lokale Draufsicht auf das geprüfte trockene Startgebiet. Die Höhenlinien haben zwei Meter Abstand in der Höhe. Der Server erzeugt die Hindernisse selbst und prüft jeden Auftrag mit derselben Rust-Funktion wie die WASM-Vorschau. Schließen oder Verbindungsverlust löscht den Entwurf. Ohne laufenden Auftrag endet die WebSocket-Verbindung über `/district` nach fünf Minuten Inaktivität. Pro Entwurf sind bis zu 1.024 eingehende Nachrichten möglich. Der Server erlaubt 16 gleichzeitige Entwürfe und insgesamt 32 Verbindungen einschließlich Zuschauer. Im Planer fallen keine Baukosten an und es entstehen keine Gebäude in einer laufenden Partie.
 
 - **Grundrisse** – Die Position bleibt ungerundet. Wohnhäuser reservieren einen Radius von 4 m, das Terminal 3,2 m und die versetzte Piste 100 × 8 m. Die Kontrollpunkte der runden Grundrisse dürfen höchstens ein Zehntel des Durchmessers an Höhe auseinanderliegen. Für die Piste gelten maximal 0,6 m Höhenunterschied zwischen benachbarten Meterproben und insgesamt 10 m einschließlich Terminal. Diese Grenzen für die Kugel sind vorläufige Spielregeln.
-- **Zugang** – Eine Flächensuche prüft nach jedem Bau, dass der erste Bürger alle neu geplanten Eingänge erreichen kann. Dafür müssen ganze Meterquadrate einschließlich 35 cm Körperradius frei sein. Sehr enge Wege können dadurch abgelehnt werden. Die Prüfung deckt statische Hindernisse ab. Andere Einheiten dürfen ausweichen. Für den Holztransport berechnet der Server eigene Wege zwischen den Hindernissen.
+- **Zugang** – Eine Flächensuche prüft nach jedem Bau, dass der erste Bürger alle neu geplanten Eingänge erreichen kann. Dafür müssen ganze Meterquadrate einschließlich 35 cm Körperradius frei sein. Sehr enge Wege können dadurch abgelehnt werden. Die Prüfung deckt statische Hindernisse ab. Bei der Bauprüfung gelten andere bewegliche Einheiten als ausweichfähig. Die tatsächliche Laufroute beim Holztransport hält Abstand zu den wartenden Bürgern und Soldaten. Für den Holztransport berechnet der Server eigene Wege zwischen den Hindernissen.
 - **Abnahme** – Bei Startwert 42 und Radien von 2.048, 4.096 und 12.000 m wurden jeweils acht Plätze geprüft. Jeder behielt eine freie mindestens sechs Meter breite Trasse zwischen den Häuserreihen. Auf jedem Platz wurden 16 Wohnhäuser und ein Flugplatz angenommen. Die [Testserie](../crates/earth-sim/examples/district.rs) ergab in Rust, Browser und Server 408 Annahmen und 381 Ablehnungen. Die beiden Bilder zeigen zusätzlich ein einzeln platziertes Wohnhaus auf Platz 1 bei 12.000 m Radius. Die Tests belegen keine allgemeine Platzgarantie für jeden Startwert.
 
 ## Holztransport
@@ -59,7 +59,35 @@ Mit **Zuschauerlink** öffnest du dieselbe Sitzung in einem zweiten Browser. Wer
 
 - Der Server simuliert mit 100 ms pro Schritt, bei `EARTH_PACE=relaxed` mit 250 ms. Die [bestehenden Ernteregeln](ernte.md) gelten ohne Boni. Pro Schritt läuft der Bürger maximal 0,36 m. Ein Baum enthält 500 Holz. Nach zwei Arbeitsschritten erhält der Bürger eine Einheit. Erst die Ablieferung erhöht den Lagerbestand.
 - Die Wegsuche berücksichtigt 35 cm Körperradius, Gebäude, Rohstoffe und die Piste. Neue Fundamente verwerfen den bisherigen Weg. Bei blockiertem Rückweg bleibt die Ladung erhalten. Nach Erschöpfung sucht der Bürger eine erreichbare sichtbare Ersatzquelle. Leere Baumstellen bleiben derzeit als Hindernisse bestehen.
-- Die Wegsuche ist auf das lokale Startlager bis 32 m je Achse beschränkt. Es gibt noch keine Fahrt zwischen Startgebieten, keine dauerhafte Partie und keinen zweiten steuernden Spieler. Die Bilder zeigen die technische Draufsicht. Die [3D-Ansicht #496](https://github.com/flathack/Earth-Empire/issues/496) ist offen.
+- Die Wegsuche ist auf das lokale Startlager bis 32 m je Achse beschränkt. Es gibt noch keine Fahrt zwischen Startgebieten, keine dauerhafte Partie und keinen zweiten steuernden Spieler. Die Bilder zeigen die technische Draufsicht.
+
+## 3D-Siedlung
+
+Im Planetenatlas **Startplätze erkunden → Baufläche planen → 3D-Ansicht** wählen. Über **Zum Bauplan** kannst du ein Haus oder einen Flugplatz bauen. Beim Wechsel der Ansicht bleiben die Sitzung und die laufenden Aufträge erhalten. Ein Zuschauer hat eine eigene Kamera und sieht denselben Serverstand.
+
+| Steuerung | Wirkung |
+| --- | --- |
+| Ziehen mit links, Mausrad | Ansicht drehen, neigen und zoomen |
+| Mittlere Maustaste ziehen | Blickpunkt verschieben |
+| **G** | Baumgruppe von oben ansehen |
+| Rechtsklick auf einen Baum | Ernteauftrag für den ersten Bürger erteilen |
+| **F** oder **Bürger folgen** | Bürger bei Lauf, Arbeit mit der Axt und Rückweg mit Holz begleiten |
+| **Pos1** oder **Übersicht** | Ausgangskamera wiederherstellen |
+
+Tastenkürzel gelten bei fokussierter 3D-Ansicht. **Holz sammeln** wählt einen Baum automatisch. Die Karte nutzt dieselben Haus-, Hallen-, Figuren- und Rohstoffmodelle wie die rechteckigen Partien. Der [Renderer](../web/district-view.js) fragt die Höhe auf der Kugel in Rust ab und projiziert sie entlang der lokalen Hochachse. Die horizontalen Abstände bleiben die Meterkoordinaten des Planers. Die Fußpositionen folgen den Geländedreiecken. Der gerenderte Ausschnitt hat eine feste Grenze. Die Kamera kann noch nicht nahtlos zum gesamten Planeten herauszoomen. Wege über die [Sektorgrenze #497](https://github.com/flathack/Earth-Empire/issues/497) bleiben offen.
+
+### Full-HD-Vergleich
+
+[Übersicht](bilder/planet-3d-home.jpg) · [Anmarsch](bilder/planet-3d-walk.jpg) · [Holzfällen](bilder/planet-3d-cut.jpg) · [Rückweg aus Zuschauersicht](bilder/planet-3d-return.jpg)
+
+Der [Browsertest](../tests/district-view.mjs) nutzt Platz 1, Startwert 42, acht Plätze und einen Radius von 2.048 m. Die Messung lief in Chromium 161 mit Vulkan auf einem Ryzen 7 7800X3D mit RTX 5070 Ti bei 1.920 × 1.080 Pixeln. Jeweils 120 Abstände zwischen Bildanforderungen wurden im Browser des Besitzers gemessen.
+
+| Ansicht | FPS | Median | 95. Perzentil |
+| --- | ---: | ---: | ---: |
+| Ausgangskamera, ein Browser, Bürger im Leerlauf | 60 | 16,7 ms | 16,7 ms |
+| Verfolgerkamera beim Laufen, zweiter Browser schaut zu | 60 | 16,7 ms | 16,8 ms |
+
+Das sind Bildintervalle der kleinen Siedlung am 60-Hz-Limit. Sie messen weder die reine GPU-Zeit noch die Leistung einer großen Schlacht. Der separate Softwaretest öffnet die Ansicht bei 960 × 540 Pixeln und prüft den Wechsel zurück zum Bauplan. In der [mobilen Ansicht auf dem Mond](bilder/planet-3d-mond.png) wurden die Schaltflächen bei 390 × 844 Pixeln mit Touch-Eingabe geprüft. Verbesserungen an Materialwirkung und Horizont sind in [#498](https://github.com/flathack/Earth-Empire/issues/498) beschrieben.
 
 ## Wie die Küste geprüft wird
 
@@ -106,6 +134,8 @@ node tests/globe-browser.mjs
 node tests/planet-atlas.mjs
 node tests/district.mjs
 node tests/district-logging.mjs
+SMOKE=1 node tests/district-view.mjs
+GPU=1 node tests/district-view.mjs
 ```
 
 Der Vergleich in `globe-browser.mjs` lädt den ausgelieferten WASM-Kern in Chromium und vergleicht 48 Routen mit dem [nativen Rust-Programm](../crates/earth-sim/examples/globe.rs). Für einen abweichenden Serverport vorher `EARTH_URL` setzen. Die Tests verwenden drei Radien, unterschiedliche Startwinkel, Vorwärts- und Rückwärtsschritte und Zielbefehle. Die Rechenfunktionen für Sinus, Kosinus und Winkel stammen auf beiden Plattformen aus derselben Rust-Bibliothek. [144 weitere Vergleichsfälle](../crates/earth-sim/examples/surface.rs) prüfen Höhen und Landwege an Polen, Sektorgrenzen und Datumsgrenze. In Chromium stimmten alle Ergebnisse mit der nativen Berechnung überein.
