@@ -102,6 +102,9 @@
   text-shadow:inherit;text-align:left;background:none;border:0;border-left:2px solid transparent;
   padding:10px 16px;text-decoration:none;color:inherit;cursor:pointer
 }
+#resume-matches:not(:empty){display:grid;width:min(355px,100%);gap:6px;max-height:24vh;overflow:auto;margin-bottom:1.5vh}
+#home #resume-matches a{color:#ffe1a3;background:linear-gradient(90deg,#bc8b3538,transparent);border-left-color:#d8ae6b}
+#resume-matches span{display:block;font:14px/1.5 system-ui;color:#efdfc3;margin-top:3px}
 #home nav :is(button,a):nth-child(n+3),#home #home-lang{font:16px/1.35 system-ui;color:#efdfc3}
 #home nav a:first-of-type{margin-top:2vh;border-top:1px solid #deb56866;padding-top:16px}
 #home :is(button,a):is(:hover,:focus-visible){background:linear-gradient(90deg,#ce9b414f,transparent);border-left-color:#f5ce80;color:#ffe1a3}

@@ -1,30 +1,10 @@
+import {readSession,writeSession,clearSession} from './planet-sessions.js'
 import {Vector3} from 'three'
 import {kernel} from './kernel.js'
 
 const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-const storageKey=room=>'earth-planet-match:'+room
-
-function readSession(room){
-  try{
-    const raw=sessionStorage.getItem(storageKey(room))
-    if(!raw)return null
-    const parsed=JSON.parse(raw)
-    if(parsed?.room===room&&typeof parsed.token==='string'&&parsed.token)return parsed
-  }catch{}
-  return null
-}
-
-function writeSession(room,token,seat,seed){
-  try{sessionStorage.setItem(storageKey(room),JSON.stringify({room,token,seat,seed}))}catch{}
-}
-
-function clearSession(room){
-  if(!room)return
-  try{sessionStorage.removeItem(storageKey(room))}catch{}
-}
-
 export function setupMatch({t,names,joinKey,matchRoom,focus}){
   const kinds={
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
@@ -45,6 +25,8 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
     $('title').textContent=t('Kugelpartie','Globe match')
     $('intro').textContent=t('Epoche XV · Spielstand wird gespeichert. Bei Trennung neu laden.',
       'Epoch XV · Match is saved. Reload to reconnect after a disconnect.')
+    $('matchHome').textContent=t('Hauptmenü','Main menu')
+    $('matchHome').href='/?lang='+document.documentElement.lang
     $('exitMatch').textContent=t('Partie verlassen','Leave match')
     $('exitMatch').href=location.pathname+location.search
     $('status').textContent=t('Verbinden …','Connecting …')
@@ -61,7 +43,12 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
     $('resign').onclick=()=>{if(confirm(t('Partie aufgeben?', 'Resign this match?')))send('Resign')}
     $('saveMatch').onclick=()=>send({Save:true})
     let activeRoom=open.room??null,activeToken=open.token??null
-    $('exitMatch').onclick=()=>clearSession(activeRoom)
+    $('exitMatch').onclick=()=>{
+      if(activeRoom&&!finished&&!confirm(t(
+        'Zugang zu dieser Partie löschen? Wenn du später weiterspielen willst, wähle „Hauptmenü“.',
+        'Delete access to this match? Choose “Main menu” to resume later.')))return false
+      clearSession(activeRoom)
+    }
     $('reconnectMatch').onclick=()=>{
       if(activeRoom&&activeToken)connect({room:activeRoom,token:activeToken})
     }
@@ -156,6 +143,7 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
         t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
       if(frame.victory!=='Ongoing'){
         finished=true
+        clearSession(activeRoom)
         $('status').textContent=frame.victory==='Draw'?t('Unentschieden','Draw'):
           frame.victory.TeamWon===p.team?t('Sieg','Victory'):t('Niederlage','Defeat')
         $('controls').hidden=true
@@ -203,7 +191,8 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
         $('invite').removeAttribute('href')
         $('invite').hidden=true
         $('reconnectMatch').hidden=true
-        if(msg.reconnected)$('notice').textContent=t('Wiederverbunden.','Reconnected.')
+        if(!readSession(activeRoom))$('notice').textContent=t('Zugang konnte in diesem Tab nicht gespeichert werden.','Unable to store seat access in this tab.')
+        else if(msg.reconnected)$('notice').textContent=t('Wiederverbunden.','Reconnected.')
       }else if(msg.saved){
         $('notice').textContent=t(
           `Gespeichert · Takt ${msg.tick} · Replay ${msg.replay_orders}`,

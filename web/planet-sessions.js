@@ -1,0 +1,39 @@
+const prefix='earth-planet-match:'
+const storageKey=room=>prefix+room
+
+export function readSession(room){
+  try{
+    const raw=sessionStorage.getItem(storageKey(room))
+    if(!raw)return null
+    const parsed=JSON.parse(raw)
+    if(parsed?.room===room&&typeof parsed.token==='string'&&parsed.token)return parsed
+  }catch{}
+  return null
+}
+
+export function writeSession(room,token,seat,seed){
+  try{sessionStorage.setItem(storageKey(room),JSON.stringify({room,token,seat,seed}))}catch{}
+}
+
+export function clearSession(room){
+  if(!room)return
+  try{sessionStorage.removeItem(storageKey(room))}catch{}
+}
+
+
+// Only expose display metadata to the menu. Seat credentials stay in this tab.
+export function availableMatches(){
+  const matches=[]
+  try{
+    for(let i=0;i<sessionStorage.length;i++){
+      const key=sessionStorage.key(i)
+      if(!key?.startsWith(prefix))continue
+      const room=key.slice(prefix.length)
+      if(!/^[A-Za-z0-9_-]{1,48}$/.test(room))continue
+      const entry=readSession(room)
+      if(!entry||![0,1].includes(entry.seat)||entry.seed!==(entry.seed>>>0))continue
+      matches.push({room,seed:entry.seed,seat:entry.seat})
+    }
+  }catch{}
+  return matches
+}

@@ -1,3 +1,4 @@
+import {availableMatches} from './planet-sessions.js'
 import {localized,say} from './locale.js'
 
 export function home(sound){
@@ -6,6 +7,23 @@ export function home(sound){
   document.title='Earth Empire · 2027'
   for(const node of title.querySelectorAll('[data-en]'))node.textContent=say(node.textContent,node.dataset.en)
   for(const link of title.querySelectorAll('a'))link.href=localized(link.href)
+  const resume=document.createElement('div')
+  resume.id='resume-matches'
+  title.querySelector('nav').before(resume)
+  function refresh(){
+    const matches=availableMatches()
+    resume.replaceChildren(...matches.map(({room,seed,seat})=>{
+      const link=document.createElement('a'),detail=document.createElement('span')
+      link.href=localized('/planet.html?seed='+seed+'#match='+room)
+      link.textContent=say('Kugelpartie fortsetzen','Resume globe match')
+      detail.textContent=say('Spieler ','Player ')+(seat+1)+say(' · Startwert ',' · Seed ')+seed+
+        (matches.length>1?' · '+room.slice(-6):'')
+      link.append(detail)
+      return link
+    }))
+  }
+  refresh()
+  window.addEventListener('pageshow',event=>{if(event.persisted)refresh()})
   title.oncancel=event=>event.preventDefault()
   title.showModal()
   sound.activate(true)

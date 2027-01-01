@@ -113,6 +113,31 @@ try{
   assert.ok(!infoA.hash.includes(infoA.token))
   assert.ok(!infoB.hash.includes(infoB.token))
 
+  a.once('dialog',dialog=>dialog.dismiss())
+  await a.click('#exitMatch')
+  assert.equal(await a.isVisible('#controls'),true)
+
+  // The main menu lists this tab's seat without opening a socket or echoing its token.
+  for(const [page,info,label] of [[a,infoA,'Kugelpartie fortsetzen'],[b,infoB,'Resume globe match']]){
+    let opened=0
+    const onSocket=()=>opened++
+    page.on('websocket',onSocket)
+    await page.click('#matchHome')
+    await page.waitForSelector('#home[open]')
+    const link=page.locator('#resume-matches a')
+    assert.equal(await link.count(),1)
+    assert.ok((await link.innerText()).includes(label))
+    assert.ok((await link.innerText()).includes('42'))
+    assert.ok(!(await page.content()).includes(info.token))
+    assert.equal(new URL(await link.evaluate(el=>el.href)).hash,'#match='+info.room)
+    assert.equal(opened,0)
+    page.off('websocket',onSocket)
+    if(process.env.MENU_CAPTURE&&info.seat===0)await page.screenshot({path:process.env.MENU_CAPTURE})
+    await link.click()
+    await page.waitForSelector('#controls')
+    await page.waitForFunction(seat=>window.matchConfig?.reconnected===true&&window.frameData?.player.seat===seat,info.seat)
+  }
+
   // Wrong token must be rejected without leaking state.
   const badRejected=await a.evaluate(room=>new Promise(resolve=>{
     const ws=new WebSocket('/planet-match')
@@ -202,6 +227,11 @@ try{
   const finalSave=JSON.parse(await readFile(saveFile,'utf8'))
   assert.deepEqual(finalSave.payload.snapshot.victory,{TeamWon:0})
   assert.equal(finalSave.payload.replay.at(-1).command,'Resign')
+  for(const page of [a,b]){
+    await page.click('#matchHome')
+    await page.waitForSelector('#home[open]')
+    assert.equal(await page.locator('#resume-matches a').count(),0)
+  }
   assert.deepEqual(errors,[])
   console.log('Planet match reconnect passed: live reload, mid-transfer save, server restart, replay check, Moon landing and victory')
 }finally{
