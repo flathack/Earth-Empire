@@ -119,6 +119,31 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     const own=()=>frame.entities.filter(e=>e.owner===config.seat)
     const current=()=>own().find(e=>e.id===selected)
     const extra=new Set(),squad=$('squad')
+    const idle=$('idle')
+    const available=row=>row.kind==='Villager'&&row.order==='Idle'
+    idle.ariaKeyShortcuts='.'
+    idle.onclick=event=>selectIdle(event.shiftKey)
+    function selectIdle(extend){
+      if(!frame||finished||idle.disabled)return
+      const add=extend&&config.formationLimit&&mobile(current())
+      if(add&&extra.size+1>=config.formationLimit){
+        $('notice').textContent=t('Gruppenlimit erreicht.','Group limit reached.')
+        return
+      }
+      const units=own()
+      let next=0
+      for(const row of units){
+        if(!available(row)||add&&(row.id===selected||extra.has(row.id)))continue
+        next=kernel.next_idle_citizen(selected??0,next,row.id,false)
+      }
+      if(!next){
+        $('notice').textContent=t('Alle untätigen Bürger sind ausgewählt.','All idle villagers are selected.')
+        return
+      }
+      const row=units.find(unit=>unit.id===next)
+      $('notice').textContent=''
+      selectEntity(row,true,add)
+    }
     const forms={Line:t('Linie','Line'),Wedge:t('Keil','Wedge'),Box:t('Block','Box')}
     let formation='Line'
     const groups=$('groups'),assign=document.createElement('button')
@@ -258,6 +283,10 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     const escape=event=>{
       if(!frame||finished||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return
       if(event.target.matches?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return
+      if(event.code==='Period'&&event.target.tagName!=='SELECT'){
+        event.preventDefault()
+        return selectIdle(event.shiftKey)
+      }
       if(config.formationLimit&&/^(Digit|Numpad)[1-5]$/.test(event.code)){
         event.preventDefault()
         return useSlot(Number(event.code.at(-1))-1,event.shiftKey||assigning)
@@ -457,6 +486,15 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       resources=lunar?lunarDeposits:deposits
       const sources=p.start_epoch||lunar?Object.keys(resources).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
       const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id).join(',')+':'+sources.join(',')
+      const count=units.filter(available).length
+      const idleLabel=t('Untätig','Idle')+' · '+count
+      if(idle.textContent!==idleLabel){
+        idle.textContent=idleLabel
+        idle.disabled=!count
+        idle.title=t('Nächster untätiger Bürger (.)','Next idle villager (.)')+
+          (config.formationLimit?t(' · Umschalt zum Hinzufügen',' · Shift to add'):'')
+        idle.ariaLabel=idleLabel+' · '+idle.title
+      }
       if(key!==signature){
         const flight=!change&&current()&&$('action').value.startsWith('fly')?$('action').value:null
         $('legend').replaceChildren(...sources.map(kind=>{
@@ -587,10 +625,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         $('reconnectMatch').hidden=true
       }
     }
-    function selectEntity(row,align=true){
+    function selectEntity(row,align=true,add=false){
       if(!row)return
       watching=null
-      extra.clear()
+      if(add)extra.add(selected)
+      else extra.clear()
       selected=row.id
       $('unit').value=selected
       centreOn(row,align)

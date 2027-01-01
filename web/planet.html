@@ -68,6 +68,11 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #travelError:empty{display:none}
 #localMap{height:auto;aspect-ratio:1;cursor:crosshair;border:1px solid #485d61}
 #orders{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem}
+#unitPicker{gap:6px}
+#unitPicker select{min-width:0;flex:1}
+#match #idle{width:auto;font-size:.86rem;font-variant-numeric:tabular-nums;color:#ffe1a3;background:#21373b;border-color:#587070}
+#match #idle:enabled:hover{background:#324e52}
+#match #idle:disabled{color:#98adae;cursor:default}
 #groups{display:grid;grid-template-columns:repeat(5,1fr) auto;gap:4px}
 #groups button{padding:.32rem;background:#21373b;color:#ffe1a3;font-size:.86rem}
 #groups button:disabled{color:#98adae;cursor:default}
@@ -172,7 +177,10 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
     <button id="watchFlight" type="button" hidden></button>
     <canvas id="localMap" width="600" height="600"></canvas>
     <div id="legend"></div>
-    <select id="unit"></select>
+    <div class="pair" id="unitPicker">
+      <button id="idle" type="button" disabled></button>
+      <select id="unit"></select>
+    </div>
     <div id="groups" role="group" hidden></div>
     <button id="squad" type="button" hidden></button>
     <div id="training" hidden>
