@@ -28,7 +28,11 @@ fn finish<T>(job: impl Future<Output = T>) -> T {
 type Outcome = (Logging, Result<(), Failure>);
 /// Search on a snapshot. The live camp can continue producing while the
 /// scout holds position. Only a fully validated route or plot is committed.
-pub struct Planning(Pin<Box<dyn Future<Output = Outcome> + Send>>);
+pub struct Planning {
+    search: Pin<Box<dyn Future<Output = Outcome> + Send>>,
+    trip: Option<(Body, u32, Option<crate::globe::Vector>)>,
+    held: [bool; 4],
+}
 impl Planning {
     pub fn travel(game: Logging, body: Body, goal: Option<crate::globe::Vector>) -> Self {
         Self::travel_for(game, body, 2, goal)
@@ -39,35 +43,62 @@ impl Planning {
         worker: u32,
         goal: Option<crate::globe::Vector>,
     ) -> Self {
-        Self(Box::pin(async move {
-            let accepted = game.travel_sliced(body, worker, goal).await;
-            (
-                game,
-                if accepted {
-                    Ok(())
-                } else {
-                    Err(Failure::Access)
-                },
-            )
-        }))
+        Self {
+            search: Box::pin(async move {
+                let accepted = game.travel_sliced(body, worker, goal).await;
+                (
+                    game,
+                    if accepted {
+                        Ok(())
+                    } else {
+                        Err(Failure::Access)
+                    },
+                )
+            }),
+            trip: Some((body, worker, goal)),
+            held: [false; 4],
+        }
     }
     pub fn place(mut game: Logging, body: Body, plot: Plot) -> Self {
-        Self(Box::pin(async move {
-            let status = game.place_sliced(body, plot).await;
-            (game, status)
-        }))
+        Self {
+            search: Box::pin(async move {
+                let status = game.place_sliced(body, plot).await;
+                (game, status)
+            }),
+            trip: None,
+            held: [false; 4],
+        }
     }
     /// Poll the snapshot without replacing live workers or inventories.
-    /// The caller serializes orders and advances only tick_camp between polls.
+    /// The caller serializes orders and advances only Planning::tick_camp between polls.
     pub fn advance_live(&mut self, live: &mut Logging) -> Poll<Result<(), Failure>> {
         let Poll::Ready((plan, status)) = self.advance() else {
             return Poll::Pending;
         };
-        Poll::Ready(status.and_then(|()| live.commit_plan(plan)))
+        status?;
+        // A logger entering a route while the search yielded must stay
+        // clear of the replacement. Hold just that worker at its current
+        // position. Each new blocker bounds the search to one more pass.
+        if let Some(slot) = live.route_conflict(&plan) {
+            if let Some((body, worker, goal)) = self.trip
+                && !self.held[slot - 2]
+            {
+                let mut next = Self::travel_for(live.clone(), body, worker, goal);
+                next.held = self.held;
+                next.held[slot - 2] = true;
+                *self = next;
+                return Poll::Pending;
+            }
+            return Poll::Ready(Err(Failure::Access));
+        }
+        Poll::Ready(live.commit_plan(plan))
+    }
+    pub fn tick_camp(&self, live: &mut Logging) {
+        live.tick_workers(false, self.held)
     }
     /// Run one fixed slice. Poll again next planning tick only if pending.
     pub fn advance(&mut self) -> Poll<Outcome> {
-        self.0
+        self.search
             .as_mut()
             .poll(&mut Context::from_waker(Waker::noop()))
     }
@@ -322,25 +353,23 @@ impl Logging {
         }
         Ok(())
     }
+    fn route_conflict(&self, plan: &Self) -> Option<usize> {
+        (2..=5).find(|&slot| {
+            let actor = self.actor(slot);
+            actor.at != plan.actor(slot).at
+                && (plan.actor(slot).journey.is_some()
+                    || !plan
+                        .priority
+                        .iter()
+                        .all(|&id| plan.route_clear(id, actor.location.up())))
+        })
+    }
     fn commit_plan(&mut self, plan: Self) -> Result<(), Failure> {
         let plot = plan.plots().get(self.plots().len()).copied();
         if let Some(p) = plot
             && self.workers().iter().any(|w| p.hits(w.at, PERSON, true))
         {
             return Err(Failure::Occupied);
-        }
-        // A changed camp position must clear every proposed route.
-        for slot in 2..=5 {
-            let actor = self.actor(slot);
-            if actor.at != plan.actor(slot).at
-                && (plan.actor(slot).journey.is_some()
-                    || !plan
-                        .priority
-                        .iter()
-                        .all(|&id| plan.route_clear(id, actor.location.up())))
-            {
-                return Err(Failure::Access);
-            }
         }
         for &slot in &plan.priority {
             let planned = plan.actor(slot);
@@ -514,7 +543,7 @@ impl Logging {
         }
     }
     pub fn tick(&mut self) {
-        self.tick_workers(true);
+        self.tick_workers(true, [false; 4]);
     }
     pub fn camp_active(&self) -> bool {
         self.workers().iter().any(|w| {
@@ -525,9 +554,9 @@ impl Logging {
         })
     }
     pub fn tick_camp(&mut self) {
-        self.tick_workers(false);
+        self.tick_workers(false, [false; 4]);
     }
-    fn tick_workers(&mut self, advance_scout: bool) {
+    fn tick_workers(&mut self, advance_scout: bool, held: [bool; 4]) {
         // Step the scout first. Restore canonical slot order for camp work,
         // skipping the scout even on the exact tick of returning home.
         let scout = self.march.is_some().then_some(self.slot);
@@ -559,7 +588,8 @@ impl Logging {
             }
         }
         for slot in 2..=5 {
-            if Some(slot) == scout
+            if held[slot - 2]
+                || Some(slot) == scout
                 || self.actor(slot).journey.is_some()
                 || matches!(self.actor(slot).phase, Phase::Idle | Phase::Blocked)
             {
@@ -876,6 +906,75 @@ mod tests {
 #[cfg(test)]
 mod crew_tests {
     use super::*;
+
+    #[test]
+    fn lunar_trip_replans_when_a_logger_enters_the_route() {
+        let b = Body::new(1, 384.).unwrap();
+        let mut start = Logging::new(District::new(b, 2, 7).unwrap());
+        assert!(start.assign(b, 2, Some(11)));
+        assert!(start.assign(b, 3, Some(10)));
+        start.tick_camp();
+        assert!(start.assign(b, 4, Some(8)));
+        start.tick_camp();
+        let goal = Some([
+            -0.010503967951680737,
+            0.9999444788781979,
+            0.0008401299179312696,
+        ]);
+        // Cancelling a replacement must immediately free the blocked
+        // worker without discarding any other worker's progress.
+        let mut live = start.clone();
+        let mut cancelled = Planning::travel_for(live.clone(), b, 5, goal);
+        assert!(cancelled.advance_live(&mut live).is_pending());
+        cancelled.tick_camp(&mut live);
+        while !cancelled.held.contains(&true) {
+            assert!(cancelled.advance_live(&mut live).is_pending());
+        }
+        let ticks = live.workers().map(|w| w.tick);
+        cancelled.tick_camp(&mut live);
+        for (i, tick) in ticks[..3].iter().enumerate() {
+            assert_eq!(
+                live.workers()[i].tick,
+                *tick + u64::from(!cancelled.held[i])
+            );
+        }
+        drop(cancelled);
+        let after = live.workers().map(|w| w.tick);
+        live.tick();
+        for (i, tick) in after[..3].iter().enumerate() {
+            assert_eq!(live.workers()[i].tick, *tick + 1);
+        }
+        assert!(live.actor(5).journey.is_none());
+
+        // The camp clock and route clock are independent. Force a moving
+        // obstacle even between successive slices of a replacement route.
+        for interval in [1, 2, 4, 8, 12] {
+            let mut g = start.clone();
+            let mut route = Planning::travel_for(g.clone(), b, 5, goal);
+            for slice in 1..=512 {
+                if let Poll::Ready(status) = route.advance_live(&mut g) {
+                    assert_eq!(status, Ok(()), "clock interval {interval}, slice {slice}");
+                    break;
+                }
+                if slice % interval == 0 {
+                    route.tick_camp(&mut g)
+                }
+            }
+            assert_eq!(g.actor(5).phase, Phase::Travelling);
+        }
+        for delay in 0..16 {
+            let mut g = start.clone();
+            let mut route = Planning::travel_for(g.clone(), b, 5, goal);
+            assert!(route.advance_live(&mut g).is_pending());
+            for _ in 0..delay {
+                g.tick_camp();
+            }
+            let latest = g.workers().map(Clone::clone);
+            assert_eq!(commit(&mut route, &mut g), Ok(()), "delay {delay}");
+            assert_eq!(g.actor(5).phase, Phase::Travelling);
+            assert_eq!(g.workers()[..3], latest[..3].iter().collect::<Vec<_>>());
+        }
+    }
 
     #[test]
     fn later_traveller_yields_then_crosses_the_same_point() {

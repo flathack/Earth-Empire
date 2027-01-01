@@ -237,19 +237,20 @@ pub async fn run(mut ws: WebSocket) {
         let msg = match event {
             Event::Tick => {
                 camp_update = pending.is_some();
-                let Ok(updated) = tokio::task::spawn_blocking(move || {
-                    if camp_update {
-                        game.tick_camp();
+                let Ok((updated, search)) = tokio::task::spawn_blocking(move || {
+                    if let Some(plan) = &pending {
+                        plan.tick_camp(&mut game);
                     } else {
                         game.tick();
                     }
-                    game
+                    (game, pending)
                 })
                 .await
                 else {
                     return;
                 };
                 game = updated;
+                pending = search;
                 continue;
             }
             Event::Plan => {

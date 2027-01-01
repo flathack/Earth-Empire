@@ -9,9 +9,16 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 const errors=[]
+const profiles=[]
+let destination
 async function open(url){
   const page=await browser.newPage({viewport:{width:1920,height:1080}})
   const frames=[]
+  profiles.push(frames)
+  page.on('websocket',s=>s.on('framesent',({payload})=>{
+    const packet=JSON.parse(payload)
+    if(packet.destination)destination=packet.destination
+  }))
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',s=>s.on('framereceived',({payload})=>{
     const packet=JSON.parse(payload)
@@ -80,4 +87,8 @@ try{
   assert.deepEqual(firstDelivery(owner),firstDelivery(watcher))
   assert.deepEqual(errors,[])
   console.log({scout:scout+1,patrol,delivery:firstDelivery(owner)[scout].phase,wood:owner.frames.at(-1)[0].wood})
+}catch(error){
+  console.error('Parallel orders',JSON.stringify({destination,errors,profiles:profiles.map(frames=>
+    frames.at(-1)?.map(({phase,tick,at})=>({phase,tick,at}))) }))
+  throw error
 }finally{await browser.close()}
