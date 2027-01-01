@@ -16,6 +16,7 @@ const plot=Number(process.env.SCALE_PLOT||0)
 const grain=Number(process.env.SCALE_GRAIN||0)
 const stag=!!process.env.SCALE_STAG
 const marine=Number(process.env.SCALE_MARINE||0)
+const dock=Number(process.env.SCALE_DOCK||0)
 const motors=!!process.env.SCALE_MOTORS
 const zeus=Number(process.env.SCALE_ZEUS||0)
 const alexandria=Number(process.env.SCALE_ALEXANDRIA||0)
@@ -104,6 +105,11 @@ const scenes={
       [[-19.96,-4.24],[-16.04,-4.24],[-20.96,-4.1],[-15.04,-4.1]],
     buildings:[[300,'navalYard',-18,marine>0?4.5:-4.5]]
   },
+  dock:{
+    epoch:dock,center:5.4,distances:[28,11],suffix:'-dock-'+dock+(process.env.SCALE_BASELINE?'-before':''),
+    positions:[[-18.55,6.25],[-17.45,6.25],[-19.75,5.65],[-16.25,5.65]],
+    buildings:[[300,'dock',-18,4.5]]
+  },
   stag:{
     epoch:3,center:12,distances:[25,8],suffix:'-stag',
     positions:[[-20.24,12.12],[-15.32,12.08],[-21.18,11.8],[-14.33,12]],buildings:[]
@@ -158,7 +164,7 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({barracks,housing,range,siege,riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,plot,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
+const selected=Object.entries({barracks,housing,range,siege,riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,plot,stag,marine,dock,motors,zeus,alexandria,pharos,colosseum,arena})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
