@@ -41,19 +41,6 @@ export function setupSettings(lobby, params) {
     field.value=params.get(field.name)??String(fallback)
     if(!field.value)field.value=String(fallback)
   }
-  const atlas=lobby.querySelector('#open-atlas')
-  atlas.onclick=event=>{
-    const params=new URLSearchParams({lang:language})
-    if(mapType.value==='generated'){
-      if(!seed.reportValidity()||!count.reportValidity()){event.preventDefault();return}
-      if(!seed.value)seed.value=randomSeed()
-      params.set('kind',terrainKind.value)
-      params.set('size',mapSize.value)
-      params.set('seats',count.valueAsNumber)
-      params.set('seed',seed.valueAsNumber)
-    }
-    atlas.href='/atlas.html?'+params
-  }
   function updateMap(){
     seed.disabled=mapType.value==='river'
     for(const field of [mapShape,terrainKind,mapSize]){

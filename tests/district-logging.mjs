@@ -17,7 +17,7 @@ async function open(url,width,height){
 }
 try{
   await mkdir('build/planet-atlas',{recursive:true})
-  const {page,frames}=await open(origin+'/planet.html?seed=42&body=0&radius=12000&seats=8',1440,1000)
+  const {page,frames}=await open(origin+'/planet.html?seed=42&atlas=1&body=0&radius=12000&seats=8',1440,1000)
   await page.click('#camp')
   await page.click('#plan')
   await page.waitForSelector('#timber[data-phase=Idle]')

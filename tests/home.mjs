@@ -13,9 +13,24 @@ async function open(lang){
   await page.goto(origin+'/?lang='+lang)
   await page.waitForSelector('#home[open]')
   assert.equal(connections,0)
+  const options=page.locator('#home nav > :nth-child(-n+3)')
+  assert.deepEqual(await options.allTextContents(),lang==='en'?
+    ['Single player','Multiplayer','Map editor']:['Einzelspieler','Mehrspieler','Karteneditor'])
+  const fonts=await options.evaluateAll(items=>items.map(item=>getComputedStyle(item).font))
+  assert.equal(new Set(fonts).size,1)
+  assert.equal(await page.locator('#home nav a[href*="planet.html"],#lobby a[href*="atlas.html"]').count(),0)
   return page
 }
 try{
+  for(const lang of ['en','de']){
+    const editor=await open(lang)
+    await editor.click('#open-editor')
+    await editor.waitForSelector('#terrain')
+    await editor.waitForSelector('#tool option',{state:'attached'})
+    assert.equal(new URL(editor.url()).pathname,'/editor.html')
+    assert.equal(await editor.getAttribute('html','lang'),lang)
+    await editor.close()
+  }
   const a=await open('de')
   await a.screenshot({path:'build/menu.jpg'})
   await a.click('#home-options')

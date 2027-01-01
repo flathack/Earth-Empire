@@ -22,7 +22,7 @@ async function open(url){
 }
 const shot=(p,name)=>p.screenshot({path:dir+'/walk-'+name+'.jpg',quality:94})
 try{
-  const owner=await open(origin+'/planet.html?seed=42&body=0&radius=2048&seats=8')
+  const owner=await open(origin+'/planet.html?seed=42&atlas=1&body=0&radius=2048&seats=8')
   const p=owner.page
   await p.click('#camp')
   await p.click('#plan')

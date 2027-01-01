@@ -337,3 +337,44 @@ test('command envelope binds seat, rules, observed tick and sequence across rest
   const {replay}=JSON.parse(await readFile(join(saveDir,'protocol.json')))
   assert.deepEqual(replay.orders.map(o=>[o.player,o.seq]),[[0,1],[0,2]])
 })
+
+test('only new reference rooms adopt brisk walking and a restart keeps the recorded stride', async t=>{
+  const {start,saveDir}=await setup(t,await import('../src/sim.js'))
+  const previous=process.env.EARTH_PACE
+  t.after(()=>{
+    if(previous===undefined)delete process.env.EARTH_PACE
+    else process.env.EARTH_PACE=previous
+  })
+  const tokens=new Map()
+  for(const [clock,rooms] of [
+    ['normal',['oldwalk']],
+    ['reference',['oldwalk','briskwalk']],
+    ['normal',['oldwalk','briskwalk']]
+  ]){
+    process.env.EARTH_PACE=clock
+    const server=await start()
+    for(const room of rooms){
+      const client=await server.connect()
+      const join={type:'join',room,token:tokens.get(room),settings:{profile:'AoC',startEpoch:3}}
+      client.send(join)
+      const welcome=await client.receive('welcome')
+      const initial=await client.receive('state')
+      const brisk=room==='briskwalk'
+      assert.equal(initial.game.footPace,brisk?1:undefined)
+      if(!tokens.has(room)){
+        tokens.set(room,welcome.token)
+        const soldier=game=>game.entities.find(e=>e.id===8)
+        const {x,z}=soldier(initial.game)
+        client.send({type:'command',seq:1,cmd:{type:'move',ids:[8],x:47,z}})
+        const moved=await client.receive('state',s=>soldier(s.game).x>x)
+        assert.ok(Math.abs(soldier(moved.game).x-x-(brisk?.9:.45))<1e-10)
+      }
+    }
+    await server.stop()
+    for(const room of tokens.keys()){
+      const data=JSON.parse(await readFile(join(saveDir,room+'.json'),'utf8'))
+      assert.equal(data.format.components.footPace,room==='briskwalk'?1:undefined)
+      assert.equal(checksum(replay(data.replay,data.game.tick)),checksum(data.game))
+    }
+  }
+})

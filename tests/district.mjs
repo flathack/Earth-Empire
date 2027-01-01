@@ -41,7 +41,7 @@ try{
   await mkdir('build/planet-atlas',{recursive:true})
   for(const mobile of [false,true]){
     if(mobile)await page.setViewportSize({width:390,height:844})
-    await page.goto(origin+'/planet.html?seed=42&radius=12000&seats=8'+(mobile?'&lang=en':''))
+    await page.goto(origin+'/planet.html?seed=42&atlas=1&radius=12000&seats=8'+(mobile?'&lang=en':''))
     await page.click('#camp')
     await page.click('#plan')
     const status=page.locator('#verdict')

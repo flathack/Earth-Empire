@@ -52,3 +52,43 @@ for(const profile of ['EE','AoC'])test(profile+' training changes an existing ma
     assert.ok(Math.abs(soldier.x-x-expected)<1e-10,'tick '+tick)
   }
 })
+
+test('brisk step doubles walking after bonuses without speeding up mounts or engines',()=>{
+  const player={tech:['citizenSpeed2','priestSpeed1','prophetSpeed3'],improvements:{spearman:{levels:16}}}
+  const nav={player,settings:{profile:'AoC'},siege:5,medicine:1}
+  for(const type of ['villager','priest','prophet']){
+    const unit={type}
+    assert.equal(landSpeed({...nav,footPace:1},unit),2*landSpeed(nav,unit))
+  }
+  const {cavalry,siege,byId}=catalogue('AoC')
+  const unchanged=new Set([...cavalry,...siege].map(u=>u.id).concat(['cavalry-archer','chariot-archer','elephant-archer']))
+  for(const id of byId.keys()){
+    const soldier={type:'soldier',unit:id}
+    assert.equal(landSpeed({...nav,footPace:1},soldier),landSpeed(nav,soldier)*(unchanged.has(id)?1:2),id)
+  }
+})
+
+test('brisk walking changes travel distance only, preserving work, harvest and training ticks',()=>{
+  function run(rule){
+    const game={...createGame(2,{profile:'AoC',startEpoch:1,stock:'river'}),...rule}
+    const [town,,worker,builder,walker]=game.entities
+    const tree=game.entities.find(e=>e.type==='tree')
+    Object.assign(worker,{x:tree.x+1,z:tree.z})
+    Object.assign(builder,{x:-19.25,z:10})
+    assert.equal(command(game,0,{type:'move',ids:[walker.id],x:47,z:walker.z}),null)
+    assert.equal(command(game,0,{type:'train',kind:'villager',ids:[town.id]}),null)
+    assert.equal(command(game,0,{type:'gather',target:tree.id,ids:[worker.id]}),null)
+    assert.equal(command(game,0,{type:'build',ids:[builder.id],kind:'house',x:-17,z:10}),null)
+    const house=game.entities.at(-1),start=walker.x,timeline=[]
+    for(let i=1;i<=70;i++){
+      step(game)
+      if(i===1)assert.ok(Math.abs(walker.x-start-(rule.footPace?.72:.36))<1e-10)
+      if(i===20)assert.equal(worker.load,10)
+      if(i===56)assert.equal(town.queue.length,0)
+      timeline.push([i<=20?worker.load:undefined,house.buildLeft,town.queue[0]?.left])
+    }
+    assert.equal(house.buildLeft,0)
+    return timeline
+  }
+  assert.deepEqual(run({footPace:1}),run({}))
+})

@@ -102,7 +102,6 @@ const english={
   'Unbekannte Simulationsversion':'Unsupported simulation version',
   'Unbekannte Kartenformversion':'Unsupported map shape version',
   'Kartenform':'Map shape','Rechteckige Karte':'Rectangular map','Kugelplanet':'Spherical planet',
-  'Kugelplanet (Vorschau im Planetenatlas)':'Spherical planet (preview in Planet Atlas)',
   'Karte passt nicht zum Spielstand':'Map does not match the saved game',
   'Regelprofil passt nicht zum Spielstand':'Rule profile does not match the saved game',
   'Sammelpunkt':'Rally point','Sammelpunkt löschen':'Clear rally point',

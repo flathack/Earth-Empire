@@ -173,6 +173,8 @@ jobs:
       - run: node tests/globe-alerts.mjs
       - run: node tests/globe-gather.mjs
       - run: node tests/globe-repeat.mjs
+      - run: node tests/map-editor.mjs
+      - run: node tests/atlas-setup.mjs
       - run: node --test tests/globe-sites.test.js
       - run: node tests/globe-construction.mjs
       - run: node tests/globe-vision-scale.mjs

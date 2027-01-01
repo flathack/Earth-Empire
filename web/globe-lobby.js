@@ -48,7 +48,7 @@ export function globeLobby(lobby,submit){
   })
   const label=mapShape.closest('label')
   const globe=mapShape.querySelector('[value=globe]')
-  const flat=form.querySelector('fieldset'),atlas=form.querySelector('#open-atlas')
+  const flat=form.querySelector('fieldset')
   const hostText=submit.textContent
   const panel=form.querySelector('#planet-settings')
   const size=panel.querySelector('#planet-radius')
@@ -110,7 +110,7 @@ export function globeLobby(lobby,submit){
       if(active)note.before(row)
       else anchor.after(row)
     }
-    flat.hidden=flat.disabled=room.disabled=count.disabled=atlas.hidden=active
+    flat.hidden=flat.disabled=room.disabled=count.disabled=active
     submit.textContent=!active?hostText:solo?say('Gegen Computer starten','Play against computer'):
       say('Einladungslink erstellen','Create invitation link')
     if(active){
@@ -128,12 +128,12 @@ export function globeLobby(lobby,submit){
       location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&radius='+size.value+'&profile='+profile.value+'&startEpoch='+age.value+'&stock='+stock.value+'&speed='+(lobby.dataset.mode==='solo'?speed.value:'1')+(lobby.dataset.mode==='solo'?'#solo':'#host')))
     }
   })
-  return mode=>{
+  return (mode,setup)=>{
     flat.before(label)
     label.classList.add('shape-picker')
     globe.textContent=say('Kugelplanet','Globe')
     globe.disabled=false
-    drafts.restore(mode)
+    drafts.restore(mode,setup)
     describe()
     label.hidden=mapShape.disabled=false
     update()

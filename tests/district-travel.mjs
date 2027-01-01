@@ -52,7 +52,7 @@ async function destination(page,x,z){
 }
 async function run(){
   await mkdir('build/planet-atlas',{recursive:true})
-  const owner=await open(origin+'/planet.html?seed=42&body=0&radius=2048&seats=8')
+  const owner=await open(origin+'/planet.html?seed=42&atlas=1&body=0&radius=2048&seats=8')
   const p=owner.page
   await p.click('#camp')
   await p.click('#plan')

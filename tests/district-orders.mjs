@@ -22,7 +22,7 @@ async function open(url){
 const status=(p,selector,timeout=45000)=>p.waitForSelector('#timber'+selector,{state:'attached',timeout})
 const remote=(p,id,value)=>p.waitForSelector('#village[data-citizen="'+id+'"][data-remote="'+value+'"][data-following=true]',{timeout:65000})
 try{
-  const owner=await open(origin+'/planet.html?seed=42&body=0&radius=2048&seats=8')
+  const owner=await open(origin+'/planet.html?seed=42&atlas=1&body=0&radius=2048&seats=8')
   const p=owner.page
   await p.click('#camp')
   await p.click('#plan')

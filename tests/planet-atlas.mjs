@@ -16,7 +16,7 @@ async function open(viewport,touch=false){
 }
 try{
   const page=await open({width:1440,height:900})
-  await page.goto(origin+'/atlas.html?seed=42&kind=3&size=9&seats=2')
+  await page.goto(origin+'/atlas.html?seed=42&atlas=1&kind=3&size=9&seats=2')
   await page.locator('#globe').click()
   const status=page.locator('#result')
   await status.getByText(/Startpunkt/).waitFor()
@@ -80,7 +80,7 @@ try{
   assert.equal(await page.inputValue('[name=size]'),'9')
   assert.equal(await page.inputValue('[name=kind]'),'3')
   const mobile=await open({width:390,height:844},true)
-  await mobile.goto(origin+'/planet.html?seed=42&lang=en')
+  await mobile.goto(origin+'/planet.html?seed=42&atlas=1&lang=en')
   await mobile.locator('#result').getByText(/starting point/).waitFor()
   assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await mobile.locator('#world').tap()

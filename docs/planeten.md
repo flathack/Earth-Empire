@@ -6,7 +6,9 @@
 
 **Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Die volle Auswahl an Gebäuden, Truppen, Zivilisationen, Forschung und Siegbedingungen der rechteckigen Karten fehlt noch.
 
-**Spielstand heute.** Unter **Einzelspieler** und **Mehrspieler** kannst du vor dem Start zwischen einer rechteckigen Karte und einem Kugelplaneten wählen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
+**Geteilte Kartenlinks.** Links auf `/planet.html` und `/atlas.html` öffnen die normalen Einzelspieler-Einstellungen. Der Startwert und die passende Kartengröße werden übernommen. Erst der Startknopf erstellt eine Partie. Für die Entwicklungswerkzeuge verwende `/planet.html?atlas=1` oder `/atlas.html?atlas=1`. Einladungen und gespeicherte Partien behalten ihre direkten Links.
+
+**Spielstand heute.** Unter **Einzelspieler** und **Mehrspieler** kannst du vor dem Start zwischen einer rechteckigen Karte und einem Kugelplaneten wählen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?atlas=1&seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
 
 ## Planetenradius wählen
 
@@ -102,6 +104,8 @@ Der [Grafiktest](../tests/globe-vision-scale.mjs) schwenkt bei 1.920 × 1.080 Pi
 
 Docker Compose und Hermes verwenden `EARTH_PACE=reference`. Der gemeinsame Takt beträgt 500 ms bei 1×. Die Beschleunigung der Solopartie wirkt zusätzlich. Das betrifft auch Laufwege, Kämpfe, Forschung und bestehende Partien. Die gespeicherten Befehle und Schrittzahlen ändern sich dadurch nicht. Direkt gestartete Entwicklungsserver nutzen ohne Umgebungsvariable weiterhin 100 ms.
 
+Neue Partien mit `reference` verwenden seit #630 längere Schritte für Bürger und Fußtruppen auf beiden Kartenformen. Bürger legen bei 1× ohne Boni 1,44 m pro Sekunde zurück, einfache Fußsoldaten 1,80 m. Die Arbeitsdauer je Ladung bleibt gleich. Kürzere Wegezeiten können den Gesamtertrag erhöhen. Gespeicherte Partien behalten ihre bisherige Schrittweite.
+
 | Auftrag ohne Bonus | Zeitfeld in beiden lokalen Tabellen | Schritte | Dauer bei 1× |
 | --- | ---: | ---: | ---: |
 | Siedlung oder Kaserne mit einem Bürger | 45 000 | 90 | 45 s |
@@ -174,7 +178,7 @@ Der [Rust-Server](../crates/earth-server/src/planet_match.rs) akzeptiert auf `/p
 
 ## Gelände erkunden
 
-1. Im [Kartenatlas](http://127.0.0.1:8080/atlas.html) einen Startwert wählen und **Planeten erkunden** öffnen. Startwert und Spielerzahl werden übernommen. Landschaft und Größe der Rechteckkarte bleiben für den Rückweg gespeichert.
+1. Im [Kartenatlas](http://127.0.0.1:8080/atlas.html?atlas=1) einen Startwert wählen und **Planeten erkunden** öffnen. Startwert und Spielerzahl werden übernommen. Landschaft und Größe der Rechteckkarte bleiben für den Rückweg gespeichert.
 2. Heimatplanet, Mond oder zweiten Planeten wählen. Radius und Startwert einstellen, dann **Gelände anzeigen** drücken. Die drei Himmelskörper sind unabhängige Vorschauen. Sie gehören noch keiner gemeinsamen Simulation an.
 3. Durch Ziehen die Kugel auch über beide Pole drehen. Mit Mausrad oder zwei Fingern zoomen. Mit fokussierter Karte funktionieren auch die Pfeiltasten, Plus und Minus sowie die Eingabetaste für den Mittelpunkt.
 4. An Land einen Startpunkt und danach das Ziel anklicken. Ein goldener Punkt markiert den Start. Grün bedeutet Ankunft, Orange die Grenze des begehbaren Abschnitts. Ein Klick ins Meer ohne Startpunkt zeigt die Tiefe.
@@ -251,8 +255,8 @@ Mit **Zuschauerlink** öffnest du dieselbe Sitzung in einem zweiten Browser. Wer
 
 | Testwelt | Platz | Lager | Baum |
 | --- | --- | --- | --- |
-| [Heimatplanet, Radius 2.048 m, Startwert 0](http://127.0.0.1:8080/planet.html?seed=0&body=0&radius=2048&seats=8) | 1 | 4/33/32 | 4/34/32 |
-| [Mond, Radius 384 m, Startwert 2](http://127.0.0.1:8080/planet.html?seed=2&body=1&radius=384&seats=8) | 8 bei 84,34° Nord | 2/8/8 | 2/7/8 |
+| [Heimatplanet, Radius 2.048 m, Startwert 0](http://127.0.0.1:8080/planet.html?atlas=1&seed=0&body=0&radius=2048&seats=8) | 1 | 4/33/32 | 4/34/32 |
+| [Mond, Radius 384 m, Startwert 2](http://127.0.0.1:8080/planet.html?atlas=1&seed=2&body=1&radius=384&seats=8) | 8 bei 84,34° Nord | 2/8/8 | 2/7/8 |
 
 [Full-HD-Aufnahme vom Rückweg auf dem Mond](bilder/sektor-mond.jpg) · [Polquerung #499](https://github.com/flathack/Earth-Empire/issues/499)
 
@@ -324,9 +328,9 @@ Das sind Bildintervalle der kleinen Siedlung am 60-Hz-Limit. Sie messen weder di
 
 | Mond mit 384 m Radius | Platz | Befehl | Wendepunkt ab Zentrum |
 | --- | --- | --- | --- |
-| [Nordpol](http://127.0.0.1:8080/planet.html?seed=2&body=1&radius=384&seats=8) | 8 | Nach Norden | 57,96 m |
-| [Südpol](http://127.0.0.1:8080/planet.html?seed=22&body=1&radius=384&seats=8) | 3 | Nach Süden | 94,09 m |
-| [Würfelkante](http://127.0.0.1:8080/planet.html?seed=0&body=1&radius=384&seats=8) | 3 | Nach Süden | 83 m |
+| [Nordpol](http://127.0.0.1:8080/planet.html?atlas=1&seed=2&body=1&radius=384&seats=8) | 8 | Nach Norden | 57,96 m |
+| [Südpol](http://127.0.0.1:8080/planet.html?atlas=1&seed=22&body=1&radius=384&seats=8) | 3 | Nach Süden | 94,09 m |
+| [Würfelkante](http://127.0.0.1:8080/planet.html?atlas=1&seed=0&body=1&radius=384&seats=8) | 3 | Nach Süden | 83 m |
 
 Ein Rechtsklick auf freien Boden in 19 bis 100 m Entfernung vom Zentrum startet die Erkundung für den ausgewählten Bürger, wenn er frei ist und keine Ladung trägt. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung bleiben neue Bauplätze gesperrt. Die anderen Bürger können weiter Holz sammeln. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
 
@@ -336,7 +340,7 @@ Mit gesetzter `EARTH_URL` startet `GPU=1 node tests/district-patrol.mjs` die Nor
 
 ## Fernziel und Rückruf
 
-Öffne den [Heimatplaneten mit Startwert 42](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8) und wähle **Startplätze erkunden → Baufläche planen → 3D-Ansicht**. Wähle einen der vier Bürger im Bild oder in der Liste. Der Reisende muss frei sein und darf kein Holz tragen.
+Öffne den [Heimatplaneten mit Startwert 42](http://127.0.0.1:8080/planet.html?atlas=1&seed=42&body=0&radius=2048&seats=8) und wähle **Startplätze erkunden → Baufläche planen → 3D-Ansicht**. Wähle einen der vier Bürger im Bild oder in der Liste. Der Reisende muss frei sein und darf kein Holz tragen.
 
 1. Wähle **Fernziel**. Die türkisfarbene Markierung zeigt, wo der Bürger beim Öffnen der Karte stand. Drehe den Globus und klicke auf Land. Mit **Abbrechen** bleibt der aktuelle Auftrag erhalten.
 2. Die Kamera folgt dem Bürger. Die Anzeige nennt Restweg, zurückgelegte Entfernung und Sektor. Wähle unterwegs erneut **Fernziel**, um die Richtung zu ändern. Bei einem abgelehnten Ziel bleibt die bisherige Route erhalten.

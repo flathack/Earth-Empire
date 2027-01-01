@@ -96,7 +96,7 @@ try{
   await attachHooks(a,errors)
   await attachHooks(b,errors)
 
-  await a.goto(base+'/planet.html?seed=42&radius='+radius)
+  await a.goto(base+'/planet.html?seed=42&atlas=1&radius='+radius)
   assert.equal(await a.locator('#startAge option').count(),15)
   await a.selectOption('#startAge','14')
   await a.click('#duel')
