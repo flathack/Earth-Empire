@@ -16,12 +16,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod ages;
 mod arrivals;
+mod economy_ai;
 mod formations;
 mod pursuit;
 mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
 
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 const VILLAGER_SPEED: f64 = 0.36;
 const SOLDIER_SPEED: f64 = 0.45;
 pub const BOARDING_RANGE: f64 = 12.0;
@@ -583,7 +584,13 @@ impl System {
 
         let mut system = Self {
             navigation: Some(5),
-            version: if epoch < 15 { VERSION } else { 2 },
+            version: if epoch == 15 {
+                2
+            } else if ai_mask != 0 {
+                VERSION
+            } else {
+                4
+            },
             seed,
             tick: 0,
             next_entity_id: 1,
@@ -1607,6 +1614,9 @@ impl System {
             .map(|p| (p.seat, p.team))
             .collect();
         for (seat, team) in ai_players {
+            if self.version >= 5 {
+                self.manage_home(seat);
+            }
             // 1. Produce defenders on every body where this AI owns a TownCentre.
             let towns: Vec<(u32, u32)> = self
                 .entities
