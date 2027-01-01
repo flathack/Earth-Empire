@@ -4,6 +4,10 @@ use earth_sim::globe::system::{
 
 fn trained(version: u32) -> System {
     let mut game = System::standard(42, 2, 0, 15).unwrap();
+    let mut snap = game.snapshot();
+    snap.version = version;
+    snap.shared_economy = version != 1;
+    game = System::restore(snap).unwrap();
     let town = game
         .entities()
         .iter()
@@ -20,9 +24,8 @@ fn trained(version: u32) -> System {
         )
         .unwrap();
     }
-    let mut snap = game.snapshot();
-    snap.version = version;
-    replay(snap, &[], 80).unwrap()
+    let duration = game.training_ticks(EntityKind::Villager);
+    replay(game.snapshot(), &[], 8 * u64::from(duration)).unwrap()
 }
 
 fn landing() -> SystemSnapshot {

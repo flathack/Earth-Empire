@@ -8,7 +8,7 @@ use axum::extract::ws::{Message, WebSocket};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earth_sim::globe::system::{
     BOARDING_RANGE, Command, EntityKind, EntityOrder, EpochProfile, LAUNCH_COST, MAX_PASSENGERS,
-    RecordedCommand, System, SystemSnapshot, VictoryState, replay_observed,
+    RecordedCommand, Setup, System, SystemSnapshot, VictoryState, replay_observed,
 };
 use exploration::{Cursor, Exploration};
 use serde::{Deserialize, Serialize};
@@ -51,6 +51,7 @@ struct Open {
     radius: Option<u32>,
     epoch: Option<u8>,
     profile: Option<EpochProfile>,
+    setup: Option<Setup>,
     #[serde(default)]
     solo: bool,
     join: Option<String>,
@@ -83,6 +84,10 @@ struct MatchPayload {
 struct SavedMatch {
     payload: MatchPayload,
     checksum: String,
+}
+
+fn tick_ms(game: &System) -> u64 {
+    crate::match_tick_ms(game.speed_factor())
 }
 
 struct LoadedMatch {
@@ -237,10 +242,12 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         radius,
         game.players()[0].profile,
     )
+    .and_then(|system| system.with_setup(p.snapshot.setup))
     .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
     .snapshot();
     initial.version = p.snapshot.version;
     initial.navigation = p.snapshot.navigation;
+    initial.shared_economy = p.snapshot.shared_economy;
     initial.expedition_ai = p.snapshot.expedition_ai;
     initial.second_planet_ai = p.snapshot.second_planet_ai;
     let mut exploration = Exploration::default();
@@ -310,9 +317,10 @@ fn config_packet(
         "landings": landings(game, seat),
         "formationLimit":game.formation_limit(),
         "canStop":game.can_stop(),
+        "tickMs":tick_ms(game),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "training": (RECRUITS.map(|kind| json!({
-            "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
+            "kind": kind, "cost": kind.cost(), "ticks": game.training_ticks(kind),
             "sites": ([EntityKind::TownCentre,EntityKind::Barracks].into_iter()
                 .filter(|&site| game.can_train(site,kind)).collect::<Vec<_>>()),
         }))),
@@ -564,7 +572,7 @@ async fn run_room(
         mut game,
         mut orders,
     } = state;
-    let mut clock = interval(Duration::from_millis(100));
+    let mut clock = interval(Duration::from_millis(tick_ms(&game)));
     clock.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let mut counts = [0u32; 2];
     let mut last_saved_tick = game.tick();
@@ -815,6 +823,7 @@ pub async fn run(mut host: WebSocket) {
         radius,
         epoch,
         profile,
+        setup,
         solo,
         join,
         room,
@@ -824,6 +833,9 @@ pub async fn run(mut host: WebSocket) {
         return;
     };
 
+    if setup.is_some_and(|s| seed.is_none() || !s.valid(solo)) {
+        return;
+    }
     if radius.is_some_and(|r| seed.is_none() || !System::playable_radius(r)) {
         return;
     }
@@ -980,6 +992,7 @@ pub async fn run(mut host: WebSocket) {
             radius.unwrap_or(2048),
             profile,
         )
+        .and_then(|system| system.with_setup(setup))
     })
     .await
     else {
@@ -1626,6 +1639,34 @@ mod tests {
         save_match(dir.path(), "cheats", &keys, &game, &orders).unwrap();
         let loaded = load_match(dir.path(), "cheats").unwrap();
         assert_eq!(loaded.game.snapshot(), game.snapshot());
+    }
+
+    #[test]
+    fn economy_setup_and_legacy_rules_survive_disk_replay() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        for (deathmatch, speed) in [(false, 0.5), (true, 2.), (false, 1.)] {
+            let setup = Setup { deathmatch, speed };
+            assert_eq!(setup.valid(false), speed == 1.);
+            let mut initial = System::standard(42, 2, 2, 1)
+                .unwrap()
+                .with_setup((speed != 1.).then_some(setup))
+                .unwrap()
+                .snapshot();
+            initial.shared_economy = speed != 1.;
+            let mut game = System::restore(initial).unwrap();
+            for _ in 0..65 {
+                game.step();
+            }
+            save_match(dir.path(), "pace", &keys, &game, &[]).unwrap();
+            let loaded = load_match(dir.path(), "pace").unwrap().game;
+            assert_eq!(loaded.snapshot(), game.snapshot());
+            assert_eq!(loaded.speed_factor(), speed);
+            assert_eq!(
+                loaded.training_ticks(EntityKind::Villager),
+                if speed == 1. { 10 } else { 56 }
+            );
+        }
     }
 
     #[test]

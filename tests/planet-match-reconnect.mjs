@@ -272,7 +272,7 @@ try{
     await b.waitForFunction(()=>frameData.player.viewed_body===2&&baseline.length===0)
     return stamps
   }
-  await a.waitForFunction(n=>frameData.entities.filter(e=>e.kind==='Soldier').length===n+5,soldiers)
+  await a.waitForFunction(n=>frameData.entities.filter(e=>e.kind==='Soldier').length===n+5,soldiers,{timeout:45000})
   assert.equal(await a.evaluate(id=>frameData.entities.find(e=>e.id===id).queue.length,barracks),0)
   await a.selectOption('#unit',String(barracks))
   await a.waitForSelector('#rallyFlag:visible')

@@ -2,6 +2,17 @@
 //! existing settings, regardless of the joining client's local preferences.
 use earth_protocol::map_shape::{self, MapKind, MapShape};
 
+/// Food, wood, stone, gold, iron in the two free-play presets.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn starting_stock(deathmatch: bool, resource: u32) -> u32 {
+    let stock = if deathmatch {
+        [15000, 15000, 5000, 10000, 10000]
+    } else {
+        [1200, 550, 200, 500, 650]
+    };
+    stock.get(resource as usize).copied().unwrap_or_default()
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RoomKind {
     Solo,

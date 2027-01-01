@@ -103,7 +103,7 @@ fn age_cost_priority_and_replay_survive_a_restart() {
         s.entity(building_id).unwrap().queue[1].kind,
         JobKind::Advance
     );
-    for _ in 0..389 {
+    for _ in 0..Villager.build_ticks() + 379 {
         s.step();
     }
     assert!(!s.players()[0].space_flight);
@@ -620,7 +620,7 @@ fn rally_reserves_distinct_destinations_for_a_batch() {
         },
     )
     .unwrap();
-    for _ in 0..160 {
+    for _ in 0..5 * Soldier.build_ticks() + 100 {
         game.step();
     }
     let group = &game.entities()[start..];
@@ -631,5 +631,75 @@ fn rally_reserves_distinct_destinations_for_a_batch() {
         for other in &group[..index] {
             assert!(pose.distance(other.pose(body).unwrap()).unwrap() > 0.8);
         }
+    }
+}
+
+#[test]
+fn shared_harvest_counts_work_not_travel_and_keeps_half_steps_across_reload() {
+    use earth_sim::globe::system::Setup;
+    for shared in [true, false] {
+        let options = Setup {
+            deathmatch: false,
+            speed: 1.,
+        };
+        let game = System::standard(42, 2, 0, 1)
+            .unwrap()
+            .with_setup(shared.then_some(options))
+            .unwrap();
+        let unit_id = own(&game, Villager);
+        let resource_id = game
+            .entities()
+            .iter()
+            .find(|e| e.kind == Berries && e.body_id == 0)
+            .unwrap()
+            .id;
+        let mut start = game.snapshot();
+        start.shared_economy = shared;
+        let mut game = System::restore(start).unwrap();
+        assert_eq!(
+            game.players()[0].stock.food,
+            if shared { 1200 } else { 15000 }
+        );
+        assert_eq!(game.training_ticks(Villager), if shared { 56 } else { 10 });
+        assert_eq!(game.training_ticks(Soldier), if shared { 64 } else { 12 });
+        game.command(
+            0,
+            Command::Gather {
+                unit_id,
+                resource_id,
+            },
+        )
+        .unwrap();
+        let initial = game.entity(resource_id).unwrap().hp;
+        let mut work = 0;
+        for _ in 0..150 {
+            game.step();
+            let worker = game.entity(unit_id).unwrap();
+            if work == 0
+                && worker.carry == 0
+                && !matches!(
+                    worker.order,
+                    EntityOrder::Gather {
+                        effort: Some(_),
+                        ..
+                    }
+                )
+            {
+                continue;
+            }
+            work += 1;
+            let load = if shared { work / 2 } else { work * 2 };
+            assert_eq!(worker.carry, load);
+            assert_eq!(initial - game.entity(resource_id).unwrap().hp, load as i32);
+            if work == 1 {
+                let restored = System::from_json(&game.to_json().unwrap()).unwrap();
+                assert_eq!(game.sim_hash(), restored.sim_hash());
+                game = restored;
+            }
+            if load == 10 {
+                break;
+            }
+        }
+        assert_eq!(work, if shared { 20 } else { 5 });
     }
 }

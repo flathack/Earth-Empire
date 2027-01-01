@@ -226,7 +226,7 @@ export function modified(player,key,value){
 }
 export function civilianTraining(p,kind){
   const boat=kind==='boat'
-  const ticks=modified(p,'time',boat?kernel.boat_ticks():56)
+  const ticks=modified(p,'time',boat?kernel.boat_ticks():kernel.basic_training_ticks(true))
   const price=boat?{wood:modified(p,'price',kernel.boat_wood())}:{food:modified(p,'price',50)}
   return {price,ticks}
 }

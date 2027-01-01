@@ -1,10 +1,13 @@
 // Home menu only. Never restore room names, credentials or invitation settings.
-export function mapDrafts(form,planetSeed,radius,age,planetProfile){
-  const {mapType,mapShape,seed,terrainKind,mapSize,profile,startEpoch,endEpoch}=form.elements
-  const fields={mapType,terrainKind,mapSize,profile,startEpoch,endEpoch,mapShape,radius,planetProfile,age}
+export function mapDrafts(form,planetSeed,radius){
+  const {mapType,mapShape,seed,terrainKind,mapSize,profile,startEpoch,endEpoch,stock,speed}=form.elements
+  const fields={mapType,terrainKind,mapSize,profile,startEpoch,endEpoch,mapShape,radius,stock,speed}
   const defaults=Object.fromEntries(Object.entries(fields).map(([name,node])=>[name,node.value]))
   // This is a new-match preference only. Legacy game data stays rectangular.
   defaults.mapShape='globe'
+  defaults.profile='AoC'
+  defaults.startEpoch='1'
+  defaults.endEpoch='15'
   const drafts=new Map()
   const key=mode=>'earth.maps.v1.'+mode
   let mode,draft
@@ -32,18 +35,25 @@ export function mapDrafts(form,planetSeed,radius,age,planetProfile){
   function restore(next){
     mode=next
     draft=drafts.get(mode)??read(mode)
+    // Migrate the active shape's old profile and epoch once.
+    if(draft.mapShape==='globe'&&draft.age){
+      draft.profile=draft.planetProfile??defaults.profile
+      draft.startEpoch=draft.age
+      draft.endEpoch='15'
+    }
+    delete draft.planetProfile
+    delete draft.age
     drafts.set(mode,draft)
     // Profile and first age rebuild the options of the following selects.
     for(const [name,node] of Object.entries(fields)){
       const allowed=value=>Array.from(node.options).some(o=>o.value===value&&!o.disabled)
       node.value=allowed(draft[name])?draft[name]:allowed(defaults[name])?defaults[name]:node.options[0].value
-      if(node===mapType||node===profile||node===planetProfile||node===startEpoch)node.onchange()
+      if(node===mapType||node===profile||node===startEpoch)node.onchange()
     }
     seed.value=mapType.value==='river'?'':validSeed(draft.seed)
     seed.setCustomValidity('')
     planetSeed.value=validSeed(draft.planetSeed)
     planetSeed.setCustomValidity('')
-    age.onchange()
   }
   return {restore,save}
 }

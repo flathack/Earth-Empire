@@ -51,7 +51,7 @@ const SOLDIER_SPEED: f64 = 0.45;
 pub const BOARDING_RANGE: f64 = 12.0;
 const GATHER_RANGE: f64 = 2.4;
 const DEPOSIT_RANGE: f64 = 4.5;
-const CARRY_CAP: u32 = 10;
+const CARRY_CAP: u32 = crate::harvest::CAPACITY;
 pub const LAUNCH_COST: Stock = Stock {
     wood: 50,
     iron: 50,
@@ -149,10 +149,17 @@ impl EntityKind {
     }
 
     pub fn build_ticks(self) -> u32 {
+        self.duration(true)
+    }
+
+    fn duration(self, shared: bool) -> u32 {
         match self {
             Self::TownCentre => 20,
             Self::Barracks => 90,
             Self::Launchpad => 16,
+            Self::Villager | Self::Soldier if shared => {
+                crate::production::basic_training_ticks(self == Self::Villager)
+            }
             Self::Villager => 10,
             Self::Soldier => 12,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => 0,
@@ -207,6 +214,19 @@ pub struct Stock {
     pub stone: u32,
     pub gold: u32,
     pub iron: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Setup {
+    pub deathmatch: bool,
+    pub speed: f64,
+}
+
+impl Setup {
+    pub fn valid(self, solo: bool) -> bool {
+        self.speed == 1. || solo && matches!(self.speed, 0.5 | 2.)
+    }
 }
 
 impl Stock {
@@ -265,6 +285,8 @@ pub enum EntityOrder {
     },
     Gather {
         resource_id: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        effort: Option<u32>,
     },
     ReturnResource {
         depot_id: u32,
@@ -492,6 +514,11 @@ pub struct SystemSnapshot {
     /// Absent in older saves whose crews only travelled to the moon.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub second_planet_ai: bool,
+    /// Absent in older matches with accelerated training and harvest.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shared_economy: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup: Option<Setup>,
     pub seed: u32,
     pub tick: u64,
     pub next_entity_id: u32,
@@ -509,6 +536,8 @@ pub struct System {
     navigation: Option<u8>,
     expedition_ai: bool,
     second_planet_ai: bool,
+    shared_economy: bool,
+    setup: Option<Setup>,
     seed: u32,
     tick: u64,
     next_entity_id: u32,
@@ -656,6 +685,8 @@ impl System {
 
         let mut system = Self {
             navigation: Some(5),
+            shared_economy: true,
+            setup: None,
             expedition_ai: ai_mask != 0,
             second_planet_ai: ai_mask != 0 && profile.expansion(),
             version: if profile == EpochProfile::Base {
@@ -729,6 +760,8 @@ impl System {
         SystemSnapshot {
             version: self.version,
             navigation: self.navigation,
+            shared_economy: self.shared_economy,
+            setup: self.setup,
             expedition_ai: self.expedition_ai,
             second_planet_ai: self.second_planet_ai,
             seed: self.seed,
@@ -743,6 +776,34 @@ impl System {
         }
     }
 
+    pub fn with_setup(mut self, setup: Option<Setup>) -> Option<Self> {
+        if let Some(options) = setup {
+            if self.tick != 0 || !options.valid(self.players[1].ai) {
+                return None;
+            }
+            let amount = |i| crate::settings::starting_stock(options.deathmatch, i);
+            for player in &mut self.players {
+                player.stock = Stock {
+                    food: amount(0),
+                    wood: amount(1),
+                    stone: amount(2),
+                    gold: amount(3),
+                    iron: amount(4),
+                };
+            }
+            self.setup = setup;
+        }
+        Some(self)
+    }
+
+    pub fn speed_factor(&self) -> f64 {
+        self.setup.map_or(1., |s| s.speed)
+    }
+
+    pub fn training_ticks(&self, unit: EntityKind) -> u32 {
+        unit.duration(self.shared_economy)
+    }
+
     pub fn can_train(&self, site: EntityKind, unit: EntityKind) -> bool {
         training_allowed(self.version, site, unit)
     }
@@ -753,6 +814,9 @@ impl System {
             || snapshot.second_planet_ai && !snapshot.expedition_ai
             || snapshot.bodies.is_empty()
             || !(2..=8).contains(&snapshot.players.len())
+            || snapshot
+                .setup
+                .is_some_and(|s| !snapshot.shared_economy || !s.valid(snapshot.players[1].ai))
             || matches!(snapshot.next_entity_id, 0 | u32::MAX)
             || matches!(snapshot.next_transfer_id, 0 | u32::MAX)
         {
@@ -802,6 +866,16 @@ impl System {
             }
             let body = snapshot.bodies.iter().find(|b| b.id == e.body_id)?.body()?;
             e.pose(body)?;
+            if let EntityOrder::Gather {
+                effort: Some(effort),
+                ..
+            } = e.order
+                && (!snapshot.shared_economy
+                    || effort == 0
+                    || effort >= crate::harvest::harvest_base())
+            {
+                return None;
+            }
             if let EntityOrder::Attack { aim_up, .. } = e.order {
                 if aim_up.is_some() != (snapshot.navigation >= Some(3)) || !e.kind.is_mobile() {
                     return None;
@@ -885,6 +959,8 @@ impl System {
         Some(Self {
             version: snapshot.version,
             navigation: snapshot.navigation,
+            shared_economy: snapshot.shared_economy,
+            setup: snapshot.setup,
             expedition_ai: snapshot.expedition_ai,
             second_planet_ai: snapshot.second_planet_ai,
             seed: snapshot.seed,
@@ -1512,7 +1588,7 @@ impl System {
                     } else {
                         JobKind::Soldier
                     },
-                    ticks_left: kind.build_ticks(),
+                    ticks_left: self.training_ticks(kind),
                 };
                 self.entities[b_idx]
                     .queue
@@ -1845,7 +1921,10 @@ impl System {
                 EntityOrder::MoveTo { target_up } => {
                     self.follow_route(idx, body, surface, target_up, 0.);
                 }
-                EntityOrder::Gather { resource_id } => {
+                EntityOrder::Gather {
+                    resource_id,
+                    effort,
+                } => {
                     let Some(r_idx) = self
                         .entities
                         .iter()
@@ -1867,7 +1946,27 @@ impl System {
                     if dist > GATHER_RANGE || !self.entities[idx].waypoints.is_empty() {
                         self.follow_route(idx, body, surface, res_up, GATHER_RANGE);
                     } else {
-                        let mut amount = 2.min(self.entities[r_idx].hp as u32);
+                        let mut amount = if self.shared_economy {
+                            let load = self.entities[idx].carry;
+                            let progress = crate::harvest::gather(
+                                f64::from(effort.unwrap_or_default()),
+                                load,
+                                f64::from(self.entities[r_idx].hp),
+                                crate::harvest::harvest_base(),
+                                false,
+                                false,
+                            );
+                            self.entities[idx].order = EntityOrder::Gather {
+                                resource_id,
+                                effort: (progress.effort > 0.).then_some(progress.effort as u32),
+                            };
+                            if progress.load == load {
+                                continue;
+                            }
+                            progress.load - load
+                        } else {
+                            2.min(self.entities[r_idx].hp as u32)
+                        };
                         if self.version >= 3 {
                             amount = amount.min(CARRY_CAP - self.entities[idx].carry);
                             self.entities[idx].cargo =
@@ -1996,11 +2095,12 @@ impl System {
         }
 
         for (target_id, dmg) in damage_events {
-            if let Some(target) = self.entities.iter_mut().find(|e| e.id == target_id) {
-                if target.hp > 0 && dmg > 0 {
-                    target.hp = (target.hp - dmg).max(0);
-                    hit(target);
-                }
+            if let Some(target) = self.entities.iter_mut().find(|e| e.id == target_id)
+                && target.hp > 0
+                && dmg > 0
+            {
+                target.hp = (target.hp - dmg).max(0);
+                hit(target);
             }
         }
         for (owner, kind, pose) in new_buildings {
@@ -2079,6 +2179,13 @@ impl System {
             }
         };
         mix_u64(u64::from(self.version));
+        if self.shared_economy {
+            mix_u64(0x45434f4e);
+            if let Some(setup) = self.setup {
+                mix_u64(u64::from(setup.deathmatch));
+                mix_u64(f64_bits(setup.speed));
+            }
+        }
         if self.expedition_ai {
             mix_u64(0x4d4f4f4e);
             if self.second_planet_ai {
@@ -2129,6 +2236,13 @@ impl System {
             mix_u64(e.hp as u64);
             mix_u64(u64::from(e.cooldown));
             mix_u64(u64::from(e.carry));
+            if let EntityOrder::Gather {
+                effort: Some(effort),
+                ..
+            } = e.order
+            {
+                mix_u64(u64::from(effort));
+            }
             if let Some((kind, id)) = e.cargo {
                 mix_u64(kind as u64);
                 mix_u64(u64::from(id));
@@ -2384,7 +2498,7 @@ pub fn run_audit(seed: u32) -> Option<[u32; 12]> {
     let flag2 = restored.sim_hash() == mid_hash && restored.players()[0].viewed_body == 1;
 
     // Finish transit on restored instance while Home keeps producing in the background.
-    for _ in 0..20 {
+    for _ in 12..EntityKind::Villager.build_ticks() {
         restored.step();
     }
     let post_land_hash = restored.sim_hash();
