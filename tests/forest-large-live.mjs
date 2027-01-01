@@ -10,12 +10,12 @@ import {terrainHeight,worldSize} from '../web/terrain-rules.js'
 // as an active player would restrict the test to the first twelve trees.
 const seed=Number(process.env.FOREST_SEED??42)
 const mapSize=Number(process.env.FOREST_SIZE??5)
-assert.ok([5,6,7,8].includes(mapSize))
+assert.ok([5,6,7,8,9].includes(mapSize))
 const game=createGame(2,{profile:'AoC',startEpoch:6,mapType:'generated',terrainKind:1,mapSize,seed})
 game.players[0].resigned=true
 const state=playerView(game,0,updateVision(game)[0])
 const width=worldSize(game.settings)
-assert.equal(width,[448,768,1024,2048][mapSize-5])
+assert.equal(width,[448,768,1024,2048,3072][mapSize-5])
 const trees=state.entities.filter(e=>e.type==='tree').length
 assert.ok(trees>400)
 const soil=!!process.env.SOIL

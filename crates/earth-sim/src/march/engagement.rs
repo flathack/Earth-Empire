@@ -65,7 +65,7 @@ impl Observer {
                 self.guard && d > (reach + 1e-8).powi(2)
             };
             let seen = if self.precise {
-                let extension = if self.width == 2048
+                let extension = if self.width >= 2048
                     && (radius == crate::terrain::arena_radius()
                         || radius == f64::from(crate::terrain::housing_edge(housing)))
                 {
@@ -283,7 +283,7 @@ impl ContactIndex {
             return None;
         }
         let [x, z] = self.cell(observer.position);
-        let pad = if self.width == 2048 && observer.precise {
+        let pad = if self.width >= 2048 && observer.precise {
             crate::terrain::arena_radius() as u64
         } else {
             0

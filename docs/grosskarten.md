@@ -1,6 +1,6 @@
 # Großkarten für freie Partien
 
-Im [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=7&seats=2&seed=42) oder in der Lobby eine generierte Landschaft wählen. Alle sieben Landschaften bieten die drei zusätzlichen Größen. Die Lobby erlaubt zwei bis acht Plätze, der Atlas auch eine Einzelvorschau. Der Szenarioeditor verwendet dieselbe Liste für zwei Seiten.
+Im [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=7&seats=2&seed=42) oder in der Lobby eine generierte Landschaft wählen. Alle sieben Landschaften bieten die vier zusätzlichen Größen. Die Lobby erlaubt zwei bis acht Plätze, der Atlas auch eine Einzelvorschau. Der Szenarioeditor verwendet dieselbe Liste für zwei Seiten.
 
 | Größe | Index | Seitenlänge | Spielbare Koordinaten je Achse | Fläche gegenüber Gigantisch |
 | --- | ---: | ---: | ---: | ---: |
@@ -8,16 +8,17 @@ Im [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=7&seats=2&seed=42) oder 
 | Kolossal | 6 | 768 m | −384 bis +384 m | 2,94× |
 | Titanisch | 7 | 1024 m | −512 bis +512 m | 5,22× |
 | Kontinental | 8 | 2048 m | −1024 bis +1024 m | 20,90× |
+| Welt | 9 | 3072 m | −1536 bis +1536 m | 47,02× |
 
-Die drei Großkarten sind eigene Erweiterungen. Die bisherigen Indizes 0 bis 5, Geländefassung 3 und Ressourcenfassung 2 bleiben erhalten. Die Größenangabe steht wie bisher in `mapSize` beziehungsweise im Szenario in `size`. Die gemeinsame Prüfung von Server und Client fragt über `terrain_size_count()` die Anzahl beim Rust-Kern ab. Ältere Builds können neuere Indizes nicht laden. [Kartengenerator und Spielstandprüfung](kartengenerator.md#spielbetrieb) beschreiben die übrigen Angaben.
+Die vier Großkarten sind eigene Erweiterungen. Die bisherigen Indizes 0 bis 5, Geländefassung 3 und Ressourcenfassung 2 bleiben erhalten. Die Größenangabe steht wie bisher in `mapSize` beziehungsweise im Szenario in `size`. Die gemeinsame Prüfung von Server und Client fragt über `terrain_size_count()` die Anzahl beim Rust-Kern ab. Ältere Builds können neuere Indizes nicht laden. [Kartengenerator und Spielstandprüfung](kartengenerator.md#spielbetrieb) beschreiben die übrigen Angaben.
 
 ## Vergleich mit Empire Earth
 
-In den beiden Originaleditoren hat die größte Zufallskarte auf der Ebene **220 × 220 Felder**. Der [Messbericht](recherche/kartenskripte.md#seitenlängen-im-szenarioeditor) enthält alle sechs Größen und die Kontrollmessung. Im Original hat die größte Ebene 27,44-mal die Fläche der kleinsten. In Earth Empire wächst die Fläche von 128 m auf 2.048 m Seitenlänge um den Faktor 256.
+In den beiden Originaleditoren hat die größte Zufallskarte auf der Ebene **220 × 220 Felder**. Der [Messbericht](recherche/kartenskripte.md#seitenlängen-im-szenarioeditor) enthält alle sechs Größen und die Kontrollmessung. Im Original hat die größte Ebene 27,44-mal die Fläche der kleinsten. In Earth Empire wächst die Fläche von 128 m auf 3.072 m Seitenlänge um den Faktor 576.
 
 ### Wie viel Platz bleibt zwischen zwei Spielern?
 
-Als Vergleich dient der kleinste Abstand zwischen den Mittelpunkten zweier direkt benachbarter Hauptstädte. Auf Kontinental sind das 12,25 m einschließlich 25 cm Abstand zwischen den Bauflächen. Der [Vergleichstest](../tools/bench-town-spacing.mjs) prüft in beiden Profilen die Platzierung am Grenzwert und einen Zentimeter davor. Die kleineren Karten verwenden noch die kompakten Bauflächen mit 6,25 m Mindestabstand.
+Als Vergleich dient der kleinste Abstand zwischen den Mittelpunkten zweier direkt benachbarter Hauptstädte. Auf Kontinental und Welt sind das 12,25 m einschließlich 25 cm Abstand zwischen den Bauflächen. Der [Vergleichstest](../tools/bench-town-spacing.mjs) prüft in beiden Profilen die Platzierung am Grenzwert und einen Zentimeter davor. Die kleineren Karten verwenden noch die kompakten Bauflächen mit 6,25 m Mindestabstand.
 
 | Ebene mit zwei Spielern | Startabstand in Mindestabständen |
 | --- | ---: |
@@ -26,10 +27,11 @@ Als Vergleich dient der kleinste Abstand zwischen den Mittelpunkten zweier direk
 | Earth Empire, Gigantisch | 47,31 |
 | Earth Empire, Titanisch | 108,13 |
 | Earth Empire, Kontinental | 110,87 |
+| Earth Empire, Welt | 166,04 |
 
-Auf unserer größten Karte liegen die beiden Städte bei Startwert 42 rund 1.358 m auseinander. Gemessen am Platzbedarf der Hauptstädte ist das weniger als bei den beiden [gemessenen Originalstarts](recherche/kartenskripte.md#startabstände-der-hauptstädte). Die Startpositionen wechseln mit dem Startwert. Jede Tabellenzeile beschreibt eine Stichprobe.
+Auf unserer größten Karte liegen die beiden Städte bei Startwert 42 rund 2.034 m auseinander. Gemessen am Platzbedarf der Hauptstädte liegt das zwischen den beiden [gemessenen Originalstarts](recherche/kartenskripte.md#startabstände-der-hauptstädte). Die Startpositionen wechseln mit dem Startwert. Jede Tabellenzeile beschreibt eine Stichprobe.
 
-Für die gesamte Seitenlänge ergibt sich eine andere Reihenfolge. Die [Eckmessung](recherche/kartenskripte.md#startabstände-der-hauptstädte) ergibt für die größte Originalebene rechnerisch rund 156 Mindestabstände. Kontinental bietet rund 167, also etwa 7 % mehr. Das ist eine Schätzung anhand eines Gebäudetyps. Hänge, Ressourcen, Straßen und Wasser reduzieren die tatsächlich nutzbare Fläche. Der Faktor 20,90 aus der ersten Tabelle gilt nur innerhalb von Earth Empire.
+Für die gesamte Seitenlänge ergibt sich eine andere Reihenfolge. Die [Eckmessung](recherche/kartenskripte.md#startabstände-der-hauptstädte) ergibt für die größte Originalebene rechnerisch rund 156 Mindestabstände. Kontinental bietet rund 167, Welt rund 251. Das ist eine Schätzung anhand eines Gebäudetyps. Hänge, Ressourcen, Straßen und Wasser reduzieren die tatsächlich nutzbare Fläche. Der Faktor 20,90 aus der ersten Tabelle gilt nur innerhalb von Earth Empire.
 
 ### Wie lange läuft ein Bürger über die Karte?
 
@@ -39,6 +41,7 @@ Nach dem Kernel-Build misst `node tools/bench-map-crossing.mjs` die Spielzeit f�
 | --- | ---: | ---: | ---: |
 | Gigantisch | 428 m | 1.270 | 2 min 7 s |
 | Kontinental | 2.028 m | 6.222 | 10 min 22,2 s |
+| Welt | 3.052 m | 9.342 | 15 min 34,2 s |
 
 Das sind Messwerte der eigenen Simulation. Für den [Vergleich mit der Gold Edition](https://github.com/flathack/Earth-Empire/issues/334) muss auch dort die relative Strecke von rund 99 % der Kartenbreite auf einer ebenen Karte ohne Geschwindigkeitsboni gemessen werden. Startabstände und tatsächlich nutzbare Baufläche sind getrennt zu vergleichen.
 
@@ -46,11 +49,11 @@ Der [Geländetest](bench/terrain66.json) prüfte für Kontinental je drei Karten
 
 ## Sicht, Bau und Bewegung
 
-- Neue Partien auf Kolossal, Titanisch und Kontinental prüfen die tatsächliche Entfernung zum Mittelpunkt des Kontakts. Bei 12 m Sicht ist ein Ziel genau 12 m entfernt sichtbar. Ein weiter entferntes Ziel bleibt selbst in derselben Geländezelle verborgen. Die Entscheidung gilt auch für die KI, geteilte Sicht, Verfolgung, Angriffsbefehle und automatische Zielwahl.
+- Neue Partien auf Kolossal, Titanisch, Kontinental und Welt prüfen die tatsächliche Entfernung zum Mittelpunkt des Kontakts. Bei 12 m Sicht ist ein Ziel genau 12 m entfernt sichtbar. Ein weiter entferntes Ziel bleibt selbst in derselben Geländezelle verborgen. Die Entscheidung gilt auch für die KI, geteilte Sicht, Verfolgung, Angriffsbefehle und automatische Zielwahl.
 - Im Spielstand und im Replay kennzeichnet `contactVision: 1` diese Regel. Fehlt die Komponente, bleibt die bisherige Zellprüfung erhalten. Die Version muss im aktuellen Zustand und im Anfangszustand der Wiederholung übereinstimmen. Positionen und Radien der Sichtquellen werden für die Kontaktprüfung im Rust-Kern räumlich indiziert. Dieser Index wird bei einem Wechsel der Partei oder nach dem Laden rekonstruiert und nicht an Clients übertragen.
 - Die Geländemaske bleibt bei 100 × 100 Zellen pro Platz. Schneidet ein Sichtkreis eine Zelle, gilt deren Gelände als erkundet. Liegt der Zellmittelpunkt im Kreis, ist das Gelände hell. Der Client hellt auch Zellen mit tatsächlich sichtbaren Kontakten auf. Das Raster bleibt an Nebelrändern erkennbar. Ein heller Boden allein erlaubt keinen Angriff.
-- Der Boden hat im spielbaren Bereich höchstens 512 Abschnitte je Achse. Bei den beiden neuen Größen liegen die Stützpunkte 1,5 bzw. 2 m auseinander. Sichtbare Küsten können deshalb geringfügig von der berechneten Wasserlinie abweichen. Klicks und Bauaufträge behalten die freien Weltkoordinaten. Die Geländehöhe und die Baufläche prüft der Kern an der tatsächlichen Position.
-- Der direkte Weg wird in Abständen bis 0,5 m geprüft. Bei Hindernissen sucht A* mit 2 m Abstand zwischen Hilfspunkten. Auf Titanisch sind das bis zu 262.144 Punkte. Kosten und Vorgänger benötigen im WASM zusammen 2 MiB pro Suche, dazu kommt die Warteschlange. Viele weite Umwege im selben Takt können die Simulation verzögern. Sehr schmale Wege können ausfallen.
+- Der Boden hat im spielbaren Bereich höchstens 512 Abschnitte je Achse. Die Stützpunkte liegen je nach Großkarte 1,5 bis 6 m auseinander. Sichtbare Küsten können deshalb geringfügig von der berechneten Wasserlinie abweichen. Klicks und Bauaufträge behalten die freien Weltkoordinaten. Die Geländehöhe und die Baufläche prüft der Kern an der tatsächlichen Position.
+- Der direkte Weg wird in Abständen bis 0,5 m geprüft. Bei Hindernissen sucht A* mit 2 m Abstand zwischen Hilfspunkten. Auf Welt sind das bis zu 2.359.296 Punkte. Kosten und Vorgänger benötigen im WASM zusammen 9 MiB pro Suche, dazu kommt die Warteschlange. Viele weite Umwege im selben Takt können die Simulation verzögern. Sehr schmale Wege können ausfallen.
 - Die KI-Tests prüfen Erkundung, Bau und mögliche Fährziele. Eine komplette Inselpartie bis zum Sieg ist damit nicht belegt.
 
 ## Lokale Stichprobe
@@ -166,3 +169,22 @@ Die [Messreihe](bench/ressourcen338.jsonl) vergleicht den Docker-Stand 1f22060 m
 | 1024 m, 7 | 6,0 / 9,1 | 3,0 / 4,0 | 13 von 681 | 105 |
 
 Für die zweite Messung mit Startwert 2 wurde der CPU-Drosselungsfaktor in Chromium mit `FOREST_CPU_RATE=2` auf zwei gesetzt. Im Hain stieg die Bildrate von 50,5 auf 59,8 FPS. Bei der 200-m-Fahrt über die Küste sank die CPU-Zeit im Median von 7,7 auf 2,1 ms bei jeweils 60 FPS. Auch die vier Bildpaare für Hain, Küste, Brandung und Kartenrand waren bytegleich. Die Drosselung simuliert einen langsameren Browser-Thread. Sie bildet weder konkurrierende Anwendungen noch eine komplette Multiplayer-Partie ab.
+
+## Welt mit 3.072 Metern Seitenlänge
+
+Im [Atlas](http://127.0.0.1:8080/atlas.html?kind=3&size=9&seats=2&seed=42) oder im Raum unter Zufallskarte **Welt** wählen. Kontinental bleibt voreingestellt. Der Atlas zeigt unter der Karte das nächste Paar mit dem Abstand der tatsächlich erzeugten Stadtzentren in Metern. Flüsse, Berge und Umwege können die Marschstrecke verlängern. Bei nur einem Platz entfällt die Anzeige.
+
+Der [Startplatztest](../tests/world-map.test.js) vergleicht Welt mit Kontinental für alle sieben Landschaften, zwei bis acht Plätze und die Startwerte 0, 42 und 4294967295. Bei allen 147 Paaren steigt der kürzeste Abstand um mehr als 45 %. Die Startgebäude bleiben 13 m auseinander. Jeder Platz erhält vier Bürger, zwei Soldaten, zwölf Bäume, Beeren und je ein Vorkommen pro Mineral. In beiden Profilen passen auf der Ebene mit Startwert 42 an alle acht Plätze je ein Flugplatz mit 100 m Startbahn und mindestens 16 weitere Wohnhäuser mit freier Straßentrasse.
+
+Die Wegsuche bearbeitet pro Abschnitt bis zu 8.192 Knoten. Der Kern leitet die Obergrenze für den gespeicherten Fortschritt aus der Anzahl der Knoten ab. Bei einem vollständig eingeschlossenen Ziel endet die Testsuche auf Kontinental nach 97 und auf Welt nach 218 Abschnitten. Das frühere Limit von 31 konnte bei großen Karten zu wiederholter Arbeit führen.
+
+### Messung für #481
+
+`node tools/bench-world-start.mjs 8` und `node tools/bench-world-start.mjs 9` in separaten Prozessen, Ryzen 7 7800X3D, Node 26.8.1, Release-WASM, Ebene, acht Plätze, Startwert 42. Je zehn Takte Aufwärmen und 100 Takte mit Sichtberechnung ohne Netzwerk, aktive KI oder Gefecht. Die separate Wegsuche zwischen Platz 1 und 5 enthält ein Hindernis mit 6 m Radius auf halber Strecke. Der Speicherwert ist der höchste gemessene Prozessspeicher, kein Budget für volle Partien.
+
+| Breite | Objekte | Start inkl. Sicht | Wegsuche | Takt Median / p95 | WASM | Prozessspitze |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2.048 m | 11.882 | 35,9 ms | 2,9 ms | 5,7 / 7,4 ms | 9 MiB | 158 MiB |
+| 3.072 m | 26.458 | 75,5 ms | 3,4 ms | 13,5 / 18,3 ms | 18,2 MiB | 267 MiB |
+
+`MAP_SIZE=9 node tests/generated-match.mjs` prüft die Partie auf dem Docker-Server mit zwei Browsern einschließlich Sicht, Forschung und Wiederbeitritt. `FOREST_SIZE=9 GPU=1 node tests/forest-large-live.mjs` misst den Beobachter auf Mittelmeer, Startwert 42. Chromium 161, Vulkan, RTX 5070 Ti, 1920 × 1080. Bei 19.204 geladenen Bäumen waren es 60,3 FPS im Hain und 48 FPS in der Gesamtansicht. Die Verbesserung der Übersicht bleibt unter [#482](https://github.com/flathack/Earth-Empire/issues/482) offen.

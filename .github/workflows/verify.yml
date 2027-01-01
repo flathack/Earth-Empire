@@ -166,7 +166,9 @@ jobs:
       # WASM as the running server without a second Rust toolchain.
       - run: docker compose cp earth:/app/web/earth_sim.wasm web/earth_sim.wasm
       - id: generated
-        run: LITE=1 node tests/generated-match.mjs
+        run: |
+          LITE=1 node tests/generated-match.mjs
+          MAP_SIZE=9 LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
       - run: node tests/menu-scale.mjs
       - run: node tests/ability-art.mjs

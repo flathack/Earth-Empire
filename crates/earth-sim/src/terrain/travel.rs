@@ -162,7 +162,7 @@ impl Rank {
 
 fn estimate_cost(a: Point, b: Point) -> u32 {
     let (dx, dz) = (a[0] - b[0], a[1] - b[1]);
-    // Distances are below 2900 m. The direct norm costs less on WASM.
+    // Distances are below 4350 m. The direct norm costs less on WASM.
     // Roundoff is far below 1e-8 cost units here. Keep the original
     // hypot on both sides of any possible integer boundary.
     let fast = (dx * dx + dz * dz).sqrt() * 50.;
@@ -176,8 +176,21 @@ fn estimate_cost(a: Point, b: Point) -> u32 {
 // A saved order only needs its number of completed slices. A cache miss
 // reconstructs the exact frontier before continuing. Never budget by time.
 const SLICE: usize = 8192;
-// Any simple path costs < 2^28. Store the incoming direction in the top
-// three bits instead of keeping a second 1024² array per suspended search.
+// A weighted search settles each node once. Only incomplete slices are saved.
+fn slice_limit(width: f64) -> usize {
+    let side = width as usize / 2;
+    (side * side).saturating_sub(1) / SLICE
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn terrain_slice_limit(size: u32) -> u32 {
+    super::WIDTH
+        .get(size as usize)
+        .map_or(0, |&w| slice_limit(w) as u32)
+}
+
+// At most 1536² nodes × 141 cost < 2^29. Store the incoming direction in the top
+// three bits instead of keeping a second full-size array per suspended search.
 const COST: u32 = (1 << 29) - 1;
 #[derive(Debug)]
 struct Frontier {
@@ -671,7 +684,7 @@ impl Terrain {
         completed: u32,
     ) -> Option<Option<Vec<Point>>> {
         let mut slice = Slice {
-            completed: completed.min(31) as usize,
+            completed: (completed as usize).min(slice_limit(self.width)),
             waiting: false,
         };
         let path = self
@@ -878,7 +891,7 @@ impl Terrain {
                 debug_assert!(next < COST);
                 cost[j] = next | ((direction as u32) << 29);
                 let estimate = estimate_cost(b, end);
-                // Weight 3/2 keeps the maximum diagonal below 2^17.
+                // The weighted diagonal estimate fits in 19 bits.
                 let priority = if weighted {
                     estimate + estimate / 2
                 } else {

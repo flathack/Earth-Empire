@@ -1,5 +1,5 @@
 // Inspection view. The Rust kernel owns heights, shoreline and every spawn.
-import {landscapes,mapSizes} from './map-labels.js'
+import {landscapes,mapSizes,defaultMapSize} from './map-labels.js'
 import {kernel as k} from './kernel.js'
 const $=id=>document.getElementById(id)
 const query=new URLSearchParams(location.search)
@@ -25,7 +25,7 @@ const colors=['#dad6c7','#cc8051','#ffcf49','#174129','#fff8de',null,null,null,'
 for(const [field,values,offset] of [['kind',types,0],['size',sizes,0],['seats',[1,2,3,4,5,6,7,8],1]]){
   values.forEach((value,i)=>fields[field].add(new Option(value,i+offset)))
 }
-for(const [key,fallback] of Object.entries({kind:1,size:sizes.length-1,seats:4,seed:42})){
+for(const [key,fallback] of Object.entries({kind:1,size:defaultMapSize,seats:4,seed:42})){
   const input=fields[key]
   input.value=query.get(key)??fallback
   if(!input.value||!input.validity.valid)input.value=fallback
@@ -109,8 +109,30 @@ function resetHarbor(seats,water){
     markHarbor()
   }
 }
+// Use town coordinates from the match generator, including the offset
+// between large foundations. The numbered seats are in generator order.
+function showSpacing(rows){
+  const towns=[]
+  let distance=Infinity,pair
+  for(let i=0;i<rows.length;i+=3){
+    if(rows[i]!==4)continue
+    const x=rows[i+1],z=rows[i+2]
+    for(const [j,town] of towns.entries()){
+      const d=Math.hypot(x-town.x,z-town.z)
+      if(d<distance){
+        distance=d
+        pair=[j+1,towns.length+1]
+      }
+    }
+    towns.push({x,z})
+  }
+  const output=$('spacing')
+  output.hidden=!pair
+  output.textContent=pair?t('Kürzester Startabstand','Closest starts')+' · '+pair.join(' ↔ ')+
+    ' · '+Math.round(distance)+t(' m Luftlinie',' m straight line'):''
+}
 function render(){
-  if(!form.checkValidity()){$('launch').hidden=true;return}
+  if(!form.checkValidity()){$('launch').hidden=true;$('spacing').hidden=true;return}
   const [kind,size,seats,seed]=['kind','size','seats','seed'].map(key=>Number(fields[key].value))
   width=k.terrain_open_revision(kind,size,seats,seed,k.terrain_version_for(size))
   if(!width)throw Error('Invalid terrain')
@@ -125,6 +147,7 @@ function render(){
   relief(zone)
   const length=k.terrain_rows(true)
   const rows=new Float64Array(k.memory.buffer,k.terrain_ptr(),length)
+  showSpacing(rows)
   const counts=labels.map(()=>0)
   objects=[]
   for(let i=0;i<rows.length;i+=3){
@@ -132,20 +155,27 @@ function render(){
     counts[id]++
     if(colors[id])objects.push({id,x,y,seat:counts[id]})
   }
-  for(const {id,x,y,seat} of objects.sort((a,b)=>Number(a.id===4)-Number(b.id===4))){
+  // Paint towns last and pick them first. Keep relief visible even with
+  // tens of thousands of resource markers in a 900-pixel preview.
+  objects.sort((a,b)=>Number(a.id===4)-Number(b.id===4))
+  const dense=width>=2048
+  for(const {id,x,y,seat} of objects){
     const town=id===4
     ctx.beginPath()
-    ctx.arc(x,y,town?12:Math.max(3,Math.min(6,n*.8/width)),0,2*Math.PI)
+    const radius=town?15:dense?(id===3?1.1:id<=2?1.6:3):Math.max(3,Math.min(6,n*.8/width))
+    ctx.arc(x,y,radius,0,2*Math.PI)
     ctx.fillStyle=colors[id]
     ctx.fill()
-    ctx.lineWidth=town?2:1
-    ctx.strokeStyle='#101b1ec9'
-    ctx.stroke()
+    if(!dense||town||id>3){
+      ctx.lineWidth=town?3:1
+      ctx.strokeStyle='#101b1ec9'
+      ctx.stroke()
+    }
     if(town){
-      ctx.font='bold 16px system-ui'
+      ctx.font='bold 20px system-ui'
       ctx.fillStyle='#101b1e'
       ctx.textAlign='center'
-      ctx.fillText(seat,x,y+5)
+      ctx.fillText(seat,x,y+7)
     }
   }
   resetHarbor(seats,counts[10]>0)
@@ -179,7 +209,7 @@ canvas.onpointermove=e=>{
   const box=canvas.getBoundingClientRect()
   const u=(e.clientX-box.left)/box.width,v=(e.clientY-box.top)/box.height
   const x=(u-.5)*width,z=(v-.5)*width
-  const hit=objects.find(o=>Math.hypot(o.x-u*n,o.y-v*n)<(o.id===4?12:7))
+  const hit=objects.findLast(o=>Math.hypot(o.x-u*n,o.y-v*n)<(o.id===4?15:width>=2048?3:7))
   $('position').textContent=(hit?labels[hit.id]+' · ':'')+'x '+x.toFixed(1)+'  z '+z.toFixed(1)+'  h '+k.terrain_height(x,z).toFixed(1)+' m'
 }
 canvas.onpointerleave=()=>{$('position').textContent=''}

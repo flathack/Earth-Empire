@@ -1,4 +1,4 @@
-import {landscapes,mapSizes} from './map-labels.js'
+import {landscapes,mapSizes,defaultMapSize} from './map-labels.js'
 import {epochs,worldLimits} from './epochs.js'
 
 // Invitations deliberately omit map parameters. Fill in the authoritative
@@ -30,7 +30,7 @@ export function setupSettings(lobby, params) {
   lockObservers.checked=teamRoom&&params.get('lockObservers')==='1'
   const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
   mapType.value=['plains','generated'].includes(params.get('mapType'))?params.get('mapType'):'river'
-  for(const [field,labels,fallback] of [[terrainKind,landscapes,1],[mapSize,mapSizes,mapSizes[language].length-1]]){
+  for(const [field,labels,fallback] of [[terrainKind,landscapes,1],[mapSize,mapSizes,defaultMapSize]]){
     labels[language].forEach((value,i)=>field.add(new Option(value,i)))
     field.value=params.get(field.name)??String(fallback)
     if(!field.value)field.value=String(fallback)

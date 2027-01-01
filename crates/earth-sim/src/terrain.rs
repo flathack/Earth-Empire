@@ -12,9 +12,12 @@ pub mod scouting;
 pub mod sites;
 pub(crate) mod travel;
 pub use resources::RESOURCE_VERSION;
+pub use travel::terrain_slice_limit;
 pub const VERSION: u32 = 4;
 // Save files and invitations refer to these widths by index. Append only.
-const WIDTH: [f64; 9] = [128., 160., 208., 272., 352., 448., 768., 1024., 2048.];
+const WIDTH: [f64; 10] = [
+    128., 160., 208., 272., 352., 448., 768., 1024., 2048., 3072.,
+];
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn terrain_size_count() -> u32 {
@@ -128,7 +131,7 @@ impl Terrain {
     ) -> Option<Self> {
         // Only new continental maps need extra level building ground.
         // Old saves and authored scenarios keep their original shorelines.
-        let wide = revision == 5 && size == 8;
+        let wide = revision == 5 && matches!(size, 8 | 9);
         let climate = climate(seed, if wide { VERSION } else { revision })?;
         let kind = *KINDS.get(kind as usize)?;
         let width = *WIDTH.get(size as usize)?;
@@ -236,7 +239,7 @@ impl Terrain {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn terrain_version_for(size: u32) -> u32 {
-    if size == 8 { 5 } else { VERSION }
+    if matches!(size, 8 | 9) { 5 } else { VERSION }
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -251,6 +254,15 @@ pub extern "C" fn resource_version() -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn march_limits_follow_the_number_of_nodes() {
+        assert_eq!(terrain_slice_limit(7), 31);
+        assert_eq!(terrain_slice_limit(8), 127);
+        assert_eq!(terrain_slice_limit(9), 287);
+        assert_eq!(terrain_slice_limit(terrain_size_count()), 0);
+        assert_eq!(terrain_slice_limit(u32::MAX), 0);
+    }
+
     #[test]
     fn climate_streams_and_legacy_maps() {
         let mut counts = [0usize; 3];

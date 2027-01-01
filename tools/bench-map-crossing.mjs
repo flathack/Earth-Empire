@@ -3,7 +3,7 @@ import {createGame,step,command} from '../src/sim.js'
 import {worldSize} from '../web/terrain-rules.js'
 
 // One order, no bonuses. Measure game time including routing and detours.
-for(const mapSize of [5,8]){
+for(const mapSize of [5,8,9]){
   const game=createGame(2,{profile:'EE',mapType:'generated',terrainKind:3,mapSize,seed:42})
   const width=worldSize(game.settings),x=width/2-10
   const unit=game.entities.find(e=>e.type==='villager'&&e.owner===0)

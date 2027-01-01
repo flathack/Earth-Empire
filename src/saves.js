@@ -204,7 +204,7 @@ function validFacility(game,site,p,maxQueue){
 
 function validYards(game){
   if(game.submarines!==undefined&&(game.scenario||![1,2,3,4].includes(game.submarines)||game.submarines>=3&&!isGenerated(game.settings)||
-    game.submarines===4&&game.settings.mapSize!==8||
+    game.submarines===4&&!continentalAirfield(game.settings)||
     !game.settings||game.settings.endEpoch<10||!hasWater(game.settings)))return false
   for(const site of game.entities??[]){
     if(site?.type!=='navalYard')continue
@@ -534,7 +534,7 @@ function validDiplomacy(game,replay){
 }
 
 function validWonders(game){
-  if(game.wonders===2&&(game.scenario||game.settings?.mapType!=='generated'||game.settings.mapSize!==8))return false
+  if(game.wonders===2&&(game.scenario||!continentalAirfield(game.settings)))return false
   const n=game.players.length
   for(const e of game.entities??[]){
     if(e.arena!==arenaVersion(e.type,game.wonders))return false
@@ -643,14 +643,14 @@ export function checkSave(data){
       if(a?.flaming!==undefined&&(a.flaming!==1||a.type!=='attack'||p?.flaming!==1||entity.type!=='soldier'||
         !kernel.flaming_object(1,6,catalogue('AoC').byId.get(entity.unit)?.object??0)))
         throw new IncompatibleSave('Ungültiger Brandpfeilauftrag')
-      if(n!==undefined&&(snapshot.marchRouting!==3||a.type!=='move'||!Number.isInteger(n)||n<1||n>31))
+      if(n!==undefined&&(snapshot.marchRouting!==3||a.type!=='move'||!Number.isInteger(n)||n<1||n>kernel.terrain_slice_limit(snapshot.settings.mapSize)))
         throw new IncompatibleSave('Ungültiger Marschfortschritt')
     }
     if(!validStable(snapshot))throw new IncompatibleSave('Ungültiger Stall oder Reiter')
     if(!validSiege(snapshot))throw new IncompatibleSave('Ungültige Belagerungswerkstatt')
     if(!validHeroes(snapshot))throw new IncompatibleSave('Ungültiger Held')
     if(!validForts(snapshot))throw new IncompatibleSave('Ungültige Befestigung')
-    if(snapshot.housing&&(snapshot.scenario||!isGenerated(snapshot.settings)||snapshot.settings.mapSize!==8))
+    if(snapshot.housing&&(snapshot.scenario||!continentalAirfield(snapshot.settings)))
       throw new IncompatibleSave('Ungültige Wohnhauskarte')
     const plots=new Map()
     for(const e of snapshot.entities??[]){

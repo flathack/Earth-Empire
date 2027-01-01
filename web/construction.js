@@ -107,7 +107,7 @@ export const fieldReach=(store,revision)=>kernel.plot_reach(store.housing===2,re
 export const hasFieldSpace=(entities,e,owner)=>e.type==='granary'&&e.owner===owner&&!e.buildLeft&&
   entities.filter(plot=>plot.granary===e.id).length<8
 
-export const continentalAirfield=settings=>isGenerated(settings)&&settings.mapSize===8
+export const continentalAirfield=settings=>isGenerated(settings)&&(settings.mapSize===8||settings.mapSize===9)
 export function runwayDimensions(aviation){
   return {length:kernel.runway_dimension(aviation,0),width:kernel.runway_dimension(aviation,1),
     center:kernel.runway_dimension(aviation,2)}
@@ -134,7 +134,7 @@ export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,
   const {x,z,runway}=site
   const arena=arenaVersion(type,wonderRevision)
   const housing=housingVersion(type,housingRevision)
-  if((arena||housing)&&(!isGenerated(settings)||settings.mapSize!==8))return {error:'position'}
+  if((arena||housing)&&!continentalAirfield(settings))return {error:'position'}
   if(aviation===4&&!continentalAirfield(settings)||!validRunway(runway,type,aviation))return {error:'position'}
   const yaw=runway?.yaw??0
   if(!Number.isFinite(x)||!Number.isFinite(z))return {error:'position'}

@@ -110,7 +110,7 @@ export function createGame(count=2,input,scenario) {
     input=scenarioSettings(scenario)
   }
   const settings=settingsFor(input,undefined,count)
-  const large=!scenario&&isGenerated(settings)&&settings.mapSize===8
+  const large=!scenario&&continentalAirfield(settings)
   const layout=isGenerated(settings)?generatedMap(settings,large):startingMap(count,settings.seed)
   const game = { settings,movement:8,construction:2,harvest:scenario?1:2,hunting:1,fishing:1,ballistics:2,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
@@ -127,7 +127,7 @@ export function createGame(count=2,input,scenario) {
     }
     if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=continentalAirfield(settings)?4:isGenerated(settings)?3:2
-    game.wonders=isGenerated(settings)&&settings.mapSize===8?2:1
+    game.wonders=continentalAirfield(settings)?2:1
     if(large)game.housing=8
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]

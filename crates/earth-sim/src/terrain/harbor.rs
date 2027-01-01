@@ -12,7 +12,7 @@ impl Terrain {
 
     pub(super) fn camp_harbor(&self, seat: usize, large: bool) -> Option<[Point; 3]> {
         self.starts.get(seat)?;
-        let large = large && self.width == 2048.;
+        let large = large && self.width >= 2048.;
         if matches!(self.kind, super::Kind::Highlands | super::Kind::Plains) {
             return None;
         }

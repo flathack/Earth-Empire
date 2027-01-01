@@ -64,7 +64,7 @@ impl Terrain {
 
     fn continental_site(&self, [x, z]: [f64; 2], metres: i32) -> bool {
         let limit = self.width / 2. - f64::from(metres);
-        self.width == 2048.
+        self.width >= 2048.
             && x.abs() <= limit
             && z.abs() <= limit
             && foundation(metres, |dx, dz| self.height(x + dx, z + dz))

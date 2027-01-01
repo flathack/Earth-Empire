@@ -20,7 +20,7 @@ impl Terrain {
 
     pub fn camp_rows(&self, large: bool) -> Vec<f64> {
         use Kind::*;
-        let large = large && self.width == 2048.;
+        let large = large && self.width >= 2048.;
         let mut rows = Vec::new();
         let rotation = mix(self.seed ^ 0x524f5441) % 4;
         for (seat, &[x, z]) in self.starts.iter().enumerate() {

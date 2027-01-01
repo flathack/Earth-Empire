@@ -159,13 +159,13 @@ for(const [kind,x,z] of [['house',-56.281,10.107],['dock',-52.65,4.78]]){
   })
 }
 test('large rooms preserve exact building sites, bounds and replay after loading',t=>{
-  for(const [mapSize,width] of [[6,768],[7,1024],[8,2048]]){
+  for(const [mapSize,width] of [[6,768],[7,1024],[8,2048],[9,3072]]){
     const data=room(createGame(2,{...options,mapSize,terrainKind:3}))
     const {game}=data
     assert.equal(worldSize(game.settings),width)
     const site={type:'build',kind:'house',ids:[3],x:-.33*width+6.12268,z:-8.3611}
     assert.ok(site.x < -224)
-    if(mapSize===8){
+    if(mapSize>=8){
       // A berry bush about 2.13 m away now intersects the larger foundation.
       assert.equal(command(game,0,site),'occupied')
       site.x+=7
@@ -178,7 +178,7 @@ test('large rooms preserve exact building sites, bounds and replay after loading
     assert.deepEqual([house.type,house.x,house.z],['house',site.x,site.z])
     assert.deepEqual(replay(loaded.replay,loaded.game.tick),loaded.game)
   }
-  for(const mapSize of [8.5,9,2**32])assert.throws(()=>createGame(2,{...options,mapSize}),RangeError)
+  for(const mapSize of [8.5,10,2**32])assert.throws(()=>createGame(2,{...options,mapSize}),RangeError)
 })
 
 test('saved precision rules preserve diagonal attacks, old rooms retain cell sight',t=>{
@@ -340,9 +340,9 @@ test('rotating at a fixed point refits the same apron supports on a generated sh
   assert.ok(heights.size>1)
 })
 
-test('all eight continental starts fit residential districts and airstrips beyond the old boundary',()=>{
+for(const mapSize of [8,9])test('all eight starts fit residential districts and airstrips on size '+mapSize,()=>{
   for(const profile of ['EE','AoC']){
-    const game=createGame(8,{...options,profile,terrainKind:3,mapSize:8,startEpoch:10})
+    const game=createGame(8,{...options,profile,terrainKind:3,mapSize,startEpoch:10})
     const towns=game.entities.filter(e=>e.type==='town')
     assert.equal(game.aviation,4)
     assert.equal(towns.length,8)
