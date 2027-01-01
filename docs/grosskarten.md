@@ -13,7 +13,9 @@ Die drei Großkarten sind eigene Erweiterungen. Die bisherigen Indizes 0 bis 5, 
 
 ## Vergleich mit Empire Earth
 
-Der Faktor 20,90 vergleicht zwei Größen in Earth Empire. Die 448 m für Gigantisch sind [vorläufig angesetzt](kartengenerator.md). Die [Kartenskripte beider Originalprofile](recherche/kartenskripte.md) liefern sechs Größenstufen. Für einen direkten Vergleich fehlen Messungen zur bebaubaren Fläche im Original.
+In den beiden Originaleditoren hat die größte Zufallskarte auf der Ebene **220 × 220 Felder**. Der [Messbericht](recherche/kartenskripte.md#seitenlängen-im-szenarioeditor) enthält alle sechs Größen und die Kontrollmessung. Im Original hat die größte Ebene 27,44-mal die Fläche der kleinsten. In Earth Empire wächst die Fläche von 128 m auf 2.048 m Seitenlänge um den Faktor 256.
+
+Die 20,90 in der Tabelle vergleichen zwei unserer Karten. Ein Originalfeld hat keine gesicherte Entsprechung in Metern. Bei 2.048 / 220 ≈ 9,31 Metern pro Feld wären beide größten Karten gleich breit. Um den tatsächlichen Bauplatz zu vergleichen, fehlen Messungen zur Breite identischer Gebäudetypen und zur bebaubaren Fläche im Original.
 
 ### Wie lange läuft ein Bürger über die Karte?
 

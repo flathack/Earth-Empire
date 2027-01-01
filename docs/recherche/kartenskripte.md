@@ -51,3 +51,28 @@ python3 tools/audit-map-gold.py "/pfad/zur/Empire Earth Gold"
 ```
 
 Der Bericht enthält Minima und Maxima sowie die abweichenden Parameter der beiden Profile. Die Auswertung liest die gebundenen numerischen Felder für die angegebenen Kartengrößen und Spielerzahlen. Sie umfasst auch bedingte Alternativen, ohne diese nach Häufigkeit zu gewichten. Rohdateien und vollständige Spielskripte bleiben lokal. Für den Abgleich von tatsächlichen Höhen, Bauplätzen, Wasserzugängen und Verteilungen fehlen noch reproduzierbare Originalpartien mit identischen Einstellungen.
+
+## Seitenlängen im Szenarioeditor
+
+Für [#334](https://github.com/flathack/Earth-Empire/issues/334) wurden beide Gold-Editoren unter Wine in getrennten Spielkopien gestartet. Die Tabelle zeigt je einen erzeugten und gespeicherten Zufallsstart auf Plains pro Größe und Profil. Die Editorvorgaben für die Spieler blieben unverändert. Die letzten beiden Spalten geben Seitenlänge und Fläche der quadratischen Karten im eigenen Rust-Generator an.
+
+| Größe | EE 2.00.2974 in Feldern | AoC 1.00.2165 in Feldern | Startwert EE / AoC | Earth Empire in m | Fläche in km² |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Tiny | 42 | 42 | 991554 / 377422 | 128 | 0,0164 |
+| Small | 58 | 58 | 421576 / 893214 | 160 | 0,0256 |
+| Medium | 75 | 75 | 850901 / 475015 | 208 | 0,0433 |
+| Large | 105 | 105 | 285407 / 390824 | 272 | 0,0740 |
+| Huge | 160 | 160 | 719616 / 427733 | 352 | 0,1239 |
+| Gigantic | 220 | 220 | 758490 / 932970 | 448 | 0,2007 |
+
+Eine weitere EE-Karte mit Continental, Gigantic und Startwert 962514 ergab 220 × 220 Felder. Für eine leere EE-Kontrollkarte mit manuell eingestellter Breite 60 und Höhe 15 lieferte der Leser exakt 60 und 15 in dieser Reihenfolge. Das mitgelieferte Szenarioeditor-Handbuch nennt als Einheit „tiles“. Der Abgleich mit den [größeren eigenen Karten](../grosskarten.md#vergleich-mit-empire-earth) benötigt noch einen gemeinsamen Maßstab.
+
+### Messung wiederholen
+
+1. Im Szenarioeditor unter Map und Random die Landschaft und Größe wählen, Create Map drücken und den neuen Startwert ablesen. Alternativ Seed mit einem bekannten Startwert wählen. Beim Wechsel der Größe immer neu erzeugen.
+2. In einer separaten Testinstallation per Quick Save speichern. Vorher bestehende Schnellsicherungen sichern. Jede neue EEQuickSave.scn separat unter local/ ablegen. Das Grundspiel schreibt im Spielordner, AoC unter Data/Scenarios.
+3. Mit Python und `dclimplode==0.0.1.0` zuerst `python tests/scenario-gold.py` ausführen. Dann ausschließlich eigene vertrauenswürdige lokale Schnellsicherungen mit `python tools/audit-scenario-gold.py local/map334/*.scn` auswerten. Je Datei erscheint eine Zeile in Eingabereihenfolge. Keine Spieldateien veröffentlichen.
+
+Der Leser begrenzt die Auswertung auf die deklarierte Dateilänge. Nach erneutem Speichern einer kleineren Karte können am Ende alte Daten verbleiben. Der erste komprimierte Geländeabschnitt hat in diesen 14 Proben den Typ 4 und nach dem Entpacken genau 102 × Breite × Höhe + 61 × (Breite + Höhe) + 41 Bytes. Andere Layouts verwirft der Leser.
+
+Die vermuteten Höhenwerte am Ende des Abschnitts sind eine Arbeitshypothese. Alle 2.026 Stichproben der leeren Karte waren null. Auf den zwölf Ebenen waren sämtliche Werte positiv. Auf der Continental-Karte lagen 30.157 von 98.121 Werten unter null. Daraus lässt sich noch kein Wasser- oder Bauflächenanteil ableiten. Es fehlen Kontrollmessungen mit gezielt veränderter Höhe, Wiederholungen je Landschaft, Klima, Startressourcen und Wasserzugang sowie der Viererfall der Turnierinseln.
