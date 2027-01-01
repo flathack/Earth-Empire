@@ -77,7 +77,7 @@ export function blueprint(sphere,models,canvas,project,submit){
     materials.clear()
     point=null
     if(key){
-      entity={type,owner:player.seat,housing:type==='house'?1:2}
+      entity={type,id,owner:player.seat,housing:type==='house'?1:2}
       epoch=player.epoch
       root.scale.setScalar(1/body.radius)
       point=()=>{

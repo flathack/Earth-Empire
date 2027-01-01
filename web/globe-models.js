@@ -43,7 +43,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     entry.effects?.dispose()
     entry.root.removeFromParent()
     if(entry.person&&entry.node)releaseRig(entry.node)
-    entries.delete(entry.e.id)
+    entries.delete(entry.row.id)
   }
   let world,sites=[]
   let assets
@@ -62,7 +62,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     const typeOf=kind=>lunarSupply(body,kind)??types[kind]
     const rows=new Map(frame.entities.map(row=>[row.id,row]))
     for(const entry of entries.values()){
-      const row=rows.get(entry.e.id)
+      const row=rows.get(entry.row.id)
       if(!row||entry.e.unit!==row.unit||entry.e.owner!==(row.owner??-1)||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
     }
     function epoch(row){
@@ -95,6 +95,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       if(!type)continue
       let entry=entries.get(row.id)
       if(!entry){
+        // Site IDs are strings. Only the model uses the numeric builder ID for its variant.
         const e={id:type==='house'&&row.builder?row.builder:row.id,type,unit:row.unit,owner:row.owner??-1,housing:type==='house'?1:2}
         const root=new T.Group()
         root.scale.setScalar(1/radius)
