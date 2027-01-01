@@ -1,0 +1,76 @@
+import {Vector3} from 'three'
+import {portrait} from './portraits.js'
+
+const images={TownCentre:'town',Villager:'villager',Soldier:'spearman',Barracks:'barracks',Launchpad:'airfield'}
+
+// Project only the current seat's filtered frame. Keep the same screen-space
+// positions for picking and drawing, including while dragging around a pole.
+export function globeContacts(layer,sphere,camera,models){
+  const marks=new Map(),point=new Vector3()
+  let act,radius
+  function update(){
+    const width=layer.clientWidth,height=layer.clientHeight
+    const metres=(camera.position.z-1)*radius*2*Math.tan(camera.fov*Math.PI/360)
+    const size=Math.max(9,Math.min(38,height*2.35/metres))
+    for(const entry of marks.values()){
+      const {node,row}=entry
+      point.fromArray(row.up).applyQuaternion(sphere.quaternion)
+      // Surface normal dotted with the direction to the camera must be positive.
+      const behind=point.dot(camera.position)<=1
+      point.project(camera)
+      node.hidden=behind||Math.abs(point.x)>1||Math.abs(point.y)>1
+      if(node.hidden)continue
+      entry.x=(point.x+1)*width/2
+      entry.y=(1-point.y)*height/2
+      const diameter=row.owner===null?size*.54:size
+      entry.hit=Math.max(7,diameter/2)
+      node.style.width=diameter+'px'
+      node.style.transform='translate('+entry.x+'px,'+entry.y+'px) translate(-50%,-50%)'
+    }
+    models.update(marks,metres)
+  }
+  function sync(frame,body,id,kinds,colors,onPick){
+    act=onPick
+    models.sync(frame,body,update)
+    radius=body.radius
+    const ids=new Set(frame.entities.map(row=>row.id))
+    for(const [key,{node}] of marks)if(!ids.has(key)){
+      node.remove()
+      marks.delete(key)
+    }
+    for(const row of frame.entities){
+      let entry=marks.get(row.id)
+      if(!entry){
+        const node=document.createElement('span')
+        node.dataset.contact=row.id
+        node.dataset.kind=row.kind
+        node.className=row.owner===null?'deposit':row.owner===frame.player.seat?'ally':'enemy'
+        node.style.setProperty('--pin',colors[row.kind]??'#beaf9c')
+        if(images[row.kind])node.style.setProperty('--art',portrait(images[row.kind]))
+        node.textContent=kinds[row.kind]
+        layer.append(node)
+        entry={node}
+        marks.set(row.id,entry)
+      }
+      entry.row=row
+      entry.node.classList.toggle('selected',row.id===id)
+    }
+    update()
+  }
+  function pick(x,y,up,forward,ray){
+    let best,distance=Infinity
+    for(const {node,row,x:cx,y:cy,hit} of marks.values()){
+      if(node.hidden)continue
+      const d=Math.hypot(cx-x,cy-y)
+      if(d<=hit&&d<distance){best=row;distance=d}
+    }
+    act?.(up,forward,best??models.pick(ray))
+  }
+  function clear(){
+    marks.clear()
+    models.clear()
+    layer.replaceChildren()
+    act=null
+  }
+  return {sync,update,pick,clear}
+}

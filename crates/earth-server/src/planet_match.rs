@@ -2,11 +2,14 @@
 //! Each room owns its authoritative `System`, persists versioned snapshots with
 //! replay logs and SHA-256 checksums under `SAVE_DIR/planet-matches/`, and
 //! supports seat-authenticated reconnect both live and across server restarts.
+#[path = "planet_match/exploration.rs"]
+mod exploration;
 use axum::extract::ws::{Message, WebSocket};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earth_sim::globe::system::{
-    Command, RecordedCommand, System, SystemSnapshot, VictoryState, replay,
+    Command, EntityKind, RecordedCommand, System, SystemSnapshot, VictoryState, replay_observed,
 };
+use exploration::{Cursor, Exploration};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -77,6 +80,7 @@ struct SavedMatch {
 }
 
 struct LoadedMatch {
+    exploration: Exploration,
     room: String,
     seat_digests: [String; 2],
     game: System,
@@ -84,6 +88,8 @@ struct LoadedMatch {
 }
 
 struct RoomState {
+    exploration: Exploration,
+    cursors: [Cursor; 2],
     dir: PathBuf,
     room: String,
     seat_digests: [String; 2],
@@ -212,13 +218,17 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
         .snapshot();
     initial.version = p.snapshot.version;
-    let replayed = replay(initial, &p.replay, game.tick())
-        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?;
+    let mut exploration = Exploration::default();
+    let replayed = replay_observed(initial, &p.replay, game.tick(), |state| {
+        exploration.observe(state)
+    })
+    .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?;
     // Include pending orders, passengers and camera state in the check.
     if replayed.snapshot() != p.snapshot {
         return Err(io::ErrorKind::InvalidData.into());
     }
     Ok(LoadedMatch {
+        exploration,
         room: saved.payload.room,
         seat_digests: saved.payload.seat_digests,
         game,
@@ -272,6 +282,9 @@ fn config_packet(
         "room": room,
         "bodies": game.bodies(),
         "landings": landings(game, seat),
+        "training": ([EntityKind::Villager, EntityKind::Soldier].map(|kind| json!({
+            "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
+        }))),
         "seat": seat,
     });
     if let Some(tok) = token {
@@ -294,6 +307,12 @@ fn view(game: &System, seat: u8) -> Value {
                 "id": e.id, "owner": e.owner, "kind": e.kind, "up": e.up,
                 "forward": e.forward, "hp": e.hp, "max_hp": e.max_hp
             });
+            if e.owner
+                .and_then(|owner| game.players().get(usize::from(owner)))
+                .is_some_and(|ally| ally.team == player.team)
+            {
+                row["sight"] = json!(e.kind.sight());
+            }
             if e.owner == Some(seat) {
                 row["order"] = json!(e.order);
                 row["queue"] = json!(e.queue);
@@ -355,6 +374,8 @@ async fn run_room(
     mut events: mpsc::Receiver<RoomEvent>,
 ) {
     let RoomState {
+        mut exploration,
+        mut cursors,
         dir,
         room,
         seat_digests,
@@ -387,7 +408,8 @@ async fn run_room(
                 let mut connected = 0usize;
                 for (seat, slot) in sockets.iter_mut().enumerate() {
                     if let Some(ws) = slot {
-                        if send(ws, view(&game, seat as u8)).await {
+                        if send(ws, exploration.frame(&game, seat as u8, &mut cursors[seat])).await
+                        {
                             connected += 1;
                         } else {
                             *slot = None;
@@ -429,6 +451,7 @@ async fn run_room(
                 }
                 idle_since = None;
                 game.step();
+                exploration.observe(&game);
                 dirty = true;
                 if game.tick().saturating_sub(last_saved_tick) >= PERIODIC_SAVE_TICKS
                     && persist_async(
@@ -449,9 +472,11 @@ async fn run_room(
                 let Some(seat) = authenticate(&seat_digests, &token) else {
                     continue;
                 };
+                let mut cursor = Cursor::default();
                 let ok = send(&mut ws, config_packet(&game, &room, seat, None, true)).await
-                    && send(&mut ws, view(&game, seat as u8)).await;
+                    && send(&mut ws, exploration.frame(&game, seat as u8, &mut cursor)).await;
                 if ok {
+                    cursors[seat] = cursor;
                     sockets[seat] = Some(*ws);
                     idle_since = None;
                 }
@@ -637,13 +662,20 @@ pub async fn run(mut host: WebSocket) {
         let Some(seat) = authenticate(&loaded.seat_digests, &tok) else {
             return;
         };
+        let mut cursors: [Cursor; 2] = Default::default();
         if loaded.game.victory() != VictoryState::Ongoing {
             let _ = send(
                 &mut host,
                 config_packet(&loaded.game, &loaded.room, seat, None, true),
             )
             .await;
-            let _ = send(&mut host, view(&loaded.game, seat as u8)).await;
+            let _ = send(
+                &mut host,
+                loaded
+                    .exploration
+                    .frame(&loaded.game, seat as u8, &mut cursors[seat]),
+            )
+            .await;
             return;
         }
         let Ok(permit) = ROOMS.clone().try_acquire_owned() else {
@@ -674,7 +706,13 @@ pub async fn run(mut host: WebSocket) {
             config_packet(&loaded.game, &loaded.room, seat, None, true),
         )
         .await
-            && send(&mut host, view(&loaded.game, seat as u8)).await;
+            && send(
+                &mut host,
+                loaded
+                    .exploration
+                    .frame(&loaded.game, seat as u8, &mut cursors[seat]),
+            )
+            .await;
         if !ok {
             ACTIVE.lock().unwrap().remove(&room_id);
             return;
@@ -684,6 +722,8 @@ pub async fn run(mut host: WebSocket) {
         tokio::spawn(run_room(
             permit,
             RoomState {
+                exploration: loaded.exploration,
+                cursors,
                 dir,
                 room: loaded.room,
                 seat_digests: loaded.seat_digests,
@@ -756,11 +796,15 @@ pub async fn run(mut host: WebSocket) {
             return;
         }
     }
+    let mut exploration = Exploration::default();
+    exploration.observe(&game);
     let (ev_tx, ev_rx) = mpsc::channel(16);
     ACTIVE.lock().unwrap().insert(room_id.clone(), ev_tx);
     tokio::spawn(run_room(
         permit,
         RoomState {
+            exploration,
+            cursors: Default::default(),
             dir,
             room: room_id,
             seat_digests,
@@ -805,6 +849,21 @@ mod tests {
             })
             .unwrap()
             .id;
+        let frame = view(&game, 0);
+        let rows = frame["entities"].as_array().unwrap();
+        assert!(
+            rows.iter()
+                .any(|row| row["id"] == unit_id && row["sight"] == EntityKind::Villager.sight())
+        );
+        assert!(
+            rows.iter()
+                .all(|row| row["id"] != other && row["id"] != hidden)
+        );
+        assert!(
+            rows.iter()
+                .filter(|row| row["owner"].is_null())
+                .all(|row| row.get("sight").is_none())
+        );
         let before = game.snapshot();
         assert!(!submit(
             &mut game,
@@ -951,10 +1010,12 @@ mod tests {
         let mut game = System::restore(initial).unwrap();
         game.step();
         save_match(dir.path(), "legacy", &digests, &game, &[]).unwrap();
-        assert_eq!(
-            load_match(dir.path(), "legacy").unwrap().game.snapshot(),
-            game.snapshot()
-        );
+        let legacy = load_match(dir.path(), "legacy").unwrap();
+        assert_eq!(legacy.game.snapshot(), game.snapshot());
+        let restored = legacy
+            .exploration
+            .frame(&legacy.game, 0, &mut Cursor::default());
+        assert!(!restored["explored"]["cm"].as_array().unwrap().is_empty());
         let camera = RecordedCommand {
             tick: 2,
             player: 0,

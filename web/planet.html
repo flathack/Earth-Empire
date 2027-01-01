@@ -74,6 +74,25 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #nextAge p{color:#e0d6bc;font-size:.84rem}
 #match{width:min(100%,360px)}#match button,#match select{margin:.25rem 0;padding:.4rem}#match p{margin:.5rem 0}#invite{overflow-wrap:anywhere}
 [hidden]{display:none!important}
+#training{padding:.35rem .5rem;background:#0e2026;border:1px solid #485d61;border-radius:4px}
+#recruits,#jobs{display:flex;gap:4px}
+#recruits button,#jobs span{background:var(--art),#182c31;border:1px solid #ac925f;aspect-ratio:1;width:46px}
+#recruits button:is(:hover,:focus-visible){outline:2px solid #ffdc94;outline-offset:1px}
+#recruits button[aria-disabled=true]{filter:grayscale(1);opacity:.65;cursor:help}
+#jobs span{width:24px;min-width:0;border-color:#485d61}
+#jobs span:first-child{border-color:#ffdc94}
+#remaining{color:#e6c58d}
+#contacts{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#contacts span{position:absolute;left:0;top:0;aspect-ratio:1;font-size:0;border-radius:50%;
+  border:1px solid #ffdc8a;box-shadow:0 1px 5px #000d;background:var(--art),#15242d}
+#contacts .enemy{border:2px solid #ff6c58}
+#contacts .deposit{background:var(--pin);border-color:#182220}
+#contacts .modelled{background:none;box-shadow:none;border-color:transparent}
+#contacts .modelled.enemy{border-color:#ff6c58}
+#contacts .selected{z-index:1;outline:2px solid white;outline-offset:3px}
+#globeTools{position:absolute;top:12px;right:12px;display:flex;gap:6px}
+#globeTools button{margin:0;width:auto;font-size:.86rem;background:#112128eb;color:#ffdc94}
+#globeTools button:hover{border-color:#ffdc94}
 </style>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <main>
@@ -112,7 +131,12 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
     <canvas id="localMap" width="600" height="600"></canvas>
     <div id="legend"></div>
     <select id="unit"></select>
-    <div class="pair"><select id="action"></select><button id="execute"></button></div>
+    <div id="training" hidden>
+      <div id="recruits"></div>
+      <div id="jobs"></div>
+      <small id="remaining"></small>
+    </div>
+    <div class="pair" id="orders"><select id="action"></select><button id="execute"></button></div>
     <p id="tip"></p>
     <div id="notice" role="status"></div>
     <div class="pair"><button id="saveMatch" type="button"></button><button id="resign" type="button"></button></div>
@@ -122,7 +146,10 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 </section>
 <nav><a id="back"></a><button type="button" id="reset"></button></nav>
 </aside>
-<figure><canvas id="world" tabindex="0"></canvas><figcaption id="hint"></figcaption></figure>
+<figure><canvas id="world" tabindex="0"></canvas>
+<div id="contacts" aria-hidden="true"></div>
+<div id="globeTools" hidden><button id="overview"></button><button id="centreUnit"></button></div>
+<figcaption id="hint"></figcaption></figure>
 </main>
 <dialog id="district" aria-labelledby="districtTitle">
 <div class="pair"><h2 id="districtTitle"></h2><button id="districtMute" style="width:auto"></button><button id="leave"></button></div>

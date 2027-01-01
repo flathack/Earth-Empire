@@ -1,3 +1,6 @@
+import {surfaceModels} from "./globe-models.js"
+import {globeVision} from './globe-vision.js'
+import {globeContacts} from './globe-contacts.js'
 import {setupMatch} from "./planet-match.js"
 const hosting=location.hash==='#host'
 const joinKey=location.hash.match(/^#join=([A-Za-z0-9_-]{32})$/)?.[1]
@@ -49,7 +52,7 @@ const relief=new T.DataTexture(data,w,h)
 relief.wrapS=T.RepeatWrapping
 relief.magFilter=relief.minFilter=T.LinearFilter
 const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
-  uniforms:{relief:{value:relief}},
+  uniforms:{relief:{value:relief},grass:{value:null},stone:{value:null},metres:{value:0},moon:{value:false}},
   vertexShader:`
     varying vec2 coord;
     varying vec3 local,normalEye,eye;
@@ -62,7 +65,16 @@ const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
       gl_Position=projectionMatrix*view;
     }`,
   fragmentShader:`
-    uniform sampler2D relief;
+    uniform sampler2D relief,grass,stone,vision;
+    uniform vec2 viewport;
+    uniform float metres;
+    uniform bool moon;
+    // World-space projections keep ground detail anchored across the poles
+    // and the atlas longitude seam, even when the camera rolls.
+    vec3 surfaceColor(sampler2D scan,vec3 p,vec3 weight){
+      return texture2D(scan,p.yz).rgb*weight.x+texture2D(scan,p.xz).rgb*weight.y+
+        texture2D(scan,p.xy).rgb*weight.z;
+    }
     varying vec2 coord;
     varying vec3 local,normalEye,eye;
     float heightAt(vec2 uv){
@@ -83,6 +95,20 @@ const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
       land=mix(land,vec3(.22,.22,.115),smoothstep(.035,.13,level));
       land=mix(land,vec3(.21,.17,.13),smoothstep(.10,.19,level));
       land=mix(land,vec3(.84,.9,.91),smoothstep(.18,.23,level+pow(lat,6.)*.29));
+      if(metres>0.){
+        vec3 up=normalize(local);
+        vec3 p=up*metres;
+        vec3 weight=pow(abs(up),vec3(6.));
+        weight/=dot(weight,vec3(1.));
+        float nearView=1.-smoothstep(130.,540.,length(eye)*metres);
+        vec3 detail=surfaceColor(grass,p/13.,weight);
+        vec3 gravel=surfaceColor(stone,p/9.,weight);
+        float blend=.5+.24*sin(dot(p,vec3(.11,.04,.16)))+.26*cos(dot(p,vec3(.05,-.21,.07)));
+        vec3 meadow=detail*vec3(.86,1.12,.78);
+        vec3 ground=mix(meadow,gravel,.08+.42*smoothstep(.55,.95,blend));
+        if(moon)ground=gravel*vec3(.79,.82,.96);
+        land=mix(land,ground,nearView);
+      }
       vec3 c=mix(ocean,land,smoothstep(-.001,.001,level));
       vec3 du=dFdx(-eye),dv=dFdy(-eye);
       vec3 slope=cross(dv,n)*dFdx(level)+cross(n,du)*dFdy(level);
@@ -93,6 +119,14 @@ const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
       float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
       c*=.23+1.23*sun;
       c+=vec3(.34,.42,.45)*shine+vec3(.07,.22,.38)*rim;
+      if(metres>0.){
+        vec3 full=c;
+        float sight=texture2D(vision,gl_FragCoord.xy/viewport).r;
+        vec3 hidden=vec3(.002,.006,.010)+vec3(.012,.026,.034)*rim;
+        vec3 memory=mix(vec3(dot(c,vec3(.21,.72,.07))),c,.35)*.38;
+        c=mix(hidden,memory,smoothstep(.0,.35,sight));
+        c=mix(c,full,smoothstep(.35,1.,sight));
+      }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
@@ -101,7 +135,25 @@ scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
-const draw=()=>renderer.render(scene,camera)
+const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere))
+const vision=globeVision(renderer,camera,sphere)
+const draw=()=>{
+  const altitude=camera.position.z-1
+  const tilt=$('match').hidden?0:.88*(1-T.MathUtils.smoothstep(altitude*radius,24,105))
+  camera.position.y=-altitude*Math.tan(tilt)
+  camera.lookAt(0,0,1)
+  camera.near=$('match').hidden?.01:.001
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+  vision.render()
+  contacts.update()
+  renderer.render(scene,camera)
+}
+const surface=new T.Sphere(new T.Vector3(),1)
+const closeZoom=()=>1+80/(radius*2*Math.tan(camera.fov*Math.PI/360))
+$('overview').textContent=t('Übersicht','Overview')
+$('centreUnit').textContent=t('Zur Auswahl','Centre selection')
+$('overview').onclick=()=>{camera.position.z=3.72;draw()}
 function resize(){
   const {clientWidth:x,clientHeight:y}=canvas
   renderer.setSize(x,y,false)
@@ -233,9 +285,17 @@ function chooseDestination(worker,send){
 }
 const ray=new T.Raycaster()
 function pick(x,y){
-  if(!$("match").hidden)return
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
+  if(!$('match').hidden){
+    const hit=ray.ray.intersectSphere(surface,new T.Vector3())
+    if(!hit)return
+    const inverse=sphere.quaternion.clone().invert()
+    const up=hit.applyQuaternion(inverse).normalize()
+    const forward=new T.Vector3(0,1,0).applyQuaternion(inverse).projectOnPlane(up).normalize()
+    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray)
+    return
+  }
   const hit=ray.intersectObject(sphere,false)[0]
   if(!hit)return
   const point=sphere.worldToLocal(hit.point).normalize()
@@ -279,7 +339,11 @@ function pick(x,y){
 }
 const pointers=new Map()
 let click
-function zoom(scale){camera.position.z=T.MathUtils.clamp(camera.position.z*scale,1.26,5);draw()}
+function zoom(scale){
+  camera.position.z=$('match').hidden?T.MathUtils.clamp(camera.position.z*scale,1.26,5):
+    T.MathUtils.clamp(1+(camera.position.z-1)*scale,1+12/radius,5)
+  draw()
+}
 function rotate(x,y){
   sphere.rotateOnWorldAxis(new T.Vector3(0,1,0),x)
   sphere.rotateOnWorldAxis(new T.Vector3(1,0,0),y)
@@ -312,7 +376,8 @@ canvas.onpointerup=e=>{
 canvas.onpointercancel=e=>{pointers.delete(e.pointerId);click=null}
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(.001*e.deltaY))}
 canvas.onkeydown=e=>{
-  const moves={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]}
+  const step=Math.min(.12,(camera.position.z-1)*.12)
+  const moves={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}
   if(moves[e.key])rotate(...moves[e.key])
   else if(e.key==='+'||e.key==='-')zoom(e.key==='+'?.9:1.1)
   else if(e.key==='Enter')pick(...['left','top'].map((side,i)=>canvas.getBoundingClientRect()[side]+(i?canvas.clientHeight:canvas.clientWidth)/2))
@@ -333,15 +398,32 @@ if(invitation&&Number(invitation[2])<seats){
   }
 }
 
-setupMatch({t,names,joinKey,matchRoom,hosting,focus(body,worldSeed,point){
+setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward){
   $('body').value=body.id
   $('radius').value=body.radius
   $('seed').value=worldSeed
   $('seats').value=2
   if(id!==body.id||radius!==body.radius||seed!==worldSeed)apply()
+  const uniforms=sphere.material.uniforms
+  if(!uniforms.grass.value){
+    const loader=new T.TextureLoader()
+    for(const [key,file] of [['grass','grass_ground'],['stone','river_small_rocks']]){
+      const texture=loader.load('/terrain/'+file+'_diff_1k.jpg',draw)
+      texture.colorSpace=T.SRGBColorSpace
+      texture.wrapS=texture.wrapT=T.RepeatWrapping
+      uniforms[key].value=texture
+    }
+  }
+  uniforms.metres.value=body.radius
+  uniforms.moon.value=body.id===1
   clear()
   const up=new T.Vector3(...point)
-  sphere.quaternion.setFromUnitVectors(up,new T.Vector3(0,0,1))
-  marker(up,0xffcb71)
+  const north=new T.Vector3(...forward).projectOnPlane(up).normalize()
+  sphere.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(
+    new T.Vector3().crossVectors(north,up),north,up)).invert()
+  camera.position.z=closeZoom()
+  $('globeTools').hidden=false
+  $('hint').textContent=t('Klicken zum Auswählen oder Befehlen · Ziehen zum Drehen · Mausrad zum Zoomen',
+    'Click to select or give orders · Drag to rotate · Scroll to zoom')
   draw()
 }})

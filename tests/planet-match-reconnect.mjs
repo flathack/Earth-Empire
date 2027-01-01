@@ -60,6 +60,13 @@ async function attachHooks(page,errors){
           const m=JSON.parse(data)
           if(m.bodies)window.matchConfig=m
           if(m.player)window.frameData=m
+          if(m.player){
+            const body=m.player.viewed_body
+            window.maps??=new Map()
+            if(m.explored?.reset)maps.set(body,[])
+            if(m.explored)maps.get(body).push(...m.explored.cm)
+            window.baseline=maps.get(body)
+          }
           if(m.saved)window.lastSaved=m
           if(m.rejected)window.rejects=(window.rejects||0)+1
         })
@@ -149,10 +156,16 @@ try{
   }),infoA.room)
   assert.equal(badRejected,true)
 
-  // Move player B camera to Planet 2 and build Launchpad as player A.
+  // Send a scout away just before looking at another world. Its trail must
+  // be recorded by the server while neither client watches this seat's camp.
+  const original=await b.evaluate(()=>baseline)
+  assert.ok(original.length>0)
+  const field=await b.locator('#localMap').boundingBox()
+  await b.mouse.click(field.x+field.width*.16,field.y+field.height*.5)
   await b.selectOption('#orbit','2')
   await b.waitForFunction(()=>frameData?.player?.viewed_body===2&&!frameData.entities.length)
   assert.equal(await b.evaluate(()=>location.hash),'#match='+infoB.room)
+  assert.deepEqual(await b.evaluate(()=>baseline),[])
 
   const villager=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Villager').id)
   await a.selectOption('#unit',String(villager))
@@ -193,6 +206,19 @@ try{
   await Promise.all([a.reload(),b.reload()])
   await a.waitForFunction(()=>window.frameData?.advance?.remaining>0)
   await b.waitForFunction(()=>window.frameData?.player.viewed_body===2)
+  async function checkTrail(){
+    assert.deepEqual(await b.evaluate(()=>baseline),[])
+    await b.selectOption('#orbit','0')
+    await b.waitForFunction(()=>frameData.player.viewed_body===0&&baseline.length>0)
+    const stamps=await b.evaluate(()=>baseline)
+    assert.deepEqual(stamps.slice(0,original.length),original)
+    assert.ok(stamps.length>original.length+10)
+    assert.ok(stamps.every(row=>row.length===4&&row.every(Number.isInteger)))
+    await b.selectOption('#orbit','2')
+    await b.waitForFunction(()=>frameData.player.viewed_body===2&&baseline.length===0)
+    return stamps
+  }
+  const recovered=await checkTrail()
   await a.waitForFunction(()=>frameData.player.space_flight,null,{timeout:55000})
   assert.equal(await a.evaluate(()=>frameData.player.stock.food),12000)
   assert.equal(await b.evaluate(()=>frameData.player.epoch),14)
@@ -205,6 +231,7 @@ try{
   await b.waitForSelector('#controls')
   await b.waitForFunction(()=>window.matchConfig?.reconnected===true&&frameData?.player?.seat===1&&frameData.player.viewed_body===2)
   assert.equal(await b.locator('#notice').textContent(),'Reconnected.')
+  assert.deepEqual(await checkTrail(),recovered)
 
   // Launch interplanetary transfer to Moon and explicitly save mid-flight.
   await a.selectOption('#action','fly1')
@@ -248,6 +275,7 @@ try{
   // Verify visibility isolation and Moon landing after server restart.
   assert.equal(await b.inputValue('#orbit'),'2')
   assert.deepEqual(await b.evaluate(()=>frameData.flights),[])
+  assert.deepEqual(await checkTrail(),recovered)
   await a.selectOption('#orbit','1')
   await a.waitForFunction(id=>frameData.player.viewed_body===1&&frameData.entities.some(e=>e.id===id),villager)
   assert.ok(await a.evaluate(()=>frameData.entities.every(e=>e.owner===null||e.owner===0)))
