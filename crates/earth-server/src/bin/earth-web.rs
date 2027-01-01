@@ -1,5 +1,8 @@
 //! Axum owns the public listener, room directory and simulation child.
 #[cfg(unix)]
+#[path = "../district.rs"]
+mod district;
+#[cfg(unix)]
 #[path = "../gateway.rs"]
 mod gateway;
 #[cfg(unix)]

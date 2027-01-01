@@ -336,6 +336,12 @@ async fn upgrade(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    if uri.path() == "/district" {
+        return ws
+            .max_message_size(512)
+            .max_frame_size(512)
+            .on_upgrade(crate::district::run);
+    }
     ws.max_message_size(8192)
         .max_frame_size(8192)
         .on_upgrade(move |socket| async move {
@@ -361,6 +367,7 @@ pub async fn run(path: String, integrity: String) -> io::Result<()> {
             }),
         )
         .route("/ws", get(upgrade))
+        .route("/district", get(upgrade))
         .nest_service(
             "/vendor/three/build",
             ServeDir::new("node_modules/three/build"),

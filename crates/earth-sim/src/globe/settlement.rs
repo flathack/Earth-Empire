@@ -16,7 +16,7 @@ pub struct Camp {
 // The exponential map contracts transverse distances (sin(a)/a) and
 // preserves radial distance. A planar bounding circle thus covers the
 // projected square even across a pole.
-fn offset(centre: Pose, x: f64, z: f64) -> Pose {
+pub(super) fn offset(centre: Pose, x: f64, z: f64) -> Pose {
     let d = (x * x + z * z).sqrt();
     if d == 0. {
         return centre;

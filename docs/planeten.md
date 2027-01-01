@@ -17,7 +17,7 @@ Die Kamera zeigt eine schattierte Höhenkarte auf einer Kugel. Der Atlas nutzt e
 
 ## Startgebiete
 
-Wähle ein bis acht Plätze und bestätige mit **Gelände anzeigen**. **Startplätze erkunden** zentriert die Kamera beim nächsten Platz. Die goldene Linie umschließt den geprüften trockenen Bereich. Sein Mittelpunkt liegt zwischen Stadtzentrum und Kaserne. Der Atlas zeigt die Fläche, die 24 Startobjekte sind bisher nur im Rust-Datensatz enthalten.
+Wähle ein bis acht Plätze und bestätige mit **Gelände anzeigen**. **Startplätze erkunden** zentriert die Kamera beim nächsten Platz. Die goldene Linie umschließt den geprüften trockenen Bereich. Sein Mittelpunkt liegt zwischen Stadtzentrum und Kaserne. Der Bauplaner zeigt die 24 Startobjekte als belegte Flächen.
 
 [Startplatz auf dem Mond](bilder/planetenatlas-start.png) · [Rust-Generator](../crates/earth-sim/src/globe/settlement.rs) · [Vergleich mit Chromium](../tests/globe-browser.mjs)
 
@@ -36,6 +36,18 @@ Bei Startwert 42 und acht Plätzen ergeben sich folgende kürzeste Abstände zwi
 Die zugrunde liegenden Positionen liefert `cargo run --locked -p earth-sim --example camps`. Pro Platz stehen zuerst sieben Werte für Oberflächennormale, Blickrichtung und halbe Seitenlänge. Es folgen 24 Gruppen aus jeweils Typnummer, Oberflächennormale und Blickrichtung.
 
 Jeder Platz erhält dieselbe Ausstattung wie auf der Kontinentalkarte. Neben den beiden Gebäuden stehen vier Bürger, zwei Soldaten, zwölf Bäume sowie Beeren, Stein, Eisen und Gold bereit. Die Tests prüfen direkte Landwege von jedem Bürger zu allen 16 Rohstoffpunkten. Steigungen, Kollisionen mit Gebäuden und tatsächliche Ernteaufträge im Spielraum sind noch offen.
+
+## Bauplaner
+
+Öffne **Startplätze erkunden → Baufläche planen**. Wähle Wohnhaus oder Flugplatz und stelle den Winkel zwischen −180° und 180° ein. Bewege den Zeiger über die Karte und klicke zum Platzieren. Mit fokussierter Karte bewegen die Pfeiltasten den Entwurf um einen Meter, mit Umschalttaste um zehn Zentimeter. Eingabe bestätigt. Ein weißer Punkt zeigt den Zugang. Grün bedeutet baubar. Bei Rot nennt die Statuszeile den Grund.
+
+[Desktop](bilder/bauplan-planet.png) · [Mobil](bilder/bauplan-planet-mobil.png) · [Rust-Prüfung](../crates/earth-sim/src/globe/district.rs) · [Server](../crates/earth-server/src/district.rs) · [Browserprüfung](../tests/district.mjs)
+
+Die Karte zeigt eine lokale Draufsicht auf das geprüfte trockene Startgebiet. Die Höhenlinien haben zwei Meter Abstand in der Höhe. Der Server erzeugt die Hindernisse selbst und prüft jeden Auftrag mit derselben Rust-Funktion wie die WASM-Vorschau. Schließen oder Verbindungsverlust löscht den Entwurf. Die WebSocket-Verbindung über `/district` endet nach fünf Minuten ohne Nachricht oder nach 1.024 Nachrichten. Bis zu 16 Entwürfe können gleichzeitig geöffnet sein. Im Planer fallen keine Baukosten an und es entstehen keine Gebäude in einer laufenden Partie.
+
+- **Grundrisse** – Die Position bleibt ungerundet. Wohnhäuser reservieren einen Radius von 4 m, das Terminal 3,2 m und die versetzte Piste 100 × 8 m. Die Kontrollpunkte der runden Grundrisse dürfen höchstens ein Zehntel des Durchmessers an Höhe auseinanderliegen. Für die Piste gelten maximal 0,6 m Höhenunterschied zwischen benachbarten Meterproben und insgesamt 10 m einschließlich Terminal. Diese Grenzen für die Kugel sind vorläufige Spielregeln.
+- **Zugang** – Eine Flächensuche prüft nach jedem Bau, dass der erste Bürger alle neu geplanten Eingänge erreichen kann. Dafür müssen ganze Meterquadrate einschließlich 35 cm Körperradius frei sein. Sehr enge Wege können dadurch abgelehnt werden. Die Prüfung deckt statische Hindernisse ab. Andere Einheiten dürfen ausweichen. Tatsächliche Laufaufträge, Transport und Ernte folgen in [#495](https://github.com/flathack/Earth-Empire/issues/495).
+- **Abnahme** – Bei Startwert 42 und Radien von 2.048, 4.096 und 12.000 m wurden jeweils acht Plätze geprüft. Jeder behielt eine freie mindestens sechs Meter breite Trasse zwischen den Häuserreihen. Auf jedem Platz wurden 16 Wohnhäuser und ein Flugplatz angenommen. Die [Testserie](../crates/earth-sim/examples/district.rs) ergab in Rust, Browser und Server 408 Annahmen und 381 Ablehnungen. Die beiden Bilder zeigen zusätzlich ein einzeln platziertes Wohnhaus auf Platz 1 bei 12.000 m Radius. Die Tests belegen keine allgemeine Platzgarantie für jeden Startwert.
 
 ## Wie die Küste geprüft wird
 
@@ -80,6 +92,7 @@ node --test tests/globe.test.js
 docker compose up -d --build --wait
 node tests/globe-browser.mjs
 node tests/planet-atlas.mjs
+node tests/district.mjs
 ```
 
 Der Vergleich in `globe-browser.mjs` lädt den ausgelieferten WASM-Kern in Chromium und vergleicht 48 Routen mit dem [nativen Rust-Programm](../crates/earth-sim/examples/globe.rs). Für einen abweichenden Serverport vorher `EARTH_URL` setzen. Die Tests verwenden drei Radien, unterschiedliche Startwinkel, Vorwärts- und Rückwärtsschritte und Zielbefehle. Die Rechenfunktionen für Sinus, Kosinus und Winkel stammen auf beiden Plattformen aus derselben Rust-Bibliothek. [144 weitere Vergleichsfälle](../crates/earth-sim/examples/surface.rs) prüfen Höhen und Landwege an Polen, Sektorgrenzen und Datumsgrenze. In Chromium stimmten alle Ergebnisse mit der nativen Berechnung überein.

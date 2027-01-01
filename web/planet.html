@@ -32,6 +32,15 @@ figure{width:100%;order:1}canvas{height:min(96vw,55svh)}figcaption{bottom:0}
 section,nav{order:2}section{margin:.6rem 0;padding:.4rem 0}nav{margin:0 0 1rem}
 output{min-height:2em}input,select,button{margin:.15rem 0 .35rem;padding:.4rem}
 }
+#plan{margin-top:0;background:#112128;color:#f5d89d}
+dialog{padding:1rem;background:#0a1a22;color:#e9e9dc;border:1px solid #485d61;width:min(96vw,72vh,720px)}
+dialog::backdrop{background:#020a10da}
+dialog h2{margin:0;font:1.55rem Georgia,serif}
+dialog button{width:auto;margin:0;padding:.4rem .8rem}
+dialog p{margin:.5rem 0;width:auto}
+#siteMap{width:100%;height:auto;cursor:crosshair;outline:1px solid #8a8063}
+#siteMap:focus-visible{outline:2px solid #ffdb70}
+#verdict{margin-top:.4rem;min-height:1.6em}
 </style>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js"}}</script>
 <main>
@@ -54,11 +63,22 @@ output{min-height:2em}input,select,button{margin:.15rem 0 .35rem;padding:.4rem}
 <dl><dt id="circ"></dt><dd id="length"></dd></dl>
 <dl><dt id="area"></dt><dd id="surface"></dd></dl>
 <button type="button" id="camp"></button>
+<button type="button" id="plan" hidden></button>
 <output id="result" aria-live="polite"></output>
 </section>
 <nav><a id="back"></a><button type="button" id="reset"></button></nav>
 </aside>
 <figure><canvas id="world" tabindex="0"></canvas><figcaption id="hint"></figcaption></figure>
 </main>
+<dialog id="district" aria-labelledby="districtTitle">
+<div class="pair"><h2 id="districtTitle"></h2><button id="leave"></button></div>
+<p id="districtHelp"></p>
+<div class="pair">
+<label><span id="structureLabel"></span><select id="structure"></select></label>
+<label><span id="angleLabel"></span><input id="angle" type="number" step="any" min="-180" max="180" value="0"></label>
+</div>
+<canvas id="siteMap" width="768" height="768" tabindex="0"></canvas>
+<output id="verdict" aria-live="polite"></output>
+</dialog>
 <script type="module" src="./planet.js"></script>
 </html>

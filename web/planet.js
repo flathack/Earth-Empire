@@ -1,3 +1,4 @@
+import {openDistrict} from './district.js'
 import * as T from 'three'
 import {kernel as k,floatView} from './kernel.js'
 
@@ -13,7 +14,7 @@ for(const [id,value] of Object.entries({
   intro:t('Geländevorschau · Noch keine Spielpartie. Zwei Orte anklicken, um den direkten Landweg zu prüfen.',
     'Terrain preview · Not a match yet. Select two locations to check a direct land route.'),
   bodyLabel:t('Himmelskörper','Celestial body'),radiusLabel:t('Radius','Radius'),seedLabel:t('Startwert','Seed'),
-  seatsLabel:t('Spieler','Players'),camp:t('Startplätze erkunden','Explore starting sites'),
+  plan:t('Baufläche planen','Plan construction'),seatsLabel:t('Spieler','Players'),camp:t('Startplätze erkunden','Explore starting sites'),
   apply:t('Gelände anzeigen','Show terrain'),circ:t('Umfang','Circumference'),area:t('Oberfläche','Surface area'),
   back:t('← Kartenatlas','← Map atlas'),reset:t('Zurücksetzen','Reset'),
   hint:t('Ziehen zum Drehen · Mausrad oder zwei Finger zum Zoomen','Drag to rotate · Scroll or pinch to zoom')
@@ -112,6 +113,7 @@ function clear(){
   start=null
 }
 function reset(){
+  $('plan').hidden=true
   site=0
   clear()
   camera.position.z=3.72
@@ -189,6 +191,9 @@ $('camp').onclick=()=>{
   marker(up,0xffdb70,Math.min(.005,half/radius/4))
   $('result').textContent=t('Startplatz ','Starting site ')+(site+1)+' / '+seats+
     t(' · Trockene Fläche ',' · Dry area ')+m(half*2)+' × '+m(half*2)
+  const seat=site
+  $('plan').hidden=false
+  $('plan').onclick=()=>openDistrict({id,radius,seed,seat},pose,half,t)
   site=(site+1)%seats
   draw()
 }
