@@ -49,10 +49,18 @@ export function playlist(ctx,bus,tracks,fallback){
   media.onplaying=()=>{failures=0}
   media.onended=()=>next(false)
   media.onerror=()=>next(true)
-  return on=>{
+  function toggle(on){
     if(active===on)return
     active=on
     if(on)play()
     else media.pause()
   }
+  // Jump only on a fresh warning, never restart an ongoing battle cue.
+  toggle.battle=()=>{
+    const cue=tracks.indexOf('siege')
+    if(!active||failed||cue<0||index===cue)return
+    index=cue
+    play()
+  }
+  return toggle
 }

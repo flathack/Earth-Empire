@@ -48,7 +48,7 @@ try{
   const pack=await page.evaluate(()=>fetch('/effects/index.json').then(r=>r.json()))
   if(process.env.CHECK_FLUSSKLANG==='1'){
     assert.equal(tickMs,250)
-    assert.deepEqual(pack.tracks,['flussbogen','huegelland'])
+    assert.deepEqual(pack.tracks,['horizon','flussbogen','huegelland','siege'])
     assert.equal(new Set(Object.values(pack.voices).flat()).size,33)
   }
   const clip=key=>page.waitForFunction(names=>names.some(n=>window.started.includes('/effects/'+n+'.wav')),pack.voices[key])
@@ -103,6 +103,7 @@ try{
     return {checked:checked.size,interrupted:window.stopped.at(-1)===last,
       alarm:window.started.some(path=>path?.endsWith('-alarm.ogg')),blocked:window.started.length===count}
   },pack.voices)
+  if(pack.tracks.includes('siege'))await page.waitForFunction(()=>window.track.src.endsWith('/siege.mp3')&&window.track.currentTime>0)
   assert.deepEqual(replies,{checked:new Set(Object.values(pack.voices).flat()).size,
     interrupted:true,alarm:true,blocked:true})
   await page.evaluate(()=>window.dispatchEvent(new Event('blur')))

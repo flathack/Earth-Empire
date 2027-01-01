@@ -4,7 +4,7 @@ services:
       EARTH_PACE: relaxed
     volumes:
       - type: bind
-        source: ${EARTH_AUDIO_DIR:-./assets/flussklang}
+        source: ${EARTH_AUDIO_DIR:-./web/effects}
         target: /app/web/effects
         read_only: true
         bind:

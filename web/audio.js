@@ -83,6 +83,7 @@ export function gameAudio(t,listener){
   }
   function clearCaption(){
     clearTimeout(captionTimer)
+    if(!$('sound-caption'))return
     $('sound-caption').textContent=''
     $('sound-preview').textContent=''
   }
@@ -125,9 +126,9 @@ export function gameAudio(t,listener){
       return [name,await context.decodeAudioData(await response.arrayBuffer())]
     }))
     const bank=Object.fromEntries(entries)
-    // Only named effects from a private, read-only mount. Missing or broken
+    // Bundled effects or a private, read-only mount. Missing or broken
     // samples keep their bundled fallback, including the shared work sound.
-    const allowed=new Set([...names.filter(n=>n!=='music'&&n!=='ambient'),'wood','mine','food',...buildings])
+    const allowed=new Set([...names.filter(n=>n!=='music'&&n!=='ambient'),'wood','mine','food','seal','scroll',...buildings])
     try{
       pack=soundPack(await (await fetch('/effects/index.json')).json())
       const list=pack.effects
@@ -254,7 +255,7 @@ export function gameAudio(t,listener){
   window.addEventListener('focus',()=>{focused=true;apply()})
   document.addEventListener('visibilitychange',()=>apply())
   const panel=$('sound-settings')
-  for(const [name,label] of Object.entries(labels)){
+  if(panel)for(const [name,label] of Object.entries(labels)){
     const row=document.createElement('label')
     const slider=document.createElement('input')
     slider.type='range'
@@ -283,35 +284,43 @@ export function gameAudio(t,listener){
     }
     return audioSettings(values)
   }
-  show(saved)
-  panel.oninput=()=>{
-    const draft=read()
-    show(draft)
-    apply(draft)
-  }
-  const confirm=()=>play({kind:'ui',rank:6,gain:.65,pan:0})
-  $('sound-test').onclick=()=>{
-    // Each explicit audition should reflect the current sliders, even
-    // inside the normal UI debounce or during the previous sample.
-    recent.delete('ui')
-    stopVoice()
-    confirm()
-    reportAt=-Infinity
-    report('complete')
-  }
-  $('keys-save').addEventListener('click',()=>{
-    saved=read()
-    try{localStorage.setItem(key,JSON.stringify(saved))}catch{}
-  })
-  $('controls').addEventListener('close',()=>{clearCaption();show(saved);apply(saved)})
-  return {confirm,respond,sync(game,player){
-    const live=!!game&&game.winner==null
-    if(playing!==live){playing=live;apply()}
-    if(enabled()&&previous&&(current.captions||!current.mute&&(current.effects||current.voice))){
-      const events=sounds(previous,game,player,listener())
-      if(events.length)report(events[0].kind)
-      for(const event of events)play(event)
+  function installPanel(){
+    show(saved)
+    panel.oninput=()=>{
+      const draft=read()
+      show(draft)
+      apply(draft)
     }
-    previous=live?game:null
-  }}
+    $('sound-test').onclick=()=>{
+      // Each explicit audition should reflect the current sliders, even
+      // inside the normal UI debounce or during the previous sample.
+      recent.delete('ui')
+      stopVoice()
+      confirm()
+      reportAt=-Infinity
+      report('complete')
+    }
+    $('keys-save').addEventListener('click',()=>{
+      saved=read()
+      try{localStorage.setItem(key,JSON.stringify(saved))}catch{}
+    })
+    $('controls').addEventListener('close',()=>{clearCaption();show(saved);apply(saved)})
+  }
+  const confirm=(sample='ui')=>play({kind:'ui',rank:6,gain:.65,pan:0,sample})
+  if(panel)installPanel()
+  return {confirm,respond,
+    activate(on){playing=on;apply()},
+    effect(kind){play({kind,rank:3,gain:.55,pan:0})},
+    sync(game,player){
+      const live=!!game&&game.winner==null
+      if(playing!==live){playing=live;apply()}
+      if(enabled()&&previous&&(current.captions||!current.mute&&(current.music||current.effects||current.voice))){
+        const events=sounds(previous,game,player,listener())
+        if(events.some(event=>event.kind==='alarm'))stream?.battle()
+        if(events.length)report(events[0].kind)
+        for(const event of events)play(event)
+      }
+      previous=live?game:null
+    }
+  }
 }

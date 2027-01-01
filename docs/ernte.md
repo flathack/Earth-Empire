@@ -406,7 +406,7 @@ Die Einstellung gilt serverweit, auch nach Wiederbeitritt. Bau, Ausbildung, Fors
 
 ### Flussklang
 
-Mit beiden Compose-Dateien lädt der Browser nach der ersten Eingabe [Flussklang](../assets/flussklang/index.json). Das Paket enthält 34 Effekte, 33 deutsche Antworten und die Instrumentalstücke „Flussbogen“ und „Hügelland“. Bürger, Soldaten, Schiffe, Priester und Propheten behalten ihre jeweilige Stimme über alle Epochen. Schiffe und Propheten bestätigen Angriffe mit der allgemeinen Befehlsantwort. Die Atmosphäre und nicht ersetzte Effekte kommen aus dem Basisspiel.
+Bereits mit der normalen Compose-Datei lädt der Browser nach der ersten Eingabe [Flussklang](../web/effects/index.json). Das Paket enthält 36 Effekte, 33 deutsche Antworten und die Instrumentalstücke „Horizont“, „Flussbogen“, „Hügelland“ und „Belagerung“. Bürger, Soldaten, Schiffe, Priester und Propheten behalten ihre jeweilige Stimme über alle Epochen. Schiffe und Propheten bestätigen Angriffe mit der allgemeinen Befehlsantwort. Die Atmosphäre und nicht ersetzte Effekte kommen aus dem Basisspiel.
 
 Alle Aufnahmen des Pakets wurden mit Sound aus eigenen Textvorgaben generiert, geschnitten und in der Lautstärke angepasst. Die fünf Stimmen sind eigenständige synthetische Stimmen. Das Paket enthält keine Aufnahmen aus der Gold Edition. Wer nur das Tempo ändern möchte, verwendet `EARTH_PACE=relaxed` mit der normalen Compose-Datei.
 

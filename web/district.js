@@ -1,3 +1,5 @@
+import {gameAudio} from './audio.js'
+let sound
 import {kernel as k,floatView} from './kernel.js'
 
 const $=id=>document.getElementById(id)
@@ -60,6 +62,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   function journey(destination){
     if(!ready||watch||ws.readyState!==WebSocket.OPEN)return
     notice.textContent=t('Weg wird geprüft …','Checking route …')
+    sound.respond('order','villager',1)
     ws.send(JSON.stringify({id,seat,worker:2,destination}))
   }
   travel.onclick=()=>chooseDestination(worker,n=>journey({land:n}))
@@ -159,6 +162,13 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   }
   status.textContent=t('Verbinde …','Connecting …')
   dialog.showModal()
+  sound??=gameAudio(t)
+  sound.activate(!watch)
+  $('districtMute').hidden=!!watch
+  let muted=false
+  function muteLabel(){$('districtMute').textContent=muted?t('Ton an','Unmute'):t('Ton aus','Mute')}
+  muteLabel()
+  $('districtMute').onclick=()=>{muted=!muted;sound.activate(!muted&&!watch);muteLabel()}
   $('leave').onclick=()=>dialog.close()
   if(!k.district_open(id,radius,seed,seat)){status.textContent=codes[1];return}
   for(let i=0;i<24;i++)objects[i]=[0,1,2].map(j=>k.district_object(i,j))
@@ -167,6 +177,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   url.protocol=location.protocol==='https:'?'wss:':'ws:'
   const ws=new WebSocket(url)
   function closeSession(){
+    sound.activate(false)
     view?.dispose()
     view=null
     switchView(false)
@@ -202,6 +213,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
       info.textContent=t('Wähle ein Ziel 19–100 m vom Zentrum.','Choose a destination 19–100 m from the centre.')
       return
     }
+    sound.respond('order','villager',1)
     ws.send(JSON.stringify({id,seat,worker:2,patrol:[x,z]}))
   }
   function gather(tree){
@@ -209,6 +221,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
     if(!ready||watch||ws.readyState!==WebSocket.OPEN)return
     setZoom(true)
     if(spatial)village.focus()
+    sound.respond('order','villager',1)
     ws.send(JSON.stringify({id,seat,worker:2,tree}))
   }
   log.onclick=()=>gather(worker?.phase==='Blocked'?worker.tree:worker?.stock[11]?11:worker.stock.findIndex(n=>n>0))
@@ -221,6 +234,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   }
   ws.onclose=()=>{
     if(dialog.open&&dialog.onclose===closeSession){
+      sound.activate(false)
       ready=false;log.disabled=invite.hidden=true
       if(spatial)switchView(false)
       status.textContent=t('Verbindung beendet. Plan neu öffnen.','Disconnected. Reopen the plan.')
@@ -238,6 +252,10 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
     if(packet.worker){
       const wasMarching=marching()
       const wasAway=!!worker?.journey
+      if(worker&&!watch){
+        if(packet.worker.wood>worker.wood||packet.plots.length>placed.length)sound.effect('complete')
+        if(packet.worker.phase==='Cutting'&&worker.phase!=='Cutting')sound.effect('wood')
+      }
       worker=packet.worker
       ready=true
       placed.splice(0,placed.length,...packet.plots)

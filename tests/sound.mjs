@@ -44,6 +44,8 @@ async function run(lang){
       }
     }
   })
+  // Exercise the local instrument fallback independently of the bundled playlist.
+  await page.route('**/effects/index.json',route=>route.fulfill({json:[]}))
   const online=()=>page.waitForFunction(()=>document.querySelector('#name').textContent.length>0&&
     document.querySelector('#actions button'))
   const open=async()=>{
