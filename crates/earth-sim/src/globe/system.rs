@@ -5,7 +5,7 @@
 //! victory evaluation, and lossless JSON snapshot/replay parity.
 use super::{
     Body, Pose, Vector, cross,
-    field::{Footprint, Structure, discs_collide, foundations_overlap},
+    field::{Footprint, Formation, Structure, discs_collide, foundations_overlap},
     sector::Address,
     settlement::{self, camps},
     surface::Surface,
@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod ages;
 mod arrivals;
+mod formations;
 mod pursuit;
 mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
@@ -342,6 +343,13 @@ pub enum VictoryState {
 pub enum Command {
     SetCamera {
         body_id: u32,
+    },
+    MoveGroup {
+        unit_ids: Vec<u32>,
+        body_id: u32,
+        target_up: Vector,
+        target_forward: Vector,
+        formation: Formation,
     },
     Move {
         unit_id: u32,
@@ -1120,6 +1128,19 @@ impl System {
                 };
                 self.entities[idx].order = order;
                 Ok(())
+            }
+            Command::MoveGroup {
+                unit_ids,
+                body_id,
+                target_up,
+                target_forward,
+                formation,
+            } => {
+                let body = self.body(body_id).ok_or(CommandError::UnknownBody)?;
+                let dest = body
+                    .pose(target_up, target_forward)
+                    .ok_or(CommandError::InvalidTarget)?;
+                self.group_march(player, &unit_ids, dest, formation)
             }
             Command::Move {
                 unit_id,

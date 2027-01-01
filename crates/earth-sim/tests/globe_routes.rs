@@ -595,3 +595,112 @@ fn a_person_fits_through_an_eighty_centimetre_gap_but_not_sixty() {
         finish_lane(&mut game, id, end, &[(a, 4.), (b, 4.)]);
     }
 }
+
+fn squad() -> (System, Vec<u32>, Pose) {
+    let (game, first, centre, _) = foundation_lane();
+    let mut snap = game.snapshot();
+    let mut ids = vec![first];
+    for e in snap
+        .entities
+        .iter_mut()
+        .filter(|e| e.owner == Some(0) && e.body_id == 0 && e.kind.is_mobile())
+        .take(3)
+    {
+        ids.push(e.id);
+        let start = centre.advance(ids.len() as f64 + 7.).unwrap();
+        e.up = start.up();
+        e.forward = start.forward();
+        e.body_id = 1;
+    }
+    assert_eq!(ids.len(), 4);
+    (System::restore(snap).unwrap(), ids, centre)
+}
+
+#[test]
+fn formation_commands_reach_distinct_slots_and_replay_after_restart() {
+    use earth_sim::globe::field::{Formation, formation_slots};
+    for formation in [Formation::Line, Formation::Wedge, Formation::Box] {
+        let (mut game, ids, dest) = squad();
+        let initial = game.snapshot();
+        let command = Command::MoveGroup {
+            unit_ids: ids.clone(),
+            body_id: 1,
+            target_up: dest.up(),
+            target_forward: dest.forward(),
+            formation,
+        };
+        game.command(0, command.clone()).unwrap();
+        for tick in 0..110 {
+            game.step();
+            if tick == 10 {
+                game = System::from_json(&game.to_json().unwrap()).unwrap();
+            }
+        }
+        let slots = formation_slots(dest, formation, ids.len(), 1.8).unwrap();
+        for (id, slot) in ids.iter().zip(slots) {
+            let e = game.entity(*id).unwrap();
+            assert_eq!(e.order, EntityOrder::Idle);
+            assert!(e.pose(dest.body()).unwrap().distance(slot).unwrap() < 0.11);
+        }
+        let log = [RecordedCommand {
+            tick: 0,
+            player: 0,
+            command,
+        }];
+        assert_eq!(
+            replay(initial, &log, game.tick()).unwrap().snapshot(),
+            game.snapshot()
+        );
+    }
+}
+
+#[test]
+fn group_orders_are_atomic_for_foreign_duplicate_or_obstructed_slots() {
+    use earth_sim::globe::field::{Formation, formation_slots};
+    let (game, ids, dest) = squad();
+    let slots = formation_slots(dest, Formation::Line, 4, 1.8).unwrap();
+    // Only the last slot is inside this foundation.
+    let last = slots[3]
+        .turn(std::f64::consts::FRAC_PI_2)
+        .unwrap()
+        .advance(3.5)
+        .unwrap();
+    let mut game = foundation(&game, 0, EntityKind::TownCentre, last);
+    game.command(0, go(ids[0], dest.advance(5.).unwrap()))
+        .unwrap();
+    let before = game.snapshot();
+    let enemy = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(1) && e.kind.is_mobile())
+        .unwrap()
+        .id;
+    let home = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.body_id == 0 && e.kind.is_mobile())
+        .unwrap()
+        .id;
+    let cmd = |unit_ids| Command::MoveGroup {
+        unit_ids,
+        body_id: 1,
+        target_up: dest.up(),
+        target_forward: dest.forward(),
+        formation: Formation::Line,
+    };
+    for (group, reason) in [
+        (vec![ids[0], enemy], CommandError::NotOwned),
+        (vec![ids[0], home], CommandError::WrongBody),
+        (vec![ids[0]; 2], CommandError::InvalidUnit),
+        (vec![ids[0]; 13], CommandError::InvalidUnit),
+        (ids.clone(), CommandError::BlockedSite),
+    ] {
+        assert_eq!(game.command(0, cmd(group)), Err(reason));
+        assert_eq!(game.snapshot(), before);
+    }
+    let mut legacy = before;
+    legacy.navigation = Some(3);
+    let mut old = System::restore(legacy).unwrap();
+    assert_eq!(old.formation_limit(), 0);
+    assert_eq!(old.command(0, cmd(ids)), Err(CommandError::InvalidUnit));
+}

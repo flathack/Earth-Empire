@@ -285,6 +285,7 @@ fn config_packet(
         "room": room,
         "bodies": game.bodies(),
         "landings": landings(game, seat),
+        "formationLimit":game.formation_limit(),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "training": (RECRUITS.map(|kind| json!({
             "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
@@ -427,6 +428,11 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
         |id: &u32| ids.contains(id) && game.entity(*id).is_some_and(|e| e.owner == Some(seat));
     let allowed = match &cmd {
         Command::SetCamera { .. } | Command::Resign => true,
+        Command::MoveGroup {
+            unit_ids, body_id, ..
+        } => {
+            *body_id == body && unit_ids.len() <= game.formation_limit() && unit_ids.iter().all(own)
+        }
         Command::Move {
             unit_id, body_id, ..
         } => *body_id == body && own(unit_id),
@@ -650,7 +656,10 @@ async fn run_room(
                             continue;
                         }
                         let parsed = serde_json::from_str::<Command>(&s).ok();
-                        let movement = matches!(parsed, Some(Command::Move { .. }));
+                        let movement = matches!(
+                            parsed,
+                            Some(Command::Move { .. } | Command::MoveGroup { .. })
+                        );
                         let ok = match parsed {
                             Some(cmd) if orders.len() < MAX_REPLAY_ORDERS => {
                                 let tick = game.tick();
