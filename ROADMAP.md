@@ -1,5 +1,7 @@
 # Rust-Roadmap
 
+[Entwicklungsplan für Mitwirkende](ENTWICKLUNGSPLAN.md) · [Arbeitsweise](AGENTS.md)
+
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
 ## Release 1 · Planeten und Monde

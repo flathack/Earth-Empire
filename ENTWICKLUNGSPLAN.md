@@ -1,0 +1,73 @@
+# Entwicklungsplan für Earth Empire · 2027 Edition
+
+**Nächster gemeinsamer Schritt** ist eine spielbare Siedlung auf einer Kugel. Ein Bürger soll im Browser über eine Sektorgrenze laufen, einen Rohstoff abbauen und ihn zurückbringen. Beide Spieler müssen dieselben erlaubten Vorgänge sehen. Damit prüfen wir Bewegung, Kamera, Wirtschaft, Sicht und Server gemeinsam.
+
+[Startanleitung](README.md) · [Regeln für Beiträge](AGENTS.md) · [Offene Issues](https://github.com/flathack/Earth-Empire/issues) · [Pull Requests](https://github.com/flathack/Earth-Empire/pulls) · [Technische Roadmap](ROADMAP.md)
+
+## So findest du eine Aufgabe
+
+Die [Gesamtplanung #55](https://github.com/flathack/Earth-Empire/issues/55) bündelt das Projekt. Dieser Plan beschreibt Abhängigkeiten und Abnahme. Die Roadmap dokumentiert Implementierungsdetails und frühere Messungen. Für aktuelle Zuständigkeiten und Übergaben gilt das jeweilige GitHub-Issue.
+
+1. Wähle unten einen Bereich. Lies die letzten Kommentare und prüfe auf laufende PRs. Weise dir nur tatsächlich bearbeitete Aufgaben zu.
+2. Benenne bei großen Issues ein kleines Ergebnis mit einem reproduzierbaren Test. Lege für unabhängige Arbeiten ein verlinktes Teil-Issue an.
+3. Stimme gemeinsam genutzte Datenstrukturen vor parallelen Änderungen ab. Wenn zwei Personen an derselben Funktion arbeiten, kann eine den Rust-Pfad und die andere die Browserabnahme übernehmen.
+4. Aktualisiere das Issue beim Arbeitswechsel. Nenne Commit oder Branch, bestandene und fehlgeschlagene Prüfungen sowie den nächsten Schritt. Gib die Zuweisung bei einer Pause frei.
+
+## Wo das Projekt steht
+
+| Bereich | Bereits vorhanden | Nächste Abnahme |
+| --- | --- | --- |
+| Spiel und Server | Browser mit Three.js, Rust mit Axum, WebSockets, Docker, Spielstände und Wiederbeitritt. Ein Teil der Simulation verwendet Node.js und Rust über WASM. | [#141](https://github.com/flathack/Earth-Empire/issues/141) Spielräume und Persistenz weiter in den nativen Server verlagern. Bestehende Replays und Speicherstände vergleichen. |
+| Karten | Rechteckige Karten, sieben Landschaften, zehn Größen bis 3.072 m Seitenlänge, freie Gebäudeplatzierung. | [#484](https://github.com/flathack/Earth-Empire/issues/484) Kugelwelten und Kartenwahl vor dem Start. |
+| Planeten | [#485](https://github.com/flathack/Earth-Empire/issues/485) berechnet Wege auf einer Kugel. 48 Routen stimmen nativ und im Browser überein. | Gelände, Spielbefehle und Kamera mit dieser Geometrie verbinden. Ein Planet ist im aktuellen Spiel noch nicht auswählbar. |
+| Grafik und Leistung | [Vergleichsbilder und Live-Messungen](docs/welt-live.md) für drei rechteckige Karten. | [#483](https://github.com/flathack/Earth-Empire/issues/483) Bildzeiten bei laufender Simulation verbessern. Planeten gesondert messen. |
+
+## Release 1 · Reihenfolge für die Planeten
+
+Die [Anforderungen an Planeten und Monde](docs/planeten.md) gehören zum ersten Release. Die bisherigen Szenarien und klassische rechteckige Karten bleiben spielbar.
+
+### 1. Gemeinsame Weltkoordinaten und Gelände
+
+**[Simulation #486](https://github.com/flathack/Earth-Empire/issues/486)** baut auf der [Rust-Geometrie](crates/earth-sim/src/globe.rs) auf. Zuerst müssen Simulation, Netzwerk und Renderer dieselbe Position eindeutig einem Himmelskörper zuordnen. Danach kommen reproduzierbare Geländehöhen, Wasser, Startplätze, Rohstoffe und Navigation.
+
+**Abnahme** – Ein Weg über die Datumsgrenze nutzt die kurze Strecke. Am Pol bleibt die Marschrichtung erhalten. Eine Straße und ein frei ausgerichtetes Gebäude lassen sich über Sektorgrenzen hinweg platzieren. Kollision, Reichweite, Sicht und KI verwenden dieselben Entfernungen. Einheiten auf einem anderen Himmelskörper bleiben außer Reichweite.
+
+### 2. Kamera, Auswahl und spielbare Siedlung
+
+**[Browser #487](https://github.com/flathack/Earth-Empire/issues/487)** kann parallel zu Schritt 1 beginnen, sobald Koordinaten und Geländedaten vereinbart sind. Die Oberfläche soll vom Boden bis zur Planetenübersicht durchgängig bedienbar sein.
+
+**Abnahme** – Die Kamera umrundet den Planeten ohne Sprung. Ein Klick trifft die sichtbare Oberfläche. Die Rückseite bleibt verdeckt. Zwei Browser prüfen Ernte, Bau, Forschung, Epochenwechsel, Kampf und erneute Verbindung. Nahansicht, Strategieansicht und Horizont mit Screenshots belegen.
+
+### 3. Vor dem Start zwischen beiden Formen wählen
+
+**[Lobby #488](https://github.com/flathack/Earth-Empire/issues/488)** kann Format und Versionswechsel früh vorbereiten. Die spielbare Auswahl folgt auf die Integration von Simulation und Kamera.
+
+**Abnahme** – Neue freie Partien bieten standardmäßig **Kugelplanet** und alternativ **Rechteckige Karte**. Größe und Landschaft sind getrennte Optionen. Vorschau, Einladung und Server verwenden dieselbe Auswahl. Alte Daten ohne Kartenform bleiben rechteckig. Beide Varianten auf Deutsch und Englisch mit Speichern, Laden und Replay prüfen.
+
+### 4. Mehrere Planeten und Monde in derselben Partie
+
+**[Mehrere Welten #489](https://github.com/flathack/Earth-Empire/issues/489)** verbindet die Oberfläche mit [Weltraum und Zivilisationskräften #83](https://github.com/flathack/Earth-Empire/issues/83). Lokale Bodenbefehle bleiben von Reisen zwischen Himmelskörpern getrennt.
+
+**Abnahme** – In den späten Epochen einen weiteren Planeten und einen Mond erkunden, besiedeln, versorgen und verteidigen. Produktion und KI laufen auf allen Welten weiter. Während eines Transfers speichern, erneut verbinden und den Transfer im Replay prüfen. Die Partie muss auch über mehrere Himmelskörper hinweg einen eindeutigen Sieger ermitteln.
+
+## Parallel mögliche Beiträge
+
+| Bereich | Einstieg | Erwarteter Nachweis |
+| --- | --- | --- |
+| Wirtschaft und Epochen | [Bürger und Ressourcen #67](https://github.com/flathack/Earth-Empire/issues/67), [Forschung #69](https://github.com/flathack/Earth-Empire/issues/69), [Völker #70](https://github.com/flathack/Earth-Empire/issues/70) | Regelprofil, Epoche, Kosten, Dauer und Effekt vor und nach dem Auftrag. Vergleichsdaten in der [Recherche](docs/recherche/README.md) festhalten. |
+| Kampf und KI | [Land #74](https://github.com/flathack/Earth-Empire/issues/74), [See und Luft #75](https://github.com/flathack/Earth-Empire/issues/75), [KI](docs/ki.md) | Reproduzierbare Partie mit Gegenwehr, Sichtverlust, Wiederbeitritt und geprüftem Ergebnis. |
+| 3D und Animation | [Modellbestand #366](https://github.com/flathack/Earth-Empire/issues/366), [Maßstab #465](https://github.com/flathack/Earth-Empire/issues/465), [Produktion #85](https://github.com/flathack/Earth-Empire/issues/85) | [Lieferumfang](docs/modelle/lieferung.md), Herkunft, Nutzungsrechte, Größenvergleich mit Menschen und Bilder aus drei Entfernungen. |
+| Kampagnen und Editoren | [Eigene Missionen #84](https://github.com/flathack/Earth-Empire/issues/84), [Szenarien](docs/szenarien.md), [Kampagnen](docs/kampagnen.md) | Szenario erstellen, speichern und bis Sieg oder Niederlage spielen. Deutsche und englische Texte prüfen. |
+| Oberfläche und Audio | [Steuerung](docs/steuerung.md), [Ton](docs/ton.md) | Befehle mit Maus und Tastatur testen. Eigene oder lizenzierte Stimmen, Effekte und Musik mit Herkunft dokumentieren. |
+
+## Wann ist Release 1 fertig?
+
+Die [Releaseprüfung #88](https://github.com/flathack/Earth-Empire/issues/88) sammelt die Belege. Ein funktionierendes Einzelmodul oder ein isolierter Benchmark bestätigt nur den geprüften Teil.
+
+- [ ] Frischer Checkout startet per Docker Compose. Installation, Upgrade, Sicherung und Wiederherstellung sind getestet.
+- [ ] Beide Kartenformen funktionieren einschließlich großer Welten, freier Platzierung und plausibler Gebäudegrößen. Mehrere Planeten und Monde sind in einer Partie spielbar.
+- [ ] Vollständige Einzel- und Mehrspielerpartien belegen die Regeln beider Profile, 14 Grundepochen und die 15. Erweiterungsepoche, Wirtschaft, Forschung, Diplomatie, KI und alle Kampfbereiche.
+- [ ] Lobby, Wiederbeitritt, Speichern, Replay und Sichtrechte bestehen Tests bis acht Plätze. Kampagnen und Editoren sind mit eigenen Inhalten geprüft.
+- [ ] Realistische Modelle, Materialien, Animationen, Ton und Bedienung bestehen die visuelle und spielerische Abnahme. Beide Sprachen sind vollständig nutzbar.
+- [ ] Große Schlachten mit mehreren tausend Einheiten sind vermessen. Zielwerte sind 60 FPS auf Gaming-Hardware und mindestens 30 FPS auf dokumentierter Mittelklasse-Hardware. Hardware, Auflösung, Bildzeiten, Ladezeiten und Speicher mit angeben.
+- [ ] [CI](.github/workflows/verify.yml) und die relevanten Browserprüfungen bestehen auf dem Release-Stand. Alle erforderlichen Issues sind abgenommen. Verbleibende Einschränkungen sind dokumentiert.

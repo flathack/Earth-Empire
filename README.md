@@ -1,41 +1,45 @@
 # Earth Empire · 2027 Edition
 
-Historisches 3D-Echtzeitstrategiespiel für den Browser. Baue eine Siedlung auf, erforsche Technologien und führe deine Armee allein oder mit bis zu acht Spielern. Gebäude lassen sich ohne Raster frei platzieren.
+Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Baue eine Siedlung auf, platziere Gebäude frei und führe dein Volk durch die Epochen. Spiele allein oder mit bis zu acht Spielern.
 
-Für viel Baufläche im Raumdialog **Zufallskarte** wählen. Die Standardgröße [Kontinental](docs/bauen.md#maßstab-und-bauflächen) bietet 2.048 × 2.048 Meter (4,19 km²). Für längere Aufbauphasen bietet **Welt** 3.072 × 3.072 Meter (9,44 km²). Der Atlas zeigt den Abstand zwischen den beiden nächstgelegenen Startstädten. Der [Kartenvergleich](docs/grosskarten.md#vergleich-mit-empire-earth) zeigt Größen und Marschzeiten. Kleinere Größen bleiben wählbar. Auf Kontinental und Welt haben neue freie Partien [Wohnhäuser](docs/bauen.md#wohnhaus-auf-kontinentalkarten) und [Felder](docs/bauen.md#felder-auf-kontinentalkarten) mit 4 m sowie [Siedlungen, Stadtzentren, Hauptstädte](docs/bauen.md#stadtzentrum-auf-kontinentalkarten), [Kasernen](docs/bauen.md#kaserne-auf-kontinentalkarten), [Schießplätze](docs/bauen.md#schießplatz-auf-kontinentalkarten), [Ställe und Belagerungswerkstätten](docs/bauen.md#stall-und-belagerungswerkstatt-auf-kontinentalkarten), [Kornspeicher](docs/bauen.md#kornspeicher-auf-kontinentalkarten), [Tempel, Hospitäler und Universitäten](docs/bauen.md#tempel-hospital-und-universität) mit 6 m Bauradius. Auf beiden Karten hat der [Flugplatz](docs/luftfahrt.md#kontinentale-startbahn) in neuen freien Partien ab Epoche X eine 100 × 8 m große Piste. Beim Platzieren vom Hangar aus in die gewünschte Bahnrichtung ziehen. Das [Kolosseum](docs/bauen.md#kolosseum-auf-kontinentalkarten) benötigt dort 12 m freien Radius und hat drei Arkadenebenen. Die [Marinewerft](docs/bauen.md#marinewerft-auf-kontinentalkarten) zeigt beim Platzieren den Wendeplatz für bis zu 12 m lange Jagd-U-Boote.
-
-Auf Zufallskarten mit Wasser zeigt die [Hafenvorschau](docs/ernte.md#liegeplätze-für-motorboote) in Gelb an, wenn der Platz für Motorboote zu eng ist. Auch benachbarte eigene Anleger können die Ausfahrt versperren. Für [Transportboote](docs/ernte.md#transportboote-auf-zufallskarten) zeigt das Hafenmenü separat an, ob der Rumpf am Anleger wenden kann.
-
-Mit den AoC-Vorlagen Kastilien und Bergpässe erhalten vier Reitertypen in VII–IX [Fernblick](docs/voelker.md#berittene-aufklärung).
-
-Ab Epoche XII schützen [Stinger-Schützen](docs/luftabwehr.md#stinger-im-freispiel) im Stand automatisch vor feindlichen Jägern.
+[Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Mitarbeiten](AGENTS.md) · [Offene Aufgaben](https://github.com/flathack/Earth-Empire/issues) · [Spielanleitung](docs/spieluebersicht.md)
 
 ## Lokal spielen
 
-Im Projektordner mit Docker Compose starten.
+Zum Spielen genügt Docker mit Compose. Falls du das Repository noch nicht lokal hast, hole es zuerst mit Git.
+
+```sh
+git clone https://github.com/flathack/Earth-Empire.git
+cd Earth-Empire
+```
+
+Im Projektordner starten.
 
 ```sh
 docker compose up -d --build --wait
 ```
 
-[Spiel öffnen](http://127.0.0.1:8080/) · [Ebene mit Startwert 42](http://127.0.0.1:8080/?room=Ebene42&mapType=plains&seed=42) · [Kartenatlas](http://127.0.0.1:8080/atlas.html)
+[Spiel öffnen](http://127.0.0.1:8080/) · [Kartenatlas](http://127.0.0.1:8080/atlas.html) · [Server prüfen](http://127.0.0.1:8080/health)
 
-Für ein ruhigeres Spiel mit vier statt zehn Schritten pro Sekunde genügt `EARTH_PACE=relaxed docker compose up -d --build --wait`. Für ruhiges Tempo mit fünf deutschen Einheitenstimmen, neuen Effekten und Musik starte `docker compose -f compose.yaml -f compose.relaxed.yaml up -d --build --wait`. [Tempo und Klangpaket](docs/ernte.md#ruhiges-spieltempo)
-
-Ist Port 8080 belegt, wähle einen freien Port, etwa mit `EARTH_PORT=8090 docker compose up -d --build --wait` und öffne [Port 8090](http://127.0.0.1:8090/). Der Server lauscht lokal. Für eine gemeinsame Testpartie denselben Raum in zwei getrennten Browserprofilen öffnen.
-
-Mit `docker compose down` beenden. [Spielstände und Replays](docs/spielserver.md#spielstände-und-wiederholung) bleiben im Docker-Volume erhalten. Der [Speichertest](docs/grossgefecht.md#speicherzeiten-unter-dauerbeschuss) prüft zwei automatische Sicherungen mit acht verbundenen Plätzen. Vor dem Wechsel auf Speicherformat v2 das Volume sichern.
+- **Port 8080 belegt?** Mit `EARTH_PORT=8090 docker compose up -d --build --wait` starten und [Port 8090](http://127.0.0.1:8090/) öffnen.
+- **Testpartie zu zweit** – Erstelle einen Raum und öffne den Einladungslink in einem zweiten Browserprofil. Compose bindet den Server nur lokal.
+- **Ruhigeres Tempo** – `EARTH_PACE=relaxed docker compose up -d --build --wait` setzt vier statt zehn Schritte pro Sekunde. Für fünf deutsche Stimmen, Effekte und Musik siehe [Tempo und Klangpaket](docs/ernte.md#ruhiges-spieltempo).
+- **Beenden** – `docker compose down` erhält die [Spielstände und Replays](docs/spielserver.md#spielstände-und-wiederholung) im Volume. Vor einer Migration des Speicherformats das Volume sichern.
 
 ## Spiel und Inhalte
 
-- [Spielübersicht](docs/spieluebersicht.md) · [Steuerung](docs/steuerung.md) · [Lobby und Anzeigegröße](docs/steuerung.md#lobby-kampagnen-und-editor) · [Befehlssymbole](docs/steuerung.md#befehlssymbole-und-zielwahl) · [Flugplatz](docs/luftfahrt.md) · [Marinewerft und Jagd-U-Boote](docs/ernte.md#marinewerft) · [Völker](docs/voelker.md) · [Teamspiel](docs/teamspiel.md)
-- [Karten](docs/kartengenerator.md) · [Kampagnen](docs/kampagnen.md) · [Erweiterungskampagnen](docs/erweiterungskampagnen.md) · [Szenarioeditor](docs/szenarien.md)
-- [Modellkatalog mit Einzelbildern](docs/modelle/README.md) · [Externe Modelle einreichen](docs/modelle/lieferung.md) · [Hände und Werkzeuggriff](docs/figuren.md#hände-und-werkzeuggriff)
+**Heute spielbar** sind rechteckige Karten. Wähle im Raumdialog **Zufallskarte** und eine von sieben Landschaften. Die Standardgröße **Kontinental** misst 2.048 × 2.048 m. **Welt** bietet 3.072 × 3.072 m. Der Atlas zeigt die Startabstände.
 
-Für die Rust-Migration gibt es einen [separaten Compose-Start mit WASM-Versionsprüfung, lokalem TLS und Anleitung zur Rückkehr](deploy/README.md).
+**Für Release 1 geplant** sind [Kugelplaneten](docs/planeten.md) als Standard für neue freie Partien. Vor dem Start bleibt die rechteckige Karte wählbar. In den letzten Epochen sollen mehrere Planeten und Monde gleichzeitig bespielbar sein. Die Geometrie ist in Rust getestet. Im Spiel ist diese Wahl noch nicht verfügbar.
+
+[Steuerung](docs/steuerung.md) · [Startoptionen](docs/startoptionen.md) · [Teamspiel](docs/teamspiel.md) · [Tipps für freie Partien](docs/spieluebersicht.md#tipps-für-freie-partien) · [Völker](docs/voelker.md) · [Kampagnen](docs/kampagnen.md) · [Szenarioeditor](docs/szenarien.md)
 
 ## Entwicklung
 
-Der [Rust-Server](docs/spielserver.md) nutzt Axum für HTTP und WebSockets. `earth-store` verwaltet Zugänge, Teams und Spielstände. Der Rust-Kern liefert [Einheitenwerte und Grundangriffe](docs/treffer.md#grundangriffe-und-ausbildung) und berechnet [Schaden und Brandwirkung](docs/treffer.md#kampfprofile-und-brandwirkung), [Geschossankünfte](docs/treffer.md#gleichzeitige-einschläge) und [gleichzeitige Landtreffer](docs/treffer.md#gemeinsame-schadensberechnung-in-rust). Der Browser rendert mit Three.js. Die Simulation läuft noch in einem Node.js-Prozess mit JavaScript und dem Rust-Kern als WebAssembly. Der [vollständige Rust-Port](https://github.com/flathack/Earth-Empire/issues/141) ist in Arbeit.
+Der native Rust-Server liefert HTTP und WebSockets mit Axum. Der Spielprozess kombiniert noch Node.js und Rust über WebAssembly. Der Browser rendert mit Three.js. Die [Migration der Spielräume](https://github.com/flathack/Earth-Empire/issues/141) läuft.
 
-[Rust bauen und testen](docs/rust.md) · [Lasttest mit acht Städten und 2.048 Soldaten unter Dauerbeschuss](docs/grossgefecht.md#dauerbeschuss-am-stadtrand) · [WASM-Speicher bei großen Gruppen](docs/rust.md#speicherwachstum-bei-großen-gruppen) · [Mitarbeiten](AGENTS.md) · [Roadmap](ROADMAP.md) · [GitHub #55](https://github.com/flathack/Earth-Empire/issues/55) · [Regelkatalog](docs/regelkatalog.md) · [Recherche](docs/recherche/README.md)
+1. Lies den [Entwicklungsplan](ENTWICKLUNGSPLAN.md) und die [Regeln zur Mitarbeit](AGENTS.md). Prüfe vor dem Start die Zuweisung und verknüpfte Pull Requests.
+2. Richte Rustup, Node.js 24 und npm nach der [Bauanleitung](docs/rust.md) ein. Für Modellbeiträge direkt zum [Katalog](docs/modelle/README.md) und zur [Einreichung](docs/modelle/lieferung.md).
+3. Hinterlege Tests und offene Punkte im Issue. Die [Roadmap](ROADMAP.md) dokumentiert bisherige Änderungen und die [Release-Übersicht](https://github.com/flathack/Earth-Empire/issues/55) verbindet die Aufgaben.
+
+[Spielserver](docs/spielserver.md) · [Deployment und TLS](deploy/README.md) · [Messungen mit zwei Browsern](docs/welt-live.md) · [Regelkatalog](docs/regelkatalog.md) · [Recherche](docs/recherche/README.md)
