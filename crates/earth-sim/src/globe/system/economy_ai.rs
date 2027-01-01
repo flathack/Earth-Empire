@@ -28,13 +28,13 @@ impl System {
         let profile = self.players[seat as usize].profile;
         let mut halls = next.required;
         if researching
-            && next.target < profile.last()
+            && next.target < self.end_epoch()
             && let Some(first) = self.players[seat as usize].start_epoch
         {
             halls = age_required(
                 first.into(),
                 next.target.into(),
-                profile.last().into(),
+                self.end_epoch().into(),
                 profile.expansion(),
             );
         }
@@ -69,7 +69,7 @@ impl System {
         // Budget through the final age. Gold and iron have separate deposits. Once
         // either reserve is full, its worker can help harvest food.
         let mut budget = Stock::default();
-        for age in u32::from(next.target) + u32::from(researching)..=u32::from(profile.last()) {
+        for age in u32::from(next.target) + u32::from(researching)..=u32::from(self.end_epoch()) {
             budget.food += age_food(age);
             budget.gold += age_mineral(age);
             budget.iron += age_mineral(age);
