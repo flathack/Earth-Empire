@@ -1,7 +1,7 @@
 // Home menu only. Never restore room names, credentials or invitation settings.
-export function mapDrafts(form,planetSeed,radius,age){
+export function mapDrafts(form,planetSeed,radius,age,planetProfile){
   const {mapType,mapShape,seed,terrainKind,mapSize,profile,startEpoch,endEpoch}=form.elements
-  const fields={mapType,terrainKind,mapSize,profile,startEpoch,endEpoch,mapShape,radius,age}
+  const fields={mapType,terrainKind,mapSize,profile,startEpoch,endEpoch,mapShape,radius,planetProfile,age}
   const defaults=Object.fromEntries(Object.entries(fields).map(([name,node])=>[name,node.value]))
   const drafts=new Map()
   const key=mode=>'earth.maps.v1.'+mode
@@ -35,7 +35,7 @@ export function mapDrafts(form,planetSeed,radius,age){
     for(const [name,node] of Object.entries(fields)){
       const allowed=value=>Array.from(node.options).some(o=>o.value===value&&!o.disabled)
       node.value=allowed(draft[name])?draft[name]:allowed(defaults[name])?defaults[name]:node.options[0].value
-      if(node===mapType||node===profile||node===startEpoch)node.onchange()
+      if(node===mapType||node===profile||node===planetProfile||node===startEpoch)node.onchange()
     }
     seed.value=mapType.value==='river'?'':validSeed(draft.seed)
     seed.setCustomValidity('')

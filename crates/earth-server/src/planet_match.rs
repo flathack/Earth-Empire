@@ -7,8 +7,8 @@ mod exploration;
 use axum::extract::ws::{Message, WebSocket};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earth_sim::globe::system::{
-    BOARDING_RANGE, Command, EntityKind, EntityOrder, LAUNCH_COST, MAX_PASSENGERS, RecordedCommand,
-    System, SystemSnapshot, VictoryState, replay_observed,
+    BOARDING_RANGE, Command, EntityKind, EntityOrder, EpochProfile, LAUNCH_COST, MAX_PASSENGERS,
+    RecordedCommand, System, SystemSnapshot, VictoryState, replay_observed,
 };
 use exploration::{Cursor, Exploration};
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,7 @@ struct Open {
     seed: Option<u32>,
     radius: Option<u32>,
     epoch: Option<u8>,
+    profile: Option<EpochProfile>,
     #[serde(default)]
     solo: bool,
     join: Option<String>,
@@ -228,9 +229,16 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     // The original snapshot already carries the complete body specs.
     // Reconstruct from the home radius, then compare every body below.
     let radius = game.bodies()[0].radius as u32;
-    let mut initial = System::with_radius(p.seed, p.seats, p.ai_mask, p.epoch, radius)
-        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
-        .snapshot();
+    let mut initial = System::with_profile(
+        p.seed,
+        p.seats,
+        p.ai_mask,
+        p.epoch,
+        radius,
+        game.players()[0].profile,
+    )
+    .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+    .snapshot();
     initial.version = p.snapshot.version;
     initial.navigation = p.snapshot.navigation;
     initial.expedition_ai = p.snapshot.expedition_ai;
@@ -296,6 +304,7 @@ fn config_packet(
         "v": 1,
         "seed": game.seed(),
         "room": room,
+        "profile":game.players()[seat].profile,
         "bodies": game.bodies(),
         "landings": landings(game, seat),
         "formationLimit":game.formation_limit(),
@@ -805,6 +814,7 @@ pub async fn run(mut host: WebSocket) {
         seed,
         radius,
         epoch,
+        profile,
         solo,
         join,
         room,
@@ -820,7 +830,12 @@ pub async fn run(mut host: WebSocket) {
     if solo && (seed.is_none() || room.is_some() || token.is_some() || join.is_some()) {
         return;
     }
-    if epoch.is_some() && (seed.is_none() || !matches!(epoch, Some(1..=15))) {
+    if seed.is_none() && (profile.is_some() || epoch.is_some()) {
+        return;
+    }
+    let profile = profile.unwrap_or_default();
+    let epoch = epoch.unwrap_or(profile.last());
+    if !(1..=profile.last()).contains(&epoch) {
         return;
     }
     // Reconnect to a live or persisted room using seat token.
@@ -957,12 +972,13 @@ pub async fn run(mut host: WebSocket) {
         Some(guest)
     };
     let Ok(Some(game)) = task::spawn_blocking(move || {
-        System::with_radius(
+        System::with_profile(
             seed,
             2,
             if solo { 2 } else { 0 },
-            epoch.unwrap_or(15),
+            epoch,
             radius.unwrap_or(2048),
+            profile,
         )
     })
     .await
@@ -1425,6 +1441,52 @@ mod tests {
         ));
         assert_eq!(view(&game, 0)["entities"], json!([]));
         assert_eq!(view(&game, 1)["player"]["viewed_body"], 0);
+    }
+
+    #[test]
+    fn base_profile_caps_ai_and_replays_without_space_flight() {
+        use EpochProfile::Base;
+        assert!(System::with_profile(42, 2, 2, 15, 4096, Base).is_none());
+        let keys = [sha256_hex(b"host"), sha256_hex(b"guest")];
+        let dir = tempdir().unwrap();
+        let mut capped = System::with_profile(42, 2, 0, 14, 4096, Base).unwrap();
+        let building_id = capped
+            .entities()
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+            .unwrap()
+            .id;
+        assert!(!submit(&mut capped, 0, Command::Advance { building_id }));
+        assert_eq!(
+            config_packet(&capped, "base", 0, None, false)["profile"],
+            "EE"
+        );
+        assert_eq!(view(&capped, 0)["advance"], Value::Null);
+        for ai in [0, 2] {
+            let mut game = System::with_profile(42, 2, ai, 13, 4096, Base).unwrap();
+            assert_ne!(
+                game.sim_hash(),
+                System::with_radius(42, 2, ai, 13, 4096).unwrap().sim_hash()
+            );
+            assert_eq!(game.advancement(0).unwrap().target, 14);
+            let mut invalid = game.snapshot();
+            invalid.players[1].profile = EpochProfile::Expansion;
+            assert!(System::restore(invalid).is_none());
+            if ai == 2 {
+                for _ in 0..8000 {
+                    game.step();
+                    if game.players()[1].epoch == 14 {
+                        break;
+                    }
+                }
+                assert_eq!(game.players()[1].epoch, 14);
+                assert!(!game.players()[1].space_flight);
+                assert!(game.advancement(1).is_none());
+            }
+            save_match(dir.path(), "base", &keys, &game, &[]).unwrap();
+            let loaded = load_match(dir.path(), "base").unwrap();
+            assert_eq!(loaded.game.snapshot(), game.snapshot());
+        }
     }
 
     #[test]

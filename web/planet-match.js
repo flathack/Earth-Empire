@@ -1,3 +1,4 @@
+import {globeProfile} from './globe-profile.js'
 import {globeHud} from './globe-hud.js'
 import {gameKey} from './controls.js'
 import {soloCheats} from './solo-cheats.js'
@@ -21,10 +22,17 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
   const hud=globeHud(t)
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
-  for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
-  const first=new URLSearchParams(location.search).get('startEpoch')
-  const validAge=/^([1-9]|1[0-5])$/.test(first)
-  $('startAge').value=validAge?first:'15'
+  $('profileLabel').textContent=t('Epochenprofil','Age profile')
+  const profile=$('startProfile'),age=$('startAge')
+  globeProfile(profile,age,t)
+  const params=new URLSearchParams(location.search)
+  if(params.get('profile')==='EE'){
+    profile.value='EE'
+    profile.onchange()
+  }
+  const first=params.get('startEpoch')
+  const validAge=Array.from(age.options).some(option=>option.value===first)
+  age.value=validAge?first:age.options[age.length-1].value
   const kinds={
     Barracks:t('Kaserne','Barracks'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
@@ -38,7 +46,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
   $('duel').onclick=()=>{
     if(!$('seed').reportValidity())return
     const radius=+$('radius').value
-    connect({seed:+$('seed').value,epoch:+$('startAge').value,
+    connect({seed:+$('seed').value,epoch:+age.value,profile:profile.value,
       radius:planetRadii.includes(radius)?radius:2048,...(solo?{solo:true}:{})})
   }
   if(hosting&&validAge)$('duel').click()
@@ -601,7 +609,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       if(site&&!$('advance').disabled)send({Advance:{building_id:site.id}})
     }
     function progression(p){
-      $('intro').textContent=p.epoch+' · '+epochName(p.epoch)
+      $('intro').textContent=(p.profile??'AoC')+' · '+p.epoch+' · '+epochName(p.epoch)
       const next=frame.advance
       $('nextAge').hidden=!next
       if(!next)return
@@ -930,10 +938,11 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         url.searchParams.set('seed',open.seed)
         url.searchParams.set('radius',open.radius)
         url.searchParams.set('startEpoch',open.epoch)
+        url.searchParams.set('profile',open.profile)
         url.hash='join='+msg.invite
         invite.href=url.href
         invite.hidden=copy.hidden=false
-        $('intro').textContent=epochName(open.epoch)+t(' · Startwert ',' · Seed ')+open.seed+' · '+open.radius+' m'
+        $('intro').textContent=open.profile+' · '+epochName(open.epoch)+t(' · Startwert ',' · Seed ')+open.seed+' · '+open.radius+' m'
         $('invite').textContent=t('Einladungslink für Spieler 2','Invite link for player 2')
         $('status').textContent=t('Link kopieren und innerhalb von fünf Minuten teilen.','Copy and share this link within five minutes.')
       }else if(msg.bodies){
@@ -944,7 +953,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
           activeRoom=msg.room
           if(msg.token){
             activeToken=msg.token
-            writeSession(msg.room,msg.token,msg.seat,msg.seed,msg.bodies[0].radius)
+            writeSession(msg.room,msg.token,msg.seat,msg.seed,msg.bodies[0].radius,msg.profile)
           }
           history.replaceState(null,'',location.pathname+location.search+'#match='+msg.room)
         }
@@ -963,6 +972,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
           const url=new URL(location.href)
           url.searchParams.set('seed',config.seed)
           url.searchParams.set('startEpoch',msg.player.start_epoch??15)
+          url.searchParams.set('profile',msg.player.profile??'AoC')
           history.replaceState(null,'',url)
         }
         frame=msg

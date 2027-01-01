@@ -22,10 +22,10 @@ test('the menu exposes only display metadata and skips damaged entries independe
   writeSession('bad/room','two',0,1)
   writeSession('other','three',8,20)
   writeSession('badseed','four',0,-1)
-  writeSession('last','five',0,4294967295,12000)
+  writeSession('last','five',0,4294967295,12000,'EE')
   assert.deepEqual(availableMatches(),[
-    {room:'first',seat:1,seed:0,radius:2048},
-    {room:'last',seat:0,seed:4294967295,radius:12000}
+    {room:'first',seat:1,seed:0,radius:2048,profile:'AoC'},
+    {room:'last',seat:0,seed:4294967295,radius:12000,profile:'EE'}
   ])
   clearSession('first')
   assert.equal(readSession('first'),null)

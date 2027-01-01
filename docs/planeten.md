@@ -22,6 +22,10 @@ Beim Erstellen akzeptiert das Protokoll v1 auf `/planet-match` das optionale Fel
 
 Im laufenden Spiel nutzt der Globus das ganze Browserfenster. Oben stehen Partieaktionen, Epoche und Himmelskörper. Unten links siehst du die Auswahl und ihre Trefferpunkte, in der Mitte Befehle, Vorräte und Gruppen, rechts die Minikarte und untätige Bürger. Die Gebäudesymbole aktivieren die freie Platzierung. Ein zweiter Klick auf das Symbol oder Esc bricht sie ab. Das schmalere Layout bleibt im Atlas und beim Warten auf Mitspieler erhalten.
 
+## Epochenprofile (#616)
+
+Im Hauptmenü und im Planetenatlas legt das Epochenprofil die letzte erreichbare Epoche fest. Das Grundspiel (EE) endet in XIV, ohne Startrampen oder Raumfahrt. Die Erweiterung (AoC) reicht bis XV und bleibt für bisherige Kugelpartien voreingestellt. Das Profil betrifft die Epochenregeln. Der Einheitenkatalog auf der Kugel ist weiterhin eingeschränkt. Die KI plant ihre Rohstoffreserven bis zur jeweiligen Endepoche. Der Server prüft den Aufstieg und stellt das Profil beim Laden und im Replay wieder her.
+
 ## Kugelpartie gegen den Computer
 
 Wähle **Einzelspieler → Kartenform → Kugelplanet · gegen KI**. Lege Startwert, Startepoche und Planetenradius fest und klicke **Gegen Computer starten**. Du spielst auf denselben drei Himmelskörpern wie im Duell. Die Partie beginnt sofort. Über **Hauptmenü → Kugelpartie fortsetzen** kehrst du im selben Tab zurück. Sobald die einzige Verbindung getrennt ist, pausiert die Simulation.

@@ -23,7 +23,29 @@ mod pursuit;
 mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
 
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
+
+/// The original globe saves all used the expansion progression.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EpochProfile {
+    #[serde(rename = "EE")]
+    Base,
+    #[default]
+    #[serde(rename = "AoC")]
+    Expansion,
+}
+
+impl EpochProfile {
+    pub fn last(self) -> u8 {
+        match self {
+            Self::Base => 14,
+            Self::Expansion => 15,
+        }
+    }
+    fn expansion(&self) -> bool {
+        *self == Self::Expansion
+    }
+}
 const VILLAGER_SPEED: f64 = 0.36;
 const SOLDIER_SPEED: f64 = 0.45;
 pub const BOARDING_RANGE: f64 = 12.0;
@@ -326,6 +348,8 @@ pub struct PlayerState {
     pub epoch: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_epoch: Option<u8>,
+    #[serde(default, skip_serializing_if = "EpochProfile::expansion")]
+    pub profile: EpochProfile,
     pub space_flight: bool,
     pub viewed_body: u32,
     pub stock: Stock,
@@ -555,10 +579,21 @@ impl System {
 
     /// Both planets share the selected radius. The moon keeps its own scale.
     pub fn with_radius(seed: u32, seats: u8, ai_mask: u8, epoch: u8, radius: u32) -> Option<Self> {
+        Self::with_profile(seed, seats, ai_mask, epoch, radius, EpochProfile::Expansion)
+    }
+
+    pub fn with_profile(
+        seed: u32,
+        seats: u8,
+        ai_mask: u8,
+        epoch: u8,
+        radius: u32,
+        profile: EpochProfile,
+    ) -> Option<Self> {
         if !Self::playable_radius(radius) {
             return None;
         }
-        if !(2..=8).contains(&seats) || !(1..=15).contains(&epoch) {
+        if !(2..=8).contains(&seats) || !(1..=profile.last()).contains(&epoch) {
             return None;
         }
         let bodies = vec![
@@ -590,6 +625,7 @@ impl System {
                 fast_build: None,
                 ai: (ai_mask & (1 << seat)) != 0,
                 epoch,
+                profile,
                 start_epoch: (epoch < 15).then_some(epoch),
                 space_flight,
                 viewed_body: 0,
@@ -617,10 +653,12 @@ impl System {
         let mut system = Self {
             navigation: Some(5),
             expedition_ai: ai_mask != 0,
-            version: if epoch == 15 {
+            version: if profile == EpochProfile::Base {
+                VERSION
+            } else if epoch == 15 {
                 2
             } else if ai_mask != 0 {
-                VERSION
+                5
             } else {
                 4
             },
@@ -724,10 +762,13 @@ impl System {
             spec.body()?;
         }
         for (idx, p) in snapshot.players.iter().enumerate() {
+            if (snapshot.version == 6) != (p.profile == EpochProfile::Base) {
+                return None;
+            }
             if snapshot.version >= 3 {
                 let first = p.start_epoch?;
                 if !(1..15).contains(&first)
-                    || !(first..=15).contains(&p.epoch)
+                    || !(first..=p.profile.last()).contains(&p.epoch)
                     || p.space_flight != (p.epoch == 15)
                     || p.start_epoch != snapshot.players[0].start_epoch
                 {
