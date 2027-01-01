@@ -1,5 +1,6 @@
 //! Scenario revision 1. Catalogue object IDs, metres and 10 Hz ticks.
 //! Shell velocity and falloff are provisional pending full-match measurements.
+pub mod salvo;
 pub mod volley;
 
 fn projectile(object: u32) -> bool {
@@ -178,52 +179,12 @@ const SPLASH: f64 = 1.5;
 pub fn blast_candidates(rows: &[[f64; 3]], x: f64, z: f64) -> impl Iterator<Item = usize> + '_ {
     rows.iter()
         .enumerate()
-        .filter_map(move |(i, &[tx, tz, r])| {
-            let reach = r + SPLASH;
-            (r >= 0.0 && (tx - x).abs() <= reach && (tz - z).abs() <= reach).then_some(i)
-        })
+        .filter_map(move |(i, &row)| in_square(row, x, z).then_some(i))
 }
 
-#[cfg(target_arch = "wasm32")]
-mod salvo {
-    use super::*;
-    use std::cell::RefCell;
-
-    #[derive(Default)]
-    struct Snapshot {
-        rows: Vec<[f64; 3]>,
-        indices: Vec<u32>,
-    }
-    thread_local! {
-        static DATA: RefCell<Snapshot> = RefCell::default();
-    }
-
-    #[unsafe(no_mangle)]
-    pub extern "C" fn blast_buffer(count: usize) -> *mut f64 {
-        DATA.with_borrow_mut(|data| {
-            data.rows.resize(count, [0.; 3]);
-            data.indices.resize(count + 1, 0);
-            data.rows.as_mut_ptr().cast()
-        })
-    }
-
-    // One header word followed by indices into the unchanged entity array.
-    #[unsafe(no_mangle)]
-    pub extern "C" fn blast_query(x: f64, z: f64) -> *const u32 {
-        DATA.with_borrow_mut(|data| {
-            let Snapshot { rows, indices } = data;
-            if indices.is_empty() {
-                return std::ptr::null();
-            }
-            let mut n = 0;
-            for index in blast_candidates(rows, x, z) {
-                n += 1;
-                indices[n] = index as u32;
-            }
-            indices[0] = n as u32;
-            indices.as_ptr()
-        })
-    }
+fn in_square([tx, tz, r]: [f64; 3], x: f64, z: f64) -> bool {
+    let reach = r + SPLASH;
+    r >= 0.0 && (tx - x).abs() <= reach && (tz - z).abs() <= reach
 }
 
 /// Zero skips the damage calculation. The original victim can leave the

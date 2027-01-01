@@ -257,17 +257,37 @@ for(const profile of ['EE','AoC']){
 
 test('salvo buffer preserves exact radial hits and entity order after growth and shrinkage',()=>{
   const radii=[.35,.7,1.25,1.65,2,3,4,-1]
-  for(const count of [1,2048,0,127]){
+  for(const [count,shots] of [[1,1],[2048,1024],[0,0],[128,64],[2048,32],[127,256]]){
     const ptr=kernel.blast_buffer(count)
     const rows=new Float64Array(kernel.memory.buffer,ptr,3*count)
     for(let i=0;i<count;i++)rows.set([(i%83-41)*.37,(i%31-15)*.27,radii[i%8]],i*3)
+    const data=rows.slice()
+    kernel.blast_prepare(shots)
     for(let n=0;n<40;n++){
       const x=n*.71-14,z=n*.13-3
-      const hit=i=>kernel.blast_divisor(152,true,false,Math.hypot(x-rows[i*3],z-rows[i*3+1]),rows[i*3+2])
+      const hit=i=>kernel.blast_divisor(152,true,false,Math.hypot(x-data[i*3],z-data[i*3+1]),data[i*3+2])
       const all=Array.from({length:count},(_,i)=>i).filter(hit)
       const result=kernel.blast_query(x,z)
       const words=new Uint32Array(kernel.memory.buffer,result,count+1)
       assert.deepEqual([...words.subarray(1,1+words[0])].filter(hit),all)
     }
+  }
+})
+
+test('flight schedule retains safe integer ticks and launch order through mixed waves',()=>{
+  const now=2**32+11
+  for(const n of [0,1,8192,13,0]){
+    const ptr=kernel.flight_buffer(n)
+    const input=new Float64Array(kernel.memory.buffer,ptr,2*n)
+    const arrivals=[],pending=[]
+    for(let i=0;i<n;i++){
+      const resigned=i%5===1,due=now+i%4-1
+      input[2*i]=due
+      input[2*i+1]=Number(resigned)
+      if(!resigned)(due<=now?arrivals:pending).push(i)
+    }
+    const result=kernel.flight_advance(now)
+    const expected=[arrivals.length,pending.length,...arrivals,...pending]
+    assert.deepEqual([...new Uint32Array(kernel.memory.buffer,result,expected.length)],expected)
   }
 })

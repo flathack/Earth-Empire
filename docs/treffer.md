@@ -82,9 +82,38 @@ Die Geschwindigkeit von 2 m je Tick und der Streuradius von 1,5 m sind **vorläu
 
 ### Gleichzeitige Einschläge
 
-Der [Rust-Kern](../crates/earth-sim/src/ballistics.rs) entscheidet in Abschussreihenfolge, ob ein Geschoss nach Aufgabe entfällt, weiterfliegt oder jetzt einschlägt. Eine spätere Salve darf eine frühere überholen. Beim ersten Einschlag des Takts überträgt der [Server](../src/sim.js) die Positionen und Radien einmal an WebAssembly. Während der Einschläge bewegen sich die Einheiten nicht.
+Der [Rust-Kern](../crates/earth-sim/src/ballistics/salvo.rs) teilt die Flugwarteschlange pro Takt in fällige und weiterfliegende Geschosse auf. Geschosse ausgeschiedener Spieler entfallen. Ein späterer Abschuss darf einen früheren überholen. Innerhalb beider Gruppen bleibt die Abschussreihenfolge erhalten. Die Zeitwerte bleiben auch über Takt 4.294.967.295 hinaus exakt.
 
-Rust prüft je Geschoss zuerst die Abstände auf beiden Achsen gegen den Zielradius plus 1,5 m. Nur für diese Kandidaten prüft die Simulation die aktuellen Trefferpunkte, die Haltung des Schützen gegenüber dem Besitzer und die exakte Entfernung. Das bisherige `Math.hypot` bleibt für die Kreisgrenze erhalten. Der Speicher für die Vorauswahl wird wiederverwendet und gehört nicht zum Spielstand. Die Kosten der Vorauswahl wachsen weiter mit dem Produkt aus Geschoss- und Objektzahl.
+Beim ersten Einschlag überträgt die [Anbindung](../src/salvo.js) einmalig die Positionen und Radien. Ab 64 Einschlägen und 128 Objekten sortiert Rust die kleineren Ziele nach ihrer X-Koordinate. Für jedes Geschoss durchsucht der Kern nur einen Streifen von vier Metern links und rechts. Ziele mit mehr als 2,5 m Radius prüft er zusätzlich, damit etwa eine lange Startbahn auch am Rand getroffen werden kann. Bei kleineren Salven oder weniger Objekten prüft der Kern die Liste direkt.
+
+Beide Wege prüfen auf beiden Achsen den Zielradius plus 1,5 m. Vor der Schadensberechnung stellt Rust die ursprüngliche Reihenfolge der Kandidaten wieder her. Die Simulation prüft bei jedem Treffer erneut die aktuellen Lebenspunkte und die Haltung des Schützen gegenüber dem Besitzer. Für die Kreisgrenze bleibt `Math.hypot` erhalten. Kein Index gehört zum Spielstand. Stehen viele Ziele auf derselben X-Koordinate oder sind sie sehr groß, kann die Suche weiterhin die gesamte Liste durchlaufen.
+
+#### Lastvergleich der Flugwarteschlange
+
+Der aktuelle [Lasttest](../tools/bench-salvo.mjs) nutzt die unten beschriebene Formation mit bis zu 1.024 Einschlägen. Anschließend prüft er je Profil und Reihenfolge der Einheiten zehn vollständige Spielzustände mit fünf Flugzeiten und der Aufgabe eines Spielers in Takt drei. Von 1.024 Geschossen bleiben zunächst 819, dann 461, 307 und 153 in der Luft. Ab Takt sechs ist die Warteschlange leer.
+
+Vergleich mit 557dd8d auf dem Ryzen 7 7800X3D, Docker mit Node 24.24.0. Je Stand sechs Durchläufe in wechselnder Reihenfolge. Die Tabelle zeigt pro Spalte den Median der sechs p50- bzw. p95-Werte in Millisekunden. Jeder Durchlauf umfasst fünf Aufwärmrunden und 20 gemessene Simulationstakte pro Fall. Während der ersten drei Vergleiche liefen auch andere Tests. Für beide Images dasselbe Skript verwenden, etwa mit folgendem Aufruf im Projektverzeichnis.
+
+```sh
+docker run --rm -v "$PWD/tools:/app/tools:ro" -v "$PWD/tests:/app/tests:ro" "$IMAGE" node tools/bench-salvo.mjs
+```
+
+| Profil | Einschläge | 557dd8d p50 / p95 | Mit Flugwarteschlange und Index p50 / p95 |
+| --- | ---: | ---: | ---: |
+| EE | 1 | 1,38 / 2,02 | 1,37 / 2,02 |
+| EE | 32 | 2,06 / 2,93 | 2,17 / 3,00 |
+| EE | 256 | 4,64 / 6,12 | 4,37 / 5,50 |
+| EE | 1024 | 8,73 / 10,34 | 7,01 / 8,24 |
+| AoC | 1 | 1,15 / 1,73 | 1,11 / 1,46 |
+| AoC | 32 | 1,74 / 2,17 | 1,69 / 2,08 |
+| AoC | 256 | 4,34 / 4,88 | 3,95 / 4,59 |
+| AoC | 1024 | 9,02 / 10,83 | 7,14 / 9,30 |
+
+Bei 1.024 Einschlägen sank der Median der Taktzeiten in beiden Profilen um rund 20 Prozent. Kleine Salven zeigten keinen einheitlichen Vorteil. Bei 32 Einschlägen im EE-Profil stieg der Median um 0,11 ms. Alle acht Prüfsummen der Einschlagstakte und die vier Sammelprüfsummen der gemischten Salven stimmen mit 557dd8d überein. Die Messung erfasst weder Bildrate noch Netzwerk.
+
+In Docker bestätigten zwei Chromium-Clients pro Profil den Mörsertreffer nach fünf Takten mit 90 Schaden (370 → 280 TP). In der Erweiterung sahen beide Clients nach dem Neuladen den Brandpfeil und den anschließenden Brand. Siehe [Mörsertest](../tests/ballistics.mjs) und [Brandpfeiltest](../tests/flaming.mjs).
+
+#### Frühere Messung der linearen Vorauswahl
 
 Der [Lasttest](../tools/bench-salvo.mjs) nutzt die Formation mit 2.048 Soldaten und acht Plätzen. Die Mörser schießen auf das jeweils gegenüberstehende Paarmitglied in 1,1 m Entfernung. Gemessen wird ein vollständiger Simulationstakt mit allen Einschlägen, ohne Netzwerk, Darstellung oder Prüfsummenberechnung. Nach `npm run build:kernel` mit `node tools/bench-salvo.mjs` starten. Ryzen 7 7800X3D, Node 26.8.1, fünf Aufwärmrunden und 20 Messungen pro Fall. Zeiten in Millisekunden. Für den Vergleich auf `15d077d` dasselbe Testskript verwenden.
 

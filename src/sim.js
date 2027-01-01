@@ -1,3 +1,4 @@
+import {impacts} from './salvo.js'
 import {deferHit,resolveVolley} from './volley.js'
 import {orderHunter,launchHunter,refitHunters} from './hunters.js'
 import {hunters} from '../web/submarine.js'
@@ -665,50 +666,6 @@ function retaliate(game,target,source){
     target.order={type:'attack',target:source.id}
 }
 
-// Ground impacts resolve in launch order before units move or repair.
-// The firing unit can die or upgrade without changing a shell in flight.
-function impacts(game,byId,zones){
-  const pending=[]
-  let indexed=false
-  for(const shot of game.projectiles){
-    const phase=kernel.shell_phase(game.tick,shot.due,!!game.players[shot.owner].resigned)
-    if(phase===0)continue
-    if(phase===1){pending.push(shot);continue}
-    // No unit moves between impacts. Health can change after each hit.
-    if(!indexed){
-      const size=game.entities.length,ptr=kernel.blast_buffer(size)
-      const rows=new Float64Array(kernel.memory.buffer,ptr,size*3)
-      let i=0
-      for(const e of game.entities){
-        rows[i++]=e.x
-        rows[i++]=e.z
-        rows[i++]=e.hp&&!e.planned&&e.owner>=0?radius(e):-1
-      }
-      indexed=true
-    }
-    const base=catalogue(game.settings.profile).byId.get(shot.unit).object
-    const object=shot.flaming?kernel.flaming_object(1,6,base):base
-    const ptr=kernel.blast_query(shot.x,shot.z)
-    const result=new Uint32Array(kernel.memory.buffer,ptr,game.entities.length+1)
-    // Retaliation may grow WASM memory while iterating a volley.
-    for(const index of result.slice(1,1+result[0])){
-      const target=game.entities[index]
-      if(!target.hp)continue
-      const divisor=kernel.blast_divisor(object,hostile(game,shot.owner,target.owner),
-        target.id===shot.target,distance(shot,target),radius(target))
-      if(!divisor)continue
-      const points=hit(game,shot,target,zones)
-      if(!points)continue
-      target.hp=kernel.after_blast(target.hp,points,divisor)
-      if(shot.flaming&&!target.burning&&fireClass(target)===1&&
-        kernel.flaming_ignites(game.settings.seed,shot.tick,shot.id,target.id))target.burning=kernel.fire_clock()
-      retaliate(game,target,byId.get(shot.id))
-    }
-  }
-  if(pending.length)game.projectiles=pending
-  else delete game.projectiles
-}
-
 function strike(game,e,target,weapon,zones,contacts){
   if(e.cooldown)return
   const points=hit(game,e,target,zones)
@@ -1043,7 +1000,7 @@ export function step(game) {
   const byId=new Map(game.entities.map(e=>[e.id,e]))
   // The start-of-tick house count is shared by every attacker.
   const zones=moraleZones(game.entities,game.settings?.moraleMode)
-  if(game.projectiles)impacts(game,byId,zones)
+  if(game.projectiles)impacts(game,byId,zones,hostile,hit,retaliate)
   if(game.movement>=8)for(const e of game.entities)if(e.hp&&e.behaviour&&!isTower(e))automaticPost(e)
   const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities,game.movement):null
   const moved=game.players.some(p=>p.camouflage===1)?new Set():null
