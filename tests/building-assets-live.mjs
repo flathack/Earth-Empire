@@ -5,6 +5,7 @@ import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {installPilot} from './helpers/orders.js'
 import {checkSite} from '../web/construction.js'
+import {visionAt} from '../src/visibility.js'
 import {styleIds} from '../web/building-assets.js'
 
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081',dir='build/building-assets'
@@ -44,17 +45,23 @@ try{
   const own=type=>views[0].entities.filter(e=>e.owner===0&&e.type===type)
   const town=own('town')[0],ids=own('villager').map(e=>e.id)
   console.log('Epoche',views[0].players.find(Boolean).epoch,'Bauregel',views[0].housing,'Bürger',ids.length)
-  const sites=[]
-  for(const kind of kinds)search:for(let r=10;;r+=1.5){
-    assert.ok(r<40,'Kein Bauplatz für '+kind)
-    for(let a=0;a<12;a++){
-      const x=town.x+r*Math.cos(a*Math.PI/6),z=town.z+r*Math.sin(a*Math.PI/6),v=views[0]
-      if(sites.some(s=>Math.hypot(s.x-x,s.z-z)<11)||checkSite(v.entities,0,kind,{x,z},v.settings,Infinity,v.aviation,v.wonders,v.housing).error)continue
-      sites.push({kind,x,z});break search
+  const order=(cmd,who=ids)=>pages[0].evaluate(c=>window.play([c]),{...cmd,ids:who})
+  // Look again after every order. The server also refuses gaps without a way in
+  // or room for bystanders, which the preview cannot know. Then try the next site.
+  for(const [i,kind] of kinds.entries()){
+    const had=own(kind).length
+    search:for(let r=10;;r+=1.5){
+      assert.ok(r<60,'Kein Bauplatz für '+kind)
+      for(let a=0;a<12;a++){
+        const x=town.x+r*Math.cos(a*Math.PI/6),z=town.z+r*Math.sin(a*Math.PI/6),v=views[0]
+        if(visionAt(v,x,z)!=='2'||checkSite(v.entities,0,kind,{x,z},v.settings,Infinity,v.aviation,v.wonders,v.housing).error)continue
+        await order({type:'build',kind,x,z},[ids[i%ids.length]])
+        await wait(()=>own(kind).length>had||errors.includes('occupied'))
+        if(own(kind).length>had)break search
+        errors.splice(errors.indexOf('occupied'),1)
+      }
     }
   }
-  const order=(cmd,who=ids)=>pages[0].evaluate(c=>window.play([c]),{...cmd,ids:who})
-  for(const [i,s] of sites.entries())await order({type:'build',...s},[ids[i%ids.length]])
   await wait(()=>kinds.every(k=>own(k).length))
   await new Promise(r=>setTimeout(r,4000))
   for(const [i,page] of pages.entries())await page.screenshot({path:`${dir}/partie-bau-${i}.png`})
