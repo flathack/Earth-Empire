@@ -1,0 +1,347 @@
+use earth_sim::globe::system::{
+    Command, CommandError, EntityKind, RecordedCommand, System, VictoryState, replay, run_audit,
+    transit_ticks,
+};
+
+#[test]
+fn identical_coordinates_on_different_bodies_never_interact() {
+    let mut sim = System::standard(42, 2, 0, 15).unwrap();
+    let p0_villager = sim
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+        .unwrap()
+        .id;
+    let p0_town = sim
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+        .unwrap()
+        .id;
+    let p1_soldier = sim
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(1) && e.kind == EntityKind::Soldier)
+        .unwrap()
+        .id;
+    let moon_tree = sim
+        .entities()
+        .iter()
+        .find(|e| e.body_id == 1 && e.kind == EntityKind::Tree)
+        .unwrap()
+        .id;
+
+    // Player 0 has no vision on the Moon or Second Planet before sending units there.
+    assert!(sim.visible_entities(0, 1).is_empty());
+    assert!(sim.visible_entities(0, 2).is_empty());
+    assert!(!sim.visible_entities(0, 0).is_empty());
+
+    // Cross-body surface distance is None, and cross-body commands are rejected.
+    assert_eq!(sim.surface_distance(p0_villager, moon_tree), None);
+    assert_eq!(
+        sim.command(
+            0,
+            Command::Gather {
+                unit_id: p0_villager,
+                resource_id: moon_tree,
+            }
+        ),
+        Err(CommandError::WrongBody)
+    );
+    let moon_pose = sim.dry_landing_pose(1, 0).unwrap();
+    assert_eq!(
+        sim.command(
+            0,
+            Command::Move {
+                unit_id: p0_villager,
+                body_id: 1,
+                target_up: moon_pose.up(),
+            }
+        ),
+        Err(CommandError::WrongBody)
+    );
+
+    // Clone snapshot placing player 1's soldier at the EXACT same (up, forward) on Body 1 as player 0's TownCentre on Body 0.
+    let mut snap = sim.snapshot();
+    let town_up = snap.entities.iter().find(|e| e.id == p0_town).unwrap().up;
+    let town_fwd = snap
+        .entities
+        .iter()
+        .find(|e| e.id == p0_town)
+        .unwrap()
+        .forward;
+    let s1 = snap
+        .entities
+        .iter_mut()
+        .find(|e| e.id == p1_soldier)
+        .unwrap();
+    s1.body_id = 1;
+    s1.up = town_up;
+    s1.forward = town_fwd;
+    let mut isolated = System::restore(snap).unwrap();
+
+    // Even with bit-identical vectors, bodies remain completely isolated.
+    assert_eq!(isolated.surface_distance(p0_town, p1_soldier), None);
+    assert!(!isolated.visible_entities(0, 0).contains(&p1_soldier));
+    assert!(!isolated.visible_entities(0, 1).contains(&p1_soldier));
+    assert!(!isolated.visible_entities(1, 0).contains(&p0_town));
+    assert_eq!(
+        isolated.command(
+            1,
+            Command::Attack {
+                unit_id: p1_soldier,
+                target_id: p0_town,
+            }
+        ),
+        Err(CommandError::WrongBody)
+    );
+}
+
+#[test]
+fn switching_camera_never_pauses_or_alters_simulation_on_other_bodies() {
+    let mut stay = System::standard(42, 2, 0b10, 15).unwrap();
+    let mut roam = System::standard(42, 2, 0b10, 15).unwrap();
+    let town = stay
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+        .unwrap()
+        .id;
+    stay.command(
+        0,
+        Command::Train {
+            building_id: town,
+            kind: EntityKind::Villager,
+        },
+    )
+    .unwrap();
+    roam.command(
+        0,
+        Command::Train {
+            building_id: town,
+            kind: EntityKind::Villager,
+        },
+    )
+    .unwrap();
+
+    for tick in 0..30 {
+        if tick % 5 == 0 {
+            roam.command(
+                0,
+                Command::SetCamera {
+                    body_id: (tick / 5) % 3,
+                },
+            )
+            .unwrap();
+        }
+        stay.step();
+        roam.step();
+        assert_eq!(stay.sim_hash(), roam.sim_hash());
+    }
+    // Both human and AI trained units on Body 0 even while player 0 viewed Moon/Planet 2.
+    assert_eq!(
+        roam.entities()
+            .iter()
+            .filter(|e| e.owner == Some(0) && e.body_id == 0 && e.kind == EntityKind::Villager)
+            .count(),
+        5
+    );
+    assert!(
+        roam.entities()
+            .iter()
+            .filter(|e| e.owner == Some(1) && e.body_id == 0 && e.kind == EntityKind::Soldier)
+            .count()
+            >= 3
+    );
+}
+
+#[test]
+fn space_transfers_enforce_epoch_launchpad_range_and_dry_landing() {
+    let mut pre_space = System::standard(42, 2, 0, 14).unwrap();
+    let v0 = pre_space
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+        .unwrap()
+        .id;
+    let moon_site = pre_space.dry_landing_pose(1, 0).unwrap();
+    assert_eq!(
+        pre_space.command(
+            0,
+            Command::LaunchTransfer {
+                passenger_ids: vec![v0],
+                from_body: 0,
+                to_body: 1,
+                landing_up: moon_site.up(),
+                landing_forward: moon_site.forward(),
+            }
+        ),
+        Err(CommandError::SpaceFlightRequired)
+    );
+
+    let mut space = System::standard(42, 2, 0, 15).unwrap();
+    assert_eq!(
+        space.command(
+            0,
+            Command::LaunchTransfer {
+                passenger_ids: vec![v0],
+                from_body: 0,
+                to_body: 1,
+                landing_up: moon_site.up(),
+                landing_forward: moon_site.forward(),
+            }
+        ),
+        Err(CommandError::LaunchpadRequired)
+    );
+    assert_eq!(
+        space.command(
+            0,
+            Command::LaunchTransfer {
+                passenger_ids: vec![v0, v0],
+                from_body: 0,
+                to_body: 1,
+                landing_up: moon_site.up(),
+                landing_forward: moon_site.forward(),
+            }
+        ),
+        Err(CommandError::InvalidPassengers)
+    );
+    assert_eq!(transit_ticks(0, 1), 25);
+    assert_eq!(transit_ticks(1, 2), 45);
+    assert_eq!(transit_ticks(0, 2), 60);
+    assert_eq!(transit_ticks(0, 0), 0);
+}
+
+#[test]
+fn mid_transfer_save_reload_replay_and_cross_body_survival_victory() {
+    let mut sim = System::standard(42, 2, 0, 15).unwrap();
+    let initial = sim.snapshot();
+    let mut orders = Vec::new();
+    let mut send = |sim: &mut System, player: u8, cmd: Command| {
+        let tick = sim.tick();
+        sim.command(player, cmd.clone()).unwrap();
+        orders.push(RecordedCommand {
+            tick,
+            player,
+            command: cmd,
+        });
+    };
+
+    let p0_villager = sim
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+        .unwrap()
+        .id;
+    let p0_town = sim
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+        .unwrap()
+        .id;
+    let home = sim.body(0).unwrap();
+    let town_pose = sim.entity(p0_town).unwrap().pose(home).unwrap();
+    let pad_pose = (0..12)
+        .map(|i| {
+            let angle = f64::from(i) * std::f64::consts::TAU / 12.0;
+            town_pose
+                .turn(angle)
+                .unwrap()
+                .advance(11.0)
+                .unwrap()
+                .turn(-angle)
+                .unwrap()
+        })
+        .find(|p| {
+            let mut probe = sim.clone();
+            probe
+                .command(
+                    0,
+                    Command::FoundBuilding {
+                        builder_id: p0_villager,
+                        kind: EntityKind::Launchpad,
+                        body_id: 0,
+                        target_up: p.up(),
+                        target_forward: p.forward(),
+                    },
+                )
+                .is_ok()
+        })
+        .unwrap();
+    send(
+        &mut sim,
+        0,
+        Command::FoundBuilding {
+            builder_id: p0_villager,
+            kind: EntityKind::Launchpad,
+            body_id: 0,
+            target_up: pad_pose.up(),
+            target_forward: pad_pose.forward(),
+        },
+    );
+    for _ in 0..40 {
+        sim.step();
+    }
+
+    let moon_site = sim.dry_landing_pose(1, 0).unwrap();
+    send(
+        &mut sim,
+        0,
+        Command::LaunchTransfer {
+            passenger_ids: vec![p0_villager],
+            from_body: 0,
+            to_body: 1,
+            landing_up: moon_site.up(),
+            landing_forward: moon_site.forward(),
+        },
+    );
+    for _ in 0..10 {
+        sim.step();
+    }
+    assert_eq!(sim.transfers().len(), 1);
+    assert_eq!(sim.transfers()[0].ticks_left, 15);
+    assert!(sim.entity(p0_villager).is_none());
+
+    // Save mid-transfer to JSON, restore, and prove replay matches bit-for-bit.
+    let json = sim.to_json().unwrap();
+    let restored = System::from_json(&json).unwrap();
+    assert_eq!(restored.sim_hash(), sim.sim_hash());
+    let mid_replay = replay(initial.clone(), &orders, sim.tick()).unwrap();
+    assert_eq!(mid_replay.sim_hash(), restored.sim_hash());
+
+    // Eliminate ALL of Player 0's units/buildings on Body 0 while their transfer is STILL IN FLIGHT!
+    let mut snap = restored.snapshot();
+    snap.entities.retain(|e| e.owner != Some(0));
+    let mut evac = System::restore(snap).unwrap();
+    evac.step();
+    // Player 0 survives because of the in-flight transfer to the Moon!
+    assert_eq!(evac.victory(), VictoryState::Ongoing);
+
+    // Wait until arrival on the Moon -> Player 0 lands and still keeps the match ongoing!
+    for _ in 0..20 {
+        evac.step();
+    }
+    assert!(evac.transfers().is_empty());
+    assert_eq!(evac.victory(), VictoryState::Ongoing);
+    assert_eq!(evac.entity(p0_villager).unwrap().body_id, 1);
+
+    // Eliminating the last survivor on the Moon finally awards Team 1 victory.
+    evac.command(0, Command::Resign).unwrap();
+    assert_eq!(evac.victory(), VictoryState::TeamWon(1));
+}
+
+#[test]
+fn multi_seed_end_to_end_audit_succeeds_deterministically() {
+    for seed in [0, 2, 7, 42] {
+        let a = run_audit(seed).unwrap();
+        let b = run_audit(seed).unwrap();
+        assert_eq!(a, b);
+        assert_eq!(a[8], 3, "seed {seed}: expected all 3 bodies colonized");
+        assert_eq!(
+            a[9], 1,
+            "seed {seed}: expected home unit trained while camera away"
+        );
+        assert_eq!(a[10], 100, "seed {seed}: expected Team 0 victory");
+        assert_eq!(a[11], 31, "seed {seed}: expected all 5 audit flags set");
+    }
+}

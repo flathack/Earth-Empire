@@ -6,6 +6,7 @@ pub mod district;
 pub mod sector;
 pub mod settlement;
 pub mod surface;
+pub mod system;
 
 pub type Vector = [f64; 3];
 
