@@ -19,6 +19,7 @@ const LASER: u8 = 4;
 const MISSILE: u8 = 5;
 
 struct Profile {
+    power: u32,
     class: Option<u32>,
     family: u32,
     weapon: u8,
@@ -83,6 +84,11 @@ fn profile(object: u32) -> Option<Profile> {
         _ => return line_profile(object),
     };
     Some(Profile {
+        power: match object {
+            32 => 5,
+            _ => crate::troops::troop(object, true)
+                .map_or_else(|| crate::siege::siege_attack(object), |t| t.attack),
+        },
         class,
         family,
         weapon,
@@ -96,6 +102,7 @@ fn line_profile(object: u32) -> Option<Profile> {
     let class = gunnery::gun_class(object);
     if class != 0 {
         return Some(Profile {
+            power: crate::siege::siege_attack(object),
             class: Some(class),
             family: gunnery::gun_family(object),
             weapon: GUN,
@@ -106,6 +113,7 @@ fn line_profile(object: u32) -> Option<Profile> {
     let family = stable::stable_field(object, 14) as u32;
     if family != 0 {
         return Some(Profile {
+            power: stable::stable_field(object, 6) as u32,
             class: Some(stable::stable_field(object, 13) as u32),
             family,
             weapon: stable::stable_field(object, 15) as u8,
@@ -115,6 +123,7 @@ fn line_profile(object: u32) -> Option<Profile> {
     }
     if let Some(level) = (0..navy::frigate_count()).find(|&l| navy::frigate_object(l) == object) {
         return Some(Profile {
+            power: navy::frigate_attack(level),
             class: Some(navy::frigate_class(level)),
             family: navy::frigate_family(level),
             weapon: navy::frigate_weapon(level) as u8,
@@ -125,6 +134,7 @@ fn line_profile(object: u32) -> Option<Profile> {
     if let Some(level) = (0..3).find(|&l| sub_field(l, 0) == object) {
         let armor = sub_field(level, 6);
         return Some(Profile {
+            power: sub_field(level, 3),
             class: Some(18),
             family: 7,
             weapon: MISSILE,
@@ -133,17 +143,23 @@ fn line_profile(object: u32) -> Option<Profile> {
         });
     }
     for epoch in 3..=15 {
-        let (shock, pierce) = if warriors::warrior_object(epoch) == object {
+        let (power, shock, pierce) = if warriors::warrior_object(epoch) == object {
             (
+                warriors::warrior_attack(epoch),
                 warriors::warrior_shock(epoch),
                 warriors::warrior_pierce(epoch),
             )
         } else if strategist_stat(epoch, 0) == object {
-            (strategist_stat(epoch, 3), strategist_stat(epoch, 4))
+            (
+                strategist_stat(epoch, 2),
+                strategist_stat(epoch, 3),
+                strategist_stat(epoch, 4),
+            )
         } else {
             continue;
         };
         return Some(Profile {
+            power,
             class: Some(55),
             family: 8,
             weapon: MISSILE,
@@ -180,7 +196,7 @@ pub struct Matchup {
     pub attacker: Combatant,
     pub target: Combatant,
     pub expansion: bool,
-    pub attack: f64,
+    pub attack_override: Option<f64>,
     pub armor_override: Option<f64>,
     pub extra_armor: f64,
     pub morale: f64,
@@ -209,13 +225,16 @@ impl Matchup {
             source.field_gun,
             self.expansion,
         );
-        if percent == 0 || !self.attack.is_finite() || self.attack <= 0. {
+        let base = self
+            .attack_override
+            .unwrap_or_else(|| f64::from(source.power));
+        if percent == 0 || !base.is_finite() || base <= 0. {
             return 0.;
         }
         let improved = if a.levels == 0 {
-            self.attack
+            base
         } else {
-            attribute_value(a.object, a.levels, 0, self.attack)
+            attribute_value(a.object, a.levels, 0, base)
         };
         let attack = a.stat(0, improved);
         let mut armor = self
@@ -288,7 +307,7 @@ pub extern "C" fn combat_damage(
             bonuses: [b0, b1, b2, b3],
         },
         expansion,
-        attack,
+        attack_override: (!attack.is_nan()).then_some(attack),
         armor_override: (!armor.is_nan()).then_some(armor),
         extra_armor,
         morale,
@@ -316,7 +335,7 @@ mod tests {
                 ..Default::default()
             },
             expansion: false,
-            attack: 15.,
+            attack_override: Some(15.),
             armor_override: None,
             extra_armor: 0.,
             morale: 0.,
@@ -326,6 +345,16 @@ mod tests {
             status_probe: false,
             computer_percent: 100,
         }
+    }
+
+    #[test]
+    fn default_power_and_explicit_zero_are_distinct() {
+        let mut hit = pair(788, 24);
+        hit.expansion = true;
+        hit.attack_override = None;
+        assert_eq!(hit.damage(), 85.);
+        hit.attack_override = Some(0.);
+        assert_eq!(hit.damage(), 0.);
     }
 
     #[test]

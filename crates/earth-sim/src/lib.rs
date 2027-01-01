@@ -66,6 +66,7 @@ pub mod terrain;
 pub mod traffic;
 pub mod transport;
 pub mod tribute;
+pub mod troops;
 pub mod victory;
 pub mod vision;
 pub mod warriors;

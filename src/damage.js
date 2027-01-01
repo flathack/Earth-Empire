@@ -1,13 +1,6 @@
-import {hunters} from '../web/submarine.js'
-import {cavalry} from '../web/stable.js'
 import {isGenerated,terrainHeight} from '../web/terrain-rules.js'
 import {lowWord,highWord,thirdWord,fourthWord,hasBonus} from '../web/civilizations.js'
-import {heroes} from '../web/warriors.js'
 import { kernel } from '../web/kernel.js'
-import {frigates} from '../web/navy.js'
-import {siege} from '../web/siege.js'
-import { roster } from '../web/infantry.js'
-import { roster as archers } from '../web/archery.js'
 
 // The host maps simulation types to combat objects, distinct from training
 // IDs. Weapon classes, armor, target families and profile gates live in Rust.
@@ -24,13 +17,6 @@ export function structureID(profile, type) {
   return profile === 'EE' || profile === 'AoC' ? structures.get(type) ?? null : null
 }
 
-const power = new Map([...roster('AoC'), ...archers('AoC'),...siege].map(troop => [troop.object, troop.attack]))
-for(const w of heroes)power.set(w.object,w.attack)
-for(const ship of frigates)power.set(ship.object,ship.attack)
-power.set(32, 5)
-for(const u of cavalry)power.set(u.object,u.attack)
-for(const sub of hunters)power.set(sub.object,sub.attack)
-
 function roundingMode(mode) {
   return mode==='up'?1:mode==='down'?2:mode==='truncate'?3:0
 }
@@ -43,11 +29,11 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   if (profile !== 'EE' && profile !== 'AoC') return 0
   if(!Number.isSafeInteger(attackerObjectID)||!Number.isSafeInteger(targetObjectID)||
     attackerObjectID<0||targetObjectID<0||attackerObjectID>0xffffffff||targetObjectID>0xffffffff)return 0
-  const {attack=power.get(attackerObjectID),armor,extraArmor=0,morale=0,moraleLimit=10,
+  const {attack,armor,extraArmor=0,morale=0,moraleLimit=10,
     attackMask:a=0,defenseMask:b=0,computerDifficulty:difficulty}=options
-  if(![attack,morale,moraleLimit].every(Number.isFinite)||armor!==undefined&&!Number.isFinite(armor))return 0
+  if(attack!==undefined&&!Number.isFinite(attack)||![morale,moraleLimit].every(Number.isFinite)||armor!==undefined&&!Number.isFinite(armor))return 0
   // Only private rule probes supply status, height or an armor override.
-  return kernel.combat_damage(profile==='AoC',attackerObjectID,targetObjectID,attack,armor??NaN,extraArmor,
+  return kernel.combat_damage(profile==='AoC',attackerObjectID,targetObjectID,attack??NaN,armor??NaN,extraArmor,
     options.attackLevels??0,options.defenseLevels??0,
     lowWord(a),highWord(a),thirdWord(a),fourthWord(a),
     lowWord(b),highWord(b),thirdWord(b),fourthWord(b),

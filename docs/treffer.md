@@ -1,6 +1,6 @@
 # Direkte Treffer in Rust
 
-Die [Serveranbindung](../src/damage.js) liefert Objekt-IDs, Grundangriff aus den Einheitenlisten, gekaufte Stufen, Zivilisationsboni und den aktuellen Kampfzustand. Der [Rust-Katalog](../crates/earth-sim/src/damage/profile.rs) bestimmt Angriffsklasse, Zielfamilie, Waffen und Rüstung für 149 Kampfobjekte. Geschütze, Reiterei, Helden und Schiffe verwenden die vorhandenen Rust-Daten ihrer jeweiligen Reihe. Angriffsklasse 0 ist gültig. Objekte ohne Angriffsklasse können nur als Ziel dienen.
+Die [Serveranbindung](../src/damage.js) liefert Objekt-IDs, gekaufte Stufen, Zivilisationsboni und den aktuellen Kampfzustand. Der [Rust-Katalog](../crates/earth-sim/src/damage/profile.rs) bestimmt Grundangriff, Angriffsklasse, Zielfamilie, Waffen und Rüstung für 149 Kampfobjekte. Geschütze, Reiterei, Helden und Schiffe verwenden die vorhandenen Rust-Daten ihrer jeweiligen Reihe. Angriffsklasse 0 ist gültig. Objekte ohne Angriffsklasse können nur als Ziel dienen.
 
 [earth-sim](../crates/earth-sim/src/damage.rs) bestimmt mit `damage_percent` den Prozentwert aus Angriffsklasse, Zielfamilie, Zielobjekt und der Kennzeichnung als Feldgeschütz. Die Sonderregeln für Reiterei und Geschütze haben Vorrang. Die [isolierten Messungen](recherche/laufzeit.md) sind die Grundlage der Rechenfolge.
 
@@ -11,6 +11,12 @@ Die [Serveranbindung](../src/damage.js) liefert Objekt-IDs, Grundangriff aus den
 5. Die Moral auf die erlaubte Stufe von 0 bis 10 begrenzen und den separat gerundeten Abzug von 10 Prozent je Stufe anwenden. Dadurch kann der Endwert null sein.
 
 Bei Gleichstand wird zur geraden Zahl gerundet. Ein Speerträger trifft den Keulenkämpfer mit 15 × 1,5 × 1 − 0 = 22,5 und zieht 22 Lebenspunkte ab. Die Rundung in einer vollständigen Gold-Edition-Partie bleibt offen.
+
+## Grundangriffe und Ausbildung
+
+Für 32 Einheiten der Kaserne und 10 Schützen definiert [troops](../crates/earth-sim/src/troops.rs) Epochen, Preise, Ausbildungszeiten, Aufwertungen, Bevölkerung und Kampfwerte. EE endet in Epoche XIV mit 31 Kaserneneinheiten. AoC erlaubt in XV zusätzlich den Wachmann. Die [Webanbindung](../web/troops.js) ergänzt Befehlsnamen, Übersetzungen und Ausrüstung. Der [Katalogtest](../tests/troops-port.test.js) prüft beide serialisierten Listen je Profil gegen den Stand von `291f52d`.
+
+Ohne Vorgabe verwendet Rust den Grundangriff des Kampfobjekts. Ein expliziter Wert ersetzt ihn vor den Verbesserungen. Null unterdrückt Schaden. Nur an der WASM-Grenze steht `NaN` für eine fehlende Vorgabe. Der JavaScript-Aufrufer weist explizit übergebene nicht endliche Werte ab.
 
 ## Kampfprofile und Brandwirkung
 
