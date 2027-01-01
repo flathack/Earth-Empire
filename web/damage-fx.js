@@ -4,6 +4,13 @@ import * as T from 'three'
 
 // Local chimney points on the exposed roof slope or the tops of the stalks.
 // Keep these independent from the model cache and the simulation.
+// House coordinates follow the cap geometry in house.js, including the
+// 45 cm wall extension of the compact kit. No smoke from aerials or thatch.
+function hearth(e,style){
+  if(e.type!=='house'||(style!==1&&style!==2))return
+  if(e.housing===1)return [Math.abs(e.id)%3===1?-1.12:1.12,style===1?4.526:4.38,-.9]
+  return style===1?[-.62,3.94,-.4]:[.68,4.15,-.42]
+}
 const boatVent=[0,.58,0]
 const largeBarracksVents=[[1.65,4.62,.24],[1.65,4.44,.24],[2.59,5.35,-.74],[2.15,3.69,-.6]]
 // Roof intersections at x=1.5, z=0.65 plus 3 cm clearance.
@@ -68,6 +75,8 @@ const vertexShader=`
     vec3 anchor=vent.xyz;
     // Negative strength marks the active spell without another GPU attribute.
     bool burning=vent.w<0.;
+    bool domestic=vent.w>1.;
+    if(domestic && slot>=12.){gl_Position=vec4(2.,2.,2.,1.);return;}
     power=abs(vent.w);
     float phase=fract(dot(anchor.xz,vec2(.197,.371)));
     seed=fract(slot*.618034+phase);
@@ -77,11 +86,16 @@ const vertexShader=`
       // A low wind draws the cooler edges away as the plume expands.
       kind=0.;
       age=fract(seconds*.26+slot/12.+phase);
-      float lift=age*(2.45+power*1.95)*(burning?1.32:1.);
+      float lift=age*(domestic?4.1:2.45+power*1.95)*(burning?1.32:1.);
       anchor.y+=lift;
       anchor.x+=age*(1.55+.33*sin(seconds*1.3+lift*2.7)+.62*(seed-.5));
       anchor.z+=(.09+.38*age)*cos(seed*13.+seconds+lift*1.72);
       width=(.59+age*1.76)*(.85+.36*seed);
+      if(domestic){
+        float gust=sin(seconds*.83+anchor.z*.23);
+        anchor.x+=age*age*(1.+.62*gust);
+        width*=.66+.11*gust;
+      }
       height=width*1.16;
     }else if(slot<14.){
       // Low, irregular glow on the roof, with no point lights or shadow pass.
@@ -136,6 +150,10 @@ const fragmentShader=`
       float density=smoothstep(.15,.83,n+.38*fine-.6*r);
       color=mix(vec3(.026,.019,.016),vec3(.178,.159,.137),age*.71+.31*n);
       alpha=(.12+.53*sqrt(power))*density*(1.-r)*(1.-age*age);
+      if(power>1.){
+        color=mix(vec3(.32,.30,.27),vec3(.84,.84,.82),age+.18*n);
+        alpha*=.59*(1.-age)*(.84+.16*sin(seconds*1.9+seed*3.));
+      }
     }else if(kind<1.5){
       float n=texture2D(turbulence,plane*.28+vec2(seed,-seconds*.63)).r;
       float tongue=plane.x*(1.64+.65*plane.y)+.65*(n-.5);
@@ -207,21 +225,27 @@ export function damageEffects(scene,height=()=>0){
     let used=0
     // Rebuild solely from the current public view. Never keep a particle
     // trail alive after loss of vision, repairs or destruction.
-    if(game?.vision?.length===10000)for(const e of game.entities){
-      if(e.remembered||e.owner<0||e.buildLeft||!(e.hp>0&&(e.burning||e.hp<e.maxHp*.45)))continue
-      const continental=e.type==='house'&&e.housing===1?largeHouseVents:
-        e.type==='farm'&&e.housing===1?largePlotVents:
-        e.housing===2?hallVents.get(e.type):null
-      const vent=continental?continental[epochStyle(game.players?.[e.owner]?.epoch??e.epoch)]:
-        e.burning&&e.type==='boat'?boatVent:vents.get(e.type)
-      if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue
-      const scale=100/worldSize(game.settings)
-      const col=T.MathUtils.clamp(Math.floor(e.x*scale+50),0,99)
-      const row=T.MathUtils.clamp(Math.floor(e.z*scale+50),0,99)
-      if(game.vision[100*row+col]!=='2')continue
-      const strength=e.burning?-1:1-T.MathUtils.smoothstep(e.hp/e.maxHp,.055,.45)
-      ventsBuffer.setXYZW(used,e.x+vent[0],vent[1]+height(e.x,e.z),e.z+vent[2],strength)
-      if(++used===limit)break
+    if(game?.vision?.length===10000)for(const domestic of [false,true]){
+      if(used===limit)break
+      for(const e of game.entities){
+        if(e.remembered||e.owner<0||e.buildLeft||e.planned||!(e.hp>0))continue
+        if(domestic===!!(e.burning||e.hp<e.maxHp*.45))continue
+        if(domestic&&e.type!=='house')continue
+        const style=epochStyle(game.players?.[e.owner]?.epoch??e.epoch)
+        const continental=e.type==='house'&&e.housing===1?largeHouseVents:
+          e.type==='farm'&&e.housing===1?largePlotVents:
+          e.housing===2?hallVents.get(e.type):null
+        const vent=domestic?hearth(e,style):continental?continental[style]:
+          e.burning&&e.type==='boat'?boatVent:vents.get(e.type)
+        if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue
+        const scale=100/worldSize(game.settings)
+        const col=T.MathUtils.clamp(Math.floor(e.x*scale+50),0,99)
+        const row=T.MathUtils.clamp(Math.floor(e.z*scale+50),0,99)
+        if(game.vision[100*row+col]!=='2')continue
+        const strength=domestic?2:e.burning?-1:1-T.MathUtils.smoothstep(e.hp/e.maxHp,.055,.45)
+        ventsBuffer.setXYZW(used,e.x+vent[0],vent[1]+height(e.x,e.z),e.z+vent[2],strength)
+        if(++used===limit)break
+      }
     }
     const previous=geometry.instanceCount/sprites
     if(used<previous)ventsBuffer.array.fill(0,used*4,previous*4)

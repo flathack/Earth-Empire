@@ -128,7 +128,8 @@ function batch(skin,capacity){
   for(const mat of [material,mesh.customDepthMaterial]){
     const compile=mat.onBeforeCompile
     mat.defines={...mat.defines,USE_SKINNING:1}
-    mat.customProgramCacheKey=()=> 'army-affine-1'
+    const variant=mat===material?skin.material.customProgramCacheKey():'depth'
+    mat.customProgramCacheKey=()=> 'army-affine-1-'+variant
     mat.onBeforeCompile=(shader,renderer)=>{
       compile.call(mat,shader,renderer)
       shader.uniforms.jointRows={value:texture}
