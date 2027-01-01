@@ -1,6 +1,6 @@
 //! Version 2 surface arrivals. Decisions depend only on the current tick,
 //! never on the active camera, host scheduling or the order of browser reads.
-use super::{EntityKind, Pose, System, discs_collide, settlement};
+use super::{EntityKind, EntityOrder, Pose, System, discs_collide, settlement};
 
 impl System {
     fn open_for_unit(&self, pose: Pose, radius: f64) -> bool {
@@ -95,6 +95,63 @@ impl System {
             .find(|&p| self.open_for_unit(p, kind.footprint()))
     }
 
+    pub(super) fn spawn_recruit(
+        &mut self,
+        owner: u8,
+        kind: EntityKind,
+        pose: Pose,
+        order: EntityOrder,
+    ) {
+        let body = pose.body();
+        let mut next = EntityOrder::Idle;
+        if let EntityOrder::Rally { target_up } = order
+            && let Some(centre) = body.pose(target_up, super::default_tangent(target_up))
+        {
+            // Reserve destinations as well as standing positions so a batch
+            // spreads around its flag even if the march outlasts training.
+            let occupied: Vec<_> = self
+                .entities
+                .iter()
+                .filter(|e| {
+                    e.owner == Some(owner)
+                        && e.body_id == body.id()
+                        && e.hp > 0
+                        && e.kind.is_mobile()
+                })
+                .filter_map(|e| match e.order {
+                    EntityOrder::MoveTo { target_up } => {
+                        body.pose(target_up, super::default_tangent(target_up))
+                    }
+                    _ => e.pose(body),
+                })
+                .filter(|p| p.distance(centre).is_some_and(|d| d < 7.))
+                .collect();
+            'rings: for ring in 0..=4 {
+                let slots = (ring * 8).max(1);
+                for i in 0..slots {
+                    let angle = std::f64::consts::TAU * f64::from(i) / f64::from(slots);
+                    let radius = f64::from(ring) * 1.4;
+                    let dest = settlement::offset(
+                        centre,
+                        radius * libm::cos(angle),
+                        radius * libm::sin(angle),
+                    );
+                    if !occupied.iter().any(|p| discs_collide(*p, 0.5, dest, 0.5))
+                        && self.is_dry_site(body.id(), dest.up(), kind.footprint())
+                    {
+                        next = EntityOrder::MoveTo {
+                            target_up: dest.up(),
+                        };
+                        break 'rings;
+                    }
+                }
+            }
+        }
+        let index = self.entities.len();
+        self.spawn(Some(owner), kind, pose);
+        self.entities[index].order = next;
+    }
+
     pub(super) fn finish_training(&mut self) {
         // Only buildings present at tick start may produce. Commit each
         // arrival before searching the next exit, even for adjacent sites.
@@ -123,8 +180,9 @@ impl System {
                 continue;
             };
             if let Some(pose) = self.exit(centre, site.kind, kind) {
+                let order = site.order;
                 self.entities[i].queue.remove(0);
-                self.spawn(Some(owner), kind, pose);
+                self.spawn_recruit(owner, kind, pose, order);
             }
         }
     }

@@ -222,6 +222,9 @@ pub struct ProductionJob {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum EntityOrder {
     Idle,
+    Rally {
+        target_up: Vector,
+    },
     MoveTo {
         target_up: Vector,
     },
@@ -359,6 +362,11 @@ pub enum Command {
     Train {
         building_id: u32,
         kind: EntityKind,
+    },
+    SetRally {
+        building_id: u32,
+        body_id: u32,
+        target_up: Option<Vector>,
     },
     TrainFive {
         building_id: u32,
@@ -654,6 +662,19 @@ impl System {
             }
             let body = snapshot.bodies.iter().find(|b| b.id == e.body_id)?.body()?;
             e.pose(body)?;
+            if let EntityOrder::Rally { target_up } = e.order {
+                e.owner?;
+                let normalized = unit(target_up)?;
+                if !training_allowed(snapshot.version, e.kind, EntityKind::Soldier)
+                    || normalized
+                        .iter()
+                        .zip(target_up)
+                        .any(|(a, b)| (a - b).abs() > 1e-10)
+                    || Surface::new(body, snapshot.seed).height(target_up)? <= 0.0
+                {
+                    return None;
+                }
+            }
             if let Some(owner) = e.owner
                 && usize::from(owner) >= snapshot.players.len()
             {
@@ -1000,6 +1021,38 @@ impl System {
                     true
                 });
                 self.update_victory();
+                Ok(())
+            }
+            Command::SetRally {
+                building_id,
+                body_id,
+                target_up,
+            } => {
+                let idx = self
+                    .entities
+                    .iter()
+                    .position(|e| e.id == building_id && e.hp > 0)
+                    .ok_or(CommandError::UnknownEntity)?;
+                let site = &self.entities[idx];
+                if site.owner != Some(player) {
+                    return Err(CommandError::NotOwned);
+                }
+                if site.body_id != body_id {
+                    return Err(CommandError::WrongBody);
+                }
+                if !self.can_train(site.kind, EntityKind::Soldier) {
+                    return Err(CommandError::InvalidTarget);
+                }
+                let order = if let Some(target) = target_up {
+                    let target_up = unit(target).ok_or(CommandError::InvalidTarget)?;
+                    if !self.is_dry_site(body_id, target_up, EntityKind::Soldier.footprint()) {
+                        return Err(CommandError::NotDryLand);
+                    }
+                    EntityOrder::Rally { target_up }
+                } else {
+                    EntityOrder::Idle
+                };
+                self.entities[idx].order = order;
                 Ok(())
             }
             Command::Move {
@@ -1360,7 +1413,7 @@ impl System {
     }
 
     fn step_production_v1(&mut self) {
-        let mut spawned: Vec<(u8, EntityKind, Pose)> = Vec::new();
+        let mut spawned = Vec::new();
         let bodies = self.bodies.clone();
         let seed = self.seed;
         for entity in &mut self.entities {
@@ -1389,13 +1442,13 @@ impl System {
                         centre
                     };
                     if let Some(kind) = job.kind.unit() {
-                        spawned.push((owner, kind, pose));
+                        spawned.push((owner, kind, pose, entity.order));
                     }
                 }
             }
         }
-        for (owner, kind, pose) in spawned {
-            self.spawn(Some(owner), kind, pose);
+        for (owner, kind, pose, order) in spawned {
+            self.spawn_recruit(owner, kind, pose, order);
         }
     }
 
@@ -1518,7 +1571,7 @@ impl System {
             };
             let order = self.entities[idx].order;
             match order {
-                EntityOrder::Idle => {}
+                EntityOrder::Idle | EntityOrder::Rally { .. } => {}
                 EntityOrder::MoveTo { target_up } => {
                     if let Some(next_pose) = self.walk_toward(idx, body, surface, target_up, 0.05) {
                         self.entities[idx].up = next_pose.up();
@@ -1829,6 +1882,12 @@ impl System {
             if let Some((kind, id)) = e.cargo {
                 mix_u64(kind as u64);
                 mix_u64(u64::from(id));
+            }
+            if let EntityOrder::Rally { target_up } = e.order {
+                mix_u64(0x52414c4c59);
+                for c in target_up {
+                    mix_u64(f64_bits(c));
+                }
             }
             mix_u64(e.queue.len() as u64);
             for job in &e.queue {

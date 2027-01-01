@@ -410,6 +410,11 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
             builder_id,
             ..
         } => *body_id == body && own(builder_id),
+        Command::SetRally {
+            building_id,
+            body_id,
+            ..
+        } => *body_id == body && own(building_id),
         Command::Advance { building_id }
         | Command::Train { building_id, .. }
         | Command::TrainFive { building_id, .. }

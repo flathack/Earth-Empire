@@ -132,11 +132,35 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     }
     $('action').onchange=updateBoarding
     const recruits=$('recruits'),jobs=$('jobs'),panel=$('training')
+    const rally=$('rally'),clearRally=$('clearRally')
+    rally.ariaPressed='false'
+    let picking
+    const prompt=t('Auf Karte oder Globus klicken · Esc zum Abbrechen.','Click the map or globe · Esc to cancel.')
+    function aimRally(active){
+      picking=active?selected:null
+      rally.ariaPressed=String(active)
+      describe()
+    }
+    function placeRally(target_up){
+      $('notice').textContent=''
+      send({SetRally:{building_id:selected,body_id:body.id,target_up}})
+      aimRally(false)
+    }
+    const escape=event=>{if(event.key==='Escape'&&picking)aimRally(false)}
+    document.addEventListener('keydown',escape)
+    rally.onclick=()=>aimRally(!picking)
+    clearRally.onclick=()=>placeRally(null)
+    for(const [button,kind,label] of [[rally,'rally',t('Sammelpunkt setzen','Set rally point')],
+      [clearRally,'cancel',t('Sammelpunkt löschen','Clear rally point')]]){
+      button.style.setProperty('--art',commandArt(kind))
+      button.ariaLabel=label
+      button.onfocus=button.onblur=event=>describe(event)
+    }
     const describe=event=>{
       if($('training').hidden)return
       const focus=panel.querySelector('button:focus-visible')
       const button=event?.type==='focus'?event.target:panel.querySelector('button:hover')??focus
-      $('tip').textContent=button?.ariaLabel??trainingHint
+      $('tip').textContent=picking?prompt:button?.ariaLabel??trainingHint
     }
     function setupTraining(){
       recruits.replaceChildren(...config.training.map(({kind,sites=['TownCentre']})=>{
@@ -205,6 +229,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     }
     function choices(){
       const e=current(),box=$('action')
+      if(picking&&picking!==e?.id)aimRally(false)
       box.replaceChildren()
       const add=(id,name)=>box.add(new Option(name,id))
       if(mobile(e)){
@@ -323,6 +348,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       contacts.sync(frame,body,selected,labels,resources,globePick)
       ctx.putImageData(ground,0,0)
       shade(ctx,vision,centre,project,scale)
+      const point=e?.order?.Rally?.target_up
+      clearRally.hidden=!point
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
       if(target){
         const [x,y]=project(target)
@@ -348,6 +375,20 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           ctx.strokeStyle='#fff';ctx.lineWidth=3
           ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke()
         }
+      }
+      if(point&&vec(point).dot(centre)>0){
+        const [x,y]=project(point)
+        ctx.save()
+        ctx.strokeStyle='#ffdf91'
+        ctx.lineWidth=3
+        ctx.setLineDash([9,6])
+        ctx.beginPath();ctx.moveTo(...project(e.up));ctx.lineTo(x,y);ctx.stroke()
+        ctx.setLineDash([])
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-48);ctx.stroke()
+        ctx.fillStyle='#ffbf40'
+        ctx.beginPath();ctx.moveTo(x,y-48);ctx.lineTo(x+34,y-48);ctx.lineTo(x+24,y-36)
+        ctx.lineTo(x+34,y-24);ctx.lineTo(x,y-24);ctx.fill()
+        ctx.restore()
       }
       if(!$('training').hidden)training(e,p.stock)
       progression(p)
@@ -382,6 +423,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       render()
     }
     function globePick(up,forward,hit){
+      if(picking)return placeRally(up)
       if(hit?.owner===config.seat&&(!mobile(current())||$('action').value==='move'))return selectEntity(hit,false)
       order(up,forward,hit)
     }
@@ -415,6 +457,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     $('execute').onclick=()=>order()
     canvas.onclick=ev=>{
       const point=[ev.offsetX*600/canvas.clientWidth,ev.offsetY*600/canvas.clientHeight]
+      if(picking)return placeRally(unproject(...point))
       // Explicit placement and targeting modes take precedence over selection.
       if(!mobile(current())||$('action').value==='move'){
         const hit=own().filter(row=>vec(row.up).dot(centre)>0).map(row=>{
@@ -472,6 +515,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       }
     }
     socket.onclose=()=>{
+      document.removeEventListener('keydown',escape)
       contacts.clear()
       $('globeTools').hidden=true
       if(!finished){
