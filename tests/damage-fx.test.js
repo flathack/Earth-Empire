@@ -120,3 +120,11 @@ test('imported structures use their own smoke socket, including mirrored variant
   update(game,200,new Map([[house.id,roof]]))
   assert.equal(mesh.visible,false)
 })
+
+test('smoke passes skip the reconstructed static resource tail',()=>{
+  const {mesh,update}=fixture()
+  const entities=[building]
+  Object.defineProperty(entities,1,{get(){throw Error('unexpected resource scan')}})
+  update({entities,vision,staticCount:1},100)
+  assert.ok(mesh.visible)
+})

@@ -726,7 +726,15 @@ function refreshInvocations(player,unit){
 function refresh(){
   const p=game.players[player]
   const selectedIds=ids.length?new Set(ids):null
-  const units=selectedIds?game.entities.filter(e=>selectedIds.has(e.id)):[]
+  const units=[]
+  if(selectedIds){
+    for(const e of game.entities){
+      if(selectedIds.has(e.id)){
+        units.push(e)
+        if(units.length===selectedIds.size)break
+      }
+    }
+  }
   if(rallySite&&(units.length!==1||units[0].id!==rallySite)){setRally(null);notice('')}
   if(building&&(!units.length||units.some(e=>e.owner!==player||(building==='flaming'?!flamingBow(p,e):building==='conscript'?units.length!==1||game.mission?.consul!==e.id:(building==='cry'||building==='heal')?units.length!==1||!isStrategist(e.unit):disasters.includes(building)?
     units.length!==1||e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
@@ -736,8 +744,9 @@ function refresh(){
   heritage.hidden=observer()||replay.active()||!game.players[player]?.civilization
   if(heritage.hidden&&$('heritage').open)$('heritage').close()
   updateHud(game,player,units,groups,observer())
+  const dynamicLimit=game.staticCount?game.entities.length-game.staticCount:game.entities.length
+  const zones=observer()?[]:moraleZones(game.entities.slice(0,dynamicLimit).filter(e=>e.owner===player),game.settings.moraleMode)
   showCheats(solo&&!mission.scenario&&!observer()&&!replay.active()&&game.winner==null,game.players[player]?.fastBuild)
-  const zones=observer()?[]:moraleZones(game.entities.filter(e=>e.owner===player),game.settings.moraleMode)
   // The first sync builds the terrain and starts continuous rendering.
   if(!$('waiting').open)scene.sync(game,ids,zones)
   const e=units[0],job=e?.queue?.[0]
@@ -1321,7 +1330,7 @@ function connect(){
     notice(message,0)
   }
   const soloChoices=solo&&!mission.scenario?JSON.parse(sessionStorage.getItem(soloKey(room))??'null')??undefined:undefined
-  ws.onopen=()=>ws.send(JSON.stringify({type:'join',soloChoices,scenario:mission.scenario,stateCodec:stateCodec(),stateWindow:1,room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
+  ws.onopen=()=>ws.send(JSON.stringify({type:'join',soloChoices,scenario:mission.scenario,stateCodec:stateCodec(),stateWindow:1,stateDelta:1,room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
   ws.onmessage=receiveStates(ws,m=>{
     if(m.type==='flare')return signals.receive(m)
     if(m.type==='diplomacy')return tributes.announce(m)

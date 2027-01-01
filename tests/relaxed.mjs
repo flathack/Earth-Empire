@@ -1,3 +1,5 @@
+import {gunzipSync} from 'node:zlib'
+import {createStateReconstructor} from '../web/state-stream.js'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {installPilot} from './helpers/orders.js'
@@ -37,15 +39,18 @@ try{
     page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,240))})
     page.on('pageerror',err=>console.log(err.message))
     page.on('pageerror',err=>errors.push(err.message))
-    page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
-      const packet=JSON.parse(payload)
-      if(packet.type==='welcome')interval=packet.tickMs
-      if(packet.type==='state'){
-        game=packet.game
-        times.set(game.tick,performance.now())
-      }
-      if(packet.type==='error')errors.push(packet.message)
-    }))
+    page.on('websocket',socket=>{
+      const reconstruct=createStateReconstructor()
+      socket.on('framereceived',({payload})=>{
+        const packet=JSON.parse(typeof payload==='string'?payload:gunzipSync(payload).toString())
+        if(packet.type==='welcome')interval=packet.tickMs
+        if(packet.type==='state'){
+          game=reconstruct(packet).game
+          times.set(game.tick,performance.now())
+        }
+        if(packet.type==='error')errors.push(packet.message)
+      })
+    })
     await page.goto(origin+'/?room=pace-'+profile+Date.now()+'&profile='+profile+'&startEpoch=3')
     await page.locator('#status').getByText(/online/).waitFor()
     assert.equal(interval,250)
