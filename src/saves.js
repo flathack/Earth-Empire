@@ -15,7 +15,7 @@ import {validQueueEdit} from '../web/production.js'
 import {hasWater,isGenerated} from '../web/terrain-rules.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {cavalryById} from '../web/stable.js'
-import {fieldMinimum,fieldReach,housingVersion,buildTicks,buildPrice,checkSite,validRunway,continentalAirfield} from '../web/construction.js'
+import {fieldMinimum,fieldReach,housingVersion,buildTicks,buildPrice,checkSite,validRunway,validSiteTurn,continentalAirfield} from '../web/construction.js'
 import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
 import {wallLine,fortSupported} from '../web/forts.js'
@@ -125,6 +125,9 @@ function validateTimeline(game,replay){
           !Number.isSafeInteger(target)||target<=0||target===ids[0])
           throw new IncompatibleSave('Ungültiger Heldenbefehl')
       }
+      if(name==='orders'&&entry.cmd.siteTurn!==undefined&&
+        (entry.cmd.type!=='build'||entry.cmd.target!==undefined||!validSiteTurn(entry.cmd.siteTurn,entry.cmd.kind)))
+        throw new IncompatibleSave('Ungültige Gebäudeausrichtung')
       if(name==='orders'&&entry.cmd.runway!==undefined&&
         (entry.cmd.type!=='build'||!validRunway(entry.cmd.runway,entry.cmd.kind,game.aviation)))
         throw new IncompatibleSave('Ungültige Ausrichtung der Landebahn')
@@ -698,6 +701,8 @@ export function checkSave(data){
       throw new IncompatibleSave('Unbekannte Transportversion')
     if(snapshot.fishing>=2&&(snapshot.scenario||!isGenerated(snapshot.settings)||!hasWater(snapshot.settings)||snapshot.fishing<6&&snapshot.settings.endEpoch<11))
       throw new IncompatibleSave('Unbekannte Fischfangversion')
+    if(snapshot.entities?.some(site=>!validSiteTurn(site?.siteTurn,site?.type)))
+      throw new IncompatibleSave('Ungültige Gebäudeausrichtung')
     if(!validAirfields(snapshot))throw new IncompatibleSave('Ungültiger Flugplatz')
     if(!validYards(snapshot)||!validHunters(snapshot))throw new IncompatibleSave('Ungültige Marinewerft')
   }

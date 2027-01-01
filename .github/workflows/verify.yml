@@ -164,6 +164,8 @@ jobs:
       - run: node tests/globe-minimap.mjs
       - run: node tests/globe-rings.mjs
       - run: node tests/globe-blueprint.mjs
+      - run: node --test tests/site-turn.test.js
+      - run: node tests/site-turn.mjs
       - run: node tests/globe-hud.mjs
       - run: node tests/globe-formations.mjs
       - run: node tests/planet-groups.mjs

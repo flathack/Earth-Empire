@@ -1145,6 +1145,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           const u=troops.get(e.troop)
           if(u)Object.assign(e,{unit:u.id,gear:u.gear,unitLabel:troopName(u)})
         }
+        msg.tickMs=config.tickMs
         frame=msg
         hud.show(true)
         render()

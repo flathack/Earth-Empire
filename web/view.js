@@ -39,7 +39,7 @@ import {wonderProgress} from './wonder-models.js'
 import {isFort,wallLine,fortRank,towerRange,fortSupported} from './forts.js'
 import {fortFacing,lineFacing} from './fort-orientation.js'
 import {isWonder,arenaVersion} from './wonders.js'
-import {runwaySite,checkSite,fieldMinimum,fieldReach,hasFieldSpace,housingVersion,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
+import {siteYaw,runwaySite,checkSite,fieldMinimum,fieldReach,hasFieldSpace,housingVersion,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
 import {hasRuin,ruins} from './ruins.js'
@@ -479,7 +479,7 @@ export async function view(canvas,map,onRecovered,measure){
       const e=state.entities[ei]
       const id=e.id,type=e.type
       if(isBuilding(type)&&!e.planned&&!e.buildLeft&&!isFort(type)&&!isShoreBuilding(type)&&type!=='farm'&&type!=='airfield'){
-        yards.push({id,owner:e.owner,x:e.x,z:e.z,r:Math.max(1.7,footprint(e)),angle:0})
+        yards.push({id,owner:e.owner,x:e.x,z:e.z,r:Math.max(1.7,footprint(e)),angle:siteYaw(e.siteTurn)})
       }
       if(id===singleId)focus=e
       const resource=type==='tree'||minerals.has(type)
@@ -642,6 +642,7 @@ export async function view(canvas,map,onRecovered,measure){
         frame.visible=!!e.buildLeft
         frame.children[1].visible=!e.planned&&e.type!=='farm'&&e.buildLeft>e.buildTotal*.12
       }
+      if(isBuilding(type)&&!isShoreBuilding(type))node.rotation.y=siteYaw(e.siteTurn)
       if(isShoreBuilding(e.type)){
         alignDock(node,e,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='airfield'){
@@ -663,7 +664,7 @@ export async function view(canvas,map,onRecovered,measure){
           child.position.y=[0,.36,node.userData.roofBase??2.7][phase]*(1-fraction)
         }
       }else if(isFort(e.type)){
-        const facing=fortFacing(e.type,e,state.entities,node.userData.facing??node.rotation.y)
+        const facing=fortFacing(e.type,e,state.entities,e.siteTurn?siteYaw(e.siteTurn):node.userData.facing??node.rotation.y)
         node.userData.facing=facing
         node.rotation.y=facing
         if(e.type==='wall')fitWall(node,e,state.entities,e.owner)
@@ -784,7 +785,11 @@ export async function view(canvas,map,onRecovered,measure){
   const ghosts=new Map(),cursor=new T.Vector2()
   let ghost,kind,owner,onValidAim,overMap=false
   const sections=[]
-  let runwayStart
+  let runwayStart,turn=0
+  function siteTurn(value){
+    if(value!==undefined)turn=value
+    return turn
+  }
   function runwayAnchor(point){runwayStart=point}
   let wallStart
   function wallAnchor(point){
@@ -799,6 +804,7 @@ export async function view(canvas,map,onRecovered,measure){
     dockReport?.(limited)
   }
   function preview(type,player,report){
+    turn=0
     dockReport=type==='dock'?report:undefined
     dockLimited=false
     landing.reset(type==='landing'?report:undefined)
@@ -909,17 +915,18 @@ export async function view(canvas,map,onRecovered,measure){
     ray.setFromCamera(cursor,camera)
     ghost.visible=overMap&&!!terrainHit(sitePoint)
     if(!ghost.visible){reportBerth(false);return}
-    const runway=runwayStart&&kind==='airfield'?runwaySite(runwayStart,sitePoint):null
-    if(runway)sitePoint.copy(runwayStart)
-    if(kind==='airfield')ghost.rotation.y=runway?.runway?.yaw??0
+    const runway=kind==='airfield'?runwaySite(runwayStart??sitePoint,sitePoint,turn):null
+    if(runway&&runwayStart)sitePoint.copy(runwayStart)
+    const plot=runway??(turn&&!wallStart?{x:sitePoint.x,z:sitePoint.z,siteTurn:turn}:sitePoint)
+    if(!isShoreBuilding(kind))ghost.rotation.y=runway?.runway?.yaw??siteYaw(turn)
     ghost.position.copy(sitePoint)
     if(isShoreBuilding(kind))alignDock(ghost,sitePoint)
-    else if(generated)ghost.getObjectByName('ground-support').place(generated,ghost,runway??sitePoint)
-    const points=wallStart?wallLine(wallStart,sitePoint):[runway??sitePoint]
+    else if(generated)ghost.getObjectByName('ground-support').place(generated,ghost,plot)
+    const points=wallStart?wallLine(wallStart,sitePoint):[plot]
     const facing=wallStart?lineFacing(wallStart,sitePoint):0
     if(isFort(kind)){
       ghost.rotation.y=wallStart?facing:
-        fortFacing(kind,{type:kind,owner,x:sitePoint.x,z:sitePoint.z},game.entities,0)
+        fortFacing(kind,{type:kind,owner,x:sitePoint.x,z:sitePoint.z},game.entities,siteYaw(turn))
     }
     if(kind==='wall')fitWall(ghost,sitePoint,game.entities,owner,points)
     for(let i=0;i<points.length-1;i++){
@@ -1361,5 +1368,5 @@ export async function view(canvas,map,onRecovered,measure){
   })
   return {previewCitizens(canvas,choice,seat,epoch,portraitGroup){
     if(!contextLost())civicPortrait(renderer,canvas,choice,colors[seat],epoch,portraitGroup)
-  },onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,wallAnchor,runwayAnchor,march:marchView(scene,height),preloadState:()=>({queued:preloadQueue.length,done:preloadDone,failed:preloadFailed})}
+  },onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,siteTurn,wallAnchor,runwayAnchor,march:marchView(scene,height),preloadState:()=>({queued:preloadQueue.length,done:preloadDone,failed:preloadFailed})}
 }

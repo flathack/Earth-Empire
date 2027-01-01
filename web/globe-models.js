@@ -104,6 +104,18 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
         entry={root,e,person:type==='villager'||type==='soldier',epoch:epoch(row)}
         entries.set(row.id,entry)
       }
+      // Spread a walking step over the server interval, even at 0.5x.
+      // Re-rendering the HUD must not restart an in-flight step.
+      if(entry.person&&entry.root.visible&&frame.tickMs>100&&entry.row!==row){
+        normal.fromArray(row.up)
+        if(normal.distanceToSquared(entry.root.position)>0&&
+          (!entry.row||!normal.equals(forward.fromArray(entry.row.up)))){
+          entry.from??=new T.Vector3()
+          entry.from.copy(entry.root.position)
+          entry.started=performance.now()
+          entry.duration=frame.tickMs
+        }
+      }
       entry.row=row
       if(type==='launchpad'&&!row.builder){
         const elapsed=launches.get(row.id)
@@ -166,7 +178,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       pin.classList.toggle('modelled',show)
       if(!entry)continue
       const {root,e}=entry
-      if(!show){root.visible=false;continue}
+      if(!show){root.visible=false;entry.from=null;continue}
       if(entry.node&&assets?.arrived(entry.node,e,entry.epoch)){
         entry.node.removeFromParent()
         entry.node=null
@@ -217,13 +229,18 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     const blend=1-Math.exp((previous-now)/55)
     previous=now
     arrivals.animate(now)
-    for(const {root,node,person,e,row,effects,elapsed,received} of entries.values()){
+    for(const entry of entries.values()){
+      const {root,node,person,e,row,effects,elapsed,received}=entry
       if(!root.visible)continue
       if(effects)effects.pose(elapsed===undefined?0:elapsed/10+T.MathUtils.clamp(now-received,0,100)/1000)
       if(!person)continue
       normal.fromArray(row.up)
       const moving=root.position.distanceTo(normal)*radius>.015
-      root.position.lerp(normal,blend).normalize()
+      if(entry.from){
+        const fraction=T.MathUtils.clamp((now-entry.started)/entry.duration,0,1)
+        root.position.lerpVectors(entry.from,normal,fraction).normalize()
+        if(fraction===1)entry.from=null
+      }else root.position.lerp(normal,blend).normalize()
       pose(node,e,now,moving)
     }
     submit()
