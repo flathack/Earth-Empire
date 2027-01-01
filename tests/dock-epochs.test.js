@@ -88,7 +88,7 @@ test('dock shelter and cranes clear standing adults above the pier deck in all f
         if(hit)minHeadroom=Math.min(minHeadroom,hit.point.y-deckTop)
       }
     }
-    assert.ok(minHeadroom>=2.12,`epoch ${epoch} headroom ${minHeadroom.toFixed(3)} m < 2.12 m`)
+    assert.ok(Number.isFinite(minHeadroom)&&minHeadroom>=2.12,`epoch ${epoch} headroom ${minHeadroom.toFixed(3)} m < 2.12 m`)
     // Check direct horizontal entry clearance from the landward steps through
     // the open shelter bay up to 2.12 m above the deck.
     for(const x of [-.2,0,.2,.35]){
@@ -96,6 +96,32 @@ test('dock shelter and cranes clear standing adults above the pier deck in all f
         ray.set(new T.Vector3(x,y,2.0),new T.Vector3(0,0,-1))
         const hit=ray.intersectObject(shelter,true)[0]
         assert.ok(!hit||hit.distance>1.8,`epoch ${epoch} entry blocked at x=${x}, y=${y.toFixed(2)}`)
+      }
+    }
+  }
+})
+
+test('both cranes connect the hook to the boom over the actual pier on either bank',()=>{
+  const ray=new T.Raycaster()
+  for(const [epoch,x,z,clearance,top] of [[9,.2,-1.35,2.26,4.05],[12,.42,-1.27,2.41,3.55]]){
+    const dock=fishingModel('dock',0x4398cc,false,0,epoch)
+    for(const bank of [-1,1])for(const offset of [3.8,4.5,5.5]){
+      dockPose(dock,bank*offset)
+      dock.updateMatrixWorld(true)
+      const [deck,shelter]=dock.children
+      const origin=new T.Vector3(x*bank,.4,z*bank)
+      ray.set(origin,new T.Vector3(0,-1,0))
+      const floor=ray.intersectObject(deck,true)[0]?.point.y
+      ray.set(origin,new T.Vector3(0,1,0))
+      const hook=ray.intersectObject(shelter,true)[0]?.point.y
+      assert.ok(floor>.18&&floor<.2,'missing board under hook')
+      assert.ok(hook-floor>=clearance&&hook-floor<clearance+.02,'hook clearance '+(hook-floor))
+      // Start above the curved hook's opening. Every slice must hit a
+      // solid part of the neck, pulley, suspension line or boom on axis.
+      for(let y=hook+.16;y<top;y+=.01){
+        ray.set(new T.Vector3(origin.x,y,origin.z+.2),new T.Vector3(0,0,-1))
+        const hits=ray.intersectObject(shelter,true)
+        assert.ok(hits.some(hit=>Math.abs(hit.distance-.2)<.13),'gap in hoist at '+y)
       }
     }
   }

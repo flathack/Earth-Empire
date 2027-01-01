@@ -143,6 +143,15 @@ function pier(team,style=0){
   const box=(x,y,z,w,height,d,color,material=stripe)=>{
     h.add(new T.BoxGeometry(w,height,d).translate(x,y,z),color,material)
   }
+  // The hook tip is measured from the deck, not from the pulley centre.
+  function hoist(x,z,top,bottom,color){
+    const cy=bottom+.088
+    h.spar([x,top,z],[x,cy+.15,z],.013,0x303941,stripe)
+    box(x,cy+.15,z,.14,.12,.08,color)
+    h.add(new T.CylinderGeometry(.047,.047,.09,12).rotateX(PI/2).translate(x,cy+.15,z),0xc99548,stripe)
+    h.spar([x,cy+.10,z],[x,cy+.064,z],.018,color,stripe)
+    h.add(new T.TorusGeometry(.07,.018,8,32,1.6*PI).rotateZ(PI/2).translate(x,cy,z),color,stripe)
+  }
   if(style===1){
     // Medieval stone watchtower with slate cap and two stone bollards.
     const tx=1.24,tz=1.28,th=3.85
@@ -166,8 +175,7 @@ function pier(team,style=0){
     h.spar([cx,3.6,cz],[-.28,3.9,-1.15],.05,iron,stripe)
     h.spar([cx,3.83,cz-.02],[cx-.62,3.35,cz-.02],.05,iron,stripe)
     box(cx-.63,3.23,cz-.02,.3,.3,.32,0x6b7477,stripe)
-    h.line([.2,4.03,-1.35],[.2,3.2,-1.35],[.2,2.55,-1.35],.014,0x3d4346)
-    box(.2,2.47,-1.35,.16,.18,.045,0x2f3538,stripe)
+    hoist(.2,-1.35,4.05,2.46,iron)
     h.spar([cx,3.85,cz],[cx+.45,3.85,cz],.04,iron,stripe)
     const px=1.24,pz=1.18,ph=4.25
     h.add(new T.CylinderGeometry(.17,.21,ph,8).translate(px,ph/2,pz),0xa65d45,stripe)
@@ -184,12 +192,15 @@ function pier(team,style=0){
     const gx=1.24,gz=-.62
     for(const z of [gz-.52,gz+.52])box(gx,1.875,z,.14,3.55,.14,steel,stripe)
     box(gx,3.7,gz,.16,.14,1.36,steel,stripe)
-    box(gx-.24,3.7,gz,.62,.14,.16,steel,stripe)
-    box(gx-.52,3.4,gz-.48,.3,.32,.34,glass,stripe)
-    box(gx-.52,3.4,gz+.48,.3,.32,.34,glass,stripe)
-    h.spar([gx-.52,3.6,gz],[gx-.52,2.85,gz],.012,0x3d4d55,stripe)
-    box(gx-.52,2.6,gz,.16,.15,.22,steel,stripe)
-    for(const z of [gz-.52,gz+.52])h.spar([gx,3.3,gz+(z-gz)*.65],[gx-.62,3.67,z],.04,steel,stripe)
+    // Carry the trolley over the apron, clear of the roof and the side posts.
+    const railZ=gz-.65
+    for(const z of [railZ,gz+.52]){
+      box(gx-.44,3.7,z,1.04,.14,.16,steel)
+      h.spar([gx,3.28,z===railZ?gz-.52:z],[gx-.62,3.67,z],.04,steel,stripe)
+    }
+    box(.42,3.7,gz-.065,.14,.14,1.17,steel)
+    box(.42,3.55,railZ,.23,.17,.22,glass)
+    hoist(.42,railZ,3.55,2.61,steel)
     const cx=-.72,cz=-1.36
     box(cx,.56,cz,.86,.76,.86,0x4f7d8c,stripe)
     for(const y of [.21,.43,.65,.87])box(cx,y,cz+.435,.88,.025,.02,steel,stripe)

@@ -39,6 +39,16 @@ const purpose=r=>{
   if(r.base==='pharos')return 'Bauradius '+footprint({type:r.base})+' m. Eingang nach +Z, Tür 1,05 × 2,16 m. Vier Steigungen zu je 17 cm bis zur Schwelle. Fenster in einer Reihe je Geschoss. Achteckige Galerie auf 7,15 m Höhe mit 2,18 m Kopffreiheit. Rund um die Feuerschale mindestens 0,73 m frei halten. Geländer 1,10 m hoch. Bauphasen und beschädigte Teile getrennt liefern.'
   if(r.base==='alexandria')return 'Bauradius '+footprint({type:r.base})+' m. Eingang nach +Z. Zwei Stufen zu je 15,5 cm mit 32 cm Auftritt bis zum Hof. Unter dem Querbalken 2,30 m Kopffreiheit. Zwischen den Wasserbecken 1,16 m trocken lassen. Doppeltür der Rotunde 1,04 × 2,16 m. Bauphasen und beschädigte Teile getrennt liefern.'
   if(r.base==='zeus')return 'Bauradius '+footprint({type:r.base})+' m einschließlich Treppen. Doppeltüren an beiden Stirnseiten entlang ±Z, je 1,20 × 2,16 m. Zwischen den Säulensockeln 1,23 m frei lassen. Drei gleich hohe Stufen auf 44 cm Podesthöhe, je 32 cm Auftritt. Bauphasen und beschädigte Teile getrennt liefern.'
+  if(r.family==='dock'){
+    const equipment={
+      2:'Holzunterstand mit Netzen und Fischkörben.',
+      6:'Steinerner Wachturm neben der Entladezone.',
+      9:'Industriekran mit mindestens 2,26 m Platz unter dem Haken und gemauertem Schornstein.',
+      12:'Portalkran mit mindestens 2,41 m Platz unter dem Haken und Solarmast.'
+    }
+    assert.ok(equipment[r.age],r.id)
+    return 'Landzugang nach +Z, Steg nach −Z getrennt und längs skalierbar liefern. Deck etwa 0,194 m über dem Ursprung. Im Entladegang mindestens 2,12 m Kopffreiheit ab Oberkante der Planken. '+equipment[r.age]
+  }
   if(r.family==='navalYard'){
     const controls=r.age===10?'Handhebel 1,21 m':'Drucktaster 1,05 und 1,21 m'
     return 'Kaideck 0,17 m über dem Ursprung. Rolltor nach +Z, 1,12 × 2,16 m. Über den Schienen mindestens 2,20 m Kopffreiheit. Rampe nach −Z getrennt und längs skalierbar liefern. Kran ohne Kabine, '+controls+' über Deck. Haken mittig über den Schienen parken, mindestens 2,20 m über Deck. Bauphasen und beschädigte Teile getrennt liefern.'

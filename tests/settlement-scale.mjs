@@ -106,8 +106,8 @@ const scenes={
     buildings:[[300,'navalYard',-18,marine>0?4.5:-4.5]]
   },
   dock:{
-    epoch:dock,center:5.4,distances:[28,11],suffix:'-dock-'+dock+(process.env.SCALE_BASELINE?'-before':''),
-    positions:[[-18.55,6.25],[-17.45,6.25],[-19.75,5.65],[-16.25,5.65]],
+    epoch:dock,center:4.5,distances:[28,16,11],suffix:'-dock-'+dock+(process.env.SCALE_BASELINE?'-before':''),
+    positions:[[-18.55,6.25],[-17.45,6.25],[-20.1,5.65],[-15.9,5.65]],
     buildings:[[300,'dock',-18,4.5]]
   },
   stag:{
@@ -320,6 +320,18 @@ try{
         const size=new Box3().setFromPoints(face).getSize(new Vector3())
         const world=wood.getWorldScale(new Vector3())
         door={width:size.x*world.x,height:size.y*world.y}
+      }
+      if(distance>=16&&state.entities.some(e=>e.type==='dock')){
+        const pier=scene.children.find(n=>n.userData.id===300)
+        const point=new Vector3()
+        pier.traverse(mesh=>{
+          if(!mesh.isMesh)return
+          const p=mesh.geometry.attributes.position
+          for(let i=0;i<p.count;i++){
+            point.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld).project(activeCamera)
+            if(Math.abs(point.x)>.99||Math.abs(point.y)>.99)throw Error('cropped dock at '+distance+' m')
+          }
+        })
       }
       const entrance=scene.getObjectByName(state.entities.find(e=>e.id===300)?.type+'-door')
       const gate=entrance&&new Box3().setFromObject(entrance,true).getSize(new Vector3()).toArray()

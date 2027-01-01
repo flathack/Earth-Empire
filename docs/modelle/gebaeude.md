@@ -45,7 +45,7 @@ Die Links zeigen jeweils ein Beispiel. Für die filterbare Galerie öffne [gebae
 | [Bogenschießplatz](live/archery-s0.webp) | II–VI | Schießbahn, Zielscheiben und Materiallager |
 | [Stall](live/stable-s0.webp) | III–IX | Pferdeboxen, Futter, Tränke und breite Ausfahrt |
 | [Belagerungswerkstatt](live/siege-s0.webp) | IV–XV | Sechs Varianten vom Montagehof bis zur schweren Fertigung |
-| [Hafen](live/dock-s0.webp) | II–XV | Uferanschluss, Stege, Slipanlage und freie Wasserseite |
+| [Hafen](live/dock-s0.webp) | II–XV | Landzugang nach +Z, Steg nach −Z, Entladegang mit mindestens 2,12 m Kopffreiheit über Deck |
 | [Marinewerft](live/navalYard-s2.webp) | X–XV | Trockendock, Schienen, Kran, freie Ausfahrt und Wassertiefe |
 | [Flugplatz](live/airfield-s2-continental.webp) | X–XV | Hangar, Tower, Rollweg, Befeuerung und separate Piste von 100 × 8 m auf Großkarten |
 | [Wachturm](live/tower-s0.webp) | I–XV | Zugang und erhöhte Plattform, später Beobachtungs- oder Sensorkopf |

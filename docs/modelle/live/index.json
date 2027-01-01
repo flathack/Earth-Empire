@@ -1523,10 +1523,10 @@
     ],
     "dimensions": [
       2.798,
-      3.718,
+      4.428,
       4.685
     ],
-    "triangles": 12260
+    "triangles": 12292
   },
   {
     "id": "dock-s1",
@@ -1554,10 +1554,10 @@
     ],
     "dimensions": [
       3.023,
-      4.62,
+      5.27,
       4.685
     ],
-    "triangles": 12424
+    "triangles": 12456
   },
   {
     "id": "dock-s2",
@@ -1585,10 +1585,10 @@
     ],
     "dimensions": [
       3.308,
-      4.88,
+      5.53,
       4.685
     ],
-    "triangles": 12972
+    "triangles": 13548
   },
   {
     "id": "dock-s3",
@@ -1616,10 +1616,10 @@
     ],
     "dimensions": [
       2.815,
-      4.17,
+      4.82,
       4.685
     ],
-    "triangles": 12692
+    "triangles": 13328
   },
   {
     "id": "house-s0-v1",
