@@ -90,8 +90,8 @@ export function globeLobby(lobby,submit){
       say('Teile den einmaligen Link innerhalb von fünf Minuten. Die Partie beginnt beim Beitritt des zweiten Spielers.',
         'Share the one-use link within five minutes. The match starts when the second player joins.'):
       base?say('Die KI verteidigt ihre Siedlung und erforscht neue Epochen bis XIV.','The AI defends its settlement and advances through age XIV.'):
-      say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen und erforscht neue Epochen. In XV schickt sie eine Expedition zum Mond.',
-        'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks and advances through the ages. In XV it sends an expedition to the Moon.')
+      say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen und erforscht neue Epochen. In XV besiedelt sie zuerst den Mond und dann den zweiten Planeten.',
+        'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks and advances through the ages. In XV it settles the Moon first, then the second planet.')
     note.textContent=base?say('Deathmatch-Vorräte · Epochen I–XIV','Deathmatch stock · Ages I–XIV'):age.value==='15'?say('Direktstart mit Raumfahrt','Start with space flight'):
       say('Deathmatch-Vorräte · Aufstieg bis Epoche XV','Deathmatch stock · Advance through age XV')
   }
