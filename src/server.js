@@ -66,8 +66,8 @@ export async function createMatchServer({
   const { createGame, step, command } = simulation ?? await import('./sim.js')
   if(!native)mkdirSync(saveDir, { recursive: true, mode: 0o700 })
   const directory=native?openDirectory():null
-  const relaxed=process.env.EARTH_PACE==='relaxed'
-  const pulseMs=relaxed?50:100
+  const clockMode=process.env.EARTH_PACE==='reference'?2:process.env.EARTH_PACE==='relaxed'?1:0
+  const pulseMs=clockMode===1?50:100
   const rooms = new Map()
   function unload(name){
     // A failed final save keeps the simulation alive for the next retry.
@@ -277,7 +277,7 @@ export async function createMatchServer({
             lastSeq = Math.max(lastSeq, order.seq)
         }
         socket.stateDelta=msg.stateDelta===1?createDeltaEncoder():null
-        socket.send(JSON.stringify({ type: 'welcome', ...(relaxed?{tickMs:kernel.live_interval_ms(true,1)}:{}), player, token: key, lastSeq, rules, tick:room.data.game.tick }))
+        socket.send(JSON.stringify({ type: 'welcome', ...(clockMode?{tickMs:kernel.clock_interval_ms(clockMode,1)}:{}), player, token: key, lastSeq, rules, tick:room.data.game.tick }))
         return broadcast(room)
       }
       if (room.clients.get(player) !== socket) return
@@ -379,7 +379,7 @@ export async function createMatchServer({
         // Speed changes the number of whole fixed steps, never the step size.
         const {game}=room.data
         const speed=game.settings?.speed??1
-        if(elapsed%kernel.live_interval_ms(relaxed,speed))continue
+        if(elapsed%kernel.clock_interval_ms(clockMode,speed))continue
         const start=measure?performance.now():0
         const phases=measure?{viewMs:0,jsonMs:0,handoffMs:0,checkpointMs:0,encodeMs:0,commitMs:0,storeMs:0}:undefined
         const before=game.tick

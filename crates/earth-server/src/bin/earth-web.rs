@@ -33,7 +33,10 @@ fn main() {
 }
 
 fn match_tick_ms(speed: f64) -> u64 {
-    let relaxed = std::env::var("EARTH_PACE").is_ok_and(|s| s == "relaxed");
-    u64::from(earth_sim::settings::live_interval_ms(relaxed, speed))
-        / if speed == 2. { 2 } else { 1 }
+    let mode = match std::env::var("EARTH_PACE").as_deref() {
+        Ok("reference") => 2,
+        Ok("relaxed") => 1,
+        _ => 0,
+    };
+    u64::from(earth_sim::settings::clock_interval_ms(mode, speed)) / if speed == 2. { 2 } else { 1 }
 }

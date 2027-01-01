@@ -34,6 +34,8 @@ services:
     image: ${IMAGE:?}
     ports:
       - "${BIND:?}:32944:8080"
+    environment:
+      EARTH_PACE: reference
     restart: unless-stopped
     volumes:
       - matches:/data

@@ -94,7 +94,18 @@ pub extern "C" fn morale_cap(base: u32, mode: u32) -> u32 {
 /// Wall time only. Simulation ticks, saves and replay commands stay unchanged.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn live_interval_ms(relaxed: bool, speed: f64) -> u32 {
-    let base = if relaxed { 250 } else { 100 };
+    clock_interval_ms(if relaxed { 1 } else { 0 }, speed)
+}
+
+/// The source tables advance 500 time units per simulation step. Mode 2
+/// restores that duration without rounding production or changing replays.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn clock_interval_ms(mode: u32, speed: f64) -> u32 {
+    let base = match mode {
+        1 => 250,
+        2 => 500,
+        _ => 100,
+    };
     if speed == 0.5 { base * 2 } else { base }
 }
 
@@ -127,6 +138,11 @@ mod tests {
     use super::*;
     #[test]
     fn live_clock_preserves_whole_tick_batches() {
+        assert_eq!(
+            [0.5, 1., 2.]
+                .map(|speed| clock_interval_ms(2, speed) / if speed == 2. { 2 } else { 1 }),
+            [1000, 500, 250]
+        );
         for (relaxed, steps) in [(false, [5, 10, 20]), (true, [2, 4, 8])] {
             assert_eq!(
                 [0.5, 1., 2.].map(|speed| {
