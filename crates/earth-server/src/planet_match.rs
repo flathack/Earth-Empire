@@ -328,7 +328,9 @@ fn view(game: &System, seat: u8) -> Value {
         .map(|f| {
             json!({"to":f.to_body,"ticks":f.ticks_left,
             "elapsed":f.total_ticks.saturating_sub(f.ticks_left),
-            "pads":game.launch_sites(f.id)})
+            "pads":game.launch_sites(f.id),
+            // Only the owner's requested approach, never predicted free sites.
+            "passenger":f.passengers[0].id, "up":f.landing_up,"forward":f.landing_forward})
         })
         .collect();
     json!({"v":1,"tick":game.tick(),"player":player,"advance":game.advancement(seat),"entities":objects,"flights":flights,"victory":game.victory()})
@@ -995,7 +997,18 @@ mod tests {
         let f = &view(&loaded.game, 0)["flights"][0];
         assert_eq!(f["pads"], json!([pad]));
         assert_eq!(f["elapsed"], 10);
+        assert_eq!(f["passenger"], villager.id);
+        assert_eq!(f["up"], json!(loaded.game.transfers()[0].landing_up));
+        assert_eq!(
+            f["forward"],
+            json!(loaded.game.transfers()[0].landing_forward)
+        );
         assert_eq!(view(&loaded.game, 1)["flights"], json!([]));
+        let mut observer = loaded.game.clone();
+        assert!(submit(&mut observer, 0, Command::SetCamera { body_id: 1 }));
+        let approach = view(&observer, 0);
+        assert_eq!(approach["entities"], json!([]));
+        assert_eq!(approach["flights"][0], *f);
         let transfer = loaded.game.transfers()[0].id;
         assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-0"), Some(0));
         assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-1"), Some(1));

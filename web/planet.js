@@ -150,7 +150,7 @@ const draw=()=>{
   renderer.render(scene,camera)
 }
 const surface=new T.Sphere(new T.Vector3(),1)
-const closeZoom=()=>1+80/(radius*2*Math.tan(camera.fov*Math.PI/360))
+const closeZoom=(metres=80)=>1+metres/(radius*2*Math.tan(camera.fov*Math.PI/360))
 $('overview').textContent=t('Übersicht','Overview')
 $('centreUnit').textContent=t('Zur Auswahl','Centre selection')
 $('overview').onclick=()=>{camera.position.z=3.72;draw()}
@@ -398,7 +398,7 @@ if(invitation&&Number(invitation[2])<seats){
   }
 }
 
-setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward){
+setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
   $('body').value=body.id
   $('radius').value=body.radius
   $('seed').value=worldSeed
@@ -421,7 +421,7 @@ setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(visi
   const north=new T.Vector3(...forward).projectOnPlane(up).normalize()
   sphere.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(
     new T.Vector3().crossVectors(north,up),north,up)).invert()
-  camera.position.z=closeZoom()
+  camera.position.z=closeZoom(metres)
   $('globeTools').hidden=false
   $('hint').textContent=t('Klicken zum Auswählen oder Befehlen · Ziehen zum Drehen · Mausrad zum Zoomen',
     'Click to select or give orders · Drag to rotate · Scroll to zoom')

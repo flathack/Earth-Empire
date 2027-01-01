@@ -278,6 +278,9 @@ try{
 
   const resumed=await a.evaluate(()=>window.resumedFlight)
   assert.deepEqual(resumed.pads,departure.pads)
+  assert.equal(resumed.passenger,villager)
+  assert.deepEqual(resumed.up,departure.up)
+  assert.deepEqual(resumed.forward,departure.forward)
   assert.ok(resumed.elapsed>=departure.elapsed)
   // Verify visibility isolation and Moon landing after server restart.
   assert.equal(await b.inputValue('#orbit'),'2')

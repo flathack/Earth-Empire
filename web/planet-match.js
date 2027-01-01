@@ -98,11 +98,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     }
     const unproject=(x,y)=>centre.clone().addScaledVector(right,(x-300)/scale/body.radius)
       .addScaledVector(north,(300-y)/scale/body.radius).normalize().toArray()
-    function centreOn(e,align=true){
+    function centreOn(e,align=true,metres){
       centre=vec(e.up)
       right=vec(e.forward).cross(centre).normalize()
       north=centre.clone().cross(right)
-      if(align)focus(body,config.seed,e.up,e.forward)
+      if(align)focus(body,config.seed,e.up,e.forward,metres)
       for(let y=0;y<600;y+=6)for(let x=0;x<600;x+=6){
         const h=kernel.globe_height(body.id,body.radius,config.seed,...unproject(x,y))
         ctx.fillStyle=h<=0?'#184960':body.id===1?'#434858':'#28473d'
@@ -230,10 +230,23 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       button.textContent=remaining!==null?epochName(target)+' · '+(remaining/10).toFixed(1)+' s':
         !town()?t('Freies Stadtzentrum nötig','Available town centre required'):t('Aufstieg · ','Advance · ')+epochName(target)
     }
+    let watching
+    const watch=$('watchFlight')
+    const nextFlight=()=>frame.flights.filter(f=>f.up).sort((a,b)=>a.ticks-b.ticks)[0]
+    watch.onclick=()=>{
+      const flight=nextFlight()
+      if(!flight)return
+      watching=flight
+      if(body.id===flight.to)centreOn(flight,true,31)
+      else send({SetCamera:{body_id:flight.to}})
+    }
     function render(){
       const p=frame.player,change=body?.id!==p.viewed_body
       body=config.bodies[p.viewed_body]
       $('orbit').value=body.id
+      const next=nextFlight()
+      watch.hidden=!next
+      if(next)watch.textContent=t('Anflug ansehen · ','Watch approach · ')+names[next.to]
       const sources=p.start_epoch?Object.keys(deposits).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
       const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id).join(',')+':'+sources.join(',')
       if(key!==signature){
@@ -249,8 +262,19 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         $('unit').value=selected
         choices()
       }
-      const e=current(),site=config.landings[body.id]
-      if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
+      const site=config.landings[body.id]
+      let e=current()
+      if(watching?.to===body.id){
+        if(change)centreOn(watching,true,31)
+        const landed=units.find(row=>row.id===watching.passenger)
+        if(landed){
+          e=landed
+          selected=landed.id
+          $('unit').value=selected
+          choices()
+          watching=null
+        }else if(!frame.flights.some(f=>f.passenger===watching.passenger))watching=null
+      }else if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
       const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
@@ -300,6 +324,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     }
     function selectEntity(row,align=true){
       if(!row)return
+      watching=null
       selected=row.id
       $('unit').value=selected
       centreOn(row,align)
@@ -307,8 +332,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       render()
     }
     $('unit').onchange=()=>selectEntity(own().find(row=>row.id===+$('unit').value))
-    $('orbit').onchange=()=>send({SetCamera:{body_id:+$('orbit').value}})
+    $('orbit').onchange=()=>{watching=null;send({SetCamera:{body_id:+$('orbit').value}})}
     $('centreUnit').onclick=()=>{
+      watching=null
       const site=config.landings[body.id]
       centreOn(current()??{up:site.landing_up,forward:site.landing_forward})
       render()

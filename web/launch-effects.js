@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {structureBatch} from './structure-batch.js'
+import {launchpad} from './launchpad.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // All times measured from the confirmed boarding tick. Seeking to any time
@@ -36,8 +38,7 @@ const vapour=new T.ShaderMaterial({
     }`
 })
 
-export function launchEffects(node){
-  const shuttle=node.getObjectByName('shuttle'),bridge=node.getObjectByName('boarding-bridge')
+function engines(node,shuttle){
   const plume=new T.Mesh(exhaust,hot)
   plume.position.y=.66
   const steam=new T.InstancedMesh(cloud,vapour,56)
@@ -48,14 +49,7 @@ export function launchEffects(node){
   shuttle.add(plume)
   node.add(steam)
   plume.visible=steam.visible=false
-  function pose(seconds){
-    const t=seconds??0
-    bridge.position.x=-1.38*ramp(t,0,.33)
-    const rise=Math.max(0,t-.42)
-    shuttle.position.y=rise*rise*(7+rise*4)
-    shuttle.visible=t<2.4
-    plume.visible=shuttle.visible&&t>.24
-    plume.scale.y=Math.min(.18+shuttle.position.y,5.6+.38*Math.sin(t*89))
+  function dust(t){
     steam.visible=t>.24&&t<2.38
     if(!steam.visible)return
     let count=0
@@ -71,5 +65,59 @@ export function launchEffects(node){
     steam.count=count
     steam.instanceMatrix.needsUpdate=true
   }
-  return {pose,dispose:()=>steam.dispose()}
+  return {plume,dust,dispose:()=>steam.dispose()}
+}
+
+export function launchEffects(node){
+  const shuttle=node.getObjectByName('shuttle'),bridge=node.getObjectByName('boarding-bridge')
+  const {plume,dust,dispose}=engines(node,shuttle)
+  function pose(seconds){
+    const t=seconds??0
+    bridge.position.x=-1.38*ramp(t,0,.33)
+    const rise=Math.max(0,t-.42)
+    shuttle.position.y=rise*rise*(7+rise*4)
+    shuttle.visible=t<2.4
+    plume.visible=shuttle.visible&&t>.24
+    plume.scale.y=Math.min(.18+shuttle.position.y,5.6+.38*Math.sin(t*89))
+    dust(t)
+  }
+  return {pose,dispose}
+}
+
+let gear
+function landingGear(){
+  if(gear)return gear.clone()
+  const b=structureBatch(new T.MeshStandardMaterial({vertexColors:true,metalness:.48,roughness:.43}))
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2+Math.PI/4
+    const at=(r,h)=>[.68+r*Math.cos(a),h,r*Math.sin(a)]
+    b.rod(at(1.24,2.9),at(2.03,1.08),.135,0x4f5659,.1,12)
+    b.rod(at(2.03,1.08),at(2.42,.12),.084,0xdedbc8,.084,12)
+    b.rod(at(1.13,1.68),at(2.03,1.08),.07,0xd2a65e)
+    b.rod(at(2.42,0),at(2.42,.13),.36,0x393e43,.25,16)
+  }
+  gear=b.build('landing-gear')
+  return gear.clone()
+}
+
+export function lander(team){
+  const node=new T.Group()
+  // The pad model uses an offset berth. Centre the engine axis over the target.
+  node.position.x=-.68
+  const shuttle=launchpad(team).getObjectByName('shuttle')
+  shuttle.add(landingGear())
+  node.add(shuttle)
+  const {plume,dust,dispose}=engines(node,shuttle)
+  function pose(remaining,confirmed){
+    // No prediction of occupancy. A blocked flight holds above the surface
+    // until the passenger actually appears in the filtered server frame.
+    const t=confirmed??0
+    const rise=Math.max(0,t-.86)
+    const height=3.5*(1-ramp(t,0,.54))+8*remaining*remaining+rise*rise*(12+rise*7)
+    shuttle.position.y=height
+    plume.visible=t<.51||t>.76
+    plume.scale.y=Math.min(height+.5,4.7+.23*Math.sin((remaining-t)*76))
+    dust(confirmed==null?0:t+.25)
+  }
+  return {node,pose,dispose}
 }
