@@ -1,5 +1,6 @@
 import {townStyle} from './modern-town.js'
 import {reconSight} from './recon.js'
+import {buildingAssets} from './building-assets.js'
 import {yardDetail} from './continental-yard.js'
 import {groundRing} from './ground-ring.js'
 import {metalPrice} from './metallurgy.js'
@@ -128,7 +129,9 @@ export async function view(canvas,map,onRecovered,measure){
   sun.shadow.normalBias=.035
   sun.shadow.bias=-.0002
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
-  const [buildTerrain,model]=await Promise.all([prepareLandscape(lite),models()])
+  const external=new URLSearchParams(location.search).get('modelle')==='1'
+  const [buildTerrain,procedural,assets]=await Promise.all([prepareLandscape(lite),models(),external?buildingAssets():null])
+  const model=(e,gear,epoch,heritage,climate)=>assets?.create(e,colors[e.owner],epoch)??procedural(e,gear,epoch,heritage,climate)
   const mask=fog()
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100,climate=0
@@ -606,7 +609,7 @@ export async function view(canvas,map,onRecovered,measure){
         airfieldProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='stable'&&!e.housing){
         stableProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
-      }else if(e.type==='university'||(e.type==='siege'&&!e.housing)){
+      }else if((e.type==='university'&&!node.userData.external)||(e.type==='siege'&&!e.housing)){
         const progress=e.buildLeft?1-e.buildLeft/e.buildTotal:1
         for(const child of node.children){
           const phase=child.userData.phase
@@ -1130,7 +1133,8 @@ export async function view(canvas,map,onRecovered,measure){
       }
       for(const e of animated){
         const node=nodes.get(e.id)
-        if(e.housing===2&&(e.type==='stable'||e.type==='siege'))yardDetail(node,camera.position.distanceTo(node.position),lite)
+        if(assets&&e.housing&&assets.detail(node,camera.position.distanceTo(node.position),lite));
+        else if(e.housing===2&&(e.type==='stable'||e.type==='siege'))yardDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='stable')stableDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='farm'&&e.housing===1)fieldDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
