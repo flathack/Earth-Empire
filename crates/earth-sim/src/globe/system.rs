@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod ages;
 mod arrivals;
+mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
 
 pub const VERSION: u32 = 4;
@@ -539,7 +540,7 @@ impl System {
             .collect();
 
         let mut system = Self {
-            navigation: Some(1),
+            navigation: Some(2),
             version: if epoch < 15 { VERSION } else { 2 },
             seed,
             tick: 0,
@@ -620,7 +621,7 @@ impl System {
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
-        if !matches!(snapshot.navigation, None | Some(1))
+        if !matches!(snapshot.navigation, None | Some(1 | 2))
             || !(1..=VERSION).contains(&snapshot.version)
             || snapshot.bodies.is_empty()
             || !(2..=8).contains(&snapshot.players.len())
@@ -674,7 +675,15 @@ impl System {
                 if snapshot.navigation.is_none()
                     || !e.kind.is_mobile()
                     || e.waypoints.len() > 4096
-                    || !matches!(e.order, EntityOrder::MoveTo { .. })
+                    || !(matches!(e.order, EntityOrder::MoveTo { .. })
+                        || snapshot.navigation == Some(2)
+                            && e.kind == EntityKind::Villager
+                            && matches!(
+                                e.order,
+                                EntityOrder::Gather { .. }
+                                    | EntityOrder::ReturnResource { .. }
+                                    | EntityOrder::FoundBuilding { .. }
+                            ))
                 {
                     return None;
                 }
@@ -1015,16 +1024,20 @@ impl System {
         })
     }
 
-    fn march(&mut self, index: usize, target_up: Vector) -> Result<(), CommandError> {
+    fn route(&self, index: usize, target_up: Vector) -> Result<Vec<Vector>, CommandError> {
         let e = &self.entities[index];
+        let body = self.body(e.body_id).ok_or(CommandError::UnknownBody)?;
+        let start = e.pose(body).ok_or(CommandError::InvalidUnit)?;
+        let dest = body
+            .pose(target_up, default_tangent(target_up))
+            .ok_or(CommandError::InvalidTarget)?;
+        super::district::logging::land_route(Surface::new(body, self.seed), start, dest)
+            .ok_or(CommandError::BlockedSite)
+    }
+
+    fn march(&mut self, index: usize, target_up: Vector) -> Result<(), CommandError> {
         let waypoints = if self.navigation.is_some() {
-            let body = self.body(e.body_id).ok_or(CommandError::UnknownBody)?;
-            let start = e.pose(body).ok_or(CommandError::InvalidUnit)?;
-            let dest = body
-                .pose(target_up, default_tangent(target_up))
-                .ok_or(CommandError::InvalidTarget)?;
-            super::district::logging::land_route(Surface::new(body, self.seed), start, dest)
-                .ok_or(CommandError::BlockedSite)?
+            self.route(index, target_up)?
         } else {
             Vec::new()
         };
@@ -1155,19 +1168,17 @@ impl System {
                 if self.entities[u_idx].body_id != res.body_id {
                     return Err(CommandError::WrongBody);
                 }
-                if self.version >= 3 && self.entities[u_idx].carry > 0 {
-                    let depot_id = self
-                        .nearest_depot_on_body(player, res.body_id, u_idx)
-                        .ok_or(CommandError::InvalidTarget)?;
+                if self.entities[u_idx].carry > 0
+                    && (self.version >= 3 || self.navigation == Some(2))
+                {
+                    self.work_route(u_idx, res.up, GATHER_RANGE)?;
+                    self.send_to_depot(u_idx)?;
                     if let Some((_, next)) = &mut self.entities[u_idx].cargo {
                         *next = resource_id;
                     }
-                    self.entities[u_idx].waypoints.clear();
-                    self.entities[u_idx].order = EntityOrder::ReturnResource { depot_id };
-                    return Ok(());
+                } else {
+                    self.start_gather(u_idx, resource_id, res.up)?;
                 }
-                self.entities[u_idx].waypoints.clear();
-                self.entities[u_idx].order = EntityOrder::Gather { resource_id };
                 Ok(())
             }
             Command::Attack { unit_id, target_id } => {
@@ -1243,10 +1254,11 @@ impl System {
                 if !self.site_clear_on_body(body_id, site_pose.up(), kind.footprint()) {
                     return Err(CommandError::BlockedSite);
                 }
+                let path = self.work_route(u_idx, site_pose.up(), kind.footprint() + 1.5)?;
                 if !self.players[usize::from(player)].stock.deduct(kind.cost()) {
                     return Err(CommandError::InsufficientResources);
                 }
-                self.entities[u_idx].waypoints.clear();
+                self.entities[u_idx].waypoints = path;
                 self.entities[u_idx].order = EntityOrder::FoundBuilding {
                     kind,
                     target_up: site_pose.up(),
@@ -1620,26 +1632,7 @@ impl System {
             match order {
                 EntityOrder::Idle | EntityOrder::Rally { .. } => {}
                 EntityOrder::MoveTo { target_up } => {
-                    let via = self.entities[idx].waypoints.last().copied();
-                    let goal = via.unwrap_or(target_up);
-                    let margin = if via.is_some() { 0. } else { 0.05 };
-                    if let Some(next_pose) = self.walk_toward(idx, body, surface, goal, margin) {
-                        let entity = &mut self.entities[idx];
-                        entity.up = next_pose.up();
-                        entity.forward = next_pose.forward();
-                        if let Some(target_pose) = body.pose(goal, default_tangent(goal))
-                            && let Some(d) = next_pose.distance(target_pose)
-                        {
-                            if via.is_some() && d < 1e-7 {
-                                entity.waypoints.pop();
-                            } else if via.is_none() && d <= 0.1 {
-                                entity.order = EntityOrder::Idle;
-                            }
-                        }
-                    } else {
-                        self.entities[idx].waypoints.clear();
-                        self.entities[idx].order = EntityOrder::Idle;
-                    }
+                    self.follow_route(idx, body, surface, target_up, 0.05);
                 }
                 EntityOrder::Gather { resource_id } => {
                     let Some(r_idx) = self
@@ -1648,15 +1641,11 @@ impl System {
                         .position(|e| e.id == resource_id && e.hp > 0 && e.body_id == body_id)
                     else {
                         // Another worker may take the last portion while we still carry a partial load.
-                        if self.version >= 3
-                            && self.entities[idx].carry > 0
-                            && let Some(owner) = self.entities[idx].owner
-                            && let Some(depot_id) = self.nearest_depot_on_body(owner, body_id, idx)
-                        {
-                            self.entities[idx].order = EntityOrder::ReturnResource { depot_id };
-                            continue;
+                        if self.version >= 3 && self.entities[idx].carry > 0 {
+                            self.return_or_wait(idx);
+                        } else {
+                            self.stop_work(idx);
                         }
-                        self.entities[idx].order = EntityOrder::Idle;
                         continue;
                     };
                     let res_up = self.entities[r_idx].up;
@@ -1664,15 +1653,8 @@ impl System {
                     let dist = self
                         .surface_distance(id, resource_id)
                         .unwrap_or(f64::INFINITY);
-                    if dist > GATHER_RANGE {
-                        if let Some(next_pose) =
-                            self.walk_toward(idx, body, surface, res_up, GATHER_RANGE * 0.5)
-                        {
-                            self.entities[idx].up = next_pose.up();
-                            self.entities[idx].forward = next_pose.forward();
-                        } else {
-                            self.entities[idx].order = EntityOrder::Idle;
-                        }
+                    if dist > GATHER_RANGE || !self.entities[idx].waypoints.is_empty() {
+                        self.follow_route(idx, body, surface, res_up, GATHER_RANGE * 0.5);
                     } else {
                         let mut amount = 2.min(self.entities[r_idx].hp as u32);
                         if self.version >= 3 {
@@ -1685,14 +1667,7 @@ impl System {
                             (self.entities[idx].carry + amount).min(CARRY_CAP);
                         self.entities[idx].carry_wood = is_wood;
                         if self.entities[idx].carry >= CARRY_CAP || self.entities[r_idx].hp <= 0 {
-                            if let Some(owner) = self.entities[idx].owner
-                                && let Some(depot_id) =
-                                    self.nearest_depot_on_body(owner, body_id, idx)
-                            {
-                                self.entities[idx].order = EntityOrder::ReturnResource { depot_id };
-                            } else {
-                                self.entities[idx].order = EntityOrder::Idle;
-                            }
+                            self.return_or_wait(idx);
                         }
                     }
                 }
@@ -1703,20 +1678,17 @@ impl System {
                             && e.body_id == body_id
                             && e.kind == EntityKind::TownCentre
                     }) else {
-                        self.entities[idx].order = EntityOrder::Idle;
+                        if self.navigation == Some(2) {
+                            self.return_or_wait(idx);
+                        } else {
+                            self.stop_work(idx);
+                        }
                         continue;
                     };
                     let depot_up = self.entities[d_idx].up;
                     let dist = self.surface_distance(id, depot_id).unwrap_or(f64::INFINITY);
-                    if dist > DEPOSIT_RANGE {
-                        if let Some(next_pose) =
-                            self.walk_toward(idx, body, surface, depot_up, DEPOSIT_RANGE * 0.5)
-                        {
-                            self.entities[idx].up = next_pose.up();
-                            self.entities[idx].forward = next_pose.forward();
-                        } else {
-                            self.entities[idx].order = EntityOrder::Idle;
-                        }
+                    if dist > DEPOSIT_RANGE || !self.entities[idx].waypoints.is_empty() {
+                        self.follow_route(idx, body, surface, depot_up, DEPOSIT_RANGE * 0.5);
                     } else {
                         if self.version >= 3 {
                             self.deposit_cargo(idx);
@@ -1778,15 +1750,8 @@ impl System {
                         .pose(body)
                         .and_then(|p| p.distance(site_pose))
                         .unwrap_or(f64::INFINITY);
-                    if dist > kind.footprint() + 1.5 {
-                        if let Some(next_pose) =
-                            self.walk_toward(idx, body, surface, target_up, kind.footprint() + 1.0)
-                        {
-                            self.entities[idx].up = next_pose.up();
-                            self.entities[idx].forward = next_pose.forward();
-                        } else {
-                            self.entities[idx].order = EntityOrder::Idle;
-                        }
+                    if dist > kind.footprint() + 1.5 || !self.entities[idx].waypoints.is_empty() {
+                        self.follow_route(idx, body, surface, target_up, kind.footprint() + 1.);
                     } else if ticks_left > 1 {
                         self.entities[idx].order = EntityOrder::FoundBuilding {
                             kind,
@@ -1843,22 +1808,6 @@ impl System {
             return None;
         }
         Some(travel.pose)
-    }
-
-    fn nearest_depot_on_body(&self, owner: u8, body_id: u32, unit_idx: usize) -> Option<u32> {
-        let body = self.body(body_id)?;
-        let upose = self.entities[unit_idx].pose(body)?;
-        self.entities
-            .iter()
-            .filter(|e| {
-                e.owner == Some(owner)
-                    && e.kind == EntityKind::TownCentre
-                    && e.body_id == body_id
-                    && e.hp > 0
-            })
-            .filter_map(|e| Some((e.pose(body)?.distance(upose)?, e.id)))
-            .min_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)))
-            .map(|(_, id)| id)
     }
 
     fn update_victory(&mut self) {
@@ -1953,6 +1902,15 @@ impl System {
             {
                 mix_u64(e.waypoints.len() as u64);
                 for &c in target_up.iter().chain(e.waypoints.iter().flatten()) {
+                    mix_u64(f64_bits(c));
+                }
+            }
+            if self.navigation == Some(2)
+                && !e.waypoints.is_empty()
+                && !matches!(e.order, EntityOrder::MoveTo { .. })
+            {
+                mix_u64(e.waypoints.len() as u64);
+                for &c in e.waypoints.iter().flatten() {
                     mix_u64(f64_bits(c));
                 }
             }

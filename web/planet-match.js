@@ -350,9 +350,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       shade(ctx,vision,centre,project,scale)
       const point=e?.order?.Rally?.target_up
       clearRally.hidden=!point
+      const workId=e?.order?.Gather?.resource_id??e?.order?.ReturnResource?.depot_id
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
+        ??(workId!=null?frame.entities.find(row=>row.id===workId)?.up:null)
       const routeInfo=$('routeInfo')
-      routeInfo.hidden=!e?.via?.length
+      routeInfo.hidden=!target||!e?.via?.length
       if(!routeInfo.hidden){
         let metres=0,last=vec(e.up)
         for(const up of [...e.via,target]){

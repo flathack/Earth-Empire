@@ -176,3 +176,129 @@ fn rally_recruits_go_around_water() {
             < 0.11
     );
 }
+
+fn logging_site(isolated: bool) -> (System, u32, Command, Pose) {
+    let (_, _, start, end, island) = coast(EntityKind::Villager);
+    let mut snap = System::standard(2, 2, 0, 14).unwrap().snapshot();
+    let mut place = |kind, pose: Pose| {
+        let e = snap
+            .entities
+            .iter_mut()
+            .find(|e| e.kind == kind && e.body_id == 0 && e.owner.unwrap_or(0) == 0)
+            .unwrap();
+        e.body_id = 1;
+        e.up = pose.up();
+        e.forward = pose.forward();
+        if kind == EntityKind::Tree {
+            e.hp = 13;
+        }
+        e.id
+    };
+    let unit_id = place(EntityKind::Villager, start);
+    place(EntityKind::TownCentre, start);
+    let resource_id = place(EntityKind::Tree, if isolated { island } else { end });
+    (
+        System::restore(snap).unwrap(),
+        unit_id,
+        Command::Gather {
+            unit_id,
+            resource_id,
+        },
+        end,
+    )
+}
+
+#[test]
+fn logging_round_trip_delivers_full_and_partial_loads_after_restart() {
+    let (mut game, id, cmd, _) = logging_site(false);
+    let initial = game.snapshot();
+    let wood = game.players()[0].stock.wood;
+    game.command(0, cmd.clone()).unwrap();
+    assert!(!game.entity(id).unwrap().waypoints.is_empty());
+    let mut restarted = false;
+    for _ in 0..6000 {
+        game.step();
+        let worker = game.entity(id).unwrap();
+        if worker.order == EntityOrder::Idle {
+            break;
+        }
+        if !restarted && worker.carry == 10 {
+            assert!(!worker.waypoints.is_empty());
+            game = System::from_json(&game.to_json().unwrap()).unwrap();
+            restarted = true;
+        }
+    }
+    assert!(restarted);
+    assert_eq!(game.players()[0].stock.wood, wood + 13);
+    assert_eq!(game.entity(id).unwrap().carry, 0);
+    let log = [RecordedCommand {
+        tick: 0,
+        player: 0,
+        command: cmd,
+    }];
+    assert_eq!(
+        game.snapshot(),
+        replay(initial, &log, game.tick()).unwrap().snapshot()
+    );
+}
+
+#[test]
+fn island_jobs_preserve_route_and_stock_and_old_workers_go_direct() {
+    let (mut game, id, cmd, end) = logging_site(true);
+    game.command(0, go(id, end)).unwrap();
+    let before = game.snapshot();
+    assert!(game.command(0, cmd.clone()).is_err());
+    let (_, _, _, _, island) = coast(EntityKind::Villager);
+    assert!(
+        game.command(
+            0,
+            Command::FoundBuilding {
+                builder_id: id,
+                kind: EntityKind::Barracks,
+                body_id: 1,
+                target_up: island.up(),
+                target_forward: island.forward()
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(game.snapshot(), before);
+    let mut legacy = before;
+    legacy.navigation = Some(1);
+    let mut old = System::restore(legacy).unwrap();
+    old.command(0, cmd).unwrap();
+    assert!(old.entity(id).unwrap().waypoints.is_empty());
+}
+
+#[test]
+fn builder_takes_land_route_and_finishes_after_reload() {
+    let (mut game, id, cmd, end) = logging_site(false);
+    game.command(0, cmd).unwrap();
+    let site = end.advance(12.).unwrap();
+    game.command(
+        0,
+        Command::FoundBuilding {
+            builder_id: id,
+            kind: EntityKind::Barracks,
+            body_id: 1,
+            target_up: site.up(),
+            target_forward: site.forward(),
+        },
+    )
+    .unwrap();
+    assert!(!game.entity(id).unwrap().waypoints.is_empty());
+    game = System::from_json(&game.to_json().unwrap()).unwrap();
+    for _ in 0..2500 {
+        game.step();
+        if game.entity(id).unwrap().order == EntityOrder::Idle {
+            break;
+        }
+    }
+    assert!(
+        game.entities()
+            .iter()
+            .any(|e| e.kind == EntityKind::Barracks
+                && e.body_id == 1
+                && e.pose(site.body()).unwrap().distance(site).unwrap() < 0.01)
+    );
+}

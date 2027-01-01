@@ -261,11 +261,11 @@ impl System {
         };
         *balance += std::mem::take(&mut e.carry);
         let body = e.body_id;
-        if self
+        if let Some(r) = self
             .entity(next)
-            .is_some_and(|r| r.kind.is_resource() && r.body_id == body && r.hp > 0)
+            .filter(|r| r.kind.is_resource() && r.body_id == body && r.hp > 0)
         {
-            self.entities[idx].order = EntityOrder::Gather { resource_id: next };
+            let _ = self.start_gather(idx, next, r.up);
         }
     }
 }
