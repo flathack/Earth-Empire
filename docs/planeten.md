@@ -1,5 +1,7 @@
 # Planeten und Monde im ersten Release
 
+**Karteneinstellungen (#614).** Das Hauptmenü merkt sich im Browser für Einzelspieler und Mehrspieler getrennt die zuletzt gewählte Kartenform. Für Kugelpartien bleiben Radius, Startepoche und Startwert erhalten, für rechteckige Karten Kartentyp, Landschaft, Größe, Startwert, Regelprofil und Epochenbereich. Ein leerer Startwert auf rechteckigen Zufallskarten bleibt zufällig. Einladungen und gespeicherte Partien verwenden weiterhin die Angaben der jeweiligen Partie.
+
 **Spielstand heute.** Unter **Einzelspieler** und **Mehrspieler** kannst du vor dem Start zwischen einer rechteckigen Karte und einem Kugelplaneten wählen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
 
 ## Planetenradius wählen

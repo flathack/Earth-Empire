@@ -1,3 +1,4 @@
+import {mapDrafts} from './map-drafts.js'
 import {planetRadii} from './planet-sessions.js'
 import {epochs} from './epochs.js'
 import {kernel,floatView} from './kernel.js'
@@ -74,12 +75,13 @@ export function globeLobby(lobby,submit){
   }
   number.oninput=changed
   size.onchange=()=>{number.setCustomValidity('');redraw()}
-  panel.querySelector('button').onclick=()=>{number.value=random();changed();redraw()}
+  panel.querySelector('button').onclick=()=>{number.value=random();changed();redraw();drafts.save()}
   age.onchange=()=>{
     note.textContent=age.value==='15'?say('Direktstart mit Raumfahrt','Start with space flight'):
       say('Deathmatch-Vorräte · Aufstieg bis Epoche XV','Deathmatch stock · Advance through age XV')
   }
   age.onchange()
+  const drafts=mapDrafts(form,number,size,age)
   function update(){
     const active=mapShape.value==='globe',solo=lobby.dataset.mode==='solo'
     lobby.toggleAttribute('data-globe',active)
@@ -117,7 +119,7 @@ export function globeLobby(lobby,submit){
       say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen und erforscht neue Epochen. In XV schickt sie eine Expedition zum Mond.',
         'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks and advances through the ages. In XV it sends an expedition to the Moon.')
     globe.disabled=false
-    mapShape.value='rectangle'
+    drafts.restore(mode)
     label.hidden=mapShape.disabled=false
     update()
   }
