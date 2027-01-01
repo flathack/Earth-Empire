@@ -83,6 +83,24 @@ try{
       assert.ok(!Number.isInteger(x)&&!Number.isInteger(z))
       await page.mouse.click(643,373)
       await train.waitFor()
+      const help=page.locator('#action-help')
+      for(const [kind,,,button] of upgrades){
+        const unit=page.locator('#actions [data-command='+kind+']')
+        const top=await button.boundingBox(),bottom=await unit.boundingBox()
+        assert.ok(top.y+top.height<=bottom.y&&top.x===bottom.x,kind)
+        for(const icon of [button,unit]){
+          assert.equal(await icon.locator('span').evaluate(s=>s.clientWidth),1)
+          await icon.hover()
+          await help.waitFor()
+          assert.ok((await help.textContent()).startsWith(await icon.textContent()))
+        }
+      }
+      await page.mouse.move(10,10)
+      await train.focus()
+      await page.keyboard.press('Shift+Tab')
+      await help.waitFor()
+      assert.ok((await help.textContent()).startsWith(await upgrades[0][3].textContent()))
+      await snap('icons')
       const initial=stock()
       assert.equal(initial[1],375)
       for(const [kind,job,cost,button] of upgrades){

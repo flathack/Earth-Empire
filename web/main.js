@@ -887,7 +887,10 @@ function refresh(){
       if(waiting.length)removeQueued(waiting.at(-1))
     }
   }
-  function action(kind,label,fn,unitId){
+  // Keep a line together when the command bar wraps. Some upgrades remain
+  // available after their predecessor can no longer be recruited.
+  const columns=new Map()
+  function action(kind,label,fn,unitId,line){
     const button=document.createElement('button')
     actionArt(button,kind,unitId)
     const text=document.createElement('span')
@@ -898,7 +901,19 @@ function refresh(){
       queueShortcut(button,kind,unit)
       button.onclick=event=>event.shiftKey?send('trainFive',{version:1,kind:unit??kind}):fn()
     }else button.onclick=fn
-    actions.append(button)
+    if(line){
+      if(!columns.has(line)){
+        const column=document.createElement('div')
+        column.className='unit-column'
+        columns.set(line,column)
+        actions.append(column)
+      }
+      const column=columns.get(line)
+      if(kind==='improve'||kind==='fighterUpgrade'){
+        button.classList.add('upgrade')
+        column.prepend(button)
+      }else column.append(button)
+    }else actions.append(button)
     return button
   }
   if(replay.active()||game.winner!=null||e?.owner!==player)return
@@ -1111,7 +1126,7 @@ function refresh(){
     for(const kind of Object.keys(specialists)){
       const spec=templeTraining(p,kind)
       const train=action(kind,names[kind]+' · '+spec.price.food+' '+names.food+' + '+spec.price.gold+' '+names.gold,
-        ()=>send('train',{kind}),kind)
+        ()=>send('train',{kind}),kind,kind)
       offerOrder(train,spec.price,'♥ '+faithHealth(p,kind)+' · '+duration(spec.ticks)+' s')
     }
   }
@@ -1148,7 +1163,7 @@ function refresh(){
       const title=(upgrade?t('Aufwerten')+' · ':'')+names[id]
       const cost=price.wood+' '+names.wood+' + '+price.iron+' '+names.iron
       const button=action(upgrade?'improve':'hunter',title+' · '+cost,
-        ()=>send(upgrade?'upgrade':'train',{kind:'hunter'}),id)
+        ()=>send(upgrade?'upgrade':'train',{kind:'hunter'}),id,'hunter')
       button.dataset.unit=upgrade?'hunterRefit':'hunter'
       button.dataset.hunterLevel=rank
       offerOrder(button,price,shipHelp({...hunterStatsFor(p,rank),hp},ticks),upgrade?0:1,upgrade&&upgradingHunters,!upgrade&&warTrain)
@@ -1156,20 +1171,20 @@ function refresh(){
   }
   if(e.type==='dock'){
     const civil=civilianTraining(p,'boat')
-    const train=action('boat',names.boat+' · '+civil.price.wood+' '+names.wood,()=>send('train',{kind:'boat'}),'boat')
+    const train=action('boat',names.boat+' · '+civil.price.wood+' '+names.wood,()=>send('train',{kind:'boat'}),'boat','boat')
     if(game.transport){
       const stats=ferryStats(game,player),next=ferryUpgrade(game,player)
       const details=boat=>'♥ '+boat.hp+' · '+boat.slots+' '+(lang==='de'?'Plätze':'slots')+' · '+duration(boat.ticks)+' s'+
         (boat.speed?' · '+(boat.speed/20).toLocaleString(lang)+' m/s':'')
       const id=ferryLabels[ferryRank].id
-      const ferry=action('transport',names[id]+' · '+stats.wood+' '+names.wood,()=>send('train',{kind:'transport'}),id)
+      const ferry=action('transport',names[id]+' · '+stats.wood+' '+names.wood,()=>send('train',{kind:'transport'}),id,'transport')
       ferry.dataset.unit='transport'
       ferry.dataset.ferryLevel=ferryRank
       offerOrder(ferry,{wood:stats.wood},details(stats),1,false,ferryTrain)
       if(next){
         const target=ferryLabels[ferryRank+1].id
         const title=names.ferryRefit+' · '+next.wood+' '+names.wood+' → '+names[target]
-        const upgrade=action('improve',title,()=>send('upgrade',{kind:'transport'}),target)
+        const upgrade=action('improve',title,()=>send('upgrade',{kind:'transport'}),target,'transport')
         upgrade.dataset.unit='ferryRefit'
         upgrade.dataset.ferryLevel=ferryRank+1
         offerOrder(upgrade,{wood:next.wood},details(next),0,upgradingFerry)
@@ -1183,7 +1198,7 @@ function refresh(){
         const title=(upgrade?t('Aufwerten')+' · ':'')+names[id]
         const cost=price.wood+' '+names.wood+' + '+price.iron+' '+names.iron
         const button=action(upgrade?'improve':'warRaft',title+' · '+cost,
-          ()=>send(upgrade?'upgrade':'train',{kind:'warRaft'}),id)
+          ()=>send(upgrade?'upgrade':'train',{kind:'warRaft'}),id,'warRaft')
         button.dataset.unit=upgrade?'frigateRefit':'warRaft'
         button.dataset.frigateLevel=rank
         offerOrder(button,price,shipHelp(ship,ticks),upgrade?0:1,upgrade&&upgradingFleet,!upgrade&&warTrain)
@@ -1194,7 +1209,7 @@ function refresh(){
     const level=p.boatLevel??0
     const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)
     if(cost){
-      const upgrade=action('improve',names.refit+' · '+cost+' '+names.food+' + '+cost+' '+names.wood,()=>send('upgrade',{kind:'boat'}))
+      const upgrade=action('improve',names.refit+' · '+cost+' '+names.food+' + '+cost+' '+names.wood,()=>send('upgrade',{kind:'boat'}),null,'boat')
       const hint='♥ '+modified(p,'health',kernel.boat_hp(level+1))+' · '+duration(kernel.boat_upgrade_ticks())+' s'
       offerOrder(upgrade,{food:cost,wood:cost},hint,0,refitting,motorRefit)
     }
@@ -1203,18 +1218,17 @@ function refresh(){
     action('fish',t('Fischgrund zeigen'),showFish)
   }
   if(militarySite(e.type)){
-    if(!p.upgrades)action('soldier','Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}),'spearman')
+    if(!p.upgrades)action('soldier','Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}),'spearman','spearman')
     else{
       const {train,upgrade}=productionOptions(game.settings,p,e.type,e.type==='stable'?game.stable:game.siege)
       const offer=(u,modernize)=>{
         const {price,ticks}=modernize?u.upgrade:troopTraining(p,u)
         const cost=Object.entries(price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' + ')
         const label=(modernize?t('Aufwerten')+' · ':'')+u[lang]+' · '+cost
-        const button=action(modernize?'improve':'soldier',label,()=>send(modernize?'upgrade':'train',{kind:u.id}),u.id)
+        const button=action(modernize?'improve':'soldier',label,()=>send(modernize?'upgrade':'train',{kind:u.id}),u.id,modernize?u.previous:u.id)
         const ranks=levels(game.settings.profile,p,u)
         let hint='♥ '+combatValue(p,u,ranks,1,u.hp)+' · '+stats(p,u,ranks)+' · '+duration(ticks)+' s'
         if(!modernize)hint+=' · '+t('Bevölkerung')+' '+(u.population??1)
-        else button.className='upgrade'
         offerOrder(button,price,hint,modernize?0:u.population??1,modernize&&pending.includes(u.id))
       }
       for(const u of upgrade)offer(u,true)
@@ -1223,21 +1237,20 @@ function refresh(){
   }
   if(isTown(e.type)){
     const civil=civilianTraining(p,'villager')
-    const train=action('villager',names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}),'villager')
+    const train=action('villager',names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}),'villager','villager')
     train.id='trainVillager'
     offerOrder(train,civil.price,duration(civil.ticks)+' s · '+shortcut('trainVillager',t))
     for(const {role,successor,recruit} of offers){
       if(successor){
         const label=t('Aufwerten')+' · '+successor[lang]+' · '+successor.upgrade.price.gold+' '+names.gold
-        const promote=action('improve',label,()=>send('upgrade',{kind:successor.id}),successor.id)
+        const promote=action('improve',label,()=>send('upgrade',{kind:successor.id}),successor.id,role)
         promote.id='upgrade-'+role
-        promote.className='upgrade'
         const hint=duration(successor.upgrade.ticks)+' s · '+stats(p,successor,levels(game.settings.profile,p,successor))
         offerOrder(promote,successor.upgrade.price,hint,0)
       }
       if(recruit){
         const label=recruit[lang]+' · '+Object.entries(recruit.price).map(([k,n])=>n+' '+names[k]).join(' + ')
-        const hero=action('soldier',label,()=>send('train',{kind:recruit.id}),recruit.id)
+        const hero=action('soldier',label,()=>send('train',{kind:recruit.id}),recruit.id,role)
         hero.id='train-'+role
         const effect=recruit.strategist?(lang==='de'?'Stratege · Heilung':'Strategist · Healing')+' +25 / 3 s · '+kernel.strategist_radius():
           (lang==='de'?'Krieger · Moral':'Warrior · Morale')+' '+kernel.warrior_morale(0,0,0)+' · '+kernel.warrior_radius()

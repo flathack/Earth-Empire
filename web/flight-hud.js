@@ -46,9 +46,9 @@ export function flightSummary(panel,lang,progress){
 export function flightButtons(panel,lang,names,action,send,aim,free){
   const de=lang==='de'
   const {base,level,model,next,capacity}=panel
-  const train=action('fighter','',()=>send('train',{ids:[base],kind:'fighter'}))
+  const train=action('fighter','',()=>send('train',{ids:[base],kind:'fighter'}),null,'fighter')
   train.id='fighter-train'
-  const upgrade=next&&action('fighterUpgrade','',()=>send('upgrade',{ids:[base],kind:'fighter'}))
+  const upgrade=next&&action('fighterUpgrade','',()=>send('upgrade',{ids:[base],kind:'fighter'}),null,'fighter')
   if(upgrade){
     upgrade.id='fighter-upgrade'
     upgrade.className='upgrade'

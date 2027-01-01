@@ -195,8 +195,7 @@ body:has(#flare[aria-pressed=true]) :is(#world,#map){cursor:crosshair}
   padding:8px 11px;color:var(--type);font-size:13px;line-height:1.45;overflow-wrap:anywhere;
 }
 @media (hover:hover) and (pointer:fine){
-  /* The citizen commands have distinct silhouettes. Keep names on research
-     and recruitment, where several options can share the same emblem. */
+  /* The citizen commands have distinct silhouettes. Research retains its labels. */
   #actions:has([data-command=house]) button[data-command]:not([hidden]){
     padding:3px;gap:0;align-self:flex-start;
   }
@@ -400,3 +399,28 @@ body:has(#replay-controls:not([hidden])) :is(#briefing,#history-open){display:no
   font:bold 12px/15px system-ui;min-width:15px;text-align:center
 }
 #selection #progress[title]:not([title=""]){cursor:pointer}
+
+/* Each column is a single wrapping item. Reserve the top slot only in
+   menus offering upgrades, keeping the production row aligned. */
+#actions .unit-column{
+  --tile:clamp(36px,3.3cqw,46px);
+  display:grid;grid-template-rows:auto var(--tile);align-self:flex-start;
+}
+#actions:has(.unit-column .upgrade) .unit-column{
+  grid-template-rows:repeat(2,var(--tile));gap:3px;
+}
+#actions .unit-column button[data-command]:not([hidden]){
+  position:relative;grid-row:2;width:var(--tile);height:var(--tile);
+  padding:2px;justify-content:center;gap:0;
+}
+#actions .unit-column button[data-command]::before{width:100%;box-sizing:border-box}
+#actions .unit-column button[data-command].upgrade:not([hidden]){
+  grid-row:1;border-color:#e8bc69;
+}
+#actions .unit-column .upgrade::after{
+  content:"";position:absolute;bottom:2px;right:2px;width:14px;height:14px;
+  background:#ffdf91;clip-path:polygon(0 60%,50% 5%,100% 60%,100% 95%,50% 45%,0 95%);
+}
+#actions .unit-column button span{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
