@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {volcanoImpact} from './faith.js'
+import {scenery,sceneryMesh} from './scenery.js'
 
 // Irregular radial bands form a broken rim, basalt ribs and hot fissures.
 function crater(){
@@ -29,7 +30,8 @@ function crater(){
 }
 
 function eruption(){
-  const root=new T.Group(),rock=crater()
+  const imported=scenery('volcano')
+  const root=new T.Group(),rock=imported?sceneryMesh([...imported.values()][0]):crater()
   rock.castShadow=true
   root.add(rock)
   const hot=new T.MeshBasicMaterial({color:0xff9a34})

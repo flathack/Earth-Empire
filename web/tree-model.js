@@ -1,4 +1,5 @@
-import {crownDetail} from './crown.js'
+import {crownDetail,importedTree,treeLimits} from './crown.js'
+import {barkMaterial,pickLevel,sceneryDetail} from './scenery.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
 import {surfaceLayers} from './surface.js'
@@ -68,6 +69,14 @@ function timber(id,tips,near,climate){
 }
 
 export function treeWood(id,tips,climate=0){
+  const imported=importedTree(id,climate)?.holz
+  if(imported){
+    for(const geometry of imported)variants.set(geometry,{imported})
+    const mesh=new T.Mesh(imported[2],barkMaterial())
+    mesh.name='trunk'
+    mesh.castShadow=mesh.receiveShadow=true
+    return mesh
+  }
   if(!bark){
     bark=new T.MeshStandardMaterial(surfaceLayers(kernel.bark_surface()))
     bark.map.colorSpace=T.SRGBColorSpace
@@ -82,11 +91,19 @@ export function treeWood(id,tips,climate=0){
   return mesh
 }
 
+// Resources whose surfaces depend on the distance.
+export const hasDetail=type=>type==='tree'||type==='gold'||type==='iron'||type==='stone'
 export function treeDetail(node,distance,lite){
+  const rock=node.getObjectByName('outcrop')
+  if(rock)return sceneryDetail(rock,distance,lite)
   crownDetail(node,distance,lite)
   const mesh=node.getObjectByName('trunk')
   if(!mesh)return
-  const pair=variants.get(mesh.geometry)
+  const pair=variants.get(mesh.geometry),forms=pair.imported
+  if(forms){
+    mesh.geometry=forms[pickLevel(distance,forms.indexOf(mesh.geometry),treeLimits(lite))]
+    return
+  }
   const limit=lite?11:21
   mesh.geometry=pair[Number(distance<limit+(mesh.geometry===pair[1]?2:0))]
 }

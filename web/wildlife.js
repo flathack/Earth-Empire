@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {kernel} from './kernel.js'
+import {scenery,sceneryMesh} from './scenery.js'
 
 const {sin, cos, PI, atan2} = Math
 const riverY = -.32
@@ -157,9 +158,31 @@ function kite() {
   return body
 }
 
+// Same hierarchy as the built models: the head or the wings are children.
+function imported(id,joints,size=1) {
+  const parts=scenery(id)
+  if(!parts)return null
+  const root=sceneryMesh(parts.get('body'))
+  root.name=id
+  root.scale.setScalar(size)
+  for(const name of joints){
+    const part=parts.get(name),mesh=sceneryMesh(part)
+    mesh.position.copy(part.position)
+    root.add(mesh)
+  }
+  return root
+}
+function importedKite() {
+  const bird=imported('red-kite',['fluegell','fluegelr'])
+  // The fade changes opacity, so it needs its own material.
+  const paint=bird?.material.clone()
+  bird?.traverse(mesh=>{mesh.material=paint})
+  return bird
+}
+
 export function wildlife(scene) {
-  const ducks=[mallard(true),mallard(false)]
-  const bird=kite(), ripples=wake(ducks.length)
+  const ducks=[true,false].map(drake=>imported(drake?'mallard-drake':'mallard-hen',['kopf'],scale)??mallard(drake))
+  const bird=importedKite()??kite(), ripples=wake(ducks.length)
   bird.name='red-kite'
   const plumageParts=[bird,...bird.children]
   scene.add(...ducks,bird,ripples.mesh)

@@ -95,6 +95,23 @@ EPOCH=7 HERITAGE=1 GPU=1 node tests/figure-assets.mjs
 
 `GPU=1 node tests/epoch-lineup.mjs` stellt für jede der 15 Epochen alle dort verfügbaren Bürger, Truppen, Helden, Reiter, Geschütze, Schiffe und Jagdflugzeuge auf. Der Test schlägt fehl, sobald eines davon noch das bisherige Modell zeigt. Die Bilder liegen in `build/epoch-lineup/`. `EPOCHS=7,8` prüft einzelne Epochen.
 
+## Natur, Ruinen und Wracks im Spiel ausprobieren
+
+Bäume, Sträucher, Uferpflanzen, Vorkommen, Hirsche, Fische, Vögel, Gerüste, Ruinen, Wracks, Geschosse, Brücke, Kahn und Vulkan nutzen ebenfalls `modelle=1`. Der dritte Parameter ist der Pfad zu `ktx`.
+
+```sh
+python3 tools/assets/pack-plants.py local/modelle local/modelle/_spiel ktx
+python3 tools/assets/pack-units.py local/modelle local/modelle/_spiel ktx
+node tools/assets/install-scenery.mjs local/modelle/_spiel
+```
+
+- `pack-units.py` legt Einheiten unter `einheiten/` und alles Übrige unter `landschaft/` ab. Der Installer kopiert nach `web/modelle/landschaft/` und nennt jede ID, zu der noch ein Modell fehlt. Das Spiel zeigt dafür das bisherige Modell.
+- [scenery.js](../../web/scenery.js) nennt alle IDs und lädt sie. Pflanzen liegen gemeinsam in `pflanzen.glb` und teilen sich einen Blattatlas. Ruinen und Wracks werden erst geladen, wenn sie gebraucht werden.
+- Eine Ruine heißt nach Gebäude und Baustil, zum Beispiel `ruin-temple-s2` oder `ruin-house-s1-continental`. Ein Wrack trägt Gruppe und Ausbaustufe, zum Beispiel `wreck-ferry-3`.
+- Die Testsiedlung im Atlas zeigt weiter die bisherigen Pflanzen.
+
+Mit gesetzter `EARTH_URL` vergleicht `GPU=1 SCENE=wald node tests/scenery-assets.mjs` beide Darstellungen. Weitere Szenen sind `fluss`, `wracks`, `ruinen` und `bau`. `SEED=45` zeigt Winter, `SEED=50` ein trockenes Klima und `EPOCH=10` die Ruinen der zehnten Epoche. `tests/scenery.test.js` prüft die Zuordnung ohne lokale Modelle und läuft in der CI mit.
+
 ## Statische GLB mit Blender vorbereiten
 
 Der [Blender-Helfer](../../tools/assets/prepare-building.py) für [#514](https://github.com/flathack/Earth-Empire/issues/514) verarbeitet vertrauenswürdige lokale GLB mit statischen Gebäuden. Er liest den Modellnamen aus dem Katalog, übernimmt die Welttransformationen und skaliert alle Achsen mit demselben Faktor. Die horizontale Lage zum Baupunkt bleibt erhalten. Der Exportordner `build/prepared/<id>/` wird bei Wiederholung aktualisiert. Quellen und handbearbeitete Modelle getrennt aufbewahren. Die Ableitungen bleiben lokal.

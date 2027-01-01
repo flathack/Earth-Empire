@@ -1,5 +1,6 @@
 import {arrowGeometry} from './arrow.js'
 import * as T from 'three'
+import {scenery} from './scenery.js'
 
 // Local +Y runs from the counterweight to the spearhead. The iron tip is
 // flattened across the blade, a bronze collar joins the ash shaft.
@@ -19,6 +20,11 @@ function spearGeometry(){
   return shape
 }
 
+const shapes=new Set(['shell','missile','pulse'])
+const projectile=name=>{
+  const parts=scenery('projectile-'+name)
+  return parts&&[...parts.values()][0].levels[1]
+}
 // Confirmed launches follow fixed ground coordinates. Direct hits use short traces.
 // A shot can only be drawn between two positions in the player's view.
 export function fireEffects(scene,height){
@@ -163,7 +169,9 @@ export function fireEffects(scene,height){
       const shaft=gear==='bow'&&(!shot.flight||shot.flaming)
       trace.visible=true
       trace.geometry=round?(round==='missile'?missile:round==='shell'?shell:ball):release?stone:thrown?spear:shaft?arrow:geometry
+      const imported=(round||release||thrown||shaft)&&projectile(round?(shapes.has(round)?round:'ball'):release?'stone':thrown?'spear':'arrow')
       trace.material=round?(round==='pulse'?material(0x9cebff):round==='ball'?powder:material(0xffbf69)):release?stoneMaterial:shaft||thrown?arrowMaterial:mat
+      if(imported){trace.geometry=imported.geometry;trace.material=imported.material}
       const beam=gear==='laser'
       if(round||release||thrown)trace.scale.setScalar(1)
       else if(shaft)trace.scale.setScalar(Math.min(figure.scale.y,len*.5/.723))

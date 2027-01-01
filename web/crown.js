@@ -1,8 +1,14 @@
 import * as T from 'three'
 import {kernel} from './kernel.js'
+import {leafMap,pickLevel,plant} from './scenery.js'
 
 const levels=new WeakMap()
 const materials=new Map()
+// One painted atlas covers every species. Its mipmaps keep their coverage.
+function paintedLeaves(){
+  if(!materials.has('painted'))materials.set('painted',leafPaint(leafMap()))
+  return materials.get('painted')
+}
 function leafMaterial(climate){
   if(materials.has(climate))return materials.get(climate)
   const ptr=kernel.climate_leaf_surface(climate)
@@ -11,6 +17,11 @@ function leafMaterial(climate){
   map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter
   map.needsUpdate=true
+  const leaves=leafPaint(map)
+  materials.set(climate,leaves)
+  return leaves
+}
+function leafPaint(map){
   const leaves=new T.MeshLambertMaterial({map,alphaTest:.32,side:T.DoubleSide,vertexColors:true})
   // Normals describe the volume of a spray. Light both sides of each
   // thin leaf from that same volume, also when the camera is underneath.
@@ -22,7 +33,6 @@ function leafMaterial(climate){
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal *= faceDirection;')
   }
-  materials.set(climate,leaves)
   return leaves
 }
 
@@ -74,7 +84,19 @@ export function foliage(shoots=[{tip:new T.Vector3(),size:1,angle:0,color:new T.
   return [geo.setIndex(indices),leafMaterial(climate)]
 }
 
+export const importedTree=(id,climate)=>plant(`tree-${climate}-${Math.abs(id)%7}`)
+// Shrubs share the leaf atlas. All three levels use the same material.
+export function importedFoliage(geometries,name){
+  for(const geometry of geometries)levels.set(geometry,{imported:geometries})
+  const mesh=new T.Mesh(geometries.at(-1),paintedLeaves())
+  mesh.name=name
+  mesh.castShadow=mesh.receiveShadow=true
+  return mesh
+}
+
 export function treeCrown(id,climate=0){
+  const imported=importedTree(id,climate)
+  if(imported)return {canopy:importedFoliage(imported.krone,'crown'),tips:[]}
   const variant=id%7
   let seed=(variant+1)*731
   const rand=()=> (seed=seed*16807%2147483647)/2147483647
@@ -114,10 +136,16 @@ export function treeCrown(id,climate=0){
   return {canopy,tips}
 }
 
-export function crownDetail(node,distance,lite){
-  const mesh=node.getObjectByName('crown')
+// The crown and the wood of an imported tree switch together.
+export const treeLimits=lite=>lite?[9,34]:[19,58]
+export function crownDetail(node,distance,lite,name='crown'){
+  const mesh=node.getObjectByName(name)
   if(!mesh)return
-  const pair=levels.get(mesh.geometry)
+  const pair=levels.get(mesh.geometry),forms=pair?.imported
+  if(forms){
+    mesh.geometry=forms[pickLevel(distance,forms.indexOf(mesh.geometry),treeLimits(lite))]
+    return
+  }
   const limit=lite?28:58
   mesh.geometry=distance<limit+(mesh.geometry===pair.near?5:0)?pair.near:pair.far
 }
@@ -126,5 +154,6 @@ export function crownDetail(node,distance,lite){
 // shallow top fan at grazing angles without switching LOD mid-flight.
 export function woodlandCrown(geometry){
   const pair=levels.get(geometry)
+  if(pair.imported)return pair.imported[2]
   return pair.woodland??=foliage(pair.shoots,false,geometry.userData.climate,true)[0]
 }

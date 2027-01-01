@@ -7,6 +7,7 @@ import {frigateWreck} from './frigate-wreck.js'
 import {finish} from './house.js'
 import {hull} from './skiff.js'
 import {boatTier} from './model-key.js'
+import {scenery,sceneryNode} from './scenery.js'
 
 const water=-.32
 const templates=new Map()
@@ -154,12 +155,28 @@ export function wreckModel(transport=false,level=0,warRaft=false,hunter=false,oc
   return templates.get(key).clone()
 }
 
+export function wreckId(transport,level=0,warRaft=false,hunter=false){
+  const tier=n=>Number.isInteger(level)&&level>=0&&level<n?level:0
+  if(transport)return 'wreck-ferry-'+tier(6)
+  if(warRaft)return 'wreck-naval-'+tier(11)
+  return hunter?'wreck-hunter-'+tier(3):'wreck-fishing-'+boatTier(level)
+}
+
 export function wrecks(scene,limit=32,mask){
   const active=[]
   function add({id,x,z,y=0,facing=0,transport=false,level=0,warRaft=false,hunter=false,ocean=false}){
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(y)||!Number.isFinite(facing))return
     const node=wreckModel(transport,level,warRaft,hunter,ocean)
-    mask?.apply(node)
+    const asset=wreckId(transport,level,warRaft,hunter)
+    const replace=()=>{
+      // Keep the heaving joint. Its origin lies on the waterline.
+      const tilt=node.children[0]
+      tilt.clear()
+      tilt.add(sceneryNode(scenery(asset)))
+      mask?.apply(node)
+    }
+    if(scenery(asset,()=>{if(active.includes(node))replace()}))replace()
+    else mask?.apply(node)
     node.userData.wreck=id
     node.position.set(x,y,z)
     node.rotation.y=facing

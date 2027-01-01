@@ -11,7 +11,8 @@ import {fieldDetail} from './continental-farm.js'
 import {stableDetail,stableProgress} from './stable-model.js'
 import {syncWatch} from './deck-motion.js'
 import {resourceCells} from './resource-cells.js'
-import {treeDetail} from './tree-model.js'
+import {hasDetail,treeDetail} from './tree-model.js'
+import {prepareScenery,sceneryDetail} from './scenery.js'
 import {berryDetail} from './berry-model.js'
 import {volcanoes} from './volcano.js'
 import {landingView} from './landing-view.js'
@@ -133,7 +134,7 @@ export async function view(canvas,map,onRecovered,measure){
   sun.shadow.bias=-.0002
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
   const external=new URLSearchParams(location.search).get('modelle')==='1'
-  const [buildTerrain,procedural]=await Promise.all([prepareLandscape(lite),models()]),assets=external?buildingAssets(renderer):null
+  const [buildTerrain,procedural]=await Promise.all([prepareLandscape(lite),models(),external&&prepareScenery(renderer)]),assets=external?buildingAssets(renderer):null
   useFigures(external?figureAssets(renderer):null)
   const model=(e,rules,gear,epoch,heritage,climate)=>{
     const team=colors[e.owner]
@@ -738,7 +739,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       if(fallen)continue
       if(hasRuin(type)&&!planned&&!buildLeft&&hp>0)
-        siteRuins.add({id,type,arena:type==='colosseum'?n.userData.level:undefined,housing:n.userData.housing,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
+        siteRuins.add({id,type,arena:type==='colosseum'?n.userData.level:undefined,housing:n.userData.housing,epoch:n.userData.epoch??(owner>=0?state.players?.[owner]?.epoch:undefined),aviation:state.aviation,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
       if(type==='boat'&&hp>0&&sameSeat&&continuous&&!state.players?.[owner]?.resigned){
         const x=n.userData.boatX,z=n.userData.boatZ
         // With more than two seats a resignation need not end the game.
@@ -1145,7 +1146,7 @@ export async function view(canvas,map,onRecovered,measure){
       const prepare=crowded&&nearby.begin(distance,lite)
       figures.length=0
       mounts.length=0
-      if(width<448)for(const node of resources)if(node.userData.type==='tree')treeDetail(node,camera.position.distanceTo(node.position),lite)
+      if(width<448)for(const node of resources)if(hasDetail(node.userData.type))treeDetail(node,camera.position.distanceTo(node.position),lite)
       cells.detail(camera.position,lite)
       if(crowded){
         camera.updateMatrixWorld()
@@ -1160,6 +1161,7 @@ export async function view(canvas,map,onRecovered,measure){
         else if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='berries')berryDetail(node,camera.position.distanceTo(node.position),lite)
         else if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
+        if(external&&(e.type==='fish'||e.type==='deer'||e.type==='carcass'))sceneryDetail(node,camera.position.distanceTo(node.position),lite)
         if(e.type==='fish'){
           fishingPose(node,e,world*.001)
           continue

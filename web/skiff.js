@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
+import {scenery,sceneryMesh} from './scenery.js'
 
 const {sin,cos,PI}=Math
 const v=(x,y,z)=>new T.Vector3(x,y,z)
@@ -91,14 +92,25 @@ export function hull(){
 }
 
 export function skiff(scene){
+  const x=-11.2,z=2.52,imported=scenery('moored-skiff')
+  if(imported){
+    const [boat,mooring]=['body','poller'].map(name=>sceneryMesh(imported.get(name)))
+    boat.name='fishing-skiff'
+    mooring.name='mooring'
+    mooring.position.copy(imported.get('poller').position).add(v(x,-.32,z))
+    scene.add(boat,mooring)
+    return swaying(boat,x,z)
+  }
   const boat=hull()
-  const x=-11.2,z=2.52
   const mooring=parts()
   const post=v(x+2.25,.25,z+.72)
   mooring.add(new T.CylinderGeometry(.062,.092,1.72,10).translate(post.x,-.4,post.z),oak)
   for(let i=0;i<4;i++)mooring.add(new T.TorusGeometry(.074,.012,6,16).rotateX(PI/2).translate(post.x,.21+i*.024,post.z),hemp)
   mooring.tube([post,v(x+2.16,.114,z+.39),v(x+2.04,.245,z)],.015,hemp)
   scene.add(boat,mooring.mesh('mooring'))
+  return swaying(boat,x,z)
+}
+function swaying(boat,x,z){
   function sway(t){
     boat.position.set(x,-.32+.014*sin(1.37*t),z+.025*sin(.83*t))
     boat.rotation.set(.021*cos(t*1.22),.012*sin(t*.83),.006*sin(t*1.13))

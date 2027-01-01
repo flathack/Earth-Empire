@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {scenery,sceneryMesh} from './scenery.js'
 
 const {sin,cos,PI,abs,floor,max,min}=Math
 const TAU=2*PI
@@ -184,7 +185,13 @@ function geometry(seed){
 
 export function outcrop(type,id=0){
   if(!Object.hasOwn(palettes,type))throw new RangeError('Unknown mineral')
-  const seed=Math.abs(id)%4
+  const seed=Math.abs(id)%4,imported=scenery(type+'-'+seed)
+  if(imported){
+    const root=new T.Group(),mesh=sceneryMesh([...imported.values()][0],2)
+    mesh.name='outcrop'
+    root.add(mesh)
+    return root
+  }
   if(!rocks.has(seed))rocks.set(seed,geometry(seed))
   const root=new T.Group()
   const mesh=new T.Mesh(rocks.get(seed),mineral(type))

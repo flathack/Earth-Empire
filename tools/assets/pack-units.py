@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Einheiten-GLB für das Spiel packen: drei Stufen und ihre KTX2-Atlanten in einer Datei.
+"""Einheiten und Landschaftsteile für das Spiel packen: drei Stufen und ihre KTX2-Atlanten in einer Datei.
 
 python3 tools/assets/pack-units.py <modellordner> <zielordner> [pfad/zu/ktx]
 
 Erwartet je Einheit <modellordner>/<id>/export/<id>.glb, lod1.glb, lod2.glb und
 einheit.json mit Drehpunkten. Schreibt <ziel>/einheiten/<id>.glb und
-einheiten.json. Braucht Pillow, numpy und ktx aus KTX-Software 4.4.
+einheiten.json. Rohstoffe, Tiere, Ruinen, Wracks, Gerüste und Geschosse kommen
+mit teile.json nach <ziel>/landschaft. Braucht Pillow, numpy und ktx aus KTX-Software 4.4.
 """
 import concurrent.futures as pool
 import hashlib
@@ -23,7 +24,10 @@ from PIL import Image
 
 source, target = (pathlib.Path(p) for p in sys.argv[1:3])
 ktx = sys.argv[3] if len(sys.argv) > 3 else 'ktx'
-out = target / 'einheiten'
+# Landschaftsteile liegen getrennt, weil das Spiel sie nicht wie Einheiten bewegt.
+SCENERY = re.compile(r'(ruin|wreck|scaffold|projectile|gold|iron|stone|support|mallard)-(?!thrower)|(deer|fish|red-kite|pebble|volcano|river-bridge|moored-skiff)$')
+# Kleine oder einfarbige Teile kommen mit der halben Kantenlänge aus.
+SMALL = re.compile(r'(scaffold|projectile|support|mallard|gold|iron|stone|ruin-wall|ruin-house|ruin-farm)|(deer|fish|red-kite|pebble|river-bridge|moored-skiff)$')
 # Kantenlängen je Stufe. Die meisten Einheiten sind 2 bis 6 m lang.
 SIZES = [{'color': 1024, 'normal': 512, 'surface': 512}, {'color': 512, 'normal': 256, 'surface': 256}, {'color': 256, 'normal': 128, 'surface': 128}]
 TYPES = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -49,12 +53,15 @@ def encode(image, kind, size):
 
 
 def pack(model):
+    scenery = bool(SCENERY.match(model))
+    out = target / ('landschaft' if scenery else 'einheiten')
     folder = source / model / 'export'
     files = [(folder / name).read_bytes() for name in (model + '.glb', 'lod1.glb', 'lod2.glb')]
     info = json.loads((folder / 'einheit.json').read_text())
     digest = hashlib.sha256(b''.join(files) + pathlib.Path(__file__).read_bytes()).hexdigest()
     glb = out / (model + '.glb')
-    if known.get(model) == digest and glb.exists():
+    share = 2 if scenery and SMALL.match(model) else 1
+    if known[out.name].get(model) == digest and glb.exists():
         return model, digest, info
     binary, views, accessors, meshes, nodes, images, materials = bytearray(), [], [], [], [], [], []
 
@@ -87,7 +94,7 @@ def pack(model):
         for kind, slot in (('color', pbr['baseColorTexture']), ('normal', plain['normalTexture']), ('surface', pbr['metallicRoughnessTexture'])):
             view = doc['bufferViews'][doc['images'][doc['textures'][slot['index']]['source']]['bufferView']]
             image = Image.open(io.BytesIO(body[view.get('byteOffset', 0):][:view['byteLength']]))
-            images.append({'bufferView': raw(encode(image, kind, SIZES[level][kind])), 'mimeType': 'image/ktx2'})
+            images.append({'bufferView': raw(encode(image, kind, SIZES[level][kind] // share)), 'mimeType': 'image/ktx2'})
         first = len(images) - 3
         for name in ('einheit', 'einheit_team'):
             materials.append({'name': name, 'normalTexture': {'index': first + 1}, 'occlusionTexture': {'index': first + 2}, 'doubleSided': True,
@@ -125,15 +132,20 @@ def pack(model):
 models = sorted(p.parent.parent.name for p in source.glob('*/export/einheit.json') if re.fullmatch(r'[A-Za-z0-9-]+', p.parent.parent.name))
 if not models:
     raise ValueError('Keine Einheitenexporte gefunden')
-out.mkdir(parents=True, exist_ok=True)
-index = out / 'stand.json'
-known = json.loads(index.read_text()) if index.exists() else {}
+known = {}
+for name in ('einheiten', 'landschaft'):
+    (target / name).mkdir(parents=True, exist_ok=True)
+    index = target / name / 'stand.json'
+    known[name] = json.loads(index.read_text()) if index.exists() else {}
 with pool.ThreadPoolExecutor(5) as workers:
     done = list(workers.map(pack, models))
-index.write_text(json.dumps({m: d for m, d, _ in done}, indent=1))
-(out / 'einheiten.json').write_text(json.dumps({m: info['dreiecke'] for m, _, info in done}, separators=(',', ':')))
-for old in out.glob('*.glb'):
-    if old.stem in known and old.stem not in models:
-        old.unlink()
-memory = sum(s * s for level in SIZES for s in level.values()) * 4 / 3 / 2**20
-print(f'{len(models)} Einheiten, je {memory:.1f} MiB Textur auf der Grafikkarte, auf der Platte {sum(p.stat().st_size for p in out.glob("*.glb")) / 2**20:.1f} MiB')
+for name, listing in (('einheiten', 'einheiten.json'), ('landschaft', 'teile.json')):
+    out = target / name
+    part = [d for d in done if bool(SCENERY.match(d[0])) == (name == 'landschaft')]
+    names = {m for m, _, _ in part}
+    (out / 'stand.json').write_text(json.dumps({m: d for m, d, _ in part}, indent=1))
+    (out / listing).write_text(json.dumps({m: info['dreiecke'] for m, _, info in part}, separators=(',', ':')))
+    for old in out.glob('*.glb'):
+        if old.stem in known[name] and old.stem not in names:
+            old.unlink()
+    print(f'{len(part)} Modelle unter {name}, auf der Platte {sum((out / (m + ".glb")).stat().st_size for m in names) / 2**20:.1f} MiB')

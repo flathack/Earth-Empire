@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {scenery} from './scenery.js'
 
 // Local +Z is the nose. Build each articulated part as one indexed mesh.
 // Instances share the coat, individually coloured surfaces and all geometry.
@@ -74,9 +75,10 @@ function geometry(build){
 }
 
 let material
-function part(parent,name,build,x=0,y=0,z=0){
-  if(!parts.has(name))parts.set(name,geometry(build))
-  const node=new T.Mesh(parts.get(name),material??=fur())
+function part(parent,name,build,x=0,y=0,z=0,piece){
+  const imported=scenery('deer')?.get(piece)?.levels[1]
+  if(!imported&&!parts.has(name))parts.set(name,geometry(build))
+  const node=new T.Mesh(imported?.geometry??parts.get(name),imported?.material??(material??=fur()))
   node.name=name
   node.castShadow=node.receiveShadow=true
   node.position.set(x,y,z)
@@ -181,17 +183,18 @@ function hoof(sweep){
 
 export function deer(dead=false){
   const root=new T.Group()
-  const body=part(root,'body',trunk)
-  const neck=part(body,'mane',mane,0,.966,.433)
-  const head=part(neck,'skull',skull,0,.485,.382)
+  const body=part(root,'body',trunk,0,0,0,'body')
+  const neck=part(body,'mane',mane,0,.966,.433,'hals')
+  const head=part(neck,'skull',skull,0,.485,.382,'kopf')
   const ears=[],legs=[]
   for(const side of [-1,1]){
-    ears.push(part(head,'ear',ear,.083*side,.025,-.054))
+    ears.push(part(head,'ear',ear,.083*side,.025,-.054,side>0?'ohrr':'ohrl'))
     for(const back of [false,true]){
+      const leg=(side>0?2:0)+Number(back)
       const arm=part(body,back?'thigh':'forearm',back?thigh:forearm,
-        side*(back?.129:.126),back?.902:.881,back?-.49:.403)
-      const shank=part(arm,'shin',shin,0,back?-.5:-.455,0)
-      const foot=part(shank,'hoof',hoof,0,-.38,0)
+        side*(back?.129:.126),back?.902:.881,back?-.49:.403,'bein'+leg)
+      const shank=part(arm,'shin',shin,0,back?-.5:-.455,0,'schien'+leg)
+      const foot=part(shank,'hoof',hoof,0,-.38,0,'huf'+leg)
       legs.push({arm,shank,foot,side,back})
     }
   }

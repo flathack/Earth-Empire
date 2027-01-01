@@ -76,7 +76,7 @@ try{
         scene.traverse(m=>{
           if(m.isMesh&&/^einheit/.test(m.material.name))for(const k of ['map','normalMap','roughnessMap']){
             const t=m.material[k]
-            sizes.set(t.uuid,t.mipmaps.reduce((n,l)=>n+l.data.byteLength,0))
+            if(t)sizes.set(t.uuid,t.mipmaps.reduce((n,l)=>n+l.data.byteLength,0))
           }
         })
         return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,materialMiB:Math.round([...sizes.values()].reduce((a,b)=>a+b,0)/2**20),

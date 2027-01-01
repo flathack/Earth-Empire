@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {crownDetail,importedFoliage} from './crown.js'
+import {plant} from './scenery.js'
 
 const variants=new Map(), levels=new WeakMap()
 const paint=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.72})
@@ -101,7 +103,12 @@ function shrub(variant,near){
 }
 
 export function berryModel(id){
-  const variant=id%4
+  const variant=id%4,imported=plant('berries-'+Math.abs(variant))
+  if(imported){
+    const root=new T.Group()
+    root.add(importedFoliage(imported.pflanze??imported.krone,'shrub'))
+    return root
+  }
   if(!variants.has(variant)){
     const pair={near:shrub(variant,true),far:shrub(variant,false)}
     variants.set(variant,pair)
@@ -115,6 +122,7 @@ export function berryModel(id){
 }
 
 export function berryDetail(node,distance,lite){
+  if(node.getObjectByName('shrub'))return crownDetail(node,distance,lite,'shrub')
   node.traverse(mesh=>{
     const pair=levels.get(mesh.geometry)
     if(pair)mesh.geometry=!lite&&distance<(mesh.geometry===pair.near?23:20)?pair.near:pair.far

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {scenery,sceneryMesh} from './scenery.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {radius,box,rod,add,ash,timber,iron,bronze,hide} from './siege-chassis.js'
 
@@ -27,6 +28,18 @@ function fragment(name,shape){
 }
 
 const sides=[-1,1],halfPi=Math.PI/2
+function imported(heavy){
+  const parts=scenery(heavy?'wreck-heavy-ram':'wreck-ram')
+  if(!parts)return null
+  const piece=(name,label=name)=>{
+    const mesh=sceneryMesh(parts.get(name),1)
+    mesh.geometry.computeBoundingBox()
+    mesh.name=label
+    return mesh
+  }
+  return {rim:piece('rim'),logs:[piece('ramtail','ram-tail'),piece('ramhead','ram-head')],rail:piece('rail'),
+    plank:piece('stanchion'),panel:heavy&&piece('roof'),slat:piece('slat'),chip:piece('splinter')}
+}
 function build(heavy){
   const r=heavy?.199:.154
   const rim=fragment('rim',g=>{
@@ -92,8 +105,9 @@ function build(heavy){
 export function ramWreck(node){
   const body=node.userData.mount,beam=body.getObjectByName('beam')
   const heavy=node.userData.unit==='heavy-ram'||body.position.z > -1
-  if(!templates.has(heavy))templates.set(heavy,build(heavy))
-  const {rim,logs,rail,plank,panel,slat,chip}=templates.get(heavy)
+  const key=(scenery(heavy?'wreck-heavy-ram':'wreck-ram')?'imported-':'')+heavy
+  if(!templates.has(key))templates.set(key,imported(heavy)??build(heavy))
+  const {rim,logs,rail,plank,panel,slat,chip}=templates.get(key)
   const root=new T.Group(),pieces=[]
   root.name='ram-wreck'
   root.position.copy(body.position)

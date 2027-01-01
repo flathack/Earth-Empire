@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {arenaAspect} from './wonders.js'
 import {finish} from './house.js'
+import {scenery} from './scenery.js'
 import {soilApron} from './soil-apron.js'
 import {kernel} from './kernel.js'
 import {footprint,isShoreBuilding,runwayDimensions} from './construction.js'
@@ -57,7 +58,9 @@ export function supports(type,preview,aviation,arena,housing){
   const hall=housing===2
   const aspect=type==='colosseum'?arenaAspect:1
   const round=type==='colosseum'||type==='granary'||type==='farm'||type==='university'||type==='temple'||type==='hospital'
-  const mesh=new T.InstancedMesh(round?plinth:block,preview??finish(dock?'wood':'clay'),dock?36:96)
+  const stone=!preview&&!round&&scenery(dock?'support-dock':type==='house'?'support-house':'support-town')?.values().next().value.levels[1]
+  const mesh=stone?new T.InstancedMesh(stone.geometry,stone.material,dock?36:96):
+    new T.InstancedMesh(round?plinth:block,preview??finish(dock?'wood':'clay'),dock?36:96)
   mesh.name='ground-support'
   mesh.count=0
   mesh.castShadow=mesh.receiveShadow=!preview
