@@ -14,7 +14,9 @@ use super::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-pub const VERSION: u32 = 1;
+mod arrivals;
+
+pub const VERSION: u32 = 2;
 const VILLAGER_SPEED: f64 = 0.36;
 const SOLDIER_SPEED: f64 = 0.45;
 const BOARDING_RANGE: f64 = 12.0;
@@ -346,6 +348,7 @@ pub struct SystemSnapshot {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct System {
+    version: u32,
     seed: u32,
     tick: u64,
     next_entity_id: u32,
@@ -448,6 +451,7 @@ impl System {
             .collect();
 
         let mut system = Self {
+            version: VERSION,
             seed,
             tick: 0,
             next_entity_id: 1,
@@ -503,7 +507,7 @@ impl System {
 
     pub fn snapshot(&self) -> SystemSnapshot {
         SystemSnapshot {
-            version: VERSION,
+            version: self.version,
             seed: self.seed,
             tick: self.tick,
             next_entity_id: self.next_entity_id,
@@ -517,7 +521,7 @@ impl System {
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
-        if snapshot.version != VERSION
+        if !(1..=VERSION).contains(&snapshot.version)
             || snapshot.bodies.is_empty()
             || !(2..=8).contains(&snapshot.players.len())
             || matches!(snapshot.next_entity_id, 0 | u32::MAX)
@@ -582,6 +586,7 @@ impl System {
             to.pose(tr.landing_up, tr.landing_forward)?;
         }
         Some(Self {
+            version: snapshot.version,
             seed: snapshot.seed,
             tick: snapshot.tick,
             next_entity_id: snapshot.next_entity_id,
@@ -1125,15 +1130,20 @@ impl System {
             return;
         }
         self.tick += 1;
-        self.step_transfers();
-        self.step_production();
+        if self.version == 1 {
+            self.step_transfers_v1();
+            self.step_production_v1();
+        } else {
+            self.land_transfers();
+            self.finish_training();
+        }
         self.step_ai();
         self.step_entities();
         self.entities.retain(|e| e.hp > 0);
         self.update_victory();
     }
 
-    fn step_transfers(&mut self) {
+    fn step_transfers_v1(&mut self) {
         let mut arrived = Vec::new();
         for i in (0..self.transfers.len()).rev() {
             if self.transfers[i].ticks_left > 0 {
@@ -1176,7 +1186,7 @@ impl System {
         }
     }
 
-    fn step_production(&mut self) {
+    fn step_production_v1(&mut self) {
         let mut spawned: Vec<(u8, EntityKind, Pose)> = Vec::new();
         let bodies = self.bodies.clone();
         let seed = self.seed;
@@ -1588,7 +1598,7 @@ impl System {
                 v.to_bits()
             }
         };
-        mix_u64(u64::from(VERSION));
+        mix_u64(u64::from(self.version));
         mix_u64(u64::from(self.seed));
         mix_u64(self.tick);
         mix_u64(u64::from(self.next_entity_id));
