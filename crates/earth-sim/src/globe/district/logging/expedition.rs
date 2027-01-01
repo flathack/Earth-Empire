@@ -35,18 +35,7 @@ impl Field {
         let r = course.body().radius();
         let angle = d / r;
         let (s, c) = libm::sincos(angle);
-        // Cheap early rejection before conservative shoreline tracing.
-        if d > 4.
-            && [1., 0.5, 0.25, 0.75].into_iter().any(|f| {
-                self.surface
-                    .height(course.advance(d * f).unwrap().up())
-                    .unwrap()
-                    <= 0.
-            })
-        {
-            return false;
-        }
-        self.obstacles.iter().all(|&(n, limit)| {
+        if !self.obstacles.iter().all(|&(n, limit)| {
             let a = dot(n, course.up());
             let b = dot(n, course.forward());
             let end = a * c + b * s;
@@ -56,8 +45,22 @@ impl Field {
                 a.max(end)
             };
             peak < limit
-        }) && self
-            .surface
+        }) {
+            return false;
+        }
+        // A failing sample can reject an arc early. Passing these
+        // samples never replaces continuous clearance verification.
+        let margin = crate::globe::surface::relief_bound() * PERSON * r.min(2048.) / r;
+        let dry = |f: f64| {
+            self.surface
+                .height(course.advance(d * f).unwrap().up())
+                .unwrap()
+                > margin
+        };
+        if !dry(1.) || d > 4. && ![0.5, 0.25, 0.75].into_iter().all(dry) {
+            return false;
+        }
+        self.surface
             .walk_disc(course, d, PERSON)
             .is_some_and(|t| t.progress == Progress::Complete)
     }
