@@ -2,6 +2,7 @@
 //! surface. The simulation keeps an outward normal and a heading tangent to
 //! it, so neither the poles nor a longitude seam need special transitions.
 use std::f64::consts::TAU;
+pub mod surface;
 
 pub type Vector = [f64; 3];
 

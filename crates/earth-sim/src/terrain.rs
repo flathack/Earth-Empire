@@ -68,7 +68,7 @@ pub struct Terrain {
 }
 
 // Separate coordinate hashes keep terrain independent of evaluation order.
-fn mix(mut x: u32) -> u32 {
+pub(crate) fn mix(mut x: u32) -> u32 {
     x = (x ^ (x >> 16)).wrapping_mul(0x7feb352d);
     x = (x ^ (x >> 15)).wrapping_mul(0x846ca68b);
     x ^ (x >> 16)

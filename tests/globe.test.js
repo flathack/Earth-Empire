@@ -29,3 +29,22 @@ test('shortest ground route crosses the seam but cannot enter a different body',
   assert.equal(k.globe_step(1,0,...a,0,5),0)
   assert.equal(k.globe_step(1,1024,...a,NaN,5),0)
 })
+
+test('surface height and land walks reject invalid rays, underwater starts and bad budgets',()=>{
+  const shape=[0,2048,42]
+  assert.ok(Number.isNaN(k.globe_height(...shape,0,0,0)))
+  assert.ok(Number.isNaN(k.globe_height(...shape,1,NaN,0)))
+  const rays=Array.from({length:64},(_,i)=>[Math.cos(i/10),Math.sin(i/10),0])
+  const land=rays.find(p=>k.globe_height(...shape,...p)>3)
+  const sea=rays.find(p=>k.globe_height(...shape,...p)<0)
+  assert.ok(land&&sea)
+  const walk=(up,budget)=>k.globe_walk(...shape,...up,0,0,1,budget)
+  assert.equal(walk(sea,1),0)
+  assert.equal(walk(land,-1),0)
+  assert.equal(walk(land,NaN),0)
+  const ptr=walk(land,1)
+  assert.ok(ptr)
+  const travel=floatView(ptr,8)
+  assert.equal(travel[6],1)
+  assert.equal(travel[7],0)
+})
