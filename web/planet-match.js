@@ -253,6 +253,18 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     const materials={food:t('Nahrung','food'),iron:kinds.Iron,wood:t('Holz','wood'),gold:'Gold',stone:kinds.Stone}
     const art=kind=>commandArt(kind.toLowerCase(),kind==='Soldier'?'spearman':kind.toLowerCase())
     const boarding=boardingPanel({panel:$('boarding'),execute:$('execute'),t,kinds,materials,art})
+    const stop=$('stopUnits')
+    stop.style.setProperty('--art',commandArt('stop'))
+    stop.title=stop.ariaLabel=t('Anhalten (S) · Beendet auch laufende Bauaufträge','Stop (S) · Also cancels construction')
+    stop.onclick=()=>{
+      if(!config?.canStop||!mobile(current())||finished||stop.disabled)return
+      $('notice').textContent=''
+      send({Stop:{unit_ids:[selected,...extra],body_id:body.id}})
+      if(!extra.size){
+        $('action').value='move'
+        updateBoarding()
+      }
+    }
     const cancelBuild=$('cancelBuild')
     cancelBuild.textContent=t('Bau abbrechen','Cancel construction')
     cancelBuild.onclick=()=>{
@@ -302,6 +314,10 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     const escape=event=>{
       if(!frame||finished||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return
       if(event.target.matches?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return
+      if(event.code==='KeyS'&&!event.shiftKey&&event.target.tagName!=='SELECT'&&!stop.hidden){
+        event.preventDefault()
+        return stop.click()
+      }
       if(event.code==='Period'&&event.target.tagName!=='SELECT'){
         event.preventDefault()
         return selectIdle(event.shiftKey)
@@ -554,6 +570,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
       updateBoarding()
       construction(e)
+      stop.hidden=!config.canStop||!mobile(e)
+      stop.disabled=stop.hidden||!units.some(row=>(row.id===selected||extra.has(row.id))&&row.order!=='Idle')
       const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
       sites=constructionSites(frame)

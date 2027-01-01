@@ -72,7 +72,10 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #buildProgress{display:block;width:100%;height:.55rem;accent-color:#e6c58d;margin:.2rem 0}
 #match #cancelBuild{font-size:.85rem;background:#293639;border-color:#805a46;color:#ffccab}
 #match #cancelBuild:hover{background:#52382f}
-#orders{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem}
+#orders{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.35rem}
+#match #stopUnits{width:36px;height:36px;background:var(--art),#182c31;border-color:#ac925f}
+#stopUnits:disabled{opacity:.42;cursor:default}
+#stopUnits:enabled:is(:hover,:focus-visible){outline:2px solid #ffdc94;outline-offset:1px}
 #unitPicker{gap:6px}
 #unitPicker select{min-width:0;flex:1}
 #match #idle{width:auto;font-size:.86rem;font-variant-numeric:tabular-nums;color:#ffe1a3;background:#21373b;border-color:#587070}
@@ -204,7 +207,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
       <small id="buildRefund"></small>
       <button id="cancelBuild" type="button"></button>
     </div>
-    <div class="pair" id="orders"><select id="action"></select><button id="execute"></button></div>
+    <div class="pair" id="orders"><select id="action"></select><button id="execute"></button><button id="stopUnits" type="button" aria-keyshortcuts="S" hidden></button></div>
     <fieldset id="boarding" hidden><legend></legend><div></div><small></small><output></output></fieldset>
     <p id="tip"></p>
     <div id="notice" role="status"></div>

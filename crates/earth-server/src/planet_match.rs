@@ -286,6 +286,7 @@ fn config_packet(
         "bodies": game.bodies(),
         "landings": landings(game, seat),
         "formationLimit":game.formation_limit(),
+        "canStop":game.can_stop(),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "training": (RECRUITS.map(|kind| json!({
             "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
@@ -442,7 +443,8 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
         |id: &u32| ids.contains(id) && game.entity(*id).is_some_and(|e| e.owner == Some(seat));
     let allowed = match &cmd {
         Command::SetCamera { .. } | Command::Resign => true,
-        Command::MoveGroup {
+        Command::Stop { unit_ids, body_id }
+        | Command::MoveGroup {
             unit_ids, body_id, ..
         } => {
             *body_id == body && unit_ids.len() <= game.formation_limit() && unit_ids.iter().all(own)
@@ -1213,6 +1215,14 @@ mod tests {
             .unwrap();
         let unit_id = villager.id;
         let target_up = villager.up;
+        let stop = Command::Stop {
+            unit_ids: vec![unit_id],
+            body_id: 0,
+        };
+        assert!(submit(&mut game, 0, stop.clone()));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 1 }));
+        assert!(!submit(&mut game, 0, stop));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 0 }));
         let other = game
             .entities()
             .iter()
