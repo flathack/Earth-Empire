@@ -1,0 +1,1906 @@
+//! Deterministic multi-body spherical simulation for Release 1 (#489).
+//! Runs multiple walkable planets and moons simultaneously with independent
+//! terrain, local surface vision/combat/movement, free continuous building
+//! placement, saveable inter-body transfers, multi-body AI, cross-body
+//! victory evaluation, and lossless JSON snapshot/replay parity.
+use super::{
+    Body, Pose, Vector, cross,
+    sector::Address,
+    settlement::{self, camps},
+    surface::Surface,
+    unit,
+};
+use serde::{Deserialize, Serialize};
+
+pub const VERSION: u32 = 1;
+const VILLAGER_SPEED: f64 = 0.36;
+const SOLDIER_SPEED: f64 = 0.45;
+const BOARDING_RANGE: f64 = 12.0;
+const GATHER_RANGE: f64 = 2.4;
+const DEPOSIT_RANGE: f64 = 4.5;
+const CARRY_CAP: u32 = 10;
+const LAUNCH_WOOD_COST: u32 = 50;
+const LAUNCH_IRON_COST: u32 = 50;
+const MAX_PASSENGERS: usize = 8;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum BodyKind {
+    Planet,
+    Moon,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BodySpec {
+    pub id: u32,
+    pub kind: BodyKind,
+    pub radius: f64,
+}
+
+impl BodySpec {
+    pub fn body(self) -> Option<Body> {
+        Body::new(self.id, self.radius)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum EntityKind {
+    TownCentre,
+    Launchpad,
+    Villager,
+    Soldier,
+    Tree,
+    Mineral,
+}
+
+impl EntityKind {
+    pub fn is_mobile(self) -> bool {
+        matches!(self, Self::Villager | Self::Soldier)
+    }
+
+    pub fn is_building(self) -> bool {
+        matches!(self, Self::TownCentre | Self::Launchpad)
+    }
+
+    pub fn is_resource(self) -> bool {
+        matches!(self, Self::Tree | Self::Mineral)
+    }
+
+    pub fn footprint(self) -> f64 {
+        match self {
+            Self::TownCentre => 4.0,
+            Self::Launchpad => 4.5,
+            Self::Villager | Self::Soldier => 0.35,
+            Self::Tree | Self::Mineral => 1.0,
+        }
+    }
+
+    pub fn sight(self) -> f64 {
+        match self {
+            Self::TownCentre => 24.0,
+            Self::Launchpad => 22.0,
+            Self::Villager => 14.0,
+            Self::Soldier => 18.0,
+            Self::Tree | Self::Mineral => 0.0,
+        }
+    }
+
+    pub fn max_hp(self) -> i32 {
+        match self {
+            Self::TownCentre => 900,
+            Self::Launchpad => 600,
+            Self::Villager => 65,
+            Self::Soldier => 110,
+            Self::Tree => 500,
+            Self::Mineral => 1500,
+        }
+    }
+
+    pub fn build_ticks(self) -> u32 {
+        match self {
+            Self::TownCentre => 20,
+            Self::Launchpad => 16,
+            Self::Villager => 10,
+            Self::Soldier => 12,
+            Self::Tree | Self::Mineral => 0,
+        }
+    }
+
+    pub fn cost(self) -> Stock {
+        match self {
+            Self::TownCentre => Stock {
+                food: 0,
+                wood: 200,
+                stone: 100,
+                gold: 0,
+                iron: 0,
+            },
+            Self::Launchpad => Stock {
+                food: 0,
+                wood: 150,
+                stone: 0,
+                gold: 100,
+                iron: 150,
+            },
+            Self::Villager => Stock {
+                food: 50,
+                wood: 0,
+                stone: 0,
+                gold: 0,
+                iron: 0,
+            },
+            Self::Soldier => Stock {
+                food: 30,
+                wood: 0,
+                stone: 0,
+                gold: 0,
+                iron: 30,
+            },
+            Self::Tree | Self::Mineral => Stock::default(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Stock {
+    pub food: u32,
+    pub wood: u32,
+    pub stone: u32,
+    pub gold: u32,
+    pub iron: u32,
+}
+
+impl Stock {
+    pub fn can_afford(self, cost: Self) -> bool {
+        self.food >= cost.food
+            && self.wood >= cost.wood
+            && self.stone >= cost.stone
+            && self.gold >= cost.gold
+            && self.iron >= cost.iron
+    }
+
+    pub fn deduct(&mut self, cost: Self) -> bool {
+        if !self.can_afford(cost) {
+            return false;
+        }
+        self.food -= cost.food;
+        self.wood -= cost.wood;
+        self.stone -= cost.stone;
+        self.gold -= cost.gold;
+        self.iron -= cost.iron;
+        true
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct ProductionJob {
+    pub kind: EntityKind,
+    pub ticks_left: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum EntityOrder {
+    Idle,
+    MoveTo {
+        target_up: Vector,
+    },
+    Gather {
+        resource_id: u32,
+    },
+    ReturnResource {
+        depot_id: u32,
+    },
+    Attack {
+        target_id: u32,
+    },
+    FoundBuilding {
+        kind: EntityKind,
+        target_up: Vector,
+        target_forward: Vector,
+        ticks_left: u32,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Entity {
+    pub id: u32,
+    pub owner: Option<u8>,
+    pub kind: EntityKind,
+    pub body_id: u32,
+    pub up: Vector,
+    pub forward: Vector,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub cooldown: u32,
+    pub carry: u32,
+    pub carry_wood: bool,
+    pub queue: Vec<ProductionJob>,
+    pub order: EntityOrder,
+}
+
+impl Entity {
+    pub fn pose(&self, body: Body) -> Option<Pose> {
+        if body.id() != self.body_id {
+            return None;
+        }
+        body.pose(self.up, self.forward)
+    }
+
+    pub fn attack_power(&self) -> i32 {
+        match self.kind {
+            EntityKind::Soldier => 24,
+            EntityKind::Villager => 6,
+            _ => 0,
+        }
+    }
+
+    pub fn attack_range(&self) -> f64 {
+        match self.kind {
+            EntityKind::Soldier => 6.0,
+            EntityKind::Villager => 1.8,
+            _ => 0.0,
+        }
+    }
+
+    pub fn speed(&self) -> f64 {
+        match self.kind {
+            EntityKind::Villager => VILLAGER_SPEED,
+            EntityKind::Soldier => SOLDIER_SPEED,
+            _ => 0.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlayerState {
+    pub seat: u8,
+    pub team: u8,
+    pub ai: bool,
+    pub epoch: u8,
+    pub space_flight: bool,
+    pub viewed_body: u32,
+    pub stock: Stock,
+    pub resigned: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Transfer {
+    pub id: u32,
+    pub owner: u8,
+    pub from_body: u32,
+    pub to_body: u32,
+    pub landing_up: Vector,
+    pub landing_forward: Vector,
+    pub total_ticks: u32,
+    pub ticks_left: u32,
+    pub passengers: Vec<Entity>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum VictoryState {
+    Ongoing,
+    TeamWon(u8),
+    Draw,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Command {
+    SetCamera {
+        body_id: u32,
+    },
+    Move {
+        unit_id: u32,
+        body_id: u32,
+        target_up: Vector,
+    },
+    Gather {
+        unit_id: u32,
+        resource_id: u32,
+    },
+    Attack {
+        unit_id: u32,
+        target_id: u32,
+    },
+    FoundBuilding {
+        builder_id: u32,
+        kind: EntityKind,
+        body_id: u32,
+        target_up: Vector,
+        target_forward: Vector,
+    },
+    Train {
+        building_id: u32,
+        kind: EntityKind,
+    },
+    LaunchTransfer {
+        passenger_ids: Vec<u32>,
+        from_body: u32,
+        to_body: u32,
+        landing_up: Vector,
+        landing_forward: Vector,
+    },
+    Resign,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RecordedCommand {
+    pub tick: u64,
+    pub player: u8,
+    pub command: Command,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SystemSnapshot {
+    pub version: u32,
+    pub seed: u32,
+    pub tick: u64,
+    pub next_entity_id: u32,
+    pub next_transfer_id: u32,
+    pub bodies: Vec<BodySpec>,
+    pub players: Vec<PlayerState>,
+    pub entities: Vec<Entity>,
+    pub transfers: Vec<Transfer>,
+    pub victory: VictoryState,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct System {
+    seed: u32,
+    tick: u64,
+    next_entity_id: u32,
+    next_transfer_id: u32,
+    bodies: Vec<BodySpec>,
+    players: Vec<PlayerState>,
+    entities: Vec<Entity>,
+    transfers: Vec<Transfer>,
+    victory: VictoryState,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CommandError {
+    MatchEnded,
+    InvalidPlayer,
+    UnknownBody,
+    WrongBody,
+    UnknownEntity,
+    NotOwned,
+    InvalidUnit,
+    InvalidTarget,
+    NotDryLand,
+    BlockedSite,
+    InsufficientResources,
+    SpaceFlightRequired,
+    LaunchpadRequired,
+    OutOfBoardingRange,
+    InvalidPassengers,
+    QueueFull,
+}
+
+pub fn transit_ticks(from_body: u32, to_body: u32) -> u32 {
+    match (from_body.min(to_body), from_body.max(to_body)) {
+        (0, 1) => 25,
+        (1, 2) => 45,
+        (0, 2) => 60,
+        (a, b) if a != b => 30 + 15 * (b - a),
+        _ => 0,
+    }
+}
+
+fn default_tangent(up: Vector) -> Vector {
+    let reference = if up[1].abs() < 0.9 {
+        [0., 1., 0.]
+    } else {
+        [1., 0., 0.]
+    };
+    let right = unit(cross(reference, up)).unwrap_or([1., 0., 0.]);
+    unit(cross(up, right)).unwrap_or([0., 0., 1.])
+}
+
+impl System {
+    /// Standard three-body late-epoch system: Home Planet (2048 m), Moon (384 m),
+    /// and Second Planet (2048 m). Players start on Body 0 with real dry camps
+    /// generated by `settlement::camps`, while Body 1 and Body 2 begin uninhabited
+    /// with dry exploration/colonization sites and local resources.
+    pub fn standard(seed: u32, seats: u8, ai_mask: u8, epoch: u8) -> Option<Self> {
+        if !(2..=8).contains(&seats) || !(1..=15).contains(&epoch) {
+            return None;
+        }
+        let bodies = vec![
+            BodySpec {
+                id: 0,
+                kind: BodyKind::Planet,
+                radius: 2048.0,
+            },
+            BodySpec {
+                id: 1,
+                kind: BodyKind::Moon,
+                radius: 384.0,
+            },
+            BodySpec {
+                id: 2,
+                kind: BodyKind::Planet,
+                radius: 2048.0,
+            },
+        ];
+        let home_camps = camps(bodies[0].body()?, seed, u32::from(seats))?;
+        let moon_camps = camps(bodies[1].body()?, seed, u32::from(seats))?;
+        let second_camps = camps(bodies[2].body()?, seed, u32::from(seats))?;
+
+        let space_flight = epoch >= 15;
+        let players = (0..seats)
+            .map(|seat| PlayerState {
+                seat,
+                team: seat,
+                ai: (ai_mask & (1 << seat)) != 0,
+                epoch,
+                space_flight,
+                viewed_body: 0,
+                stock: Stock {
+                    food: 1500,
+                    wood: 1200,
+                    stone: 800,
+                    gold: 1000,
+                    iron: 1200,
+                },
+                resigned: false,
+            })
+            .collect();
+
+        let mut system = Self {
+            seed,
+            tick: 0,
+            next_entity_id: 1,
+            next_transfer_id: 1,
+            bodies,
+            players,
+            entities: Vec::new(),
+            transfers: Vec::new(),
+            victory: VictoryState::Ongoing,
+        };
+
+        for (seat, camp) in home_camps.iter().enumerate() {
+            let owner = Some(seat as u8);
+            for &(kind_id, pose) in &camp.entities {
+                match kind_id {
+                    4 => {
+                        system.spawn(owner, EntityKind::TownCentre, pose);
+                    }
+                    6 => {
+                        system.spawn(owner, EntityKind::Villager, pose);
+                    }
+                    7 => {
+                        system.spawn(owner, EntityKind::Soldier, pose);
+                    }
+                    3 => {
+                        system.spawn(None, EntityKind::Tree, pose);
+                    }
+                    0..=2 => {
+                        system.spawn(None, EntityKind::Mineral, pose);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        // Seed natural local resources on Moon and Second Planet without player units.
+        for remote in [&moon_camps, &second_camps] {
+            for camp in remote {
+                for &(kind_id, pose) in &camp.entities {
+                    match kind_id {
+                        3 => {
+                            system.spawn(None, EntityKind::Tree, pose);
+                        }
+                        0..=2 => {
+                            system.spawn(None, EntityKind::Mineral, pose);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        Some(system)
+    }
+
+    pub fn snapshot(&self) -> SystemSnapshot {
+        SystemSnapshot {
+            version: VERSION,
+            seed: self.seed,
+            tick: self.tick,
+            next_entity_id: self.next_entity_id,
+            next_transfer_id: self.next_transfer_id,
+            bodies: self.bodies.clone(),
+            players: self.players.clone(),
+            entities: self.entities.clone(),
+            transfers: self.transfers.clone(),
+            victory: self.victory,
+        }
+    }
+
+    pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
+        if snapshot.version != VERSION || snapshot.bodies.is_empty() || snapshot.players.len() < 2 {
+            return None;
+        }
+        for spec in &snapshot.bodies {
+            spec.body()?;
+        }
+        for (idx, p) in snapshot.players.iter().enumerate() {
+            if usize::from(p.seat) != idx {
+                return None;
+            }
+            if !snapshot.bodies.iter().any(|b| b.id == p.viewed_body) {
+                return None;
+            }
+        }
+        for e in &snapshot.entities {
+            let body = snapshot.bodies.iter().find(|b| b.id == e.body_id)?.body()?;
+            e.pose(body)?;
+            if let Some(owner) = e.owner
+                && usize::from(owner) >= snapshot.players.len()
+            {
+                return None;
+            }
+        }
+        for tr in &snapshot.transfers {
+            let to = snapshot
+                .bodies
+                .iter()
+                .find(|b| b.id == tr.to_body)?
+                .body()?;
+            if !snapshot.bodies.iter().any(|b| b.id == tr.from_body)
+                || tr.from_body == tr.to_body
+                || tr.passengers.is_empty()
+                || tr.passengers.len() > MAX_PASSENGERS
+                || usize::from(tr.owner) >= snapshot.players.len()
+            {
+                return None;
+            }
+            to.pose(tr.landing_up, tr.landing_forward)?;
+        }
+        Some(Self {
+            seed: snapshot.seed,
+            tick: snapshot.tick,
+            next_entity_id: snapshot.next_entity_id,
+            next_transfer_id: snapshot.next_transfer_id,
+            bodies: snapshot.bodies,
+            players: snapshot.players,
+            entities: snapshot.entities,
+            transfers: snapshot.transfers,
+            victory: snapshot.victory,
+        })
+    }
+
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string(&self.snapshot())
+    }
+
+    pub fn from_json(raw: &str) -> Option<Self> {
+        let snap: SystemSnapshot = serde_json::from_str(raw).ok()?;
+        Self::restore(snap)
+    }
+
+    pub fn seed(&self) -> u32 {
+        self.seed
+    }
+
+    pub fn tick(&self) -> u64 {
+        self.tick
+    }
+
+    pub fn bodies(&self) -> &[BodySpec] {
+        &self.bodies
+    }
+
+    pub fn players(&self) -> &[PlayerState] {
+        &self.players
+    }
+
+    pub fn entities(&self) -> &[Entity] {
+        &self.entities
+    }
+
+    pub fn transfers(&self) -> &[Transfer] {
+        &self.transfers
+    }
+
+    pub fn victory(&self) -> VictoryState {
+        self.victory
+    }
+
+    pub fn body(&self, body_id: u32) -> Option<Body> {
+        self.bodies.iter().find(|b| b.id == body_id)?.body()
+    }
+
+    pub fn surface(&self, body_id: u32) -> Option<Surface> {
+        Some(Surface::new(self.body(body_id)?, self.seed))
+    }
+
+    pub fn entity(&self, id: u32) -> Option<&Entity> {
+        self.entities.iter().find(|e| e.id == id)
+    }
+
+    /// Great-circle surface distance between two entities. Returns `None` if
+    /// they are on different celestial bodies, even at identical local vectors.
+    pub fn surface_distance(&self, a: u32, b: u32) -> Option<f64> {
+        let ea = self.entity(a)?;
+        let eb = self.entity(b)?;
+        if ea.body_id != eb.body_id {
+            return None;
+        }
+        let body = self.body(ea.body_id)?;
+        ea.pose(body)?.distance(eb.pose(body)?)
+    }
+
+    /// Entities visible to `player` on `body_id`. Strictly isolated by body:
+    /// observers on other celestial bodies never reveal `body_id`.
+    pub fn visible_entities(&self, player: u8, body_id: u32) -> Vec<u32> {
+        let Some(team) = self.players.get(usize::from(player)).map(|p| p.team) else {
+            return Vec::new();
+        };
+        let Some(body) = self.body(body_id) else {
+            return Vec::new();
+        };
+        let observers: Vec<(Pose, f64)> = self
+            .entities
+            .iter()
+            .filter(|e| {
+                e.body_id == body_id
+                    && e.hp > 0
+                    && e.owner
+                        .and_then(|o| self.players.get(usize::from(o)))
+                        .is_some_and(|p| p.team == team)
+            })
+            .filter_map(|e| Some((e.pose(body)?, e.kind.sight())))
+            .collect();
+        if observers.is_empty() {
+            return Vec::new();
+        }
+        self.entities
+            .iter()
+            .filter(|e| {
+                if e.body_id != body_id || e.hp <= 0 {
+                    return false;
+                }
+                if e.owner
+                    .and_then(|o| self.players.get(usize::from(o)))
+                    .is_some_and(|p| p.team == team)
+                {
+                    return true;
+                }
+                let Some(pose) = e.pose(body) else {
+                    return false;
+                };
+                observers
+                    .iter()
+                    .any(|&(obs, sight)| obs.distance(pose).is_some_and(|d| d <= sight))
+            })
+            .map(|e| e.id)
+            .collect()
+    }
+
+    pub fn address_of(&self, entity_id: u32) -> Option<Address> {
+        let entity = self.entity(entity_id)?;
+        let body = self.body(entity.body_id)?;
+        Some(Address::from(entity.pose(body)?))
+    }
+
+    /// Deterministic dry landing point on `body_id` suitable for exploration
+    /// and colonization tests (uses `settlement::camps`).
+    pub fn dry_landing_pose(&self, body_id: u32, seat_index: usize) -> Option<Pose> {
+        let body = self.body(body_id)?;
+        let sites = camps(body, self.seed, u32::from(self.players.len() as u8))?;
+        sites.get(seat_index).map(|c| c.centre)
+    }
+
+    fn spawn(&mut self, owner: Option<u8>, kind: EntityKind, pose: Pose) -> u32 {
+        let id = self.next_entity_id;
+        self.next_entity_id += 1;
+        let max_hp = kind.max_hp();
+        self.entities.push(Entity {
+            id,
+            owner,
+            kind,
+            body_id: pose.body().id(),
+            up: pose.up(),
+            forward: pose.forward(),
+            hp: max_hp,
+            max_hp,
+            cooldown: 0,
+            carry: 0,
+            carry_wood: true,
+            queue: Vec::new(),
+            order: EntityOrder::Idle,
+        });
+        id
+    }
+
+    fn is_dry_site(&self, body_id: u32, up: Vector, radius: f64) -> bool {
+        let Some(body) = self.body(body_id) else {
+            return false;
+        };
+        let Some(surface) = self.surface(body_id) else {
+            return false;
+        };
+        let Some(pose) = body.pose(up, default_tangent(up)) else {
+            return false;
+        };
+        let Some(height) = surface.height(pose.up()) else {
+            return false;
+        };
+        if height <= 0.0 {
+            return false;
+        }
+        // Verify perimeter dry clearance around the continuous site without grid snap.
+        for step in 0..8 {
+            let angle = f64::from(step) * std::f64::consts::FRAC_PI_4;
+            let Some(turned) = pose.turn(angle) else {
+                return false;
+            };
+            let Some(sample) = turned.advance(radius) else {
+                return false;
+            };
+            if surface.height(sample.up()).is_none_or(|h| h <= 0.0) {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn site_clear_on_body(&self, body_id: u32, up: Vector, radius: f64) -> bool {
+        let Some(body) = self.body(body_id) else {
+            return false;
+        };
+        let Some(probe) = body.pose(up, default_tangent(up)) else {
+            return false;
+        };
+        !self.entities.iter().any(|e| {
+            e.body_id == body_id
+                && e.hp > 0
+                && (e.kind.is_building() || e.kind.is_resource())
+                && e.pose(body)
+                    .and_then(|p| p.distance(probe))
+                    .is_some_and(|d| d < radius + e.kind.footprint())
+        })
+    }
+
+    pub fn command(&mut self, player: u8, cmd: Command) -> Result<(), CommandError> {
+        if self.victory != VictoryState::Ongoing {
+            return Err(CommandError::MatchEnded);
+        }
+        let Some(p) = self.players.get(usize::from(player)) else {
+            return Err(CommandError::InvalidPlayer);
+        };
+        if p.resigned {
+            return Err(CommandError::InvalidPlayer);
+        }
+
+        match cmd {
+            Command::SetCamera { body_id } => {
+                if !self.bodies.iter().any(|b| b.id == body_id) {
+                    return Err(CommandError::UnknownBody);
+                }
+                self.players[usize::from(player)].viewed_body = body_id;
+                Ok(())
+            }
+            Command::Resign => {
+                self.players[usize::from(player)].resigned = true;
+                self.entities.retain(|e| e.owner != Some(player));
+                self.transfers.retain(|t| t.owner != player);
+                self.update_victory();
+                Ok(())
+            }
+            Command::Move {
+                unit_id,
+                body_id,
+                target_up,
+            } => {
+                let target_up = unit(target_up).ok_or(CommandError::InvalidTarget)?;
+                let Some(idx) = self
+                    .entities
+                    .iter()
+                    .position(|e| e.id == unit_id && e.hp > 0)
+                else {
+                    return Err(CommandError::UnknownEntity);
+                };
+                if self.entities[idx].owner != Some(player) {
+                    return Err(CommandError::NotOwned);
+                }
+                if !self.entities[idx].kind.is_mobile() {
+                    return Err(CommandError::InvalidUnit);
+                }
+                if self.entities[idx].body_id != body_id {
+                    return Err(CommandError::WrongBody);
+                }
+                if !self.is_dry_site(body_id, target_up, self.entities[idx].kind.footprint()) {
+                    return Err(CommandError::NotDryLand);
+                }
+                self.entities[idx].order = EntityOrder::MoveTo { target_up };
+                Ok(())
+            }
+            Command::Gather {
+                unit_id,
+                resource_id,
+            } => {
+                let Some(u_idx) = self
+                    .entities
+                    .iter()
+                    .position(|e| e.id == unit_id && e.hp > 0)
+                else {
+                    return Err(CommandError::UnknownEntity);
+                };
+                let Some(res) = self
+                    .entities
+                    .iter()
+                    .find(|e| e.id == resource_id && e.hp > 0)
+                else {
+                    return Err(CommandError::InvalidTarget);
+                };
+                if self.entities[u_idx].owner != Some(player) {
+                    return Err(CommandError::NotOwned);
+                }
+                if self.entities[u_idx].kind != EntityKind::Villager {
+                    return Err(CommandError::InvalidUnit);
+                }
+                if !res.kind.is_resource() {
+                    return Err(CommandError::InvalidTarget);
+                }
+                if self.entities[u_idx].body_id != res.body_id {
+                    return Err(CommandError::WrongBody);
+                }
+                self.entities[u_idx].order = EntityOrder::Gather { resource_id };
+                Ok(())
+            }
+            Command::Attack { unit_id, target_id } => {
+                let Some(u_idx) = self
+                    .entities
+                    .iter()
+                    .position(|e| e.id == unit_id && e.hp > 0)
+                else {
+                    return Err(CommandError::UnknownEntity);
+                };
+                let Some(target) = self.entities.iter().find(|e| e.id == target_id && e.hp > 0)
+                else {
+                    return Err(CommandError::InvalidTarget);
+                };
+                if self.entities[u_idx].owner != Some(player) {
+                    return Err(CommandError::NotOwned);
+                }
+                if self.entities[u_idx].attack_power() <= 0 {
+                    return Err(CommandError::InvalidUnit);
+                }
+                if self.entities[u_idx].body_id != target.body_id {
+                    return Err(CommandError::WrongBody);
+                }
+                let Some(target_owner) = target.owner else {
+                    return Err(CommandError::InvalidTarget);
+                };
+                if self.players[usize::from(target_owner)].team
+                    == self.players[usize::from(player)].team
+                {
+                    return Err(CommandError::InvalidTarget);
+                }
+                self.entities[u_idx].order = EntityOrder::Attack { target_id };
+                Ok(())
+            }
+            Command::FoundBuilding {
+                builder_id,
+                kind,
+                body_id,
+                target_up,
+                target_forward,
+            } => {
+                if !kind.is_building() {
+                    return Err(CommandError::InvalidTarget);
+                }
+                let body = self.body(body_id).ok_or(CommandError::UnknownBody)?;
+                let site_pose = body
+                    .pose(target_up, target_forward)
+                    .ok_or(CommandError::InvalidTarget)?;
+                let Some(u_idx) = self
+                    .entities
+                    .iter()
+                    .position(|e| e.id == builder_id && e.hp > 0)
+                else {
+                    return Err(CommandError::UnknownEntity);
+                };
+                if self.entities[u_idx].owner != Some(player) {
+                    return Err(CommandError::NotOwned);
+                }
+                if self.entities[u_idx].kind != EntityKind::Villager {
+                    return Err(CommandError::InvalidUnit);
+                }
+                if self.entities[u_idx].body_id != body_id {
+                    return Err(CommandError::WrongBody);
+                }
+                if kind == EntityKind::Launchpad && !self.players[usize::from(player)].space_flight
+                {
+                    return Err(CommandError::SpaceFlightRequired);
+                }
+                if !self.is_dry_site(body_id, site_pose.up(), kind.footprint()) {
+                    return Err(CommandError::NotDryLand);
+                }
+                if !self.site_clear_on_body(body_id, site_pose.up(), kind.footprint()) {
+                    return Err(CommandError::BlockedSite);
+                }
+                if !self.players[usize::from(player)].stock.deduct(kind.cost()) {
+                    return Err(CommandError::InsufficientResources);
+                }
+                self.entities[u_idx].order = EntityOrder::FoundBuilding {
+                    kind,
+                    target_up: site_pose.up(),
+                    target_forward: site_pose.forward(),
+                    ticks_left: kind.build_ticks(),
+                };
+                Ok(())
+            }
+            Command::Train { building_id, kind } => {
+                if !kind.is_mobile() {
+                    return Err(CommandError::InvalidUnit);
+                }
+                let Some(b_idx) = self
+                    .entities
+                    .iter()
+                    .position(|e| e.id == building_id && e.hp > 0)
+                else {
+                    return Err(CommandError::UnknownEntity);
+                };
+                if self.entities[b_idx].owner != Some(player) {
+                    return Err(CommandError::NotOwned);
+                }
+                if self.entities[b_idx].kind != EntityKind::TownCentre {
+                    return Err(CommandError::InvalidTarget);
+                }
+                if self.entities[b_idx].queue.len() >= 8 {
+                    return Err(CommandError::QueueFull);
+                }
+                if !self.players[usize::from(player)].stock.deduct(kind.cost()) {
+                    return Err(CommandError::InsufficientResources);
+                }
+                self.entities[b_idx].queue.push(ProductionJob {
+                    kind,
+                    ticks_left: kind.build_ticks(),
+                });
+                Ok(())
+            }
+            Command::LaunchTransfer {
+                passenger_ids,
+                from_body,
+                to_body,
+                landing_up,
+                landing_forward,
+            } => {
+                let p = &self.players[usize::from(player)];
+                if p.epoch < 15 || !p.space_flight {
+                    return Err(CommandError::SpaceFlightRequired);
+                }
+                if from_body == to_body {
+                    return Err(CommandError::WrongBody);
+                }
+                let origin = self.body(from_body).ok_or(CommandError::UnknownBody)?;
+                let dest = self.body(to_body).ok_or(CommandError::UnknownBody)?;
+                let landing_pose = dest
+                    .pose(landing_up, landing_forward)
+                    .ok_or(CommandError::InvalidTarget)?;
+                if !self.is_dry_site(to_body, landing_pose.up(), 1.5) {
+                    return Err(CommandError::NotDryLand);
+                }
+                if passenger_ids.is_empty() || passenger_ids.len() > MAX_PASSENGERS {
+                    return Err(CommandError::InvalidPassengers);
+                }
+                // Check for duplicate passenger IDs.
+                for i in 0..passenger_ids.len() {
+                    if passenger_ids[i + 1..].contains(&passenger_ids[i]) {
+                        return Err(CommandError::InvalidPassengers);
+                    }
+                }
+                let launchpads: Vec<Pose> = self
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        e.owner == Some(player)
+                            && e.kind == EntityKind::Launchpad
+                            && e.body_id == from_body
+                            && e.hp > 0
+                    })
+                    .filter_map(|e| e.pose(origin))
+                    .collect();
+                if launchpads.is_empty() {
+                    return Err(CommandError::LaunchpadRequired);
+                }
+                for &pid in &passenger_ids {
+                    let Some(u) = self.entities.iter().find(|e| e.id == pid && e.hp > 0) else {
+                        return Err(CommandError::UnknownEntity);
+                    };
+                    if u.owner != Some(player) {
+                        return Err(CommandError::NotOwned);
+                    }
+                    if !u.kind.is_mobile() {
+                        return Err(CommandError::InvalidPassengers);
+                    }
+                    if u.body_id != from_body {
+                        return Err(CommandError::WrongBody);
+                    }
+                    let Some(upose) = u.pose(origin) else {
+                        return Err(CommandError::WrongBody);
+                    };
+                    if !launchpads
+                        .iter()
+                        .any(|&pad| pad.distance(upose).is_some_and(|d| d <= BOARDING_RANGE))
+                    {
+                        return Err(CommandError::OutOfBoardingRange);
+                    }
+                }
+                let launch_cost = Stock {
+                    food: 0,
+                    wood: LAUNCH_WOOD_COST,
+                    stone: 0,
+                    gold: 0,
+                    iron: LAUNCH_IRON_COST,
+                };
+                if !self.players[usize::from(player)].stock.deduct(launch_cost) {
+                    return Err(CommandError::InsufficientResources);
+                }
+                let mut passengers = Vec::with_capacity(passenger_ids.len());
+                for &pid in &passenger_ids {
+                    let pos = self.entities.iter().position(|e| e.id == pid).unwrap();
+                    let mut passenger = self.entities.remove(pos);
+                    passenger.order = EntityOrder::Idle;
+                    passenger.cooldown = 0;
+                    passengers.push(passenger);
+                }
+                let total_ticks = transit_ticks(from_body, to_body);
+                let id = self.next_transfer_id;
+                self.next_transfer_id += 1;
+                self.transfers.push(Transfer {
+                    id,
+                    owner: player,
+                    from_body,
+                    to_body,
+                    landing_up: landing_pose.up(),
+                    landing_forward: landing_pose.forward(),
+                    total_ticks,
+                    ticks_left: total_ticks,
+                    passengers,
+                });
+                Ok(())
+            }
+        }
+    }
+
+    pub fn step(&mut self) {
+        if self.victory != VictoryState::Ongoing {
+            return;
+        }
+        self.tick += 1;
+        self.step_transfers();
+        self.step_production();
+        self.step_ai();
+        self.step_entities();
+        self.entities.retain(|e| e.hp > 0);
+        self.update_victory();
+    }
+
+    fn step_transfers(&mut self) {
+        let mut arrived = Vec::new();
+        for i in (0..self.transfers.len()).rev() {
+            if self.transfers[i].ticks_left > 0 {
+                self.transfers[i].ticks_left -= 1;
+            }
+            if self.transfers[i].ticks_left == 0 {
+                arrived.push(self.transfers.remove(i));
+            }
+        }
+        arrived.reverse();
+        for tr in arrived {
+            let Some(dest) = self.body(tr.to_body) else {
+                continue;
+            };
+            let Some(surface) = self.surface(tr.to_body) else {
+                continue;
+            };
+            let Some(centre) = dest.pose(tr.landing_up, tr.landing_forward) else {
+                continue;
+            };
+            for (slot, mut unit) in tr.passengers.into_iter().enumerate() {
+                let pose = if slot == 0 {
+                    centre
+                } else {
+                    let angle = (slot as f64) * std::f64::consts::TAU / 8.0;
+                    let candidate =
+                        settlement::offset(centre, 1.4 * libm::cos(angle), 1.4 * libm::sin(angle));
+                    if surface.height(candidate.up()).is_some_and(|h| h > 0.0) {
+                        candidate
+                    } else {
+                        centre
+                    }
+                };
+                unit.body_id = tr.to_body;
+                unit.up = pose.up();
+                unit.forward = pose.forward();
+                unit.order = EntityOrder::Idle;
+                self.entities.push(unit);
+            }
+        }
+    }
+
+    fn step_production(&mut self) {
+        let mut spawned: Vec<(u8, EntityKind, Pose)> = Vec::new();
+        let bodies = self.bodies.clone();
+        let seed = self.seed;
+        for entity in &mut self.entities {
+            if entity.hp <= 0 || entity.queue.is_empty() {
+                continue;
+            }
+            let Some(owner) = entity.owner else {
+                continue;
+            };
+            if entity.queue[0].ticks_left > 0 {
+                entity.queue[0].ticks_left -= 1;
+            }
+            if entity.queue[0].ticks_left == 0 {
+                let job = entity.queue.remove(0);
+                if let Some(body) = bodies
+                    .iter()
+                    .find(|b| b.id == entity.body_id)
+                    .and_then(|b| b.body())
+                    && let Some(centre) = entity.pose(body)
+                {
+                    let surface = Surface::new(body, seed);
+                    let exit = settlement::offset(centre, 0.0, -(entity.kind.footprint() + 1.2));
+                    let pose = if surface.height(exit.up()).is_some_and(|h| h > 0.0) {
+                        exit
+                    } else {
+                        centre
+                    };
+                    spawned.push((owner, job.kind, pose));
+                }
+            }
+        }
+        for (owner, kind, pose) in spawned {
+            self.spawn(Some(owner), kind, pose);
+        }
+    }
+
+    fn step_ai(&mut self) {
+        if !self.tick.is_multiple_of(5) {
+            return;
+        }
+        let ai_players: Vec<(u8, u8)> = self
+            .players
+            .iter()
+            .filter(|p| p.ai && !p.resigned)
+            .map(|p| (p.seat, p.team))
+            .collect();
+        for (seat, team) in ai_players {
+            // 1. Produce defenders on every body where this AI owns a TownCentre.
+            let towns: Vec<(u32, u32)> = self
+                .entities
+                .iter()
+                .filter(|e| {
+                    e.owner == Some(seat)
+                        && e.kind == EntityKind::TownCentre
+                        && e.hp > 0
+                        && e.queue.is_empty()
+                })
+                .map(|e| (e.id, e.body_id))
+                .collect();
+            for (town_id, body_id) in towns {
+                let soldiers_on_body = self
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        e.owner == Some(seat)
+                            && e.kind == EntityKind::Soldier
+                            && e.body_id == body_id
+                            && e.hp > 0
+                    })
+                    .count();
+                if soldiers_on_body < 4 {
+                    let _ = self.command(
+                        seat,
+                        Command::Train {
+                            building_id: town_id,
+                            kind: EntityKind::Soldier,
+                        },
+                    );
+                }
+            }
+            // 2. Engage nearest visible enemy on the SAME celestial body.
+            let idle_soldiers: Vec<(u32, u32)> = self
+                .entities
+                .iter()
+                .filter(|e| {
+                    e.owner == Some(seat)
+                        && e.kind == EntityKind::Soldier
+                        && e.hp > 0
+                        && matches!(e.order, EntityOrder::Idle)
+                })
+                .map(|e| (e.id, e.body_id))
+                .collect();
+            for (soldier_id, body_id) in idle_soldiers {
+                let Some(body) = self.body(body_id) else {
+                    continue;
+                };
+                let Some(spose) = self.entity(soldier_id).and_then(|e| e.pose(body)) else {
+                    continue;
+                };
+                let visible = self.visible_entities(seat, body_id);
+                let mut best: Option<(f64, u32)> = None;
+                for tid in visible {
+                    let Some(target) = self.entity(tid) else {
+                        continue;
+                    };
+                    if target.body_id != body_id || target.hp <= 0 {
+                        continue;
+                    }
+                    let Some(t_owner) = target.owner else {
+                        continue;
+                    };
+                    if self.players[usize::from(t_owner)].team == team {
+                        continue;
+                    }
+                    if let Some(d) = target.pose(body).and_then(|tp| spose.distance(tp))
+                        && d <= 36.0
+                        && best.is_none_or(|(bd, bid)| d < bd || (d == bd && tid < bid))
+                    {
+                        best = Some((d, tid));
+                    }
+                }
+                if let Some((_, target_id)) = best {
+                    let _ = self.command(
+                        seat,
+                        Command::Attack {
+                            unit_id: soldier_id,
+                            target_id,
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    fn step_entities(&mut self) {
+        let mut damage_events: Vec<(u32, i32)> = Vec::new();
+        let mut new_buildings: Vec<(u8, EntityKind, Pose)> = Vec::new();
+        let ids: Vec<u32> = self.entities.iter().map(|e| e.id).collect();
+
+        for id in ids {
+            let Some(idx) = self.entities.iter().position(|e| e.id == id && e.hp > 0) else {
+                continue;
+            };
+            if self.entities[idx].cooldown > 0 {
+                self.entities[idx].cooldown -= 1;
+            }
+            let body_id = self.entities[idx].body_id;
+            let Some(body) = self.body(body_id) else {
+                continue;
+            };
+            let Some(surface) = self.surface(body_id) else {
+                continue;
+            };
+            let order = self.entities[idx].order;
+            match order {
+                EntityOrder::Idle => {}
+                EntityOrder::MoveTo { target_up } => {
+                    if let Some(next_pose) = self.walk_toward(idx, body, surface, target_up, 0.05) {
+                        self.entities[idx].up = next_pose.up();
+                        self.entities[idx].forward = next_pose.forward();
+                        if let Some(target_pose) = body.pose(target_up, default_tangent(target_up))
+                            && next_pose.distance(target_pose).is_some_and(|d| d <= 0.1)
+                        {
+                            self.entities[idx].order = EntityOrder::Idle;
+                        }
+                    } else {
+                        self.entities[idx].order = EntityOrder::Idle;
+                    }
+                }
+                EntityOrder::Gather { resource_id } => {
+                    let Some(r_idx) = self
+                        .entities
+                        .iter()
+                        .position(|e| e.id == resource_id && e.hp > 0 && e.body_id == body_id)
+                    else {
+                        self.entities[idx].order = EntityOrder::Idle;
+                        continue;
+                    };
+                    let res_up = self.entities[r_idx].up;
+                    let is_wood = self.entities[r_idx].kind == EntityKind::Tree;
+                    let dist = self
+                        .surface_distance(id, resource_id)
+                        .unwrap_or(f64::INFINITY);
+                    if dist > GATHER_RANGE {
+                        if let Some(next_pose) =
+                            self.walk_toward(idx, body, surface, res_up, GATHER_RANGE * 0.5)
+                        {
+                            self.entities[idx].up = next_pose.up();
+                            self.entities[idx].forward = next_pose.forward();
+                        } else {
+                            self.entities[idx].order = EntityOrder::Idle;
+                        }
+                    } else {
+                        let amount = 2.min(self.entities[r_idx].hp as u32);
+                        self.entities[r_idx].hp -= amount as i32;
+                        self.entities[idx].carry =
+                            (self.entities[idx].carry + amount).min(CARRY_CAP);
+                        self.entities[idx].carry_wood = is_wood;
+                        if self.entities[idx].carry >= CARRY_CAP || self.entities[r_idx].hp <= 0 {
+                            if let Some(owner) = self.entities[idx].owner
+                                && let Some(depot_id) =
+                                    self.nearest_depot_on_body(owner, body_id, idx)
+                            {
+                                self.entities[idx].order = EntityOrder::ReturnResource { depot_id };
+                            } else {
+                                self.entities[idx].order = EntityOrder::Idle;
+                            }
+                        }
+                    }
+                }
+                EntityOrder::ReturnResource { depot_id } => {
+                    let Some(d_idx) = self.entities.iter().position(|e| {
+                        e.id == depot_id
+                            && e.hp > 0
+                            && e.body_id == body_id
+                            && e.kind == EntityKind::TownCentre
+                    }) else {
+                        self.entities[idx].order = EntityOrder::Idle;
+                        continue;
+                    };
+                    let depot_up = self.entities[d_idx].up;
+                    let dist = self.surface_distance(id, depot_id).unwrap_or(f64::INFINITY);
+                    if dist > DEPOSIT_RANGE {
+                        if let Some(next_pose) =
+                            self.walk_toward(idx, body, surface, depot_up, DEPOSIT_RANGE * 0.5)
+                        {
+                            self.entities[idx].up = next_pose.up();
+                            self.entities[idx].forward = next_pose.forward();
+                        } else {
+                            self.entities[idx].order = EntityOrder::Idle;
+                        }
+                    } else {
+                        let amount = self.entities[idx].carry;
+                        if let Some(owner) = self.entities[idx].owner {
+                            if self.entities[idx].carry_wood {
+                                self.players[usize::from(owner)].stock.wood += amount;
+                            } else {
+                                self.players[usize::from(owner)].stock.iron += amount;
+                            }
+                        }
+                        self.entities[idx].carry = 0;
+                        self.entities[idx].order = EntityOrder::Idle;
+                    }
+                }
+                EntityOrder::Attack { target_id } => {
+                    let Some(t_idx) = self
+                        .entities
+                        .iter()
+                        .position(|e| e.id == target_id && e.hp > 0 && e.body_id == body_id)
+                    else {
+                        self.entities[idx].order = EntityOrder::Idle;
+                        continue;
+                    };
+                    let target_up = self.entities[t_idx].up;
+                    let range =
+                        self.entities[idx].attack_range() + self.entities[t_idx].kind.footprint();
+                    let dist = self
+                        .surface_distance(id, target_id)
+                        .unwrap_or(f64::INFINITY);
+                    if dist > range {
+                        if let Some(next_pose) =
+                            self.walk_toward(idx, body, surface, target_up, range * 0.5)
+                        {
+                            self.entities[idx].up = next_pose.up();
+                            self.entities[idx].forward = next_pose.forward();
+                        } else {
+                            self.entities[idx].order = EntityOrder::Idle;
+                        }
+                    } else if self.entities[idx].cooldown == 0 {
+                        let dmg = self.entities[idx].attack_power();
+                        damage_events.push((target_id, dmg));
+                        self.entities[idx].cooldown = 4;
+                    }
+                }
+                EntityOrder::FoundBuilding {
+                    kind,
+                    target_up,
+                    target_forward,
+                    ticks_left,
+                } => {
+                    let Some(site_pose) = body.pose(target_up, target_forward) else {
+                        self.entities[idx].order = EntityOrder::Idle;
+                        continue;
+                    };
+                    let dist = self.entities[idx]
+                        .pose(body)
+                        .and_then(|p| p.distance(site_pose))
+                        .unwrap_or(f64::INFINITY);
+                    if dist > kind.footprint() + 1.5 {
+                        if let Some(next_pose) =
+                            self.walk_toward(idx, body, surface, target_up, kind.footprint() + 1.0)
+                        {
+                            self.entities[idx].up = next_pose.up();
+                            self.entities[idx].forward = next_pose.forward();
+                        } else {
+                            self.entities[idx].order = EntityOrder::Idle;
+                        }
+                    } else if ticks_left > 1 {
+                        self.entities[idx].order = EntityOrder::FoundBuilding {
+                            kind,
+                            target_up,
+                            target_forward,
+                            ticks_left: ticks_left - 1,
+                        };
+                    } else {
+                        if let Some(owner) = self.entities[idx].owner {
+                            new_buildings.push((owner, kind, site_pose));
+                        }
+                        self.entities[idx].order = EntityOrder::Idle;
+                    }
+                }
+            }
+        }
+
+        for (target_id, dmg) in damage_events {
+            if let Some(target) = self.entities.iter_mut().find(|e| e.id == target_id) {
+                target.hp = (target.hp - dmg).max(0);
+            }
+        }
+        for (owner, kind, pose) in new_buildings {
+            self.spawn(Some(owner), kind, pose);
+        }
+    }
+
+    fn walk_toward(
+        &self,
+        idx: usize,
+        body: Body,
+        surface: Surface,
+        target_up: Vector,
+        stop_margin: f64,
+    ) -> Option<Pose> {
+        let current = self.entities[idx].pose(body)?;
+        let dest = body.pose(target_up, default_tangent(target_up))?;
+        let dist = current.distance(dest)?;
+        if dist <= stop_margin {
+            return Some(current);
+        }
+        let step_budget = self.entities[idx].speed().min(dist - stop_margin).max(0.0);
+        if step_budget <= 0.0 {
+            return Some(current);
+        }
+        let axis = cross(current.up(), dest.up());
+        let steered = match unit(axis) {
+            Some(normal) => body.pose(current.up(), cross(normal, current.up()))?,
+            None => current,
+        };
+        let travel =
+            surface.walk_disc(steered, step_budget, self.entities[idx].kind.footprint())?;
+        if travel.metres <= 1e-9 {
+            return None;
+        }
+        Some(travel.pose)
+    }
+
+    fn nearest_depot_on_body(&self, owner: u8, body_id: u32, unit_idx: usize) -> Option<u32> {
+        let body = self.body(body_id)?;
+        let upose = self.entities[unit_idx].pose(body)?;
+        self.entities
+            .iter()
+            .filter(|e| {
+                e.owner == Some(owner)
+                    && e.kind == EntityKind::TownCentre
+                    && e.body_id == body_id
+                    && e.hp > 0
+            })
+            .filter_map(|e| Some((e.pose(body)?.distance(upose)?, e.id)))
+            .min_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)))
+            .map(|(_, id)| id)
+    }
+
+    fn update_victory(&mut self) {
+        let mut active_teams = 0u32;
+        for p in &self.players {
+            if p.resigned {
+                continue;
+            }
+            let has_surface = self
+                .entities
+                .iter()
+                .any(|e| e.owner == Some(p.seat) && e.hp > 0);
+            let has_transfer = self.transfers.iter().any(|t| t.owner == p.seat);
+            if has_surface || has_transfer {
+                active_teams |= 1 << p.team;
+            }
+        }
+        self.victory = match active_teams.count_ones() {
+            0 => VictoryState::Draw,
+            1 => VictoryState::TeamWon(active_teams.trailing_zeros() as u8),
+            _ => VictoryState::Ongoing,
+        };
+    }
+
+    /// Simulation-only 64-bit FNV-1a checksum. Deliberately excludes `viewed_body`
+    /// so tests can prove camera switches between planets never alter simulation state.
+    pub fn sim_hash(&self) -> u64 {
+        let mut h: u64 = 0xcbf29ce484222325;
+        let mut mix_u64 = |v: u64| {
+            for b in v.to_le_bytes() {
+                h ^= u64::from(b);
+                h = h.wrapping_mul(0x100000001b3);
+            }
+        };
+        let f64_bits = |v: f64| {
+            if v == 0.0 {
+                0.0_f64.to_bits()
+            } else {
+                v.to_bits()
+            }
+        };
+        mix_u64(u64::from(VERSION));
+        mix_u64(u64::from(self.seed));
+        mix_u64(self.tick);
+        mix_u64(u64::from(self.next_entity_id));
+        mix_u64(u64::from(self.next_transfer_id));
+        mix_u64(match self.victory {
+            VictoryState::Ongoing => 0,
+            VictoryState::TeamWon(t) => 100 + u64::from(t),
+            VictoryState::Draw => 2,
+        });
+        for p in &self.players {
+            mix_u64(u64::from(p.seat));
+            mix_u64(u64::from(p.team));
+            mix_u64(u64::from(p.ai));
+            mix_u64(u64::from(p.epoch));
+            mix_u64(u64::from(p.space_flight));
+            mix_u64(u64::from(p.resigned));
+            mix_u64(u64::from(p.stock.food));
+            mix_u64(u64::from(p.stock.wood));
+            mix_u64(u64::from(p.stock.stone));
+            mix_u64(u64::from(p.stock.gold));
+            mix_u64(u64::from(p.stock.iron));
+        }
+        mix_u64(self.entities.len() as u64);
+        for e in &self.entities {
+            mix_u64(u64::from(e.id));
+            mix_u64(e.owner.map_or(255, u64::from));
+            mix_u64(e.kind as u64);
+            mix_u64(u64::from(e.body_id));
+            mix_u64(e.hp as u64);
+            mix_u64(u64::from(e.cooldown));
+            mix_u64(u64::from(e.carry));
+            mix_u64(e.queue.len() as u64);
+            for job in &e.queue {
+                mix_u64(job.kind as u64);
+                mix_u64(u64::from(job.ticks_left));
+            }
+            for &c in e.up.iter().chain(e.forward.iter()) {
+                mix_u64(f64_bits(c));
+            }
+        }
+        mix_u64(self.transfers.len() as u64);
+        for t in &self.transfers {
+            mix_u64(u64::from(t.id));
+            mix_u64(u64::from(t.owner));
+            mix_u64(u64::from(t.from_body));
+            mix_u64(u64::from(t.to_body));
+            mix_u64(u64::from(t.ticks_left));
+            mix_u64(t.passengers.len() as u64);
+            for &c in t.landing_up.iter().chain(t.landing_forward.iter()) {
+                mix_u64(f64_bits(c));
+            }
+        }
+        h
+    }
+}
+
+pub fn replay(
+    initial: SystemSnapshot,
+    orders: &[RecordedCommand],
+    target_tick: u64,
+) -> Option<System> {
+    let mut sim = System::restore(initial)?;
+    let mut cursor = 0usize;
+    while sim.tick() < target_tick {
+        while cursor < orders.len() && orders[cursor].tick == sim.tick() {
+            let entry = &orders[cursor];
+            sim.command(entry.player, entry.command.clone()).ok()?;
+            cursor += 1;
+        }
+        sim.step();
+    }
+    while cursor < orders.len() && orders[cursor].tick == sim.tick() {
+        let entry = &orders[cursor];
+        sim.command(entry.player, entry.command.clone()).ok()?;
+        cursor += 1;
+    }
+    Some(sim)
+}
+
+/// Deterministic end-to-end multi-body audit shared between native Rust and WASM.
+/// Returns 12 u32 words:
+/// `[0..2]` mid-transfer hash (lo, hi)
+/// `[2..4]` restored post-landing hash (lo, hi)
+/// `[4..6]` colonized 3-body hash (lo, hi)
+/// `[6..8]` final victory replay hash (lo, hi)
+/// `[8]` bodies colonized by player 0 (expected 3)
+/// `[9]` home units trained while viewing Moon/Planet 2 (expected >= 1)
+/// `[10]` victory code (100 = Team 0 won)
+/// `[11]` parity flags bitmask (expected 0b11111 = 31)
+pub fn run_audit(seed: u32) -> Option<[u32; 12]> {
+    let mut sim = System::standard(seed, 2, 0b10, 15)?;
+    let initial = sim.snapshot();
+    let mut log: Vec<RecordedCommand> = Vec::new();
+    let mut issue = |sim: &mut System, player: u8, cmd: Command| -> Result<(), CommandError> {
+        let tick = sim.tick();
+        sim.command(player, cmd.clone())?;
+        log.push(RecordedCommand {
+            tick,
+            player,
+            command: cmd,
+        });
+        Ok(())
+    };
+
+    // Flag 0: cross-body isolation (wrong-body move/attack rejected).
+    let p0_villager = sim
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+        .map(|e| e.id)?;
+    let p0_soldier = sim
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Soldier)
+        .map(|e| e.id)?;
+    let p0_town = sim
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+        .map(|e| e.id)?;
+    let moon_site = sim.dry_landing_pose(1, 0)?;
+    let second_site = sim.dry_landing_pose(2, 0)?;
+    let flag0 = matches!(
+        sim.command(
+            0,
+            Command::Move {
+                unit_id: p0_villager,
+                body_id: 1,
+                target_up: moon_site.up(),
+            }
+        ),
+        Err(CommandError::WrongBody)
+    );
+
+    // Build a Launchpad near Home TownCentre.
+    let home = sim.body(0)?;
+    let home_town_pose = sim.entity(p0_town)?.pose(home)?;
+    let pad_pose = [
+        (0.0, -9.5),
+        (9.5, 0.0),
+        (-9.5, 0.0),
+        (0.0, 9.5),
+        (7.5, -7.5),
+        (-7.5, -7.5),
+    ]
+    .into_iter()
+    .map(|(dx, dz)| settlement::offset(home_town_pose, dx, dz))
+    .find(|p| {
+        sim.is_dry_site(0, p.up(), EntityKind::Launchpad.footprint())
+            && sim.site_clear_on_body(0, p.up(), EntityKind::Launchpad.footprint())
+    })?;
+    issue(
+        &mut sim,
+        0,
+        Command::FoundBuilding {
+            builder_id: p0_villager,
+            kind: EntityKind::Launchpad,
+            body_id: 0,
+            target_up: pad_pose.up(),
+            target_forward: pad_pose.forward(),
+        },
+    )
+    .ok()?;
+    for _ in 0..40 {
+        sim.step();
+    }
+    let home_pad = sim
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Launchpad && e.body_id == 0)?
+        .id;
+
+    // Move soldier close to pad, train another villager on Home, switch camera to Moon!
+    let pad_up = sim.entity(home_pad)?.up;
+    issue(
+        &mut sim,
+        0,
+        Command::Move {
+            unit_id: p0_soldier,
+            body_id: 0,
+            target_up: pad_up,
+        },
+    )
+    .ok()?;
+    for _ in 0..35 {
+        sim.step();
+    }
+    let home_before = sim
+        .entities()
+        .iter()
+        .filter(|e| e.owner == Some(0) && e.body_id == 0 && e.kind == EntityKind::Villager)
+        .count();
+    issue(
+        &mut sim,
+        0,
+        Command::Train {
+            building_id: p0_town,
+            kind: EntityKind::Villager,
+        },
+    )
+    .ok()?;
+    issue(&mut sim, 0, Command::SetCamera { body_id: 1 }).ok()?;
+    issue(
+        &mut sim,
+        0,
+        Command::LaunchTransfer {
+            passenger_ids: vec![p0_villager, p0_soldier],
+            from_body: 0,
+            to_body: 1,
+            landing_up: moon_site.up(),
+            landing_forward: moon_site.forward(),
+        },
+    )
+    .ok()?;
+
+    // Advance half-way through transit to the Moon and snapshot mid-transfer!
+    for _ in 0..12 {
+        sim.step();
+    }
+    let mid_hash = sim.sim_hash();
+    let flag1 = sim.transfers().len() == 1 && sim.transfers()[0].ticks_left == 13;
+    let saved_json = sim.to_json().ok()?;
+    let mut restored = System::from_json(&saved_json)?;
+    let flag2 = restored.sim_hash() == mid_hash && restored.players()[0].viewed_body == 1;
+
+    // Finish transit on restored instance while Home keeps producing in the background.
+    for _ in 0..20 {
+        restored.step();
+    }
+    let post_land_hash = restored.sim_hash();
+    let home_after = restored
+        .entities()
+        .iter()
+        .filter(|e| e.owner == Some(0) && e.body_id == 0 && e.kind == EntityKind::Villager)
+        .count();
+    // p0_villager departed (-1), trained villager spawned (+1), so home_after == home_before.
+    let trained_away = u32::from(home_after == home_before);
+
+    // Colonize the Moon (TownCentre) and launch a second explorer from Home to Planet 2!
+    let moon_builder = restored
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.body_id == 1 && e.kind == EntityKind::Villager)?
+        .id;
+    let moon = restored.body(1)?;
+    let moon_tc_pose = settlement::offset(moon_site, 5.5, 0.0);
+    let moon_tc_pose = if restored.is_dry_site(1, moon_tc_pose.up(), 4.0)
+        && restored.site_clear_on_body(1, moon_tc_pose.up(), 4.0)
+    {
+        moon_tc_pose
+    } else {
+        moon_site
+    };
+    issue(
+        &mut restored,
+        0,
+        Command::FoundBuilding {
+            builder_id: moon_builder,
+            kind: EntityKind::TownCentre,
+            body_id: 1,
+            target_up: moon_tc_pose.up(),
+            target_forward: moon_tc_pose.forward(),
+        },
+    )
+    .ok()?;
+    let home_explorer = restored
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.body_id == 0 && e.kind == EntityKind::Villager)?
+        .id;
+    issue(
+        &mut restored,
+        0,
+        Command::Move {
+            unit_id: home_explorer,
+            body_id: 0,
+            target_up: pad_up,
+        },
+    )
+    .ok()?;
+    for _ in 0..35 {
+        restored.step();
+    }
+    issue(&mut restored, 0, Command::SetCamera { body_id: 2 }).ok()?;
+    issue(
+        &mut restored,
+        0,
+        Command::LaunchTransfer {
+            passenger_ids: vec![home_explorer],
+            from_body: 0,
+            to_body: 2,
+            landing_up: second_site.up(),
+            landing_forward: second_site.forward(),
+        },
+    )
+    .ok()?;
+    for _ in 0..65 {
+        restored.step();
+    }
+    let colonized_hash = restored.sim_hash();
+    let bodies_colonized = (0..3)
+        .filter(|&b| {
+            restored
+                .entities()
+                .iter()
+                .any(|e| e.owner == Some(0) && e.body_id == b && e.hp > 0)
+        })
+        .count() as u32;
+    let flag3 = bodies_colonized == 3
+        && moon.id() == 1
+        && restored.visible_entities(0, 1).contains(&moon_builder);
+
+    // Opponent resigns -> Team 0 wins across all three bodies; replay from tick 0 matches bit-for-bit!
+    issue(&mut restored, 1, Command::Resign).ok()?;
+    let final_hash = restored.sim_hash();
+    let replayed = replay(initial, &log, restored.tick())?;
+    let flag4 = replayed.sim_hash() == final_hash && restored.victory() == VictoryState::TeamWon(0);
+
+    let flags = u32::from(flag0)
+        | (u32::from(flag1) << 1)
+        | (u32::from(flag2) << 2)
+        | (u32::from(flag3) << 3)
+        | (u32::from(flag4) << 4);
+    let victory_code = match restored.victory() {
+        VictoryState::Ongoing => 0,
+        VictoryState::TeamWon(t) => 100 + u32::from(t),
+        VictoryState::Draw => 2,
+    };
+
+    Some([
+        mid_hash as u32,
+        (mid_hash >> 32) as u32,
+        post_land_hash as u32,
+        (post_land_hash >> 32) as u32,
+        colonized_hash as u32,
+        (colonized_hash >> 32) as u32,
+        final_hash as u32,
+        (final_hash >> 32) as u32,
+        bodies_colonized,
+        trained_away,
+        victory_code,
+        flags,
+    ])
+}
+
+#[cfg(target_arch = "wasm32")]
+mod wasm {
+    use super::*;
+    use std::cell::Cell;
+    thread_local! {
+        static AUDIT: Cell<[u32; 12]> = const { Cell::new([0; 12]) };
+    }
+
+    // SAFETY: Unique kernel export. Returns a borrowed 12-u32 buffer until the
+    // next call, or null if the seed cannot generate all three bodies.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn multi_body_audit(seed: u32) -> *const u32 {
+        let Some(words) = run_audit(seed) else {
+            return std::ptr::null();
+        };
+        AUDIT.with(|buf| {
+            buf.set(words);
+            buf.as_ptr().cast()
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn multi_body_transit_ticks(from_body: u32, to_body: u32) -> u32 {
+        transit_ticks(from_body, to_body)
+    }
+}
