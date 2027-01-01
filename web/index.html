@@ -213,7 +213,7 @@
           <select name="mapSize" disabled></select>
         </label>
         <label><span data-en="Rules">Regelwerk</span>
-          <select name="profile">
+          <select name="profile" id="planet-profile">
             <option value="EE" data-en="Base game">Grundspiel</option>
             <option value="AoC">The Art of Conquest</option>
           </select>
@@ -224,7 +224,7 @@
             <option value="deathmatch">Deathmatch</option>
           </select>
         </label>
-        <label><span data-en="Starting epoch">Startepoche</span><select name="startEpoch"></select></label>
+        <label><span data-en="Starting epoch">Startepoche</span><select name="startEpoch" id="planet-age"></select></label>
         <label><span data-en="Final epoch">Endepoche</span><select name="endEpoch"></select></label>
         <label><span data-en="Morale limits">Moralgrenzen</span>
           <select name="moraleMode">
@@ -260,7 +260,7 @@
       <label class="team-option"><input name="revealMap" type="checkbox" value="1"><span data-en="Reveal terrain · Fog of war stays active">Gelände aufdecken · Kriegsnebel bleibt aktiv</span></label>
     </fieldset>
     <fieldset id="planet-settings" hidden disabled>
-      <legend data-en="Globe match">Kugelpartie</legend>
+      <legend data-en="Settings for new matches">Einstellungen für neue Partien</legend>
       <div class="planet-options">
         <canvas width="288" height="288" role="img" aria-labelledby="planet-preview-label"></canvas>
         <div>
@@ -268,7 +268,6 @@
             <input id="planet-seed" type="number" min="0" max="4294967295" step="1" required inputmode="numeric">
           </label>
           <button type="button" data-en="New seed">Neuer Startwert</button>
-          <label><span data-en="Starting age">Startepoche</span><select id="planet-age"></select></label>
           <label><span data-en="Planet radius">Planetenradius</span><select id="planet-radius"></select></label>
           <output></output>
         </div>
@@ -278,7 +277,7 @@
       <section id="planet-rules" hidden>
         <h3 data-en="Two players · Three worlds">Zwei Spieler · Drei Welten</h3>
         <p data-en="Build your settlement on the home planet. In the Space Age, travel to the moon and a second planet.">Baue deine Siedlung auf dem Heimatplaneten auf. Im Weltraumzeitalter erreichst du den Mond und einen zweiten Planeten.</p>
-        <p data-en="This mode uses a tactical map. Both planets use the selected radius. The moon has a radius of 384 m.">Dieser Modus nutzt eine taktische Karte. Die Größe gilt für beide Planeten. Der Mond hat 384 m Radius.</p>
+        <p data-en="Both planets use the selected radius. The moon has a radius of 384 m.">Die Größe gilt für beide Planeten. Der Mond hat 384 m Radius.</p>
         <p data-en="Share the one-use link within five minutes. The match starts when the second player joins.">Teile den einmaligen Link innerhalb von fünf Minuten. Die Partie beginnt beim Beitritt des zweiten Spielers.</p>
       </section>
       <fieldset id="solo-peoples">

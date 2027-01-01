@@ -22,6 +22,8 @@ try{
   await a.click('#keys-cancel')
   await a.click('#home [data-mode=solo]')
   assert.equal(await a.isVisible('[name=room]'),false)
+  assert.equal(await a.inputValue('[name=mapShape]'),'globe')
+  await a.selectOption('[name=mapShape]','rectangle')
   await a.selectOption('[name=difficulty]','easy')
   await a.click('#solo')
   await a.waitForSelector('#ai-difficulty:not([hidden])')
@@ -32,6 +34,8 @@ try{
   for(const lang of ['en','de']){
     const p=await open(lang)
     await p.getByRole('button',{name:lang==='en'?'Multiplayer':'Mehrspieler',exact:true}).click()
+    assert.equal(await p.inputValue('[name=mapShape]'),'globe')
+    await p.selectOption('[name=mapShape]','rectangle')
     await p.fill('[name=room]',room)
     assert.equal(await p.isVisible('#solo'),false)
     await p.click('#lobby button[type=submit]')

@@ -7,8 +7,8 @@ mod exploration;
 use axum::extract::ws::{Message, WebSocket};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earth_sim::globe::system::{
-    BOARDING_RANGE, Command, EntityKind, EntityOrder, LAUNCH_COST, MAX_PASSENGERS, RecordedCommand,
-    System, SystemSnapshot, VictoryState, replay_observed,
+    BOARDING_RANGE, Command, EntityKind, EntityOrder, EpochProfile, LAUNCH_COST, MAX_PASSENGERS,
+    RecordedCommand, Setup, System, SystemSnapshot, VictoryState, replay_observed,
 };
 use exploration::{Cursor, Exploration};
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,8 @@ struct Open {
     seed: Option<u32>,
     radius: Option<u32>,
     epoch: Option<u8>,
+    profile: Option<EpochProfile>,
+    setup: Option<Setup>,
     #[serde(default)]
     solo: bool,
     join: Option<String>,
@@ -82,6 +84,10 @@ struct MatchPayload {
 struct SavedMatch {
     payload: MatchPayload,
     checksum: String,
+}
+
+fn tick_ms(game: &System) -> u64 {
+    crate::match_tick_ms(game.speed_factor())
 }
 
 struct LoadedMatch {
@@ -228,12 +234,22 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     // The original snapshot already carries the complete body specs.
     // Reconstruct from the home radius, then compare every body below.
     let radius = game.bodies()[0].radius as u32;
-    let mut initial = System::with_radius(p.seed, p.seats, p.ai_mask, p.epoch, radius)
-        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
-        .snapshot();
+    let mut initial = System::with_profile(
+        p.seed,
+        p.seats,
+        p.ai_mask,
+        p.epoch,
+        radius,
+        game.players()[0].profile,
+    )
+    .and_then(|system| system.with_setup(p.snapshot.setup))
+    .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+    .snapshot();
     initial.version = p.snapshot.version;
     initial.navigation = p.snapshot.navigation;
+    initial.shared_economy = p.snapshot.shared_economy;
     initial.expedition_ai = p.snapshot.expedition_ai;
+    initial.second_planet_ai = p.snapshot.second_planet_ai;
     let mut exploration = Exploration::default();
     let replayed = replay_observed(initial, &p.replay, game.tick(), |state| {
         exploration.observe(state)
@@ -296,13 +312,15 @@ fn config_packet(
         "v": 1,
         "seed": game.seed(),
         "room": room,
+        "profile":game.players()[seat].profile,
         "bodies": game.bodies(),
         "landings": landings(game, seat),
         "formationLimit":game.formation_limit(),
         "canStop":game.can_stop(),
+        "tickMs":tick_ms(game),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "training": (RECRUITS.map(|kind| json!({
-            "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
+            "kind": kind, "cost": kind.cost(), "ticks": game.training_ticks(kind),
             "sites": ([EntityKind::TownCentre,EntityKind::Barracks].into_iter()
                 .filter(|&site| game.can_train(site,kind)).collect::<Vec<_>>()),
         }))),
@@ -554,7 +572,7 @@ async fn run_room(
         mut game,
         mut orders,
     } = state;
-    let mut clock = interval(Duration::from_millis(100));
+    let mut clock = interval(Duration::from_millis(tick_ms(&game)));
     clock.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let mut counts = [0u32; 2];
     let mut last_saved_tick = game.tick();
@@ -622,8 +640,7 @@ async fn run_room(
                     continue;
                 }
                 idle_since = None;
-                game.step();
-                exploration.observe(&game);
+                exploration.step(&mut game);
                 dirty = true;
                 if game.tick().saturating_sub(last_saved_tick) >= PERIODIC_SAVE_TICKS
                     && persist_async(
@@ -805,6 +822,8 @@ pub async fn run(mut host: WebSocket) {
         seed,
         radius,
         epoch,
+        profile,
+        setup,
         solo,
         join,
         room,
@@ -814,15 +833,28 @@ pub async fn run(mut host: WebSocket) {
         return;
     };
 
+    if setup.is_some_and(|s| seed.is_none() || !s.valid(solo)) {
+        return;
+    }
     if radius.is_some_and(|r| seed.is_none() || !System::playable_radius(r)) {
         return;
     }
     if solo && (seed.is_none() || room.is_some() || token.is_some() || join.is_some()) {
         return;
     }
-    if epoch.is_some() && (seed.is_none() || !matches!(epoch, Some(1..=15))) {
+    if seed.is_none() && (profile.is_some() || epoch.is_some()) {
         return;
     }
+    let profile = profile.unwrap_or_default();
+    let epoch = epoch.unwrap_or(profile.last());
+    if !(1..=profile.last()).contains(&epoch) {
+        return;
+    }
+    // Only the server chooses the resource layout for a new room.
+    let setup = setup.map(|mut options| {
+        options.extra_groves = !options.deathmatch && epoch < 15;
+        options
+    });
     // Reconnect to a live or persisted room using seat token.
     if let (None, None, Some(room_id), Some(tok)) = (seed, &join, room, token) {
         if !valid_room_name(&room_id) || tok.is_empty() || tok.len() > 128 {
@@ -957,13 +989,15 @@ pub async fn run(mut host: WebSocket) {
         Some(guest)
     };
     let Ok(Some(game)) = task::spawn_blocking(move || {
-        System::with_radius(
+        System::with_profile(
             seed,
             2,
             if solo { 2 } else { 0 },
-            epoch.unwrap_or(15),
+            epoch,
             radius.unwrap_or(2048),
+            profile,
         )
+        .and_then(|system| system.with_setup(setup))
     })
     .await
     else {
@@ -1213,6 +1247,83 @@ mod tests {
     }
 
     #[test]
+    fn remote_attack_warns_only_victim_and_expires() {
+        let game = System::standard(42, 2, 0, 15).unwrap();
+        let mut snapshot = game.snapshot();
+        let victim = snapshot
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+            .unwrap();
+        victim.hp = 1;
+        let target_id = victim.id;
+        let pose = victim
+            .pose(game.body(0).unwrap())
+            .unwrap()
+            .advance(1.)
+            .unwrap();
+        let attacker = snapshot
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(1) && e.kind == EntityKind::Soldier)
+            .unwrap();
+        attacker.up = pose.up();
+        attacker.forward = pose.forward();
+        let unit_id = attacker.id;
+        let mut state = System::restore(snapshot.clone()).unwrap();
+        let mut memory = Exploration::default();
+        memory.observe(&state);
+        assert!(submit(&mut state, 0, Command::SetCamera { body_id: 1 }));
+        assert!(submit(
+            &mut state,
+            1,
+            Command::Attack { unit_id, target_id }
+        ));
+        let mut cursor = Cursor::default();
+        let before = memory.frame(&state, 0, &mut cursor);
+        assert!(before.get("attacks").is_none());
+        memory.step(&mut state);
+        assert!(state.entity(target_id).is_none());
+        let alert = memory.frame(&state, 0, &mut cursor);
+        let hit = &alert["attacks"]["0"];
+        assert_eq!(hit["unit_id"], target_id);
+        assert_eq!(hit["body_id"], 0);
+        assert_eq!(hit.as_object().unwrap().len(), 5);
+        assert_eq!(alert["entities"], json!([]));
+        assert!(submit(&mut state, 1, Command::SetCamera { body_id: 2 }));
+        assert!(
+            memory
+                .frame(&state, 1, &mut Cursor::default())
+                .get("attacks")
+                .is_none()
+        );
+        let mut returning = System::restore(state.snapshot()).unwrap();
+        assert!(submit(&mut returning, 0, Command::SetCamera { body_id: 0 }));
+        let home = memory.frame(&returning, 0, &mut cursor);
+        assert!(home.get("attacks").is_none());
+        if let Some(path) = std::env::var_os("EARTH_ALERT_FIXTURE") {
+            let config = config_packet(&game, "", 0, None, false);
+            std::fs::write(
+                path,
+                serde_json::to_vec(
+                    &json!({"config":config,"before":before,"alert":alert,"home":home}),
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        }
+        for _ in 0..120 {
+            memory.step(&mut state);
+        }
+        assert!(
+            memory
+                .frame(&state, 0, &mut cursor)
+                .get("attacks")
+                .is_none()
+        );
+    }
+
+    #[test]
     fn visible_group_target_uses_one_command() {
         let game = System::standard(42, 2, 0, 15).unwrap();
         let mut snapshot = game.snapshot();
@@ -1428,6 +1539,52 @@ mod tests {
     }
 
     #[test]
+    fn base_profile_caps_ai_and_replays_without_space_flight() {
+        use EpochProfile::Base;
+        assert!(System::with_profile(42, 2, 2, 15, 4096, Base).is_none());
+        let keys = [sha256_hex(b"host"), sha256_hex(b"guest")];
+        let dir = tempdir().unwrap();
+        let mut capped = System::with_profile(42, 2, 0, 14, 4096, Base).unwrap();
+        let building_id = capped
+            .entities()
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+            .unwrap()
+            .id;
+        assert!(!submit(&mut capped, 0, Command::Advance { building_id }));
+        assert_eq!(
+            config_packet(&capped, "base", 0, None, false)["profile"],
+            "EE"
+        );
+        assert_eq!(view(&capped, 0)["advance"], Value::Null);
+        for ai in [0, 2] {
+            let mut game = System::with_profile(42, 2, ai, 13, 4096, Base).unwrap();
+            assert_ne!(
+                game.sim_hash(),
+                System::with_radius(42, 2, ai, 13, 4096).unwrap().sim_hash()
+            );
+            assert_eq!(game.advancement(0).unwrap().target, 14);
+            let mut invalid = game.snapshot();
+            invalid.players[1].profile = EpochProfile::Expansion;
+            assert!(System::restore(invalid).is_none());
+            if ai == 2 {
+                for _ in 0..8000 {
+                    game.step();
+                    if game.players()[1].epoch == 14 {
+                        break;
+                    }
+                }
+                assert_eq!(game.players()[1].epoch, 14);
+                assert!(!game.players()[1].space_flight);
+                assert!(game.advancement(1).is_none());
+            }
+            save_match(dir.path(), "base", &keys, &game, &[]).unwrap();
+            let loaded = load_match(dir.path(), "base").unwrap();
+            assert_eq!(loaded.game.snapshot(), game.snapshot());
+        }
+    }
+
+    #[test]
     fn planet_size_roundtrips_with_replay() {
         let dir = tempdir().unwrap();
         let keys = [sha256_hex(b"host"), sha256_hex(b"guest")];
@@ -1487,6 +1644,74 @@ mod tests {
         save_match(dir.path(), "cheats", &keys, &game, &orders).unwrap();
         let loaded = load_match(dir.path(), "cheats").unwrap();
         assert_eq!(loaded.game.snapshot(), game.snapshot());
+    }
+
+    #[test]
+    fn economy_setup_and_legacy_rules_survive_disk_replay() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        for (deathmatch, speed) in [(false, 0.5), (true, 2.), (false, 1.)] {
+            let setup = Setup {
+                deathmatch,
+                speed,
+                extra_groves: speed == 0.5,
+            };
+            assert_eq!(setup.valid(false), speed == 1.);
+            let mut initial = System::standard(42, 2, 2, 1)
+                .unwrap()
+                .with_setup((speed != 1.).then_some(setup))
+                .unwrap()
+                .snapshot();
+            initial.shared_economy = speed != 1.;
+            let mut game = System::restore(initial).unwrap();
+            for _ in 0..65 {
+                game.step();
+            }
+            save_match(dir.path(), "pace", &keys, &game, &[]).unwrap();
+            let loaded = load_match(dir.path(), "pace").unwrap().game;
+            assert_eq!(loaded.snapshot(), game.snapshot());
+            assert_eq!(loaded.speed_factor(), speed);
+            assert_eq!(
+                loaded.training_ticks(EntityKind::Villager),
+                if speed == 1. { 10 } else { 56 }
+            );
+        }
+    }
+
+    #[test]
+    fn second_expedition_survives_disk_reload_and_legacy_rules() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        for enabled in [false, true] {
+            let mut initial = System::standard(42, 2, 2, 15).unwrap().snapshot();
+            initial.second_planet_ai = enabled;
+            let mut game = System::restore(initial).unwrap();
+            for _ in 0..600 {
+                game.step();
+                if game.transfers().iter().any(|t| t.to_body == 2) {
+                    break;
+                }
+            }
+            assert_eq!(game.transfers().len(), usize::from(enabled));
+            save_match(dir.path(), "expedition", &keys, &game, &[]).unwrap();
+            let mut loaded = load_match(dir.path(), "expedition").unwrap().game;
+            assert_eq!(loaded.snapshot(), game.snapshot());
+            for _ in 0..400 {
+                game.step();
+                loaded.step();
+            }
+            assert_eq!(loaded.snapshot(), game.snapshot());
+            for body in [0, 1, 2] {
+                let towns = game
+                    .entities()
+                    .iter()
+                    .filter(|e| {
+                        e.owner == Some(1) && e.kind == EntityKind::TownCentre && e.body_id == body
+                    })
+                    .count();
+                assert_eq!(towns, usize::from(body != 2 || enabled));
+            }
+        }
     }
 
     #[test]

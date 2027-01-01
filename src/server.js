@@ -3,6 +3,7 @@ import {applyChoices} from './civilizations.js'
 import {openDirectory,Connections} from './room-store.js'
 import {workerServer,serveNative} from './native.js'
 import {rules,maxCommandAge} from '../web/protocol.js'
+import {createDeltaEncoder} from './state-delta.js'
 import {playbackService} from './playback.js'
 import {activeMask} from './sim.js'
 import {configure,chat,flare,rolesFor,joinSeat,controlsSeat} from './lobby.js'
@@ -177,8 +178,9 @@ export async function createMatchServer({
         seat===player||player===0&&lobby.roles[seat]==='computer'?choice:null)}:lobby
       game.eligibleRecipients=active.includes(player)?active.filter(i=>i!==player):[]
       const filtered=metrics?performance.now():0
+      const out=socket.stateDelta?socket.stateDelta.encode(game):game
       const receipt=!lobby&&window?++window.sent:undefined
-      const packet=JSON.stringify({ type: 'state', game, online, lobby:waiting, receipt })
+      const packet=JSON.stringify({ type: 'state', game: out, online, lobby:waiting, receipt })
       const encoded=metrics?performance.now():0
       socket.send(packet)
       if(metrics){
@@ -274,6 +276,7 @@ export async function createMatchServer({
           if (order.player === player && Number.isSafeInteger(order.seq))
             lastSeq = Math.max(lastSeq, order.seq)
         }
+        socket.stateDelta=msg.stateDelta===1?createDeltaEncoder():null
         socket.send(JSON.stringify({ type: 'welcome', ...(relaxed?{tickMs:kernel.live_interval_ms(true,1)}:{}), player, token: key, lastSeq, rules, tick:room.data.game.tick }))
         return broadcast(room)
       }
@@ -287,13 +290,17 @@ export async function createMatchServer({
       }
       if(msg.type==='playback'){
         playback.request(socket,player,room.data,msg)
-        if(msg.action==='stop')broadcast(room)
+        if(msg.action==='stop'){
+          socket.stateDelta?.reset()
+          broadcast(room)
+        }
         return
       }
       if(playback.active(socket))return reject('playback')
       if(['team','ready','start','slot','observe','civilization'].includes(msg.type)){
         const error=configure(room,player,msg,data=>save(room,false,data))
         if(error)return reject(error)
+        if(msg.type==='start')for(const peer of room.clients.values())peer.stateDelta?.reset()
         return broadcast(room)
       }
       if(msg.type==='flare'){

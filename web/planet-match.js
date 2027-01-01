@@ -1,3 +1,4 @@
+import {globeProfile} from './globe-profile.js'
 import {globeHud} from './globe-hud.js'
 import {gameKey} from './controls.js'
 import {soloCheats} from './solo-cheats.js'
@@ -15,16 +16,30 @@ import {kernel} from './kernel.js'
 
 const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
+// Invitations describe the globe protocol. The dedicated server owns the match.
+function matchUrl(){
+  const url=new URL(location.href)
+  url.searchParams.set('mapShape','globe')
+  url.searchParams.set('mapShapeVersion',kernel.map_shape_version())
+  return url
+}
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
 export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
   const hud=globeHud(t)
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
-  for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
-  const first=new URLSearchParams(location.search).get('startEpoch')
-  const validAge=/^([1-9]|1[0-5])$/.test(first)
-  $('startAge').value=validAge?first:'15'
+  $('profileLabel').textContent=t('Epochenprofil','Age profile')
+  const profile=$('startProfile'),age=$('startAge')
+  globeProfile(profile,age,t)
+  const params=new URLSearchParams(location.search)
+  if(params.get('profile')==='EE'){
+    profile.value='EE'
+    profile.onchange()
+  }
+  const first=params.get('startEpoch')
+  const validAge=Array.from(age.options).some(option=>option.value===first)
+  age.value=validAge?first:age.options[age.length-1].value
   const kinds={
     Barracks:t('Kaserne','Barracks'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
@@ -38,7 +53,10 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
   $('duel').onclick=()=>{
     if(!$('seed').reportValidity())return
     const radius=+$('radius').value
-    connect({seed:+$('seed').value,epoch:+$('startAge').value,
+    const stock=params.get('stock'),speed=Number(params.get('speed'))
+    const setup=['river','deathmatch'].includes(stock)?
+      {deathmatch:stock==='deathmatch',speed:solo&&[0.5,2].includes(speed)?speed:1}:undefined
+    connect({setup,seed:+$('seed').value,epoch:+age.value,profile:profile.value,
       radius:planetRadii.includes(radius)?radius:2048,...(solo?{solo:true}:{})})
   }
   if(hosting&&validAge)$('duel').click()
@@ -106,6 +124,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
     }
     socket.onopen=()=>send({v:1,...open})
     const canvas=$('localMap'),ctx=canvas.getContext('2d',{willReadFrequently:software})
+    const seconds=ticks=>ticks*(config.tickMs??100)/1000
     let config,frame,body,centre,right,north,selected,signature,ground,finished
     let labels=kinds,resources=deposits,sites=[]
     const remember=exploration(),shade=tacticalMask(software)
@@ -490,7 +509,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         const costLabel=count=>price.map(([key,n])=>n*count+' '+materials[key]).join(' + ')
         const count=batch?.[index]
         const multi=count?t('Umschalt + Klick oder Eingabe','Shift + click or Enter')+' · '+count+' × '+kinds[kind]+' · '+costLabel(count):''
-        const label=[kinds[kind],costLabel(1),ticks/10+' s',reason,multi].filter(Boolean).join(' · ')
+        const label=[kinds[kind],costLabel(1),seconds(ticks)+' s',reason,multi].filter(Boolean).join(' · ')
         if(button.ariaLabel!==label){
           button.ariaLabel=label
           button.ariaDisabled=String(!!reason)
@@ -533,7 +552,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       }
       const job=queue[0]
       $('remaining').textContent=job?(kinds[job.kind]??t('Aufstieg','Advance'))+' · '+
-        (job.ticks_left?(job.ticks_left/10).toFixed(1)+' s':t('Wartet auf Platz','Waiting for space')):''
+        (job.ticks_left?seconds(job.ticks_left).toFixed(1)+' s':t('Wartet auf Platz','Waiting for space')):''
     }
     function choices(){
       const e=current(),box=$('action')
@@ -601,7 +620,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       if(site&&!$('advance').disabled)send({Advance:{building_id:site.id}})
     }
     function progression(p){
-      $('intro').textContent=p.epoch+' · '+epochName(p.epoch)
+      $('intro').textContent=(p.profile??'AoC')+' · '+p.epoch+' · '+epochName(p.epoch)
       const next=frame.advance
       $('nextAge').hidden=!next
       if(!next)return
@@ -613,15 +632,32 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         t('Aufstieg im Stadtzentrum','Advancing at town centre'):
         [t('Kasernen ','Barracks ')+built+'/'+required,price.food+t(' Nahrung',' food'),price.gold+' Gold',price.iron+t(' Eisen',' iron')].join(' · ')
       button.title=$('agePrice').textContent
-      button.textContent=remaining!==null?epochName(target)+' · '+(remaining/10).toFixed(1)+' s':
+      button.textContent=remaining!==null?epochName(target)+' · '+seconds(remaining).toFixed(1)+' s':
         !town()?t('Freies Stadtzentrum nötig','Available town centre required'):t('Aufstieg · ','Advance · ')+epochName(target)
     }
-    let watching
+    let watching,responding
+    const alerts=names.map((name,id)=>{
+      const button=document.createElement('button')
+      button.type='button'
+      button.hidden=true
+      button.textContent=t('Angriff · ','Under attack · ')+name
+      button.title=t('Zum Angriffsort springen','Show attack location')
+      button.onclick=()=>{
+        const event=frame?.attacks?.[id]
+        if(!event||finished||body.id===id)return
+        watching=null
+        responding=event
+        send({SetCamera:{body_id:id}})
+      }
+      return button
+    })
+    $('attackAlerts').replaceChildren(...alerts)
     const watch=$('watchFlight')
     const nextFlight=()=>frame.flights.filter(f=>f.up).sort((a,b)=>a.ticks-b.ticks)[0]
     watch.onclick=()=>{
       const flight=nextFlight()
       if(!flight)return
+      responding=null
       watching=flight
       if(body.id===flight.to)centreOn(flight,true,31)
       else send({SetCamera:{body_id:flight.to}})
@@ -631,6 +667,10 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       showCheats(config.solo&&config.seat===0&&!finished,p.fast_build)
       body=config.bodies[p.viewed_body]
       $('orbit').value=body.id
+      for(const [id,button] of alerts.entries()){
+        button.hidden=!frame.attacks?.[id]
+        button.disabled=responding?.body_id===id
+      }
       const next=nextFlight()
       watch.hidden=!next
       if(next)watch.textContent=t('Anflug ansehen · ','Watch approach · ')+names[next.to]
@@ -674,7 +714,16 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       }
       const site=config.landings[body.id]
       let e=current()
-      if(watching?.to===body.id){
+      if(responding?.body_id===body.id){
+        // A lethal blow still has a location. Never select an unrelated unit.
+        e=units.find(row=>row.id===responding.unit_id)
+        extra.clear()
+        selected=e?.id??null
+        $('unit').value=selected
+        choices()
+        centreOn(e??responding,true,42)
+        responding=null
+      }else if(watching?.to===body.id){
         if(change)centreOn(watching,true,31)
         const landed=units.find(row=>row.id===watching.passenger)
         if(landed){
@@ -790,7 +839,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       }
       if(!$('training').hidden)training(e,p.stock)
       progression(p)
-      hud.update(p,current(),$('intro').textContent,frame.flights,names)
+      hud.update(p,current(),$('intro').textContent,frame.flights,names,seconds)
       if(frame.victory!=='Ongoing'){
         finished=true
         contacts.clear()
@@ -814,7 +863,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       render()
     }
     $('unit').onchange=()=>selectEntity(own().find(row=>row.id===+$('unit').value))
-    $('orbit').onchange=()=>{watching=null;send({SetCamera:{body_id:+$('orbit').value}})}
+    $('orbit').onchange=()=>{responding=watching=null;send({SetCamera:{body_id:+$('orbit').value}})}
     $('centreUnit').onclick=()=>{
       watching=null
       const site=config.landings[body.id]
@@ -926,14 +975,15 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data)
       if(msg.invite){
-        const url=new URL(location.href)
+        const url=matchUrl()
         url.searchParams.set('seed',open.seed)
         url.searchParams.set('radius',open.radius)
         url.searchParams.set('startEpoch',open.epoch)
+        url.searchParams.set('profile',open.profile)
         url.hash='join='+msg.invite
         invite.href=url.href
         invite.hidden=copy.hidden=false
-        $('intro').textContent=epochName(open.epoch)+t(' · Startwert ',' · Seed ')+open.seed+' · '+open.radius+' m'
+        $('intro').textContent=open.profile+' · '+epochName(open.epoch)+t(' · Startwert ',' · Seed ')+open.seed+' · '+open.radius+' m'
         $('invite').textContent=t('Einladungslink für Spieler 2','Invite link for player 2')
         $('status').textContent=t('Link kopieren und innerhalb von fünf Minuten teilen.','Copy and share this link within five minutes.')
       }else if(msg.bodies){
@@ -944,7 +994,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
           activeRoom=msg.room
           if(msg.token){
             activeToken=msg.token
-            writeSession(msg.room,msg.token,msg.seat,msg.seed,msg.bodies[0].radius)
+            writeSession(msg.room,msg.token,msg.seat,msg.seed,msg.bodies[0].radius,msg.profile)
           }
           history.replaceState(null,'',location.pathname+location.search+'#match='+msg.room)
         }
@@ -960,9 +1010,10 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         t('Marsch nicht möglich. Prüfe, ob das Ziel über Land erreichbar ist.','Cannot move. Check whether the destination is reachable by land.'):t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
       else{
         if(!frame&&activeRoom){
-          const url=new URL(location.href)
+          const url=matchUrl()
           url.searchParams.set('seed',config.seed)
           url.searchParams.set('startEpoch',msg.player.start_epoch??15)
+          url.searchParams.set('profile',msg.player.profile??'AoC')
           history.replaceState(null,'',url)
         }
         frame=msg

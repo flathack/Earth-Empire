@@ -60,7 +60,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         for job in &e.queue {
             if let Some(unit) = job.kind.unit() {
                 if !super::training_allowed(snapshot.version, e.kind, unit)
-                    || job.ticks_left > unit.build_ticks()
+                    || job.ticks_left > unit.duration(snapshot.shared_economy)
                 {
                     return None;
                 }
@@ -70,7 +70,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             let player = snapshot.players.get(usize::from(seat))?;
             if e.kind != EntityKind::TownCentre
                 || snapshot.version < 3
-                || player.epoch >= 15
+                || player.epoch >= player.profile.last()
                 || queued & (1 << seat) != 0
                 || !(1..=age_ms(u32::from(player.epoch) + 1) / 500).contains(&job.ticks_left)
             {
@@ -126,7 +126,12 @@ impl System {
 
     pub fn advancement(&self, seat: u8) -> Option<Advancement> {
         let p = self.players.get(usize::from(seat))?;
-        let required = age_required(p.start_epoch?.into(), p.epoch.into(), 15, true);
+        let required = age_required(
+            p.start_epoch?.into(),
+            p.epoch.into(),
+            p.profile.last().into(),
+            p.profile.expansion(),
+        );
         if required == 0 {
             return None;
         }

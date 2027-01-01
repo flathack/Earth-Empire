@@ -154,7 +154,10 @@ export function teamRoom(room,emit,resign,solo,journal,previewCitizens){
       // Build the invitation from public room data only.
       const url=new URL(location.pathname,location.origin)
       const inviteParams={room,count:teams.length,lobby:1}
-      if(game.settings.mapShape)inviteParams.mapShape=game.settings.mapShape
+      if(game.settings.mapShape){
+        inviteParams.mapShape=game.settings.mapShape
+        inviteParams.mapShapeVersion=game.mapShapeVersion
+      }
       url.search=new URLSearchParams(inviteParams)
       invite.value=url.href
       for(const i of teams.keys())select.add(new Option(team(i),i))

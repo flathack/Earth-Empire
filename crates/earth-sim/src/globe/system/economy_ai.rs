@@ -25,12 +25,18 @@ impl System {
         };
         let stock = self.players[seat as usize].stock;
         let researching = next.remaining.is_some();
+        let profile = self.players[seat as usize].profile;
         let mut halls = next.required;
         if researching
-            && next.target < 15
+            && next.target < profile.last()
             && let Some(first) = self.players[seat as usize].start_epoch
         {
-            halls = age_required(first.into(), next.target.into(), 15, true);
+            halls = age_required(
+                first.into(),
+                next.target.into(),
+                profile.last().into(),
+                profile.expansion(),
+            );
         }
         let building = self
             .entities
@@ -60,10 +66,10 @@ impl System {
         }
         let mut visible = None;
         let mut build = !building && next.built < halls && stock.can_afford(Barracks.cost());
-        // Budget through XV. Gold and iron have separate deposits. Once
+        // Budget through the final age. Gold and iron have separate deposits. Once
         // either reserve is full, its worker can help harvest food.
         let mut budget = Stock::default();
-        for age in u32::from(next.target) + u32::from(researching)..=15 {
+        for age in u32::from(next.target) + u32::from(researching)..=u32::from(profile.last()) {
             budget.food += age_food(age);
             budget.gold += age_mineral(age);
             budget.iron += age_mineral(age);
@@ -126,7 +132,7 @@ impl System {
             return;
         };
         let current = match worker.order {
-            EntityOrder::Gather { resource_id } => Some(resource_id),
+            EntityOrder::Gather { resource_id, .. } => Some(resource_id),
             _ => None,
         };
         if current

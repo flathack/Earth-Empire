@@ -81,7 +81,7 @@ export const costs = {
   soldier: { food: 30, iron: 30 },
   research: { food: 100, wood: 100 },
 }
-export const duration = {priest:specialists.priest.ticks,prophet:specialists.prophet.ticks,transport:kernel.ferry_ticks(),boat:kernel.boat_ticks(),villager:56,soldier:64,research:80}
+export const duration = {priest:specialists.priest.ticks,prophet:specialists.prophet.ticks,transport:kernel.ferry_ticks(),boat:kernel.boat_ticks(),villager:kernel.basic_training_ticks(true),soldier:kernel.basic_training_ticks(false),research:80}
 const health = { boat:kernel.boat_hp(0), villager:65, soldier:85 }
 // Wire values from march::steering.
 const marchStart={cancel:1,wait:2,avoid:3}
@@ -134,9 +134,8 @@ export function createGame(count=2,input,scenario) {
     if(settings.wonderTarget)game.wonderClocks=[]
   }
   for (let i=0; i<count; i++) {
-    const stock=settings.stock==='deathmatch'?
-      {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
-      {food:1200,wood:550,stone:200,gold:500,iron:650}
+    const stock=Object.fromEntries(['food','wood','stone','gold','iron'].map((key,i)=>
+      [key,kernel.starting_stock(settings.stock==='deathmatch',i)]))
     const tech=technologies.filter(t=>!t.fortRank&&t.epoch<settings.startEpoch).map(t=>t.id)
     const upgrades=startUpgrades(settings.profile,settings.startEpoch)
     game.players.push({...stock,epoch:settings.startEpoch,tech,upgrades,researched:tech.includes('research')})

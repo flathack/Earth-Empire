@@ -1,6 +1,5 @@
 import {mapDrafts} from './map-drafts.js'
 import {planetRadii} from './planet-sessions.js'
-import {epochs} from './epochs.js'
 import {kernel,floatView} from './kernel.js'
 import {say,localized} from './locale.js'
 
@@ -40,12 +39,18 @@ function preview(canvas,seed,radius){
 
 export function globeLobby(lobby,submit){
   const form=lobby.querySelector('form')
-  const {mapShape,seed,room,count}=form.elements
+  const {mapShape,room,count,stock,speed,profile,startEpoch:age}=form.elements
+  // Keep the actual inputs (and their values) when switching geometry.
+  const shared=[profile,age,stock,speed].map(input=>{
+    const row=input.closest('label'),anchor=document.createComment(input.name)
+    row.before(anchor)
+    return {row,anchor}
+  })
   const label=mapShape.closest('label')
   const globe=mapShape.querySelector('[value=globe]')
   const flat=form.querySelector('fieldset'),atlas=form.querySelector('#open-atlas')
   const hostText=submit.textContent
-  const panel=form.querySelector('#planet-settings'),age=panel.querySelector('#planet-age')
+  const panel=form.querySelector('#planet-settings')
   const size=panel.querySelector('#planet-radius')
   const format=new Intl.NumberFormat(document.documentElement.lang)
   for(const r of planetRadii){
@@ -55,8 +60,8 @@ export function globeLobby(lobby,submit){
   const number=panel.querySelector('input'),canvas=panel.querySelector('canvas')
   const note=panel.querySelector('output')
   const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]
-  for(let i=1;i<=15;i++)age.add(new Option(i+' · '+say(epochs[i].de,epochs[i].en),i))
-  age.value='1'
+  const rules=form.querySelector('#planet-rules')
+  const original=rules.querySelector('p').textContent
   let timer,last
   function redraw(){
     clearTimeout(timer)
@@ -76,22 +81,40 @@ export function globeLobby(lobby,submit){
   number.oninput=changed
   size.onchange=()=>{number.setCustomValidity('');redraw()}
   panel.querySelector('button').onclick=()=>{number.value=random();changed();redraw();drafts.save()}
-  age.onchange=()=>{
-    note.textContent=age.value==='15'?say('Direktstart mit Raumfahrt','Start with space flight'):
-      say('Deathmatch-Vorräte · Aufstieg bis Epoche XV','Deathmatch stock · Advance through age XV')
+  function describe(){
+    const base=profile.value==='EE',multi=lobby.dataset.mode==='multi'
+    rules.querySelector('h3').textContent=(multi?say('Zwei Spieler','Two players'):say('Gegen KI','Against AI'))+
+      (base?say(' · Heimatplanet',' · Home planet'):say(' · Drei Welten',' · Three worlds'))
+    rules.querySelector('p').textContent=base?
+      say('Der Aufstieg endet im Nanozeitalter. Raumfahrt und Startrampen sind deaktiviert.',
+          'Advancement ends in the Nano Age. Space flight and launchpads are unavailable.'):original
+    rules.querySelectorAll('p')[1].hidden=base
+    rules.querySelector('p:last-child').textContent=multi?
+      say('Teile den einmaligen Link innerhalb von fünf Minuten. Die Partie beginnt beim Beitritt des zweiten Spielers.',
+        'Share the one-use link within five minutes. The match starts when the second player joins.'):
+      base?say('Die KI verteidigt ihre Siedlung und erforscht neue Epochen bis XIV.','The AI defends its settlement and advances through age XIV.'):
+      say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen und erforscht neue Epochen. In XV besiedelt sie zuerst den Mond und dann den zweiten Planeten.',
+        'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks and advances through the ages. In XV it settles the Moon first, then the second planet.')
+    note.textContent=base?say('Epochen I–XIV','Ages I–XIV'):age.value==='15'?say('Direktstart mit Raumfahrt','Start with space flight'):
+      say('Aufstieg bis Epoche XV','Advance through age XV')
   }
-  age.onchange()
-  const drafts=mapDrafts(form,number,size,age)
+  age.addEventListener('change',describe)
+  profile.addEventListener('change',describe)
+  const drafts=mapDrafts(form,number,size)
   function update(){
     const active=mapShape.value==='globe',solo=lobby.dataset.mode==='solo'
     lobby.toggleAttribute('data-globe',active)
     form.querySelector('#planet-rules').hidden=!active
     panel.hidden=panel.disabled=!active
+    for(const {row,anchor} of shared){
+      if(active)note.before(row)
+      else anchor.after(row)
+    }
     flat.hidden=flat.disabled=room.disabled=count.disabled=atlas.hidden=active
     submit.textContent=!active?hostText:solo?say('Gegen Computer starten','Play against computer'):
       say('Einladungslink erstellen','Create invitation link')
     if(active){
-      if(!number.value)number.value=seed.value||random()
+      if(!number.value)number.value=random()
       number.setCustomValidity('')
       redraw()
     }else clearTimeout(timer)
@@ -102,24 +125,16 @@ export function globeLobby(lobby,submit){
     event.preventDefault()
     redraw()
     if(number.reportValidity()){
-      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&radius='+size.value+'&startEpoch='+age.value+(lobby.dataset.mode==='solo'?'#solo':'#host')))
+      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&radius='+size.value+'&profile='+profile.value+'&startEpoch='+age.value+'&stock='+stock.value+'&speed='+(lobby.dataset.mode==='solo'?speed.value:'1')+(lobby.dataset.mode==='solo'?'#solo':'#host')))
     }
   })
   return mode=>{
-    const multi=mode==='multi'
     flat.before(label)
     label.classList.add('shape-picker')
-    globe.textContent=multi?say('Kugelplanet · 2 Spieler','Globe · 2 players'):say('Kugelplanet · gegen KI','Globe · vs AI')
-    const rules=form.querySelector('#planet-rules')
-    rules.querySelector('h3').textContent=multi?say('Zwei Spieler · Drei Welten','Two players · Three worlds'):
-      say('Gegen KI · Drei Welten','Against AI · Three worlds')
-    rules.querySelector('p:last-child').textContent=multi?
-      say('Teile den einmaligen Link innerhalb von fünf Minuten. Die Partie beginnt beim Beitritt des zweiten Spielers.',
-        'Share the one-use link within five minutes. The match starts when the second player joins.'):
-      say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen und erforscht neue Epochen. In XV schickt sie eine Expedition zum Mond.',
-        'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks and advances through the ages. In XV it sends an expedition to the Moon.')
+    globe.textContent=say('Kugelplanet','Globe')
     globe.disabled=false
     drafts.restore(mode)
+    describe()
     label.hidden=mapShape.disabled=false
     update()
   }

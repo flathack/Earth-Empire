@@ -4,17 +4,29 @@ use super::{Command, EntityKind, EntityOrder, LAUNCH_COST, Pose, System};
 use EntityKind::*;
 
 impl System {
-    pub(super) fn settle_moon(&mut self, seat: u8) {
+    pub(super) fn settle_remote(&mut self, seat: u8) {
+        let ours = |e: &&super::Entity| e.owner == Some(seat) && e.hp > 0;
+        // A foundation is not a colony yet. Wait for completion before
+        // allocating a second crew, even if the first builder is still busy.
+        let remote = self.entities.iter().filter(ours).filter(|e| e.body_id != 0);
+        let destination = if self.second_planet_ai
+            && remote
+                .clone()
+                .any(|e| e.body_id == 1 && e.kind == TownCentre)
+        {
+            2
+        } else {
+            1
+        };
         if self
             .transfers
             .iter()
-            .any(|t| t.owner == seat && t.to_body == 1)
+            .any(|t| t.owner == seat && (t.to_body == destination || self.second_planet_ai))
         {
             return;
         }
-        let ours = |e: &&super::Entity| e.owner == Some(seat) && e.hp > 0;
-        let moon = self.entities.iter().filter(ours).filter(|e| e.body_id == 1);
-        if moon.clone().any(|e| {
+        let mut colony = remote.filter(|e| e.body_id == destination);
+        if colony.clone().any(|e| {
             e.kind == TownCentre
                 || matches!(
                     e.order,
@@ -26,7 +38,7 @@ impl System {
         }) {
             return;
         }
-        let pioneer = moon.clone().find(|e| e.kind == Villager).map(|e| e.id);
+        let pioneer = colony.find(|e| e.kind == Villager).map(|e| e.id);
         let Some(home) = self.body(0) else { return };
         let pad = self.launchpads(seat, home).first().copied();
         let mut camp = self.entities.iter().filter(ours).filter(|e| e.body_id == 0);
@@ -94,7 +106,10 @@ impl System {
             return;
         }
         if let Some(id) = pioneer {
-            if let Some(pose) = self.body(1).and_then(|b| self.entity(id)?.pose(b)) {
+            if let Some(pose) = self
+                .body(destination)
+                .and_then(|b| self.entity(id)?.pose(b))
+            {
                 self.expedition_site(seat, id, TownCentre, pose, Villager.sight());
             }
             return;
@@ -160,13 +175,13 @@ impl System {
                 );
             }
         }
-        if ready && let Some(site) = self.dry_landing_pose(1, seat as usize) {
+        if ready && let Some(site) = self.dry_landing_pose(destination, seat as usize) {
             let _ = self.command(
                 seat,
                 Command::LaunchTransfer {
                     passenger_ids: passengers.to_vec(),
                     from_body: 0,
-                    to_body: 1,
+                    to_body: destination,
                     landing_up: site.up(),
                     landing_forward: site.forward(),
                 },
@@ -226,6 +241,7 @@ mod tests {
         for start in [14, 15] {
             let mut initial = System::standard(42, 2, 2, start).unwrap().snapshot();
             initial.expedition_ai = false;
+            initial.second_planet_ai = false;
             let json = serde_json::to_string(&initial).unwrap();
             assert!(!json.contains("expedition_ai"));
             let game = replay(serde_json::from_str(&json).unwrap(), &[], 1200).unwrap();
@@ -294,6 +310,66 @@ mod tests {
             game.players[1].stock.wood,
             1200 - Launchpad.cost().wood - 2 * LAUNCH_COST.wood - 2 * TownCentre.cost().wood
         );
+    }
+
+    #[test]
+    fn old_moon_only_games_do_not_launch_a_second_expedition() {
+        let mut initial = System::standard(42, 2, 2, 15).unwrap().snapshot();
+        initial.second_planet_ai = false;
+        let json = serde_json::to_string(&initial).unwrap();
+        assert!(!json.contains("second_planet_ai"));
+        let game = replay(serde_json::from_str(&json).unwrap(), &[], 2000).unwrap();
+        assert_eq!(count(&game, 1, TownCentre), 1);
+        assert_eq!(count(&game, 2, TownCentre), 0);
+        assert_eq!(game.next_transfer_id, 2);
+    }
+
+    #[test]
+    fn second_planet_after_moon_with_paid_crew_and_resume() {
+        for (seed, start, radius) in [(42, 15, 2048), (7, 14, 4096), (123, 1, 12000)] {
+            let mut g = System::with_radius(seed, 2, 2, start, radius).unwrap();
+            let initial = g.snapshot();
+            let mut resumed = None;
+            for _ in 0..30000 {
+                g.step();
+                assert!(g.transfers.len() <= 1);
+                if let Some(other) = &mut resumed {
+                    System::step(other)
+                } else if let Some(flight) = g.transfers.iter().find(|f| f.to_body == 2) {
+                    assert_eq!(count(&g, 1, TownCentre), 1);
+                    assert_eq!(count(&g, 1, Villager), 1);
+                    assert!(count(&g, 0, Soldier) >= 2);
+                    assert!(count(&g, 0, Villager) >= 1);
+                    assert_eq!(
+                        flight.passengers.iter().map(|e| e.kind).collect::<Vec<_>>(),
+                        [Villager, Soldier]
+                    );
+                    resumed = Some(System::from_json(&g.to_json().unwrap()).unwrap());
+                }
+                if count(&g, 2, TownCentre) > 0 {
+                    break;
+                }
+            }
+            eprintln!(
+                "{seed}/{start}/{radius}: {} ticks, {:?}",
+                g.tick, g.players[1].stock
+            );
+            assert_eq!(count(&g, 2, TownCentre), 1);
+            assert_eq!(count(&g, 2, Soldier), 1);
+            assert_eq!(count(&g, 0, Launchpad), 1);
+            assert_eq!(g.next_transfer_id, 3);
+            if start == 15 {
+                assert_eq!(
+                    g.players[1].stock.wood,
+                    1200 - Launchpad.cost().wood - 2 * (LAUNCH_COST.wood + TownCentre.cost().wood)
+                );
+            }
+            assert_eq!(resumed.unwrap().snapshot(), g.snapshot());
+            assert_eq!(
+                replay(initial, &[], g.tick).unwrap().snapshot(),
+                g.snapshot()
+            );
+        }
     }
 
     #[test]

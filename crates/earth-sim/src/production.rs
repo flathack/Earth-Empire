@@ -1,6 +1,12 @@
 //! Queue rules for recruitment, research and epoch changes.
 pub mod completion;
 pub mod orders;
+/// Base recruitment time before civilization bonuses, in simulation steps.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn basic_training_ticks(villager: bool) -> u32 {
+    if villager { 56 } else { 64 }
+}
+
 const QUEUE_LIMIT: u32 = 8;
 
 /// A negative slot rejects the order before payment. Epoch changes are

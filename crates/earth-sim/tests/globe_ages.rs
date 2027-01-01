@@ -103,7 +103,7 @@ fn age_cost_priority_and_replay_survive_a_restart() {
         s.entity(building_id).unwrap().queue[1].kind,
         JobKind::Advance
     );
-    for _ in 0..389 {
+    for _ in 0..Villager.build_ticks() + 379 {
         s.step();
     }
     assert!(!s.players()[0].space_flight);
@@ -125,12 +125,24 @@ fn age_cost_priority_and_replay_survive_a_restart() {
 #[test]
 fn prehistoric_to_moon_with_only_normal_commands() {
     for radius in [2048, 4096, 12000] {
-        play_to_moon(radius);
+        play_to_moon(radius, false);
     }
 }
 
-fn play_to_moon(radius: u32) {
-    let mut s = System::with_radius(42, 2, 0, 1, radius).unwrap();
+#[test]
+fn river_watch_stock_to_moon_without_trade_or_cheats() {
+    play_to_moon(2048, true);
+}
+
+fn play_to_moon(radius: u32, river: bool) {
+    let mut s = System::with_radius(42, 2, 0, 1, radius)
+        .unwrap()
+        .with_setup(river.then_some(earth_sim::globe::system::Setup {
+            deathmatch: false,
+            extra_groves: true,
+            speed: 1.,
+        }))
+        .unwrap();
     let start = s.snapshot();
     let mut log = vec![];
     let town = own(&s, TownCentre);
@@ -140,6 +152,42 @@ fn play_to_moon(radius: u32) {
         .filter(|e| e.owner == Some(0) && e.kind == Villager)
         .map(|e| e.id)
         .collect();
+    if river {
+        // Gather construction wood from the local camp before committing it.
+        for _ in 0..3000 {
+            if s.players()[0].stock.wood >= 6500 {
+                break;
+            }
+            let resource_id = s
+                .entities()
+                .iter()
+                .filter(|e| e.kind == Tree && e.body_id == 0)
+                .min_by(|a, b| {
+                    s.surface_distance(town, a.id)
+                        .unwrap()
+                        .total_cmp(&s.surface_distance(town, b.id).unwrap())
+                })
+                .unwrap()
+                .id;
+            assert!(s.surface_distance(town, resource_id).unwrap() < 24.);
+            for &unit_id in &workers[1..] {
+                if s.entity(unit_id).unwrap().order == EntityOrder::Idle {
+                    order(
+                        &mut s,
+                        &mut log,
+                        Command::Gather {
+                            unit_id,
+                            resource_id,
+                        },
+                    );
+                }
+            }
+            for _ in 0..20 {
+                s.step();
+            }
+        }
+        assert!(s.players()[0].stock.wood >= 6500);
+    }
     for age in 2..=15 {
         while s.advancement(0).unwrap().built < 2 * (age - 1) {
             build(&mut s, &mut log, Barracks);
@@ -173,6 +221,7 @@ fn play_to_moon(radius: u32) {
                 })
                 .unwrap()
                 .id;
+            assert!(s.surface_distance(town, resource_id).unwrap() < 24.);
             for &unit_id in &workers[1..] {
                 if assigned != Some(resource_id)
                     || s.entity(unit_id).unwrap().order == EntityOrder::Idle
@@ -620,7 +669,7 @@ fn rally_reserves_distinct_destinations_for_a_batch() {
         },
     )
     .unwrap();
-    for _ in 0..160 {
+    for _ in 0..5 * Soldier.build_ticks() + 100 {
         game.step();
     }
     let group = &game.entities()[start..];
@@ -631,5 +680,76 @@ fn rally_reserves_distinct_destinations_for_a_batch() {
         for other in &group[..index] {
             assert!(pose.distance(other.pose(body).unwrap()).unwrap() > 0.8);
         }
+    }
+}
+
+#[test]
+fn shared_harvest_counts_work_not_travel_and_keeps_half_steps_across_reload() {
+    use earth_sim::globe::system::Setup;
+    for shared in [true, false] {
+        let options = Setup {
+            deathmatch: false,
+            extra_groves: false,
+            speed: 1.,
+        };
+        let game = System::standard(42, 2, 0, 1)
+            .unwrap()
+            .with_setup(shared.then_some(options))
+            .unwrap();
+        let unit_id = own(&game, Villager);
+        let resource_id = game
+            .entities()
+            .iter()
+            .find(|e| e.kind == Berries && e.body_id == 0)
+            .unwrap()
+            .id;
+        let mut start = game.snapshot();
+        start.shared_economy = shared;
+        let mut game = System::restore(start).unwrap();
+        assert_eq!(
+            game.players()[0].stock.food,
+            if shared { 1200 } else { 15000 }
+        );
+        assert_eq!(game.training_ticks(Villager), if shared { 56 } else { 10 });
+        assert_eq!(game.training_ticks(Soldier), if shared { 64 } else { 12 });
+        game.command(
+            0,
+            Command::Gather {
+                unit_id,
+                resource_id,
+            },
+        )
+        .unwrap();
+        let initial = game.entity(resource_id).unwrap().hp;
+        let mut work = 0;
+        for _ in 0..150 {
+            game.step();
+            let worker = game.entity(unit_id).unwrap();
+            if work == 0
+                && worker.carry == 0
+                && !matches!(
+                    worker.order,
+                    EntityOrder::Gather {
+                        effort: Some(_),
+                        ..
+                    }
+                )
+            {
+                continue;
+            }
+            work += 1;
+            let load = if shared { work / 2 } else { work * 2 };
+            assert_eq!(worker.carry, load);
+            assert_eq!(initial - game.entity(resource_id).unwrap().hp, load as i32);
+            if work == 1 {
+                let restored = System::from_json(&game.to_json().unwrap()).unwrap();
+                assert_eq!(game.sim_hash(), restored.sim_hash());
+                game = restored;
+            }
+            if load == 10 {
+                break;
+            }
+        }
+        assert_eq!(work, if shared { 20 } else { 5 });
     }
 }

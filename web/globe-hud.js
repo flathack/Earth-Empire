@@ -46,12 +46,12 @@ export function globeHud(t){
   function markAction(){
     for(const button of shortcuts.children)button.ariaPressed=String(button.dataset.build===box.value)
   }
-  function update(player,entity,age,flights,names){
+  function update(player,entity,age,flights,names,seconds){
     $('age').textContent=age
     $('seat').textContent=t('Spieler ','Player ')+(player.seat+1)
     for(const [key,value] of stock)value.data=player.stock[key]
     flight.textContent=flights.map(f=>'↗ '+names[f.to]+' ×'+f.count+' · '+
-      (f.ticks?(f.ticks/10).toFixed(1)+' s':t('wartet auf Platz','waiting for space'))).join(' · ')
+      (f.ticks?seconds(f.ticks).toFixed(1)+' s':t('wartet auf Platz','waiting for space'))).join(' · ')
     const health=$('health')
     health.hidden=!entity?.max_hp
     if(!health.hidden){

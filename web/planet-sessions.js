@@ -12,8 +12,8 @@ export function readSession(room){
   return null
 }
 
-export function writeSession(room,token,seat,seed,radius){
-  try{sessionStorage.setItem(storageKey(room),JSON.stringify({room,token,seat,seed,radius}))}catch{}
+export function writeSession(room,token,seat,seed,radius,profile){
+  try{sessionStorage.setItem(storageKey(room),JSON.stringify({room,token,seat,seed,radius,profile}))}catch{}
 }
 
 export function clearSession(room){
@@ -34,7 +34,7 @@ export function availableMatches(){
       const entry=readSession(room)
       if(!entry||![0,1].includes(entry.seat)||entry.seed!==(entry.seed>>>0))continue
       const radius=planetRadii.includes(entry.radius)?entry.radius:2048
-      matches.push({room,seed:entry.seed,seat:entry.seat,radius})
+      matches.push({room,seed:entry.seed,seat:entry.seat,radius,profile:entry.profile==='EE'?'EE':'AoC'})
     }
   }catch{}
   return matches

@@ -268,9 +268,11 @@ export async function view(canvas,map,onRecovered,measure){
     }
     preloadQueue.length=0
   }
+  let staticReady=false,lastSelectedStatic=false
   function reset(){
     // Frames can run before the next room or replay snapshot arrives.
     game=undefined
+    staticReady=false;lastSelectedStatic=false
     forest.invalidate()
     chartDirty=resourceChartDirty=true
     resources.length=animated.length=actors.length=0
@@ -451,12 +453,29 @@ export async function view(canvas,map,onRecovered,measure){
     let focus=null,figureCount=0
     // Keep an identical resource sequence across live snapshots. New
     // models, fog changes, selection rings and removals invalidate batches.
-    let resourceCount=0,resourcesChanged=false
+    const hasSelectedStatic=ids.some(id=>{
+      const n=nodes.get(id)
+      return n&&(n.userData.type==='tree'||minerals.has(n.userData.type))
+    })
+    const patch=state.staticPatch
+    const usePatch=Boolean(patch&&staticReady&&!hasMemory&&!hasSelectedStatic&&!lastSelectedStatic&&
+      state.staticCount===resources.length+patch.added.length-patch.removed.length&&
+      patch.added.length===0&&patch.removed.length===0&&
+      patch.updated.every(e=>{
+        const old=nodes.get(e.id)
+        return old&&old.userData.type===e.type&&old.userData.owner===e.owner&&old.position.x===e.x&&old.position.z===e.z
+      }))
+    const entityLimit=usePatch?state.entities.length-state.staticCount:state.entities.length
+    let resourceCount=usePatch?resources.length:0,resourcesChanged=false
+    if(usePatch){
+      for(const e of patch.updated)nodes.get(e.id).userData.hp=e.hp
+    }
     animated.length=actors.length=0
     const {byId}=catalogue(game.settings.profile)
     yards=[]
     wearCell=null
-    for(const e of state.entities){
+    for(let ei=0;ei<entityLimit;ei++){
+      const e=state.entities[ei]
       const id=e.id,type=e.type
       if(isBuilding(type)&&!e.planned&&!e.buildLeft&&!isFort(type)&&!isShoreBuilding(type)&&type!=='farm'&&type!=='airfield'){
         yards.push({id,owner:e.owner,x:e.x,z:e.z,r:Math.max(1.7,footprint(e)),angle:0})
@@ -669,6 +688,8 @@ export async function view(canvas,map,onRecovered,measure){
       resourceChartDirty=true
     }
     resources.length=resourceCount
+    if(!usePatch)staticReady=state.staticCount===resources.length
+    lastSelectedStatic=hasSelectedStatic
     // Hysteresis prevents whole armies switching detail on a single loss.
     const wasCrowded=crowded
     crowded=figureCount>(crowded?400:500)
@@ -704,8 +725,11 @@ export async function view(canvas,map,onRecovered,measure){
     }
     // Every entity now has a node. With unique server IDs, only a larger
     // map can contain vanished contacts, even after simultaneous additions.
-    const live=nodes.size>state.entities.length?new Set(state.entities.map(e=>e.id)):null
-    if(live)for(const [id,n] of nodes)if(!live.has(id)){
+    const live=nodes.size>state.entities.length
+      ?new Set((usePatch?animated:state.entities).map(e=>e.id)):null
+    if(live)for(const [id,n] of nodes){
+      if(usePatch&&(n.userData.type==='tree'||minerals.has(n.userData.type)))continue
+      if(live.has(id))continue
       const {type,planned,buildLeft,hp,owner}=n.userData
       let fallen=false
       if(figureTypes.has(type)&&hp>0&&continuous&&!state.players?.[owner]?.resigned){

@@ -129,7 +129,10 @@ impl System {
         let path = self.route_within_range(index, target, GATHER_RANGE)?;
         let worker = &mut self.entities[index];
         worker.waypoints = path;
-        worker.order = EntityOrder::Gather { resource_id };
+        worker.order = EntityOrder::Gather {
+            resource_id,
+            effort: None,
+        };
         Ok(())
     }
 
@@ -172,7 +175,13 @@ impl System {
             let plan = if worker.carry > 0 && (self.version >= 3 || self.navigation >= Some(2)) {
                 self.depot_plan(index, None)?
             } else {
-                (EntityOrder::Gather { resource_id }, path)
+                (
+                    EntityOrder::Gather {
+                        resource_id,
+                        effort: None,
+                    },
+                    path,
+                )
             };
             plans.push((index, plan));
         }

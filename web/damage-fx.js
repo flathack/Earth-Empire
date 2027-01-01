@@ -235,7 +235,10 @@ export function damageEffects(scene,height=()=>0){
     // trail alive after loss of vision, repairs or destruction.
     if(game?.vision?.length===10000)for(const domestic of [false,true]){
       if(used===limit)break
-      for(const e of game.entities){
+      // Reconstructed frames append static trees and minerals after all actors.
+      const end=game.entities.length-(game.staticCount??0)
+      for(let i=0;i<end;i++){
+        const e=game.entities[i]
         if(e.remembered||e.owner<0||e.buildLeft||e.planned||!(e.hp>0))continue
         if(domestic===!!(e.burning||e.hp<e.maxHp*.45))continue
         if(domestic&&!vents.has(e.type))continue
