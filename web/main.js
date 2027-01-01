@@ -735,7 +735,8 @@ function refresh(){
   if(heritage.hidden&&$('heritage').open)$('heritage').close()
   updateHud(game,player,units,groups,observer())
   const zones=observer()?[]:moraleZones(game.entities.filter(e=>e.owner===player),game.settings.moraleMode)
-  scene.sync(game,ids,zones)
+  // The first sync builds the terrain and starts continuous rendering.
+  if(!$('waiting').open)scene.sync(game,ids,zones)
   const e=units[0],job=e?.queue?.[0]
   const flight=units.length===1&&e.owner===player&&!observer()&&!replay.active()&&game.winner==null&&!p.resigned?
     flightPanel(game,e,displayRate()):null
