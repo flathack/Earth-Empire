@@ -20,6 +20,12 @@ async function open(lang,url){
     if(msg.type==='error')errors.push(msg.message)
     if(msg.type==='state')client.game=msg.game
   }))
+  if(lang==='en'){
+    await page.addInitScript(()=>{
+      window.renderCount=0
+      document.addEventListener('earth-render',()=>window.renderCount++,true)
+    })
+  }
   await page.goto(url)
   return client
 }
@@ -48,6 +54,7 @@ try{
   // Join in English and verify server preserves the host's authoritative shape even if URL requests globe.
   invite.searchParams.set('lang','en')
   invite.searchParams.set('mapShape','globe')
+  invite.searchParams.set('frameProbe','1')
   const guest=await open('en',invite.href)
   await guest.page.locator('#waiting[open]').waitFor()
   await guest.page.locator('#waiting-settings').filter({hasText:/Rectangular map · Mediterranean/}).waitFor()
@@ -56,11 +63,16 @@ try{
   assert.equal(host.game.mapShapeVersion,1)
   assert.equal(guest.game.mapShapeVersion,1)
 
+  // Let the renderer run behind the modal if the scene was started prematurely.
+  await guest.page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  assert.equal(await guest.page.evaluate(()=>window.renderCount),0,'map rendered behind waiting room')
   await guest.page.click('#ready')
   await host.page.bringToFront()
   await host.page.click('#ready')
   await host.page.click('#start-match')
   await host.page.locator('#waiting').waitFor({state:'hidden'})
+  await guest.page.bringToFront()
+  await guest.page.waitForFunction(()=>window.renderCount>0)
   await guest.page.reload()
   await guest.page.locator('#status').filter({hasText:/2\/2 online/}).waitFor()
   assert.equal(guest.game.settings.mapShape,'rectangle')

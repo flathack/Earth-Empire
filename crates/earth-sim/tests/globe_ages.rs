@@ -283,3 +283,63 @@ fn malformed_advancement_and_invalid_epochs_cannot_be_loaded() {
     town.queue.push(town.queue[0]);
     assert!(System::restore(snapshot).is_none());
 }
+
+#[test]
+fn barracks_train_soldiers_in_parallel_and_replay_after_save() {
+    let mut game = System::standard(42, 2, 0, 14).unwrap();
+    let start = game.snapshot();
+    let mut log = vec![];
+    let barracks = own(&game, Barracks);
+    let town = own(&game, TownCentre);
+    let train = |building_id, kind| Command::Train { building_id, kind };
+    let mut old = start.clone();
+    old.version = 3;
+    assert_eq!(
+        System::restore(old)
+            .unwrap()
+            .command(0, train(barracks, Soldier)),
+        Err(CommandError::InvalidTarget)
+    );
+    assert_eq!(
+        game.command(1, train(barracks, Soldier)),
+        Err(CommandError::NotOwned)
+    );
+    assert_eq!(
+        game.command(0, train(barracks, Villager)),
+        Err(CommandError::InvalidTarget)
+    );
+    assert_eq!(game.snapshot(), start);
+    order(&mut game, &mut log, train(town, Soldier));
+    order(&mut game, &mut log, train(barracks, Soldier));
+    assert_eq!(
+        game.players()[0].stock.food,
+        start.players[0].stock.food - 60
+    );
+    assert_eq!(
+        game.players()[0].stock.iron,
+        start.players[0].stock.iron - 60
+    );
+    game.step();
+    for invalid in [JobKind::Villager, JobKind::Advance] {
+        let mut bad = game.snapshot();
+        bad.entities
+            .iter_mut()
+            .find(|e| e.id == barracks)
+            .unwrap()
+            .queue[0]
+            .kind = invalid;
+        assert!(System::restore(bad).is_none());
+    }
+    let mut restored = System::restore(game.snapshot()).unwrap();
+    for _ in 1..Soldier.build_ticks() {
+        restored.step();
+    }
+    for id in [town, barracks] {
+        assert!(restored.entity(id).unwrap().queue.is_empty());
+    }
+    assert_eq!(restored.entities().len(), start.entities.len() + 2);
+    assert_eq!(
+        restored.snapshot(),
+        replay(start, &log, restored.tick()).unwrap().snapshot()
+    );
+}

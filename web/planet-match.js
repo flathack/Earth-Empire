@@ -1,4 +1,5 @@
 import {exploration,tacticalMask} from './globe-vision.js'
+import {boardingPanel} from './boarding.js'
 import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
@@ -23,6 +24,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     TownCentre:t('Siedlung','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
   }
+  const lunarKinds={...kinds,Tree:t('Holzpalette','Lumber pallet'),Berries:t('Nahrungskisten','Ration cases')}
+  const lunarOrders={Tree:t('Holz abholen','Collect lumber'),Berries:t('Nahrung abholen','Collect rations')}
+  const lunarDeposits={...deposits,Tree:'#edb765',Berries:'#86bc85',Mineral:'#beaf9c'}
   $('duel').textContent=t('Kugelpartie · 2 Spieler','Globe match · 2 players')
   $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value,epoch:+$('startAge').value})}
   if(hosting&&validAge)$('duel').click()
@@ -90,6 +94,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     socket.onopen=()=>send({v:1,...open})
     const canvas=$('localMap'),ctx=canvas.getContext('2d')
     let config,frame,body,centre,right,north,selected,signature,ground,finished
+    let labels=kinds,resources=deposits
     const remember=exploration(),shade=tacticalMask()
     const scale=7.5 // pixels per metre across an 80 m local view
     const project=up=>{
@@ -98,11 +103,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     }
     const unproject=(x,y)=>centre.clone().addScaledVector(right,(x-300)/scale/body.radius)
       .addScaledVector(north,(300-y)/scale/body.radius).normalize().toArray()
-    function centreOn(e,align=true){
+    function centreOn(e,align=true,metres){
       centre=vec(e.up)
       right=vec(e.forward).cross(centre).normalize()
       north=centre.clone().cross(right)
-      if(align)focus(body,config.seed,e.up,e.forward)
+      if(align)focus(body,config.seed,e.up,e.forward,metres)
       for(let y=0;y<600;y+=6)for(let x=0;x<600;x+=6){
         const h=kernel.globe_height(body.id,body.radius,config.seed,...unproject(x,y))
         ctx.fillStyle=h<=0?'#184960':body.id===1?'#434858':'#28473d'
@@ -115,6 +120,17 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     const trainingHint=t('Symbol anklicken, um die Einheit auszubilden.','Click an icon to train the unit.')
     const materials={food:t('Nahrung','food'),iron:kinds.Iron,wood:t('Holz','wood'),gold:'Gold',stone:kinds.Stone}
     const art=kind=>commandArt(kind.toLowerCase(),kind==='Soldier'?'spearman':kind.toLowerCase())
+    const boarding=boardingPanel({panel:$('boarding'),execute:$('execute'),t,kinds,materials,art})
+    function updateBoarding(){
+      const active=$('action').value.startsWith('fly')&&mobile(current())&&config.boarding
+      if(active)boarding.sync(current(),own(),config.boarding,frame.player.stock)
+      else{
+        boarding.reset()
+        $('execute').disabled=!$('action').length
+      }
+      $('tip').hidden=!!active
+    }
+    $('action').onchange=updateBoarding
     const recruits=$('recruits')
     const describe=event=>{
       if($('training').hidden)return
@@ -123,7 +139,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       $('tip').textContent=button?.ariaLabel??trainingHint
     }
     function setupTraining(){
-      recruits.replaceChildren(...config.training.map(({kind})=>{
+      recruits.replaceChildren(...config.training.map(({kind,sites=['TownCentre']})=>{
         const button=document.createElement('button')
         button.type='button'
         button.dataset.train=kind
@@ -131,7 +147,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         button.style.setProperty('--art',art(kind))
         button.onclick=()=>{
           const site=current()
-          if(site?.kind!=='TownCentre'||button.ariaDisabled==='true')return
+          if(!sites.includes(site?.kind)||button.ariaDisabled==='true')return
           $('notice').textContent=''
           send({Train:{building_id:site.id,kind}})
         }
@@ -178,10 +194,12 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       if(mobile(e)){
         add('move',t('Gehen','Move'))
         if(e.kind==='Villager'){
-          if(frame.player.start_epoch){
-            add('Barracks',kinds.Barracks+t(' · 225 Holz',' · 225 wood'))
-            for(const kind of Object.keys(deposits)){
-              if(frame.entities.some(row=>row.kind===kind))add('gather-'+kind,t('Sammeln · ','Gather · ')+kinds[kind])
+          if(frame.player.start_epoch)add('Barracks',kinds.Barracks+t(' · 225 Holz',' · 225 wood'))
+          if(frame.player.start_epoch||body.kind==='Moon'){
+            for(const kind of Object.keys(resources)){
+              if(!frame.entities.some(row=>row.kind===kind))continue
+              const pickup=body.kind==='Moon'&&lunarOrders[kind]
+              add('gather-'+kind,pickup||t('Sammeln · ','Gather · ')+labels[kind])
             }
           }
           if(frame.player.space_flight)add('Launchpad',kinds.Launchpad)
@@ -190,13 +208,15 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         if(frame.player.space_flight)names.forEach((name,i)=>{if(i!==body.id)add('fly'+i,'↗ '+name)})
       }
       $('orders').hidden=!mobile(e)
-      $('training').hidden=e?.kind!=='TownCentre'
+      for(const [index,{sites=['TownCentre']}] of config.training.entries())
+        recruits.children[index].hidden=!sites.includes(e?.kind)
+      $('training').hidden=!recruits.querySelector('button:not([hidden])')
       $('execute').disabled=!box.length
       if(!e){
         $('tip').textContent=t('Keine eigenen Einheiten auf diesem Himmelskörper.','No units of yours on this body.')
         return
       }
-      if(e.kind==='TownCentre')return describe()
+      if(!$('training').hidden)return describe()
       if(!mobile(e)){
         $('tip').textContent=e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):
           t('Zum Start eine Einheit in der Nähe auswählen.','Select a nearby unit to launch.')
@@ -230,17 +250,34 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       button.textContent=remaining!==null?epochName(target)+' · '+(remaining/10).toFixed(1)+' s':
         !town()?t('Freies Stadtzentrum nötig','Available town centre required'):t('Aufstieg · ','Advance · ')+epochName(target)
     }
+    let watching
+    const watch=$('watchFlight')
+    const nextFlight=()=>frame.flights.filter(f=>f.up).sort((a,b)=>a.ticks-b.ticks)[0]
+    watch.onclick=()=>{
+      const flight=nextFlight()
+      if(!flight)return
+      watching=flight
+      if(body.id===flight.to)centreOn(flight,true,31)
+      else send({SetCamera:{body_id:flight.to}})
+    }
     function render(){
       const p=frame.player,change=body?.id!==p.viewed_body
       body=config.bodies[p.viewed_body]
       $('orbit').value=body.id
-      const sources=p.start_epoch?Object.keys(deposits).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
+      const next=nextFlight()
+      watch.hidden=!next
+      if(next)watch.textContent=t('Anflug ansehen · ','Watch approach · ')+names[next.to]
+      const lunar=body.kind==='Moon'
+      labels=lunar?lunarKinds:kinds
+      resources=lunar?lunarDeposits:deposits
+      const sources=p.start_epoch||lunar?Object.keys(resources).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
       const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id).join(',')+':'+sources.join(',')
       if(key!==signature){
+        const flight=!change&&current()&&$('action').value.startsWith('fly')?$('action').value:null
         $('legend').replaceChildren(...sources.map(kind=>{
           const label=document.createElement('span')
-          label.style.color=deposits[kind]
-          label.textContent='● '+kinds[kind]
+          label.style.color=resources[kind]
+          label.textContent='● '+labels[kind]
           return label
         }))
         signature=key
@@ -248,13 +285,26 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         if(!current())selected=units.find(mobile)?.id??units[0]?.id
         $('unit').value=selected
         choices()
+        if(flight)$('action').value=flight
       }
-      const e=current(),site=config.landings[body.id]
-      if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
+      const site=config.landings[body.id]
+      let e=current()
+      if(watching?.to===body.id){
+        if(change)centreOn(watching,true,31)
+        const landed=units.find(row=>row.id===watching.passenger)
+        if(landed){
+          e=landed
+          selected=landed.id
+          $('unit').value=selected
+          choices()
+          watching=null
+        }else if(!frame.flights.some(f=>f.passenger===watching.passenger))watching=null
+      }else if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
+      updateBoarding()
       const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
-      contacts.sync(frame,body,selected,kinds,deposits,globePick)
+      contacts.sync(frame,body,selected,labels,resources,globePick)
       ctx.putImageData(ground,0,0)
       shade(ctx,vision,centre,project,scale)
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
@@ -272,7 +322,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         const [x,y]=project(row.up)
         if(vec(row.up).dot(centre)<0)continue
         const mine=row.owner===p.seat
-        ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':deposits[row.kind]??'#beaf9c'
+        ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':resources[row.kind]??'#beaf9c'
         ctx.beginPath()
         if(row.kind==='Barracks')ctx.rect(x-31,y-21,62,42)
         else if(row.kind==='TownCentre'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
@@ -283,10 +333,10 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke()
         }
       }
-      if(e?.kind==='TownCentre')training(e.queue,p.stock)
+      if(!$('training').hidden)training(e.queue,p.stock)
       progression(p)
       $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Nahrung ','Food ')+p.stock.food,'Gold '+p.stock.gold,t('Stein ','Stone ')+p.stock.stone,t('Holz ','Wood ')+p.stock.wood,
-        t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
+        t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+(f.count>1?' ×'+f.count:'')+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
       if(frame.victory!=='Ongoing'){
         finished=true
         contacts.clear()
@@ -300,6 +350,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     }
     function selectEntity(row,align=true){
       if(!row)return
+      watching=null
       selected=row.id
       $('unit').value=selected
       centreOn(row,align)
@@ -307,8 +358,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       render()
     }
     $('unit').onchange=()=>selectEntity(own().find(row=>row.id===+$('unit').value))
-    $('orbit').onchange=()=>send({SetCamera:{body_id:+$('orbit').value}})
+    $('orbit').onchange=()=>{watching=null;send({SetCamera:{body_id:+$('orbit').value}})}
     $('centreUnit').onclick=()=>{
+      watching=null
       const site=config.landings[body.id]
       centreOn(current()??{up:site.landing_up,forward:site.landing_forward})
       render()
@@ -331,7 +383,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       }
       if(action.startsWith('fly')){
         const to_body=Number(action.slice(3))
-        return send({LaunchTransfer:{passenger_ids:[e.id],from_body:body.id,to_body,...config.landings[to_body]}})
+        const passenger_ids=config.boarding?boarding.passengers():[e.id]
+        if(passenger_ids.length)send({LaunchTransfer:{passenger_ids,from_body:body.id,to_body,...config.landings[to_body]}})
+        return
       }
       if(!target_up){$('notice').textContent=t('Ziel auf der Karte oder dem Globus anklicken.','Click a target on the map or globe.');return}
       if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward}})

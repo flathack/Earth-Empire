@@ -7,7 +7,8 @@ mod exploration;
 use axum::extract::ws::{Message, WebSocket};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earth_sim::globe::system::{
-    Command, EntityKind, RecordedCommand, System, SystemSnapshot, VictoryState, replay_observed,
+    BOARDING_RANGE, Command, EntityKind, LAUNCH_COST, MAX_PASSENGERS, RecordedCommand, System,
+    SystemSnapshot, VictoryState, replay_observed,
 };
 use exploration::{Cursor, Exploration};
 use serde::{Deserialize, Serialize};
@@ -231,7 +232,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         exploration,
         room: saved.payload.room,
         seat_digests: saved.payload.seat_digests,
-        game,
+        game: replayed,
         replay: saved.payload.replay,
     })
 }
@@ -282,8 +283,11 @@ fn config_packet(
         "room": room,
         "bodies": game.bodies(),
         "landings": landings(game, seat),
+        "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "training": ([EntityKind::Villager, EntityKind::Soldier].map(|kind| json!({
             "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
+            "sites": ([EntityKind::TownCentre,EntityKind::Barracks].into_iter()
+                .filter(|&site| game.can_train(site,kind)).collect::<Vec<_>>()),
         }))),
         "seat": seat,
     });
@@ -299,6 +303,7 @@ fn config_packet(
 fn view(game: &System, seat: u8) -> Value {
     let player = &game.players()[seat as usize];
     let ids = game.visible_entities(seat, player.viewed_body);
+    let boarding = game.boarding_sites(seat);
     let objects: Vec<_> = ids
         .iter()
         .filter_map(|&id| game.entity(id))
@@ -314,6 +319,9 @@ fn view(game: &System, seat: u8) -> Value {
                 row["sight"] = json!(e.kind.sight());
             }
             if e.owner == Some(seat) {
+                if let Some(pad) = boarding.get(&e.id) {
+                    row["pad"] = json!(pad);
+                }
                 row["order"] = json!(e.order);
                 row["queue"] = json!(e.queue);
                 row["carry"] = json!(e.carry);
@@ -325,7 +333,13 @@ fn view(game: &System, seat: u8) -> Value {
         .transfers()
         .iter()
         .filter(|f| f.owner == seat)
-        .map(|f| json!({"to":f.to_body,"ticks":f.ticks_left}))
+        .map(|f| {
+            json!({"to":f.to_body,"ticks":f.ticks_left,
+            "elapsed":f.total_ticks.saturating_sub(f.ticks_left),
+            "pads":game.launch_sites(f.id),
+            // Only the owner's requested approach, never predicted free sites.
+            "passenger":f.passengers[0].id,"count":f.passengers.len(), "up":f.landing_up,"forward":f.landing_forward})
+        })
         .collect();
     json!({"v":1,"tick":game.tick(),"player":player,"advance":game.advancement(seat),"entities":objects,"flights":flights,"victory":game.victory()})
 }
@@ -957,6 +971,27 @@ mod tests {
             landing_up: landing.up(),
             landing_forward: landing.forward(),
         };
+        let pad = game
+            .entities()
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Launchpad)
+            .unwrap()
+            .id;
+        let frame = view(&game, 0);
+        let unit = frame["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == villager.id)
+            .unwrap();
+        assert_eq!(unit["pad"], pad);
+        assert!(
+            view(&game, 1)["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|row| row.get("pad").is_none())
+        );
         let launch_tick = game.tick();
         assert!(submit(&mut game, 0, launch_cmd.clone()));
         orders.push(RecordedCommand {
@@ -982,6 +1017,22 @@ mod tests {
         let mut loaded = load_match(dir.path(), "match_42").unwrap();
         assert_eq!(format!("{:016x}", loaded.game.sim_hash()), hash);
         assert_eq!(loaded.game.transfers().len(), 1);
+        let f = &view(&loaded.game, 0)["flights"][0];
+        assert_eq!(f["pads"], json!([pad]));
+        assert_eq!(f["elapsed"], 10);
+        assert_eq!(f["passenger"], villager.id);
+        assert_eq!(f["up"], json!(loaded.game.transfers()[0].landing_up));
+        assert_eq!(
+            f["forward"],
+            json!(loaded.game.transfers()[0].landing_forward)
+        );
+        assert_eq!(view(&loaded.game, 1)["flights"], json!([]));
+        let mut observer = loaded.game.clone();
+        assert!(submit(&mut observer, 0, Command::SetCamera { body_id: 1 }));
+        let approach = view(&observer, 0);
+        assert_eq!(approach["entities"], json!([]));
+        assert_eq!(approach["flights"][0], *f);
+        let transfer = loaded.game.transfers()[0].id;
         assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-0"), Some(0));
         assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-1"), Some(1));
         assert_eq!(authenticate(&loaded.seat_digests, "wrong-token"), None);
@@ -991,6 +1042,7 @@ mod tests {
             loaded.game.step();
             game.step();
         }
+        assert!(loaded.game.launch_sites(transfer).is_none());
         assert_eq!(loaded.game.sim_hash(), game.sim_hash());
         assert!(
             loaded

@@ -12,22 +12,27 @@ use super::{
     unit,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 mod ages;
 mod arrivals;
 pub use ages::{Advancement, JobKind, globe_age_audit};
 
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 const VILLAGER_SPEED: f64 = 0.36;
 const SOLDIER_SPEED: f64 = 0.45;
-const BOARDING_RANGE: f64 = 12.0;
+pub const BOARDING_RANGE: f64 = 12.0;
 const GATHER_RANGE: f64 = 2.4;
 const DEPOSIT_RANGE: f64 = 4.5;
 const CARRY_CAP: u32 = 10;
-const LAUNCH_WOOD_COST: u32 = 50;
-const LAUNCH_IRON_COST: u32 = 50;
-const MAX_PASSENGERS: usize = 8;
+pub const LAUNCH_COST: Stock = Stock {
+    wood: 50,
+    iron: 50,
+    food: 0,
+    stone: 0,
+    gold: 0,
+};
+pub const MAX_PASSENGERS: usize = 8;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum BodyKind {
@@ -388,6 +393,8 @@ pub struct System {
     players: Vec<PlayerState>,
     entities: Vec<Entity>,
     transfers: Vec<Transfer>,
+    // Presentation only. Verified replay rebuilds this even for pre-animation saves.
+    launch_sites: BTreeMap<u32, BTreeSet<u32>>,
     victory: VictoryState,
 }
 
@@ -430,6 +437,11 @@ fn default_tangent(up: Vector) -> Vector {
     };
     let right = unit(cross(reference, up)).unwrap_or([1., 0., 0.]);
     unit(cross(up, right)).unwrap_or([0., 0., 1.])
+}
+
+fn training_allowed(version: u32, site: EntityKind, unit: EntityKind) -> bool {
+    (site == EntityKind::TownCentre && unit.is_mobile())
+        || (version >= 4 && site == EntityKind::Barracks && unit == EntityKind::Soldier)
 }
 
 impl System {
@@ -503,6 +515,7 @@ impl System {
             players,
             entities: Vec::new(),
             transfers: Vec::new(),
+            launch_sites: BTreeMap::new(),
             victory: VictoryState::Ongoing,
         };
 
@@ -565,6 +578,10 @@ impl System {
             transfers: self.transfers.clone(),
             victory: self.victory,
         }
+    }
+
+    pub fn can_train(&self, site: EntityKind, unit: EntityKind) -> bool {
+        training_allowed(self.version, site, unit)
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
@@ -655,6 +672,7 @@ impl System {
             players: snapshot.players,
             entities: snapshot.entities,
             transfers: snapshot.transfers,
+            launch_sites: BTreeMap::new(),
             victory: snapshot.victory,
         })
     }
@@ -692,6 +710,10 @@ impl System {
         &self.transfers
     }
 
+    pub fn launch_sites(&self, transfer: u32) -> Option<&BTreeSet<u32>> {
+        self.launch_sites.get(&transfer)
+    }
+
     pub fn victory(&self) -> VictoryState {
         self.victory
     }
@@ -706,6 +728,52 @@ impl System {
 
     pub fn entity(&self, id: u32) -> Option<&Entity> {
         self.entities.iter().find(|e| e.id == id)
+    }
+
+    fn launchpads(&self, player: u8, origin: Body) -> Vec<(u32, Pose)> {
+        self.entities
+            .iter()
+            .filter(|e| {
+                e.owner == Some(player)
+                    && e.kind == EntityKind::Launchpad
+                    && e.body_id == origin.id()
+                    && e.hp > 0
+            })
+            .filter_map(|e| Some((e.id, e.pose(origin)?)))
+            .collect()
+    }
+
+    // Same tie break for the passenger manifest and the authoritative order.
+    fn nearest_pad(launchpads: &[(u32, Pose)], upose: Pose) -> Option<u32> {
+        launchpads
+            .iter()
+            .filter_map(|&(id, pad)| Some((pad.distance(upose)?, id)))
+            .filter(|(distance, _)| *distance <= BOARDING_RANGE)
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+            .map(|(_, site)| site)
+    }
+
+    pub fn boarding_sites(&self, player: u8) -> BTreeMap<u32, u32> {
+        let Some(p) = self.players.get(usize::from(player)) else {
+            return BTreeMap::new();
+        };
+        let Some(body) = self
+            .body(p.viewed_body)
+            .filter(|_| p.space_flight && p.epoch >= 15 && !p.resigned)
+        else {
+            return BTreeMap::new();
+        };
+        let pads = self.launchpads(player, body);
+        if pads.is_empty() {
+            return BTreeMap::new();
+        }
+        self.entities
+            .iter()
+            .filter(|e| {
+                e.owner == Some(player) && e.hp > 0 && e.body_id == body.id() && e.kind.is_mobile()
+            })
+            .filter_map(|e| Some((e.id, Self::nearest_pad(&pads, e.pose(body)?)?)))
+            .collect()
     }
 
     /// Great-circle surface distance between two entities. Returns `None` if
@@ -904,7 +972,13 @@ impl System {
             Command::Resign => {
                 self.players[usize::from(player)].resigned = true;
                 self.entities.retain(|e| e.owner != Some(player));
-                self.transfers.retain(|t| t.owner != player);
+                self.transfers.retain(|t| {
+                    if t.owner == player {
+                        self.launch_sites.remove(&t.id);
+                        return false;
+                    }
+                    true
+                });
                 self.update_victory();
                 Ok(())
             }
@@ -1077,7 +1151,7 @@ impl System {
                 if self.entities[b_idx].owner != Some(player) {
                     return Err(CommandError::NotOwned);
                 }
-                if self.entities[b_idx].kind != EntityKind::TownCentre {
+                if !self.can_train(self.entities[b_idx].kind, kind) {
                     return Err(CommandError::InvalidTarget);
                 }
                 let length = self.entities[b_idx].queue.len() as u32;
@@ -1128,20 +1202,11 @@ impl System {
                         return Err(CommandError::InvalidPassengers);
                     }
                 }
-                let launchpads: Vec<Pose> = self
-                    .entities
-                    .iter()
-                    .filter(|e| {
-                        e.owner == Some(player)
-                            && e.kind == EntityKind::Launchpad
-                            && e.body_id == from_body
-                            && e.hp > 0
-                    })
-                    .filter_map(|e| e.pose(origin))
-                    .collect();
+                let launchpads = self.launchpads(player, origin);
                 if launchpads.is_empty() {
                     return Err(CommandError::LaunchpadRequired);
                 }
+                let mut sites = BTreeSet::new();
                 for &pid in &passenger_ids {
                     let Some(u) = self.entities.iter().find(|e| e.id == pid && e.hp > 0) else {
                         return Err(CommandError::UnknownEntity);
@@ -1158,21 +1223,11 @@ impl System {
                     let Some(upose) = u.pose(origin) else {
                         return Err(CommandError::WrongBody);
                     };
-                    if !launchpads
-                        .iter()
-                        .any(|&pad| pad.distance(upose).is_some_and(|d| d <= BOARDING_RANGE))
-                    {
-                        return Err(CommandError::OutOfBoardingRange);
-                    }
+                    let site = Self::nearest_pad(&launchpads, upose)
+                        .ok_or(CommandError::OutOfBoardingRange)?;
+                    sites.insert(site);
                 }
-                let launch_cost = Stock {
-                    food: 0,
-                    wood: LAUNCH_WOOD_COST,
-                    stone: 0,
-                    gold: 0,
-                    iron: LAUNCH_IRON_COST,
-                };
-                if !self.players[usize::from(player)].stock.deduct(launch_cost) {
+                if !self.players[usize::from(player)].stock.deduct(LAUNCH_COST) {
                     return Err(CommandError::InsufficientResources);
                 }
                 let mut passengers = Vec::with_capacity(passenger_ids.len());
@@ -1186,6 +1241,7 @@ impl System {
                 let total_ticks = transit_ticks(from_body, to_body);
                 let id = self.next_transfer_id;
                 self.next_transfer_id += 1;
+                self.launch_sites.insert(id, sites);
                 self.transfers.push(Transfer {
                     id,
                     owner: player,
@@ -1227,6 +1283,7 @@ impl System {
                 self.transfers[i].ticks_left -= 1;
             }
             if self.transfers[i].ticks_left == 0 {
+                self.launch_sites.remove(&self.transfers[i].id);
                 arrived.push(self.transfers.remove(i));
             }
         }

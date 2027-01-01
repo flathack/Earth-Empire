@@ -106,10 +106,21 @@ try{
   await a.screenshot({path:dir+'/globe-gather.jpg'})
   await a.selectOption('#action','Launchpad')
   await a.mouse.click(x-map.height*.18,y-map.height*.16)
-  await a.waitForSelector('#contacts [data-kind=Launchpad]')
+  const pad=a.locator('#contacts [data-kind=Launchpad]')
+  await a.waitForSelector('#contacts .modelled[data-kind=Launchpad]')
   assert.ok(orders.at(-1).FoundBuilding)
   const {target_up,target_forward}=orders.at(-1).FoundBuilding
   assert.ok(Math.abs(target_up.reduce((sum,n,i)=>sum+n*target_forward[i],0))<1e-8)
+  await a.selectOption('#action','move')
+  await click(pad)
+  assert.equal(await a.inputValue('#unit'),await pad.getAttribute('data-contact'))
+  await a.click('#centreUnit')
+  await world.focus()
+  for(let i=0;i<11;i++)await a.keyboard.press('+')
+  await a.screenshot({path:dir+'/globe-launchpad.jpg'})
+  await a.click('#overview')
+  assert.match(await pad.evaluate(el=>getComputedStyle(el).backgroundImage),/launchpad.svg/)
+  await a.click('#centreUnit')
   // Scout west and return. The same patch must progress from unknown to
   // visible to remembered, and survive looking at another celestial body.
   const local=b.locator('#localMap')

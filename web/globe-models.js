@@ -1,10 +1,13 @@
 import * as T from 'three'
-import {models} from './models.js'
+import {launchEffects} from './launch-effects.js'
+import {globeArrivals} from './globe-arrivals.js'
+import {lunarSupply,supplyModel} from './lunar-supplies.js'
+import {models,colors} from './models.js'
 import {pose,detail} from './people.js'
 import {treeDetail} from './tree-model.js'
 import {releaseRig} from './rig.js'
 
-const types={TownCentre:'town',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
+const types={Launchpad:'launchpad',TownCentre:'town',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
 export function surfaceModels(renderer,scene,camera,sphere){
@@ -25,22 +28,26 @@ export function surfaceModels(renderer,scene,camera,sphere){
   shade.visible=false
   scene.add(shade)
   scene.add(sun,sun.target,sky)
+  const arrivals=globeArrivals(sphere,colors)
   const entries=new Map(),normal=new T.Vector3(),forward=new T.Vector3(),side=new T.Vector3()
   const basis=new T.Matrix4(),localEye=new T.Vector3()
   let factory,loading,radius,raf,previous=0
   function remove(entry){
+    entry.effects?.dispose()
     entry.root.removeFromParent()
     if(entry.person&&entry.node)releaseRig(entry.node)
     entries.delete(entry.e.id)
   }
   function sync(frame,body,refresh){
+    arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
       loading=models().then(make=>{factory=make;refresh()}).catch(error=>console.warn('Globe models',error))
     }
+    const typeOf=kind=>lunarSupply(body,kind)??types[kind]
     const rows=new Map(frame.entities.map(row=>[row.id,row]))
     for(const entry of entries.values()){
       const row=rows.get(entry.e.id)
-      if(!row||radius!==body.radius||entry.epoch!==epoch(row)||types[row.kind]!==entry.e.type)remove(entry)
+      if(!row||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
     }
     function epoch(row){return row.owner===frame.player.seat?frame.player.epoch:3}
     if(radius!==body.radius){
@@ -58,8 +65,12 @@ export function surfaceModels(renderer,scene,camera,sphere){
       sun.shadow.camera.updateProjectionMatrix()
       sun.shadow.normalBias=.023/radius
     }
+    const launches=new Map()
+    for(const flight of frame.flights)for(const id of flight.pads??[]){
+      launches.set(id,Math.min(flight.elapsed,launches.get(id)??Infinity))
+    }
     for(const row of rows.values()){
-      const type=types[row.kind]
+      const type=typeOf(row.kind)
       if(!type)continue
       let entry=entries.get(row.id)
       if(!entry){
@@ -73,10 +84,17 @@ export function surfaceModels(renderer,scene,camera,sphere){
         entries.set(row.id,entry)
       }
       entry.row=row
+      if(type==='launchpad'){
+        const elapsed=launches.get(row.id)
+        if(elapsed!==entry.elapsed){
+          entry.elapsed=elapsed
+          entry.received=performance.now()
+        }
+      }
       const {order}=row
       entry.e.order={type:order?.Gather?'gather':order?.FoundBuilding?'build':order?.Attack?'attack':order?.MoveTo?'move':'idle'}
-      const resource=rows.get(order?.Gather?.resource_id)?.kind
-      entry.e.resource=resource==='Tree'?'wood':types[resource]
+      const resource=typeOf(rows.get(order?.Gather?.resource_id)?.kind)
+      entry.e.resource=resource==='tree'?'wood':resource
     }
   }
   const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere()
@@ -98,8 +116,9 @@ export function surfaceModels(renderer,scene,camera,sphere){
       const {root,e}=entry
       if(!show){root.visible=false;continue}
       if(!entry.node){
-        entry.node=factory(e,undefined,entry.epoch)
+        entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):factory(e,undefined,entry.epoch)
         root.add(entry.node)
+        if(e.type==='launchpad')entry.effects=launchEffects(entry.node)
       }
       normal.fromArray(row.up)
       if(!root.visible||!entry.person)root.position.copy(normal)
@@ -111,6 +130,7 @@ export function surfaceModels(renderer,scene,camera,sphere){
       if(e.type==='tree')treeDetail(entry.node,distance,false)
       count++
     }
+    count+=arrivals.update(metres,radius,localEye,frustum)
     shade.visible=renderer.shadowMap.enabled=count>0
     if(count&&!raf)raf=requestAnimationFrame(animate)
     if(!count&&raf){
@@ -122,8 +142,11 @@ export function surfaceModels(renderer,scene,camera,sphere){
   function animate(now){
     const blend=1-Math.exp((previous-now)/55)
     previous=now
-    for(const {root,node,person,e,row} of entries.values()){
-      if(!root.visible||!person)continue
+    arrivals.animate(now)
+    for(const {root,node,person,e,row,effects,elapsed,received} of entries.values()){
+      if(!root.visible)continue
+      if(effects)effects.pose(elapsed===undefined?0:elapsed/10+T.MathUtils.clamp(now-received,0,100)/1000)
+      if(!person)continue
       normal.fromArray(row.up)
       const moving=root.position.distanceTo(normal)*radius>.015
       root.position.lerp(normal,blend).normalize()
@@ -142,6 +165,7 @@ export function surfaceModels(renderer,scene,camera,sphere){
     return best
   }
   function clear(){
+    arrivals.clear()
     for(const entry of entries.values())remove(entry)
     update(new Map(),Infinity)
   }
