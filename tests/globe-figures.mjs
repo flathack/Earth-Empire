@@ -15,7 +15,8 @@ async function client(url,empty=false){
   if(empty)await page.route('**/actor-preview/*/figuren/figuren.json',route=>route.fulfill({json:{}}))
   await page.goto(url)
   await page.evaluate(async()=>{
-    const {Scene,Vector3}=await import('three')
+    const {Scene,Vector3,Color}=await import('three')
+    const {colors}=await import('/models.js')
     const after=Scene.prototype.onAfterRender
     Scene.prototype.onAfterRender=function(renderer,...args){
       after.call(this,renderer,...args)
@@ -29,6 +30,16 @@ async function client(url,empty=false){
         rows.push({id:mesh.userData.figureId,mesh,base})
       })
       return rows
+    }
+    window.hasTeam=seat=>{
+      const dye=new Color(colors[seat]).toArray().map(c=>Math.round(c*255))
+      return skins().some(({mesh,id})=>{
+        if(!id)return false
+        const {array,itemSize}=mesh.geometry.attributes.color
+        for(let i=0;i<array.length;i+=itemSize)
+          if(dye.every((v,k)=>v===array[i+k]))return true
+        return false
+      })
     }
     window.inspectSkins=()=>skins().map(({mesh,id,base})=>{
       const point=new Vector3()
@@ -46,7 +57,7 @@ async function client(url,empty=false){
   return page
 }
 try{
-  for(const epoch of [3,15]){
+  for(const epoch of [3,7,15]){
     const a=await client(origin+'/planet.html?seed=42&startEpoch='+epoch+'#host')
     await a.waitForSelector('#invite[href]')
     const invite=new URL(await a.getAttribute('#invite','href'),origin)
@@ -58,13 +69,17 @@ try{
       skins().some(s=>s.id?.startsWith('spearman-'))&&skins().every(s=>s.id),null,{timeout:45000})
     const rows=await a.evaluate(()=>inspectSkins())
     console.log(epoch,rows.map(r=>[r.id,r.height.toFixed(2),r.ground.toFixed(2)]))
-    assert.ok(rows.some(r=>r.id.startsWith(epoch===3?'villager-s0':'villager-s3')))
+    assert.ok(rows.some(r=>r.id.startsWith(epoch===3?'villager-s0':epoch===7?'villager-s1':'villager-s3')))
     for(const row of rows){
       assert.ok(row.height>1.4&&row.height<2.6&&Math.abs(row.ground)<.25,JSON.stringify(row))
       assert.equal(row.scale,1/2048)
       assert.ok(row.normal)
     }
-    assert.ok(await b.evaluate(()=>skins().length>0&&skins().every(s=>!s.id)))
+    if(epoch===7){
+      await b.waitForFunction(()=>skins().length>0&&skins().every(s=>s.id),null,{timeout:45000})
+      for(const [seat,page] of [a,b].entries())
+        assert.deepEqual(await page.evaluate(()=>[hasTeam(0),hasTeam(1)]),[seat===0,seat===1])
+    }else assert.ok(await b.evaluate(()=>skins().length>0&&skins().every(s=>!s.id)))
     if(epoch===15)assert.ok(await b.evaluate(()=>performance.getEntriesByType('resource')
       .some(r=>r.name.endsWith('/figuren/figuren.json'))))
     await a.evaluate(()=>document.querySelector('#world').dispatchEvent(new WheelEvent('wheel',{deltaY:-2400})))

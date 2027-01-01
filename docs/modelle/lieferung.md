@@ -172,4 +172,4 @@ do
 done
 ```
 
-Der [Kugeltest](../../tests/globe-figures.mjs) misst in III und XV die animierten Eckpunkte in Metern, prüft Bodenkontakt, Normalmaps, Detailwechsel und Bewegung und speichert Nahansichten in `build/globe-figures/`. Ein zweiter Client prüft in III die deaktivierte Vorschau und in XV den Rückfall bei leerer Figurenliste. Die Höhe der Speerträger umfasst die Waffe. Die Prüfungen der Kontinentalkarte lesen die Modellliste aus dem Vorschaucontainer oder der manuellen Installation.
+Der [Kugeltest](../../tests/globe-figures.mjs) misst in III, VII und XV die animierten Eckpunkte in Metern, prüft Bodenkontakt, Normalmaps, Detailwechsel und Bewegung und speichert Nahansichten in `build/globe-figures/`. Ein zweiter Client prüft in III die deaktivierte Vorschau, in VII die Teamfarben im Farbkanal der gerenderten Figuren und in XV den Rückfall bei leerer Figurenliste. Die Höhe der Speerträger umfasst die Waffe. Die Prüfungen der Kontinentalkarte lesen die Modellliste aus dem Vorschaucontainer oder der manuellen Installation.
