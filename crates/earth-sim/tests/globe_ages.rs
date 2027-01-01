@@ -839,3 +839,97 @@ fn one_builder_refunds_follow_rectangular_crew_pulses() {
         }
     }
 }
+
+#[test]
+fn barracks_upgrade_preserves_injuries_paid_orders_and_replay() {
+    let s = System::standard(42, 2, 0, 2)
+        .unwrap()
+        .with_shared_sites(true)
+        .unwrap()
+        .with_infantry(true)
+        .unwrap();
+    let mut snap = s.snapshot();
+    let veteran = own(&s, Soldier);
+    let unit = snap.entities.iter_mut().find(|e| e.id == veteran).unwrap();
+    unit.troop = Some(20);
+    unit.max_hp = 135;
+    unit.hp = 68;
+    let mut s = System::restore(snap).unwrap();
+    let start = s.snapshot();
+    let mut log = vec![];
+    let barracks = own(&s, Barracks);
+    let town = own(&s, TownCentre);
+    let buy = |building_id, object, upgrade| Command::Infantry {
+        building_id,
+        object,
+        upgrade,
+        batch: false,
+    };
+    assert!(s.command(0, buy(barracks, 21, true)).is_err());
+    build(&mut s, &mut log, Barracks);
+    let second = s
+        .entities()
+        .iter()
+        .find(|e| e.kind == Barracks && e.owner == Some(0) && e.id != barracks)
+        .unwrap()
+        .id;
+    order(&mut s, &mut log, Command::Advance { building_id: town });
+    for _ in 0..s.advancement(0).unwrap().remaining.unwrap() {
+        s.step()
+    }
+    assert_eq!(s.entity(veteran).unwrap().troop, Some(20));
+    let offer = s.players()[0]
+        .offers()
+        .into_iter()
+        .find(|o| o.object == 21 && o.upgrade)
+        .unwrap();
+    assert!(s.command(0, buy(barracks, 21, false)).is_err());
+    let before = s.players()[0].stock;
+    order(&mut s, &mut log, buy(barracks, 21, true));
+    assert_eq!(s.players()[0].stock.food + offer.cost.food, before.food);
+    assert!(s.command(0, buy(second, 21, true)).is_err());
+    for _ in 1..offer.ticks {
+        s.step()
+    }
+    let stock = s.players()[0].stock;
+    for _ in 0..2 {
+        order(&mut s, &mut log, buy(second, 20, false))
+    }
+    let mut s = System::from_json(&s.to_json().unwrap()).unwrap();
+    assert_eq!(s.entity(veteran).unwrap().troop, Some(20));
+    s.step();
+    let upgraded = s.entity(veteran).unwrap();
+    assert_eq!(upgraded.troop, Some(21));
+    assert!((upgraded.hp * 2 - upgraded.max_hp).abs() <= 3);
+    assert_eq!(s.entity(second).unwrap().queue[0].troop, Some(20));
+    let mut s = System::from_json(&s.to_json().unwrap()).unwrap();
+    let seen_tick = s.tick();
+    order(
+        &mut s,
+        &mut log,
+        Command::CancelJob {
+            building_id: second,
+            index: 1,
+            length: 2,
+            kind: JobKind::Soldier,
+            seen_tick,
+        },
+    );
+    assert_eq!(s.players()[0].stock.food, stock.food - 30);
+    assert_eq!(s.players()[0].stock.iron, stock.iron - 30);
+    for _ in 1..64 {
+        s.step()
+    }
+    assert!(s.entity(second).unwrap().queue.is_empty());
+    assert_eq!(
+        s.entities()
+            .iter()
+            .filter(|e| e.owner == Some(0) && e.troop == Some(21))
+            .count(),
+        2
+    );
+    assert_eq!(
+        s.snapshot(),
+        replay(start, &log, s.tick()).unwrap().snapshot()
+    );
+}

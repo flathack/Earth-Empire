@@ -74,7 +74,15 @@ impl System {
             budget.gold += age_mineral(age);
             budget.iron += age_mineral(age);
         }
-        budget.credit(Soldier.cost());
+        let player = &self.players[seat as usize];
+        let unit = player.main_unit();
+        budget.credit(
+            player
+                .offers()
+                .iter()
+                .find(|o| Some(o.object) == unit)
+                .map_or(Soldier.cost(), |o| o.cost),
+        );
         for (slot, unit_id) in workers.into_iter().enumerate() {
             let Some(worker) = self.entity(unit_id) else {
                 continue;

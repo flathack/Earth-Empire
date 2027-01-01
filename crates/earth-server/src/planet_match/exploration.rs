@@ -35,6 +35,7 @@ struct Map {
 
 #[derive(Default)]
 pub(super) struct Cursor {
+    catalogue: Option<(u8, usize)>,
     offsets: HashMap<(u8, u32), usize>,
 }
 
@@ -129,6 +130,25 @@ impl Exploration {
     pub(super) fn frame(&self, game: &System, seat: u8, cursor: &mut Cursor) -> Value {
         let mut frame = view(game, seat);
         let player = &game.players()[usize::from(seat)];
+        if let Some(list) = &player.infantry {
+            let key = (player.epoch, list.len());
+            if cursor
+                .catalogue
+                .replace(key)
+                .is_some_and(|last| last != key)
+            {
+                frame["catalogue"] = json!(super::training(game, seat as usize));
+            }
+            frame["research"] = json!(
+                game.entities()
+                    .iter()
+                    .filter(|e| e.owner == Some(seat))
+                    .flat_map(|e| &e.queue)
+                    .filter(|job| job.kind == earth_sim::globe::system::JobKind::Upgrade)
+                    .filter_map(|job| job.troop)
+                    .collect::<Vec<_>>()
+            );
+        }
         let key = (player.team, player.viewed_body);
         for (&(owner, body), event) in &self.attacks {
             if owner == seat && body != player.viewed_body {

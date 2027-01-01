@@ -5,6 +5,7 @@ import {soloCheats} from './solo-cheats.js'
 import {portrait} from './portraits.js'
 import {exploration,tacticalMask} from './globe-vision.js'
 import {boardingPanel} from './boarding.js'
+import {roster} from './infantry.js'
 import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
@@ -277,7 +278,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       const e=current()
       if(!mobile(e))return
       const origin=vec(e.up)
-      const nearby=own().filter(row=>row.kind===e.kind&&row.id!==selected)
+      const nearby=own().filter(row=>row.kind===e.kind&&row.troop===e.troop&&row.id!==selected)
         .map(row=>({id:row.id,d:vec(row.up).distanceTo(origin)*body.radius}))
         .filter(row=>row.d<=30).sort((a,b)=>a.d-b.d||a.id-b.id)
       for(const row of nearby.slice(0,config.formationLimit-1))extra.add(row.id)
@@ -479,17 +480,36 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       const button=event?.type==='focus'?event.target:panel.querySelector('button:hover')??focus
       $('tip').textContent=picking?prompt:button?.ariaLabel??trainingHint
     }
+    const troops=new Map(roster('AoC').map(u=>[u.object,u]))
+    const troopName=u=>t(u.de,u.en)
+    function jobName({object,kind}){
+      const unit=troops.get(object)
+      if(!unit)return kinds[kind]??t('Aufstieg','Advance')
+      return (kind==='Upgrade'?t('Aufwertung · ','Upgrade · '):'')+troopName(unit)
+    }
+    const jobArt=({kind,object})=>object?commandArt('soldier',troops.get(object)?.id):art(kind)
     function setupTraining(){
-      recruits.replaceChildren(...config.training.map(({kind,sites=['TownCentre']})=>{
+      const columns=new Map()
+      for(const row of config.training)if(row.object&&!row.upgrade)columns.set(row.object,columns.size+1)
+      recruits.replaceChildren(...config.training.map(row=>{
+        const {kind,object,upgrade,previous,sites=['TownCentre']}=row
         const button=document.createElement('button')
         button.type='button'
         button.dataset.train=kind
         button.onfocus=button.onblur=describe
-        button.style.setProperty('--art',art(kind))
+        button.style.setProperty('--art',jobArt(row))
+        if(object){
+          button.dataset.unit=troops.get(object).id
+          const base=upgrade?previous:object
+          if(!columns.has(base))columns.set(base,columns.size+1)
+          button.style.gridColumn=columns.get(base)
+          button.style.gridRow=upgrade?1:2
+        }
         button.onclick=event=>{
           const site=current()
           if(!sites.includes(site?.kind)||button.ariaDisabled==='true')return
           $('notice').textContent=''
+          if(object)return send({Infantry:{building_id:site.id,object,upgrade,batch:event.shiftKey===true&&!upgrade}})
           send({[event.shiftKey?'TrainFive':'Train']:{building_id:site.id,kind}})
         }
         return button
@@ -500,16 +520,17 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
     let queueKey
     function training({queue,batch},stock){
       const full=productionOrder(queue.length).reason==='queue'
-      config.training.forEach(({kind,cost,ticks},index)=>{
+      config.training.forEach((row,index)=>{
+        const {cost,ticks,object,upgrade}=row,name=jobName(row)
         const button=recruits.children[index]
         const price=Object.entries(cost).filter(([,n])=>n)
         const missing=price.filter(([key,n])=>stock[key]<n)
-        const reason=full?t('Warteschlange voll','Queue full'):missing.length?
+        const reason=upgrade&&frame.research?.includes(object)?t('Bereits beauftragt','Already queued'):full?t('Warteschlange voll','Queue full'):missing.length?
           t('Es fehlen ','Missing ')+missing.map(([key,n])=>(n-stock[key])+' '+materials[key]).join(' + '):''
         const costLabel=count=>price.map(([key,n])=>n*count+' '+materials[key]).join(' + ')
         const count=batch?.[index]
-        const multi=count?t('Umschalt + Klick oder Eingabe','Shift + click or Enter')+' · '+count+' × '+kinds[kind]+' · '+costLabel(count):''
-        const label=[kinds[kind],costLabel(1),seconds(ticks)+' s',reason,multi].filter(Boolean).join(' · ')
+        const multi=count?t('Umschalt + Klick oder Eingabe','Shift + click or Enter')+' · '+count+' × '+name+' · '+costLabel(count):''
+        const label=[name,costLabel(1),seconds(ticks)+' s',reason,multi].filter(Boolean).join(' · ')
         if(button.ariaLabel!==label){
           button.ariaLabel=label
           button.ariaDisabled=String(!!reason)
@@ -517,14 +538,15 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         }
       })
       const building_id=selected,length=queue.length
-      const key=building_id+':'+queue.map(job=>job.kind).join(',')
+      const slotId=job=>[job.kind,job.object,job.troop].join(':')
+      const key=building_id+':'+queue.map(slotId).join(',')
       if(key!==queueKey){
         queueKey=key
         // Keep focus and hover on unchanged slots while the queue advances.
         // Never reuse a pressed button for another building or unit type.
         while(jobs.childElementCount>length)jobs.lastElementChild.remove()
-        queue.forEach(({kind},index)=>{
-          const slot=building_id+':'+kind
+        queue.forEach((item,index)=>{
+          const {kind}=item,slot=building_id+':'+slotId(item)
           let icon=jobs.children[index]
           if(icon?.dataset.slot!==slot){
             const next=document.createElement('button')
@@ -534,10 +556,10 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
             else jobs.append(next)
             icon=next
           }
-          icon.style.setProperty('--art',art(kind))
-          const price=kind==='Advance'?frame.advance.price:config.training.find(item=>item.kind===kind).cost
+          icon.style.setProperty('--art',jobArt(item))
+          const price=item.cost??(kind==='Advance'?frame.advance.price:config.training.find(row=>row.kind===kind).cost)
           const refund=Object.entries(price).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id]).join(' + ')
-          const name=kinds[kind]??t('Aufstieg','Advance')
+          const name=jobName(item)
           icon.ariaLabel=t('Abbrechen','Cancel')+' · '+(index+1)+' · '+name+t(' · Erstattung ',' · Refund ')+refund
           icon.onfocus=icon.onblur=describe
           const cancel=()=>{
@@ -551,7 +573,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         describe()
       }
       const job=queue[0]
-      $('remaining').textContent=job?(kinds[job.kind]??t('Aufstieg','Advance'))+' · '+
+      $('remaining').textContent=job?jobName(job)+' · '+
         (job.ticks_left?seconds(job.ticks_left).toFixed(1)+' s':t('Wartet auf Platz','Waiting for space')):''
     }
     function choices(){
@@ -594,6 +616,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       $('orders').hidden=!mobile(e)
       for(const [index,{sites=['TownCentre']}] of config.training.entries())
         recruits.children[index].hidden=!sites.includes(e?.kind)
+      recruits.classList.toggle('tiers',e?.kind==='Barracks'&&config.training.some(row=>row.upgrade))
       $('training').hidden=!recruits.querySelector('button:not([hidden])')
       $('execute').disabled=!box.length
       if(!e){
@@ -684,7 +707,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       labels=lunar?lunarKinds:kinds
       resources=lunar?lunarDeposits:deposits
       const sources=p.start_epoch||lunar?Object.keys(resources).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
-      const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id).join(',')+':'+sources.join(',')
+      const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id+'-'+(e.troop??'')).join(',')+':'+sources.join(',')
       const count=units.filter(available).length
       const idleLabel=t('Untätig','Idle')+' · '+count
       if(idle.textContent!==idleLabel){
@@ -707,7 +730,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         bank??=groupSlots(activeRoom,config.seat)
         slots=bank.visit(body.id,units.filter(mobile).map(row=>row.id),config.formationLimit)
         if(config.formationLimit)bank.persist()
-        $('unit').replaceChildren(...units.map(e=>new Option(kinds[e.kind]+' · '+e.id,e.id)))
+        $('unit').replaceChildren(...units.map(e=>new Option((e.unitLabel??kinds[e.kind])+' · '+e.id,e.id)))
         if(change)extra.clear()
         for(const id of extra)if(!units.some(row=>row.id===id&&mobile(row)))extra.delete(id)
         if(!current()&&(selected!==null||change)){
@@ -1021,6 +1044,15 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
           url.searchParams.set('startEpoch',msg.player.start_epoch??15)
           url.searchParams.set('profile',msg.player.profile??'AoC')
           history.replaceState(null,'',url)
+        }
+        if(msg.catalogue){
+          config.training=msg.catalogue
+          setupTraining()
+          signature=queueKey=undefined
+        }
+        for(const e of msg.entities){
+          const u=troops.get(e.troop)
+          if(u)Object.assign(e,{unit:u.id,gear:u.gear,unitLabel:troopName(u)})
         }
         frame=msg
         hud.show(true)

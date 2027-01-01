@@ -148,6 +148,7 @@ jobs:
       - run: node tests/atlas.mjs
       - run: node tests/multi-body-browser.mjs
       - run: node tests/map-economy.mjs
+      - run: node tests/globe-infantry.mjs
       - run: node tests/globe-lobby.mjs
       - run: node tests/globe-profile.mjs
       - run: node tests/map-drafts.mjs

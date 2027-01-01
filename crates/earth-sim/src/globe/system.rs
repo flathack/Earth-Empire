@@ -19,6 +19,8 @@ mod arrivals;
 mod economy_ai;
 mod expedition_ai;
 mod formations;
+mod infantry;
+pub use infantry::Offer;
 mod pursuit;
 mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
@@ -273,6 +275,8 @@ impl Stock {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ProductionJob {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub troop: Option<u32>,
     pub kind: JobKind,
     pub ticks_left: u32,
 }
@@ -310,6 +314,8 @@ pub enum EntityOrder {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entity {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub troop: Option<u32>,
     pub id: u32,
     pub owner: Option<u8>,
     pub kind: EntityKind,
@@ -339,7 +345,7 @@ impl Entity {
 
     pub fn attack_power(&self) -> i32 {
         match self.kind {
-            EntityKind::Soldier => 24,
+            EntityKind::Soldier => self.weapon().map_or(24, |u| u.attack as i32),
             EntityKind::Villager => 6,
             _ => 0,
         }
@@ -347,7 +353,9 @@ impl Entity {
 
     pub fn attack_range(&self) -> f64 {
         match self.kind {
-            EntityKind::Soldier => 6.0,
+            EntityKind::Soldier => self
+                .weapon()
+                .map_or(6., |u| crate::ballistics::weapon_reach(u.range, 0.)),
             EntityKind::Villager => 1.8,
             _ => 0.0,
         }
@@ -364,6 +372,8 @@ impl Entity {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlayerState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub infantry: Option<Vec<u32>>,
     pub seat: u8,
     pub team: u8,
     pub ai: bool,
@@ -478,6 +488,12 @@ pub enum Command {
         building_id: u32,
         body_id: u32,
         target_up: Option<Vector>,
+    },
+    Infantry {
+        building_id: u32,
+        object: u32,
+        upgrade: bool,
+        batch: bool,
     },
     TrainFive {
         building_id: u32,
@@ -666,6 +682,7 @@ impl System {
         let space_flight = epoch >= 15;
         let players = (0..seats)
             .map(|seat| PlayerState {
+                infantry: None,
                 seat,
                 team: seat,
                 fast_build: None,
@@ -1255,6 +1272,7 @@ impl System {
         self.next_entity_id += 1;
         let max_hp = kind.max_hp();
         self.entities.push(Entity {
+            troop: None,
             id,
             owner,
             kind,
@@ -1679,29 +1697,29 @@ impl System {
                 if !self.can_train(self.entities[b_idx].kind, kind) {
                     return Err(CommandError::InvalidTarget);
                 }
-                let length = self.entities[b_idx].queue.len() as u32;
-                if crate::production::queue_slot(length, false) < 0 {
-                    return Err(CommandError::QueueFull);
+                if kind == EntityKind::Soldier && self.players[player as usize].infantry.is_some() {
+                    let object = self.players[player as usize]
+                        .main_unit()
+                        .ok_or(CommandError::AgeUnavailable)?;
+                    return self.order_infantry(player, building_id, object, false, batch);
                 }
-                let stock = &mut self.players[usize::from(player)].stock;
-                let (count, remaining) = stock.training_purchase(kind.cost(), length, batch);
-                if count == 0 {
-                    return Err(CommandError::InsufficientResources);
-                }
-                *stock = remaining;
                 let job = ProductionJob {
                     kind: if kind == EntityKind::Villager {
                         JobKind::Villager
                     } else {
                         JobKind::Soldier
                     },
+                    troop: None,
                     ticks_left: self.training_ticks(kind),
                 };
-                self.entities[b_idx]
-                    .queue
-                    .extend(std::iter::repeat_n(job, count));
-                Ok(())
+                self.enqueue_units(player, building_id, job, kind.cost(), batch)
             }
+            Command::Infantry {
+                building_id,
+                object,
+                upgrade,
+                batch,
+            } => self.order_infantry(player, building_id, object, upgrade, batch),
             Command::LaunchTransfer {
                 passenger_ids,
                 from_body,
@@ -1945,6 +1963,26 @@ impl System {
             }
             for (building_id, body_id) in sites {
                 let count = defenders.entry(body_id).or_default();
+                // Keep the next age affordable and defend first. A single
+                // promotion also equips veterans stationed on other bodies.
+                if *count >= 4 && body_id == 0 && self.players[seat as usize].infantry.is_some() {
+                    let mut spare = self.players[seat as usize].stock;
+                    if let Some(age) = self.advancement(seat)
+                        && age.remaining.is_none()
+                        && !spare.deduct(age.price)
+                    {
+                        continue;
+                    }
+                    if let Some(offer) =
+                        self.players[seat as usize].offers().into_iter().find(|o| {
+                            o.upgrade
+                                && spare.can_afford(o.cost)
+                                && !self.upgrade_pending(seat, o.object)
+                        })
+                    {
+                        let _ = self.order_infantry(seat, building_id, offer.object, true, false);
+                    }
+                }
                 if *count < 4
                     && self
                         .command(
@@ -2172,7 +2210,9 @@ impl System {
                     } else if self.entities[idx].cooldown == 0 {
                         let dmg = self.entities[idx].attack_power();
                         damage_events.push((target_id, dmg));
-                        self.entities[idx].cooldown = 4;
+                        self.entities[idx].cooldown = self.entities[idx]
+                            .weapon()
+                            .map_or(4, |u| crate::ballistics::reload_ticks(u.interval));
                     }
                 }
                 EntityOrder::FoundBuilding {
@@ -2340,6 +2380,13 @@ impl System {
                 mix_u64(0x6070 + u64::from(fast));
             }
             mix_u64(u64::from(p.epoch));
+            if let Some(list) = &p.infantry {
+                mix_u64(0x494e4641);
+                mix_u64(list.len() as u64);
+                for id in list {
+                    mix_u64((*id).into())
+                }
+            }
             if let Some(first) = p.start_epoch {
                 mix_u64(u64::from(first));
             }
@@ -2356,6 +2403,9 @@ impl System {
             mix_u64(u64::from(e.id));
             mix_u64(e.owner.map_or(255, u64::from));
             mix_u64(e.kind as u64);
+            if let Some(id) = e.troop {
+                mix_u64(id.into());
+            }
             mix_u64(u64::from(e.body_id));
             mix_u64(e.hp as u64);
             mix_u64(u64::from(e.cooldown));
@@ -2408,6 +2458,9 @@ impl System {
             mix_u64(e.queue.len() as u64);
             for job in &e.queue {
                 mix_u64(job.kind as u64);
+                if let Some(id) = job.troop {
+                    mix_u64(id.into());
+                }
                 mix_u64(u64::from(job.ticks_left));
             }
             for &c in e.up.iter().chain(e.forward.iter()) {
@@ -2422,6 +2475,12 @@ impl System {
             mix_u64(u64::from(t.to_body));
             mix_u64(u64::from(t.ticks_left));
             mix_u64(t.passengers.len() as u64);
+            for e in &t.passengers {
+                if let Some(id) = e.troop {
+                    mix_u64(id.into());
+                    mix_u64(e.hp as u64);
+                }
+            }
             for &c in t.landing_up.iter().chain(t.landing_forward.iter()) {
                 mix_u64(f64_bits(c));
             }
