@@ -4,7 +4,7 @@ import {pose,detail} from './people.js'
 import {treeDetail} from './tree-model.js'
 import {releaseRig} from './rig.js'
 
-const types={TownCentre:'town',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
+const types={Launchpad:'launchpad',TownCentre:'town',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
 export function surfaceModels(renderer,scene,camera,sphere){

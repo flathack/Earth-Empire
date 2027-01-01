@@ -522,3 +522,9 @@ Der [Geometrietest](../tests/warship-scale.test.js) misst je 24 Animationsphasen
 Mit gesetzter `EARTH_URL` nach dem Docker-Start `SCALE_OCEAN=14 node tests/settlement-scale.mjs` ausführen. Für die früheren Epochen 10 oder 12 einsetzen. `SCALE_BASELINE=1` zeigt die bisherigen Modelle. Der Test prüft Auswahl an Bug, Mitte und Heck sowie Lage und Radius des Wendeplatzes. Chromium 161 erreichte mit Vulkan auf einer RTX 5070 Ti und Ryzen 7 7800X3D bei 1920 × 1080 in der festen Vergleichsszene 59 bis 60 FPS über je 60 Bildintervalle. Die Messung umfasst vier Bürger, eine Werft und ein Boot.
 
 `PROFILE=EE node tests/continental-hunter.mjs` und `PROFILE=AoC node tests/continental-hunter.mjs` prüfen Werftbau, Stapellauf, Fahrt, Wiederbeitritt, beide Aufwertungen und Rückkehr. [Spielstand und Replay](../tests/generated-match.test.js) prüfen die Werftversionen 3 und 4 auf derselben Karte.
+
+## Startrampe in der Kugelpartie
+
+Die [Startrampe in Epoche XV](bilder/kugel-startrampe-559.jpg) steht auf einem runden Fundament mit 8,86 m Durchmesser. Die freie Platzierung nutzt den [Bauradius von 4,50 m](../crates/earth-sim/src/globe/system.rs). Die Schiebetür am Aufzug ist 1,02 m breit und 2,10 m hoch. Die Stufe führt vom Belag auf 0,16 m zur Trittfläche auf 0,34 m. Die Brücke liegt auf Höhe der Kabine, der Blitzschutz reicht bis 14,54 m.
+
+Das [Modell](../web/launchpad.js) hat 9.548 Dreiecke und sechs Teilmeshes. Rampen desselben Teams teilen die Geometrie. `node --test tests/launchpad.test.js` prüft Radius, Höhe, Türen und Wiederverwendung. `node tests/globe-controls.mjs` prüft den Bau, die Auswahl und das Symbol im Überblick. [Zum Mondflug](planeten.md#kugelpartie-zu-zweit).

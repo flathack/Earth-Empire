@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
 import {portrait} from './portraits.js'
 
-const images={TownCentre:'town',Villager:'villager',Soldier:'spearman',Barracks:'barracks',Launchpad:'airfield'}
+const images={TownCentre:'town',Villager:'villager',Soldier:'spearman',Barracks:'barracks'}
 
 // Project only the current seat's filtered frame. Keep the same screen-space
 // positions for picking and drawing, including while dragging around a pole.
@@ -47,6 +47,7 @@ export function globeContacts(layer,sphere,camera,models){
         node.className=row.owner===null?'deposit':row.owner===frame.player.seat?'ally':'enemy'
         node.style.setProperty('--pin',colors[row.kind]??'#beaf9c')
         if(images[row.kind])node.style.setProperty('--art',portrait(images[row.kind]))
+        if(row.kind==='Launchpad')node.style.setProperty('--art',"url('/launchpad.svg') center / contain no-repeat")
         node.textContent=kinds[row.kind]
         layer.append(node)
         entry={node}

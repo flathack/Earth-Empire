@@ -4,6 +4,8 @@
 
 ## Gebäude nach Epoche
 
+[Startrampe der Kugelpartie, Epoche XV](../bilder/kugel-startrampe-559.jpg) · [Maße](../bauen.md#startrampe-in-der-kugelpartie) · [Prozedurales Modell](../../web/launchpad.js). Der größere Weltraumhafen `space-dock` bleibt ein eigener Entwurf.
+
 [Gebäudeliste für alle 15 Epochen](gebaeude.md) · [CSV](gebaeude.csv) · [Lokale Galerie](gebaeude.html)
 
 Für die Galerie `gebaeude.html` im Projektordner öffnen. Die Unterordner `live` und `needs` müssen daneben liegen. Nach einem Katalogexport im Projektstamm mit gebautem WASM-Kern `python3 tools/building-list.py` ausführen. Das Skript gleicht die Gebäudeliste mit beiden Regelprofilen ab und aktualisiert CSV und Galerie.
