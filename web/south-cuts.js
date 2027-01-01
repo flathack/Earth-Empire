@@ -127,5 +127,28 @@ export const southCuts={
       for(const [y,z] of [[1.077,.158],[1.147,.167],[1.217,.176],[1.287,.172],[1.357,.156]])
         stud(shape,finishes.metal,0,y,z,.009,brass)
     }
+  },
+  45:{ // Castilian wool doublet with a short flared skirt and linen collar
+    palette:[0x512d35,0x353c46,0x664335],
+    hem:.756,flare:.243,pleat:.004,
+    color:(y,a,c)=>y<.959?ink:c,
+    drape:(y,a)=>.012*Math.cos(a)**2*Math.exp(-((y-1.17)**2)/.025),
+    trim({band,strip,cream,dark,waist,level}){
+      band(waist,.056,dark,.015)
+      band(.783,.016,rust)
+      strip(1.01,1.419,()=>0,.102,ink)
+      for(const side of [-1,1]){
+        strip(1.014,1.402,y=>side*(.143+.66*(y-1.01)),.055,dark,.014)
+        if(level===0)strip(1.013,1.405,()=>side*.048,.01,flax,.015)
+      }
+      band(1.414,.021,cream)
+    },
+    accessories({shape,level,finishes}){
+      shape(flax,[[1.433,.09,.09],[1.458,.13,.115],[1.47,.123,.114],
+        [1.476,.077,.081]],24,.047,finishes.cloth)
+      if(level===2)return
+      for(const [y,z] of [[1.05,.168],[1.12,.174],[1.19,.18],[1.26,.179],[1.33,.17],[1.39,.151]])
+        stud(shape,finishes.metal,0,y,z,.008,brass)
+    }
   }
 }

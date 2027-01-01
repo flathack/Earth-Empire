@@ -18,7 +18,7 @@ Das Einsteigen eines Bürgers beendet seine laufende Stadtgründung sofort. Auch
 
 ## Alle 23 Zivilisationskräfte
 
-Die 23 Kräfte in [powers.rs](../crates/earth-sim/src/orbit/powers.rs) sind den 23 AoC-Vorgaben aus [civilization.rs](../crates/earth-sim/src/civilization.rs) 1:1 zugeordnet (`1..=23`). Die Konzepte orientieren sich am [Erweiterungshandbuch und der Projekt-Recherche](recherche/README.md#erweiterung-abgrenzen); alle Epochengrenzen, Dauern, Abklingzeiten und Zahlenwerte sind vorläufige Szenariowerte.
+Die 23 Kräfte in [powers.rs](../crates/earth-sim/src/orbit/powers.rs) sind den ersten 23 AoC-Vorgaben aus [civilization.rs](../crates/earth-sim/src/civilization.rs) 1:1 zugeordnet (`1..=23`). Die Konzepte orientieren sich am [Erweiterungshandbuch und der Projekt-Recherche](recherche/README.md#erweiterung-abgrenzen); alle Epochengrenzen, Dauern, Abklingzeiten und Zahlenwerte sind vorläufige Szenariowerte.
 
 | Nr. | Kraft | Epochen | Dauer | Abklingzeit | Geprüfte Wirkung und Gegenmaßnahme |
 | ---: | --- | --- | ---: | ---: | --- |

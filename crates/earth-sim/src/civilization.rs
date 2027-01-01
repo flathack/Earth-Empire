@@ -24,6 +24,53 @@ const fn picks(ids: &[u32]) -> u32 {
     }
     mask
 }
+// The Spanish preset spans three words of the existing v16 wire format.
+// Keep the original one-word catalogue stable for every older save.
+pub const SPAIN: u32 = 24;
+const SPANISH: [u32; 3] = [
+    picks(&[5, 11, 21, 23, 26, 29, 31]),
+    picks(&[42 - 32, 43 - 32, 44 - 32, 62 - 32, 63 - 32]),
+    picks(&[75 - 64, 77 - 64, 79 - 64, 83 - 64]),
+];
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_preset_word(expansion: bool, id: u32, word: u32) -> u32 {
+    if expansion && id == SPAIN {
+        SPANISH.get(word as usize).copied().unwrap_or(0)
+    } else if word == 0 {
+        civ_preset(expansion, id)
+    } else {
+        0
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_extended_preset(
+    expansion: bool,
+    id: u32,
+    low: u32,
+    high: u32,
+    third: u32,
+) -> bool {
+    expansion && id == SPAIN && [low, high, third] == SPANISH
+}
+
+#[test]
+fn spanish_bonus_set_is_exact_and_within_budget() {
+    let [a, b, c] = SPANISH;
+    assert_eq!(civ_points_extended(a, b, c), 100);
+    assert!(civ_extended_preset(true, SPAIN, a, b, c));
+    assert!(!civ_extended_preset(false, SPAIN, a, b, c));
+    assert!(!civ_extended_preset(true, 22, a, b, c));
+    assert!(!civ_extended_preset(true, SPAIN, a, b, c ^ 1));
+    assert_eq!(civ_preset(false, SPAIN), 0);
+    assert_eq!(civ_preset(true, SPAIN), 0);
+    for (i, word) in SPANISH.into_iter().enumerate() {
+        assert_eq!(civ_preset_word(true, SPAIN, i as u32), word);
+        assert_eq!(civ_preset_word(false, SPAIN, i as u32), 0);
+    }
+}
+
 // Original project presets with the same spending limit.
 const PRESETS: [&[u32]; 2] = [
     &[
@@ -1030,6 +1077,9 @@ mod cavalry_tests {
 // Unselected, custom and invalid presets always get the neutral wardrobe.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_wardrobe(expansion: bool, id: u32) -> u32 {
+    if expansion && id == SPAIN {
+        return 45;
+    }
     if id == 0 || id as usize > PRESETS[expansion as usize].len() {
         return 0;
     }
@@ -1043,7 +1093,7 @@ pub extern "C" fn civ_wardrobe(expansion: bool, id: u32) -> u32 {
 #[test]
 fn wardrobe_ids_cover_both_profiles_without_overlap() {
     for profile in [false, true] {
-        let n = if profile { 23 } else { 21 };
+        let n = if profile { 24 } else { 21 };
         for id in 1..=n {
             assert_eq!(civ_wardrobe(profile, id), id + if profile { 21 } else { 0 });
         }

@@ -91,3 +91,12 @@ test('continental allies share exact mounted sight until loss of the scout',()=>
   rider.hp=0
   assert.ok(!sees(0,26))
 })
+
+test('Castilian rider keeps mounted reconnaissance across save and replay',()=>{
+  const {data,rider}=riders(7,'carabineer',24),g=data.game,p=g.players[0]
+  assert.equal(p.civilization.preset,24)
+  assert.equal(entitySight(rider,0,g.forts,p,g.tick),22)
+  send(data,cast(rider))
+  assert.equal(entitySight(rider,0,g.forts,p,g.tick),32)
+  verify(data)
+})

@@ -67,7 +67,7 @@ test('presets bind to edition and mode, reject forged inputs before WASM coercio
     }
     assert.ok(!validChoice({profile,civilizations:'custom'},choice))
   }
-  assert.deepEqual([presets.EE.length,presets.AoC.length,masks.size],[21,23,44])
+  assert.deepEqual([presets.EE.length,presets.AoC.length,masks.size],[21,24,45])
   // Switching profile from AoC to EE must never expose any AoC civilization power.
   assert.equal(kernel.orbit_version(),3)
   for(let id=1;id<=23;id++){
@@ -988,4 +988,16 @@ for(const profile of ['EE','AoC'])test(profile+' mixed v19/v20 lobby preserves s
   const back=await host.connect()
   await back.join({token})
   assert.deepEqual((await back.state()).game.players[0].civilization,armored)
+})
+
+test('Castile uses exactly its approved three-word AoC preset',()=>{
+  const choice=presetChoice('AoC',24),settings={profile:'AoC',civilizations:'preset'}
+  assert.equal(points(choice.mask),100)
+  assert.equal(soloMode('AoC',[choice,presetChoice('AoC',22)]),'preset')
+  assert.equal(validChoice({...settings,profile:'EE'},{...choice,profile:'EE'}),false)
+  for(let bit=0;bit<96;bit++){
+    const mask=choice.mask.slice(),i=bit>>5
+    mask[i]=(mask[i]^(1<<(bit%32)))>>>0
+    assert.equal(validChoice(settings,{...choice,mask}),false)
+  }
 })

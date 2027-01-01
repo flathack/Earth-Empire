@@ -12,7 +12,7 @@ Für die Suche den Ordner vollständig herunterladen und **index.html** lokal ö
 
 | Bereich | Bilder | Inhalt |
 |---|---:|---|
-| [Spiel](spiel.md) | 401 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
+| [Spiel](spiel.md) | 402 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
 | [Umwelt](umwelt.md) | 139 | Vegetation, Tiere, Rohstoffe, Bauphasen, Wracks und Geschosse |
 | [Teile](teile.md) | 46 | Waffen, Schilde, Reittiere und drei vorhandene GLB-Dateien |
 | [Bedarf](bedarf.md) | 131 | 120 offene Motive und 11 optionale Szenariorequisiten |

@@ -9,7 +9,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 try{
-  for(const [profile,lang,mode] of [['EE','de','custom'],['AoC','en','preset']]){
+  for(const [profile,lang,mode,pick] of [['EE','de','custom'],['AoC','en','preset','3'],['AoC','en','preset','24']]){
     const p=await browser.newPage({viewport:{width:1280,height:800}})
     const errors=[]
     p.on('pageerror',e=>errors.push(e.message))
@@ -23,7 +23,7 @@ try{
     await setProfile(profile)
     assert.ok(await start.isEnabled())
     await quick.click()
-    assert.equal(await p.locator('#civ-presets option').count(),profile==='EE'?21:23)
+    assert.equal(await p.locator('#civ-presets option').count(),profile==='EE'?21:24)
     const age=p.locator('#civ-age')
     assert.equal(await age.locator('option').count(),profile==='EE'?14:15)
     const startAge=await p.inputValue('[name=startEpoch]')
@@ -53,7 +53,7 @@ try{
     assert.equal(groups.size,4)
     await p.screenshot({path:dir+'/faces-'+profile+'.png'})
     await p.click('#civ-prev')
-    assert.equal(await p.inputValue('#civ-presets'),profile==='EE'?'21':'23')
+    assert.equal(await p.inputValue('#civ-presets'),profile==='EE'?'21':'24')
     assert.notEqual((await frame()).label,first.label)
     await p.click('#civ-next')
     assert.equal(await p.inputValue('#civ-presets'),'1')
@@ -70,7 +70,7 @@ try{
     }
     const samples=profile==='EE'?
       [3,6,4,4,4,4,5,6,4,6,6,4,6,8,4,6,7,5,8,4,3]:
-      [7,7,4,6,6,5,7,5,6,4,4,6,4,5,4,4,7,7,8,6,7,8,8]
+      [7,7,4,6,6,5,7,5,6,4,4,6,4,5,4,4,7,7,8,6,7,8,8,7]
     const follow=p.locator('#civ-follow')
     await follow.check()
     for(const [index,epoch] of samples.entries()){
@@ -82,7 +82,7 @@ try{
       assert.equal(await age.inputValue(),String(epoch))
       const wearing=await frame()
       assert.ok(wearing.tones.every(n=>n>40),wearing.label)
-      if([9,14,19,21].includes(preset))await p.screenshot({path:dir+'/fabric-'+profile+'-'+preset+'.png'})
+      if([9,14,19,21,24].includes(preset))await p.screenshot({path:dir+'/fabric-'+profile+'-'+preset+'.png'})
     }
     await follow.uncheck()
     assert.equal(await age.inputValue(),'7')
@@ -129,7 +129,7 @@ try{
       await edit(i).click()
       if(mode==='custom'){
         for(const id of i?[2]:[0,1,6,7,8,9,10])await p.click('#civ-list button[value="'+id+'"]')
-      }else await p.selectOption('#civ-presets',i?'2':'3')
+      }else await p.selectOption('#civ-presets',i?'2':pick)
       await p.click('#civ-apply')
       assert.equal(await start.isDisabled(),i===0)
     }
@@ -142,11 +142,12 @@ try{
       if(reload)await p.reload()
       const overview=p.getByRole('button',{name:lang==='de'?'Zivilisation':'Civilization',exact:true})
       await overview.waitFor()
-      await p.getByRole('button',{name:lang==='de'?/^Bürger · 40 Nahrung/:/^Citizen · 40 Food/}).waitFor()
+      await p.getByRole('button',{name:lang==='de'?/^Bürger · 40 Nahrung/:pick==='24'?/^Citizen · 50 Food/:/^Citizen · 40 Food/}).waitFor()
       assert.equal(await p.evaluate(()=>Object.keys(sessionStorage).some(k=>k.startsWith('earth:solo:'))),false)
       await overview.click()
       await p.locator('#heritage[open]').waitFor()
       assert.match(await p.locator('#heritage h2').innerText(),new RegExp(profile+'$'))
+      if(pick==='24')assert.match(await p.locator('#heritage h2').innerText(),/Spanish/)
       if(reload)await p.screenshot({path:dir+'/solo-reload-'+profile+'.png'})
     }
     assert.deepEqual(errors,[])

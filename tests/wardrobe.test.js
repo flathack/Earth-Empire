@@ -4,9 +4,9 @@ import {person,detail,pose} from '../web/people.js'
 import {releaseRig} from '../web/rig.js'
 import {presets,presetChoice,validChoice} from '../web/civilizations.js'
 
-test('all 44 named peoples keep their Rust bonus masks and localized names',()=>{
+test('all 45 named peoples keep their Rust bonus masks and localized names',()=>{
   for(const [profile,list] of Object.entries(presets)){
-    assert.equal(list.length,profile==='EE'?21:23)
+    assert.equal(list.length,profile==='EE'?21:24)
     for(const lang of [0,1]){
       const names=list.map(pair=>pair[lang].split(' · ')[1])
       assert.ok(names.every(Boolean))
@@ -113,7 +113,7 @@ test('woven garments follow the selected EE and AoC presets in every detail leve
     ['Swahili',8,8],
     ['Malians',6,6],
     ['Bengalis',8,8],
-    ['Portuguese',7,7]
+    ['Portuguese',7,7],['Spanish',7,8]
   ]
   const all=[...presets.EE,...presets.AoC]
   assert.equal(rows.length,all.length)

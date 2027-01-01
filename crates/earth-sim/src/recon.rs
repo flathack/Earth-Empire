@@ -7,7 +7,8 @@ const POWER: Power = Power::Conquistadors;
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn recon_preset(expansion: bool, preset: u32) -> bool {
-    Power::for_preset(expansion, preset) == Some(POWER)
+    (expansion && preset == crate::civilization::SPAIN)
+        || Power::for_preset(expansion, preset) == Some(POWER)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -38,7 +39,7 @@ mod tests {
     #[test]
     fn only_aoc_mounted_scouts_gain_sight_in_their_epochs() {
         for preset in 0..=24 {
-            assert_eq!(recon_preset(true, preset), preset == 22);
+            assert_eq!(recon_preset(true, preset), matches!(preset, 22 | 24));
             assert!(!recon_preset(false, preset));
         }
         for epoch in 1..=15 {

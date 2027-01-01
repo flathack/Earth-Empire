@@ -22,7 +22,7 @@ pub extern "C" fn figure_fit(variant: u32, part: u32) -> f64 {
 // Each rotation is a permutation, so no palette is restricted to a nation.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn figure_feature(heritage: u32, citizen: u32, feature: u32) -> u32 {
-    let n = if (1..=44).contains(&heritage) {
+    let n = if (1..=45).contains(&heritage) {
         heritage - 1
     } else {
         0
@@ -85,6 +85,7 @@ pub extern "C" fn figure_textile(heritage: u32, epoch: u32) -> u32 {
         (41, 6) => 42,     // Malians
         (44, 8) => 43,     // Bengalis
         (42, 7) => 44,     // Portuguese
+        (45, 7..=8) => 45, // Spanish
         _ => 0,
     }
 }
@@ -94,7 +95,7 @@ mod tests {
     #[test]
     fn wardrobes_mix_every_feature_without_changing_population_or_cache_size() {
         let mut lineups = std::collections::BTreeSet::new();
-        for n in 1..=44 {
+        for n in 1..=45 {
             let mut lineup = Vec::new();
             for (feature, count) in [12, 12, 6].into_iter().enumerate() {
                 let mut frequencies = vec![0; count];
@@ -163,6 +164,7 @@ mod tests {
             (41, 6, 6, 42),
             (44, 8, 8, 43),
             (42, 7, 7, 44),
+            (45, 7, 8, 45),
         ] {
             for age in 1..=15 {
                 assert_eq!(
@@ -177,7 +179,7 @@ mod tests {
         }
         assert_eq!(figure_textile(0, 4), 0);
         let mut catalog = std::collections::BTreeSet::new();
-        for h in 1..=44 {
+        for h in 1..=45 {
             let cuts = (1..=15)
                 .map(|age| figure_textile(h, age))
                 .filter(|&cut| cut != 0)
@@ -185,7 +187,7 @@ mod tests {
             assert_eq!(cuts.len(), 1);
             catalog.extend(cuts);
         }
-        assert_eq!(catalog, (1..=44).collect());
+        assert_eq!(catalog, (1..=45).collect());
     }
 }
 

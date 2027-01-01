@@ -11623,6 +11623,27 @@
     "triangles": 30912
   },
   {
+    "id": "costume-45",
+    "base": "villager",
+    "de": "Kastilien · Spanier",
+    "group": "Gewänder",
+    "epoch": "VII–VIII",
+    "age": 7,
+    "profile": "AoC",
+    "heritage": 45,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.511,
+      1.628,
+      0.357
+    ],
+    "triangles": 34436
+  },
+  {
     "id": "citizen-1",
     "base": "villager",
     "de": "Bürger · Körper 1 · Gesicht 1",

@@ -92,7 +92,7 @@ try {
     floor.receiveShadow=true
     scene.add(floor)
     const {kernel}=await import('/kernel.js')
-    const textiles=Array.from({length:44},(_,i)=>{
+    const textiles=Array.from({length:45},(_,i)=>{
       const nation=i+1
       const age=Array.from({length:15},(_,j)=>j+1).find(epoch=>kernel.figure_textile(nation,epoch))
       return [nation,age]

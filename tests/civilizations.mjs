@@ -53,7 +53,7 @@ async function run(profile,mode){
       await page.locator('#civ-load').click()
       assert.equal(await pick(1).getAttribute('aria-pressed'),'true')
     }else{
-      assert.equal(await page.locator('#civ-presets option').count(),profile==='EE'?21:23)
+      assert.equal(await page.locator('#civ-presets option').count(),profile==='EE'?21:24)
       await page.locator('#civ-presets').selectOption('3')
       assert.ok(await pick(0).isDisabled())
       assert.ok(await page.locator('#civ-storage').isHidden())

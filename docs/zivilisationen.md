@@ -8,7 +8,7 @@ Der Browser übergibt die beiden Auswahlen beim ersten Beitritt als `soloChoices
 
 ## Teamspiel
 
-Beim Erstellen eines Raums „Vor dem Start Teams und Plätze festlegen“ markieren. Standard bleibt „Ohne Boni“. „Vorgaben“ bietet 21 feste Kombinationen für EE und 23 für AoC. Unter „Eigene Entwürfe“ kann jeder Spieler bis zu 100 Punkte ausgeben. Die drei Speicherplätze pro Profil bleiben im jeweiligen Browser. Ein ungültiger Speicherplatz lässt die aktuelle Auswahl unverändert.
+Beim Erstellen eines Raums „Vor dem Start Teams und Plätze festlegen“ markieren. Standard bleibt „Ohne Boni“. „Vorgaben“ bietet 21 feste Kombinationen für EE und 24 für AoC. Unter „Eigene Entwürfe“ kann jeder Spieler bis zu 100 Punkte ausgeben. Die drei Speicherplätze pro Profil bleiben im jeweiligen Browser. Ein ungültiger Speicherplatz lässt die aktuelle Auswahl unverändert.
 
 ![Eigener Entwurf mit 100 Punkten und Kosten für das Abwählen](bilder/zivilisationen.jpg)
 
@@ -313,3 +313,11 @@ In beiden Gold-Editionen stehen bei den Objekten 32 und 480 Reichweite 2 und Int
 | 3 | 20 | 95, 96 und 99 mit weiteren Boni bis zum Limit | 100 / 100 |
 
 Bei 100 Punkten sperrt der Editor einen weiteren kostenpflichtigen Bonus. Ungültiges JSON, das falsche Profil, eine unpassende Formatversion, eine Überschreitung des Budgets oder ein unbekanntes Bit dürfen die Auswahl beim Laden nicht verändern. Erst nach „Übernehmen“ wird die Bereitschaft in der Lobby freigeschaltet. Die Anleitung zur [Browserprüfung](freigabe.md) beschreibt den Aufruf gegen den laufenden Server.
+
+## Kastilien im freien Spiel
+
+Die AoC-Vorlage 24 ergänzt die bisherigen Völker. Sie verwendet Format 16 und alle 100 Punkte. Rust prüft die drei Wörter zusammen mit Profil und Vorlagennummer. Die bisherigen Kennungen und Spielstände bleiben erhalten. Die Spanier tragen in VII und VIII ein [Wams mit Leinenkragen](modelle/live/costume-45.webp) und können in VII bis IX [Fernblick](voelker.md#berittene-aufklärung) einsetzen.
+
+Grundlage sind die lokalen AoC-Tabellen Vorlagen (Eintrag 11) und Zivilisationen (Spain) sowie die Hinweise in readme_aoc.txt zu den spanischen Boni. Die eigene Auswahl umfasst Felder, Bürgertempo, berittene Schützen, Fernkampfinfanterie, Speerträger, Priester, Fregatten, Transporter und Türme. Die Seeboni sind eine Annäherung. Das Projekt trennt die Schiffsklassen und verteilt Angriff und Lebenspunkte auf Fregatten sowie den Preisnachlass auf Transporter. Mit Fregattenrabatt und zusätzlichen Transporter-Lebenspunkten käme der Entwurf auf 119 Punkte. Die Zuordnung der Felder 20 und 14 sowie ein Vergleich im laufenden Original bleiben offen.
+
+Mit dem gebauten Kernel prüfen `node --test tests/civilizations.test.js tests/recon.test.js` das Budget, alle 96 Einzelbitänderungen und den Spielstand. `RECON_PRESET=24 LANG_RECON=en node tests/recon.mjs` prüft die Sicht in zwei Browsern mit Docker.

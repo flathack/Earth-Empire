@@ -16,7 +16,7 @@ const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:3000
 const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
 const dir=mkdtempSync(join(tmpdir(),'earth-recon-'))
 const file=join(dir,'river.json')
-const {data,rider,enemy}=riders()
+const {data,rider,enemy}=riders(7,'carabineer',Number(process.env.RECON_PRESET??22))
 const tokens=[0,1].map(()=>randomBytes(24).toString('hex'))
 data.seats=tokens.map(t=>createHash('sha256').update(t).digest('hex'))
 let container,browser

@@ -1,6 +1,6 @@
 # Ein Volk wählen
 
-1. Im Spiel oben links den Raumnamen anklicken. Unter **Regelwerk** bietet das Grundspiel 21 Völker und The Art of Conquest weitere 23.
+1. Im Spiel oben links den Raumnamen anklicken. Unter **Regelwerk** bietet das Grundspiel 21 Völker und The Art of Conquest weitere 24.
 2. **Mein Volk wählen** öffnen, mit den Pfeilen Figuren und Boni vergleichen und **Übernehmen** drücken.
 3. Das Volk für **Computer** wählen oder **Anderes Volk für den Computer auslosen** drücken. Die Auslosung lässt das eigene und das zuletzt gewählte Computervolk aus. Die Auswahl ist vor dem Start sichtbar und kann geändert werden. Für eine große Welt **Zufallskarte** und **Titanisch (1024 m)** einstellen. **Neue Partie gegen Computer** starten.
 4. Im Mehrspielerbereich die Völkerwahl für die Lobby aktivieren. Jede Person wählt ihr Volk vor dem Start. Der Gastgeber verwaltet auch die Computerplätze.
@@ -19,7 +19,7 @@ Die Standbilder entstehen lokal bei einem Wechsel der Auswahl. Der Browser nutzt
 
 ## Darstellung und Grenzen
 
-Die eigene Vorlage kombiniert acht Stofffarben und sechs Schnittvarianten. In frühen Epochen unterscheiden sich Kragen, Schulterüberwurf, Gürtel und Saum. Spätere Mäntel greifen die Farben auf. Rust kombiniert zwölf Gesichtsformen, zwölf Farbvarianten und sechs Frisuren mit oder ohne Bart pro Vorlage anders. Alle Völker haben Zugriff auf die gesamte Palette. Pro Volk gibt es zwölf feste Kombinationen. Die Zuordnung bleibt beim Zoomen und Arbeiten erhalten. Die sechs Körperformen stehen allen Völkern offen. Für alle 44 Vorlagen gibt es [eigene Gewänder](gewaender.md) in ausgewählten Epochen. Diese sind in der Vorschauepoche mit **Gewand** markiert. Außerhalb dieser Epochen teilen sich die Vorlagen allgemeine Schnitte.
+Die eigene Vorlage kombiniert acht Stofffarben und sechs Schnittvarianten. In frühen Epochen unterscheiden sich Kragen, Schulterüberwurf, Gürtel und Saum. Spätere Mäntel greifen die Farben auf. Rust kombiniert zwölf Gesichtsformen, zwölf Farbvarianten und sechs Frisuren mit oder ohne Bart pro Vorlage anders. Alle Völker haben Zugriff auf die gesamte Palette. Pro Volk gibt es zwölf feste Kombinationen. Die Zuordnung bleibt beim Zoomen und Arbeiten erhalten. Die sechs Körperformen stehen allen Völkern offen. Für alle 45 Vorlagen gibt es [eigene Gewänder](gewaender.md) in ausgewählten Epochen. Diese sind in der Vorschauepoche mit **Gewand** markiert. Außerhalb dieser Epochen teilen sich die Vorlagen allgemeine Schnitte.
 
 Die Spielansicht bekommt nur die eigene vollständige Vorlage. Gegnerische Kontakte behalten die neutralen Figuren mit Teamfarben. So bleiben die gegnerischen Boni verborgen. Auch eigene Entwürfe und Partien ohne Vorlage verwenden die Standardmodelle.
 
@@ -31,7 +31,7 @@ Chromium mit Vulkan auf einer RTX 5070 Ti, 1920 × 1080 Pixel, Mittelmeer 1024 m
 
 ## Prüfung der Vorschau (#324)
 
-`node tests/solo-civ.mjs` prüft alle 44 Vorlagen in der Renaissance, einen Epochenvergleich, alle vier Dreiergruppen und unveränderte Starteinstellungen. Der Test zählt Farbabstufungen in jedem Bilddrittel. So fällt ein Kriegsnebel auf, der beim ursprünglichen Versuch zwei der drei Bürger als einfarbige Silhouetten darstellte. Die Ansicht wurde in Chromium mit 390 × 800, 960 × 660, 1280 × 660 und 1280 × 800 Pixeln geprüft.
+`node tests/solo-civ.mjs` prüft alle 45 Vorlagen in der Renaissance, einen Epochenvergleich, alle vier Dreiergruppen und unveränderte Starteinstellungen. Der Test zählt Farbabstufungen in jedem Bilddrittel. So fällt ein Kriegsnebel auf, der beim ursprünglichen Versuch zwei der drei Bürger als einfarbige Silhouetten darstellte. Die Ansicht wurde in Chromium mit 390 × 800, 960 × 660, 1280 × 660 und 1280 × 800 Pixeln geprüft.
 
 `node tests/civilizations.mjs` prüft zwei Clients mit Entwurf und Vorlage, den Wechsel der Vorschauepoche und das Neuladen. Bei 1280 × 800 Pixeln meldete der kurze Test nach dem Neuladen auf der RTX 5070 Ti in beiden Partien 60 FPS. Die Vorschau selbst ist ein Standbild. `node tests/person-epochs-live.mjs` prüft fremde und eigene Figuren in beiden Regelwerken.
 
@@ -148,13 +148,13 @@ Der Befehl `palisades` in Version 1 setzt die Spielerrevision `palisades: 1` vor
 
 ## Berittene Aufklärung
 
-Wähle in einer neuen AoC-Partie **Bergpässe · Tibeter** (Projektvorlage 22). In den Epochen VII bis IX haben königliche und kaiserliche Kürassiere, Karabiniere und Dragoner 22 m Sicht. Kaiserliche Kürassiere und Dragoner sind erst in IX verfügbar. Wähle einen einzelnen Reiter und drücke **Fernblick**. Für 10 Spielsekunden sieht er 32 m weit. Die Aufladung dauert ab Aktivierung 12 Spielsekunden und gilt für alle Reiter des Spielers. Die Auswahl zeigt den Radius in Metern und auf der Minikarte.
+Wähle in einer neuen AoC-Partie **Kastilien · Spanier** (Vorlage 24) oder **Bergpässe · Tibeter** (Vorlage 22). In den Epochen VII bis IX haben königliche und kaiserliche Kürassiere, Karabiniere und Dragoner 22 m Sicht. Kaiserliche Kürassiere und Dragoner sind erst in IX verfügbar. Wähle einen einzelnen Reiter und drücke **Fernblick**. Für 10 Spielsekunden sieht er 32 m weit. Die Aufladung dauert ab Aktivierung 12 Spielsekunden und gilt für alle Reiter des Spielers. Die Auswahl zeigt den Radius in Metern und auf der Minikarte.
 
 Verbündete teilen die Sicht, solange das Bündnis beidseitig gilt. Tod oder Einschiffung des Reiters entfernen seinen Sichtkreis. Die Fähigkeit wirkt weder als Sonar noch als allgemeine Tarnaufdeckung. Bei einer Bekehrung geht die aktive Fähigkeit nicht auf den neuen Besitzer über. Der Spielstand speichert die letzte Aktivierung auf Spielerebene. Der Server prüft Spielerrevision, Profil, Vorlage, Befehl und Zeitabstand beim Laden. Ältere Partien ohne `recon: 1` bleiben unverändert.
 
 ### Herkunft und vorläufige Werte
 
-Die lokale AoC-Readme ordnet die Fähigkeit **Spanien** zu und nennt die Epochen VII–IX. In Earth Empire folgt die Zuordnung der eigenen [Vorlagenliste im Rust-Szenario](weltraum.md#alle-23-zivilisationskräfte). Die Kennzahl 22 ist die Projektvorlage, keine Original-ID. Die vier Ziele mit Objektkennungen 236, 311, 312 und 2 stehen in der lokal ausgewerteten Gruppe 156 und beim Zauber 7020. Die Kette 649 zur Technik 1039 enthält unter anderem Effekt 1565 mit Sichtwert 10 und Effekt 1547 mit dem Zauber. Für das Freispiel interpretieren wir 10 als zusätzlichen Radius in Metern zur normalen Sicht von 12 m.
+Die lokale AoC-Readme ordnet die Fähigkeit **Spanien** zu und nennt die Epochen VII–IX. Die ältere Zuordnung folgt der eigenen [Vorlagenliste im Rust-Szenario](weltraum.md#alle-23-zivilisationskräfte). Die Kennzahl 22 ist die Projektvorlage, keine Original-ID. Die vier Ziele mit Objektkennungen 236, 311, 312 und 2 stehen in der lokal ausgewerteten Gruppe 156 und beim Zauber 7020. Die Kette 649 zur Technik 1039 enthält unter anderem Effekt 1565 mit Sichtwert 10 und Effekt 1547 mit dem Zauber. Für das Freispiel interpretieren wir 10 als zusätzlichen Radius in Metern zur normalen Sicht von 12 m.
 
 Der zweite Zuschlag von 10 m ist vorläufig. Die 100 Takte Dauer und 120 Takte Abklingzeit stammen aus dem eigenen Szenario. Die Originalwirkung, die Bedeutung des Aufladewerts 4 in Effekt 1546 und die Frage nach getrennter Aufladung einzelner Reiter müssen im laufenden Original geprüft werden. Der isolierte Weltraumversuch verwendet weiterhin eigene Regeln.
 

@@ -152,6 +152,7 @@ export const presets={
     ['Steilküste · Portugiesen','Cliff Coast · Portuguese'],
     ['Bergpässe · Tibeter','Mountain Passes · Tibetans'],
     ['Flussdelta · Bengalen','River Delta · Bengalis'],
+    ['Kastilien · Spanier','Castile · Spanish'],
   ],
 }
 // v1–7 use one number. v8–10 store two and v11–19 use three words. v20 adds a fourth for bits 96–99.
@@ -187,7 +188,11 @@ export function choiceVersion(mask){
 export const points=mask=>validMask(mask)?kernel.civ_points_full(lowWord(mask),highWord(mask),thirdWord(mask),fourthWord(mask)):-1
 export const troopStat=(mask,object,stat,base)=>kernel.civ_troop_stat_full(lowWord(mask),highWord(mask),thirdWord(mask),fourthWord(mask),object,stat,base)
 export const budget=kernel.civ_budget()
-export const presetChoice=(profile,preset)=>({version:1,profile,preset,mask:kernel.civ_preset(profile==='AoC',preset)})
+export function presetChoice(profile,preset){
+  const words=[0,1,2].map(i=>kernel.civ_preset_word(profile==='AoC',preset,i)>>>0)
+  const mask=words[2]?words:words[0]
+  return {version:choiceVersion(mask),profile,preset,mask}
+}
 function wellFormed(profile,choice){
   if(!choice||Array.isArray(choice)||typeof choice!=='object'||Object.keys(choice).length!==4||
     choice.profile!==profile||!Object.hasOwn(presets,choice.profile)||
@@ -200,14 +205,16 @@ export function soloMode(profile,picks){
   const [a,b]=picks
   if(!wellFormed(profile,a)||!wellFormed(profile,b))return null
   if(a.version>=11||b.version>=11){
-    const settings={profile,civilizations:'custom'}
-    return validChoice(settings,a)&&validChoice(settings,b)?'custom':null
+    const settings={profile,civilizations:a.preset?'preset':'custom'}
+    return validChoice(settings,a)&&validChoice(settings,b)?settings.civilizations:null
   }
   return [null,'preset','custom'][kernel.civ_duel_words(profile==='AoC',a.preset,lowWord(a.mask),highWord(a.mask),b.preset,lowWord(b.mask),highWord(b.mask))]
 }
 export function validChoice(settings,choice){
   const mode=['','preset','custom'].indexOf(settings?.civilizations)
   if(mode<=0||!wellFormed(settings.profile,choice))return false
+  if(mode===1&&choice.version>=11)
+    return choice.mask.length===3&&!!kernel.civ_extended_preset(settings.profile==='AoC',choice.preset,...choice.mask)
   if(choice.version===20)return !!kernel.civ_valid_full(mode,choice.preset,lowWord(choice.mask),highWord(choice.mask),thirdWord(choice.mask),fourthWord(choice.mask))
   if(choice.version>=11)return !!kernel.civ_valid_extended(mode,choice.preset,...choice.mask)
   return !!kernel.civ_valid_words(mode,choice.profile==='AoC',choice.preset,lowWord(choice.mask),highWord(choice.mask))
