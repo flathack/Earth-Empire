@@ -44,7 +44,7 @@ export function moraleView(scene,height=()=>0){
     zones=areas
     selected=ids
     spots.length=0
-    for(const e of entities){
+    if(zones.length)for(const e of entities){
       const level=moraleFor(zones,e)
       if(level)spots.push({id:e.id,level})
     }

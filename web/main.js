@@ -723,8 +723,8 @@ function refreshInvocations(player,unit){
 }
 function refresh(){
   const p=game.players[player]
-  const selectedIds=new Set(ids)
-  const units=game.entities.filter(e=>selectedIds.has(e.id))
+  const selectedIds=ids.length?new Set(ids):null
+  const units=selectedIds?game.entities.filter(e=>selectedIds.has(e.id)):[]
   if(rallySite&&(units.length!==1||units[0].id!==rallySite)){setRally(null);notice('')}
   if(building&&(!units.length||units.some(e=>e.owner!==player||(building==='flaming'?!flamingBow(p,e):building==='conscript'?units.length!==1||game.mission?.consul!==e.id:(building==='cry'||building==='heal')?units.length!==1||!isStrategist(e.unit):disasters.includes(building)?
     units.length!==1||e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
@@ -734,7 +734,7 @@ function refresh(){
   heritage.hidden=observer()||replay.active()||!game.players[player]?.civilization
   if(heritage.hidden&&$('heritage').open)$('heritage').close()
   updateHud(game,player,units,groups,observer())
-  const zones=moraleZones(game.entities.filter(e=>e.owner===player),game.settings.moraleMode)
+  const zones=observer()?[]:moraleZones(game.entities.filter(e=>e.owner===player),game.settings.moraleMode)
   scene.sync(game,ids,zones)
   const e=units[0],job=e?.queue?.[0]
   const flight=units.length===1&&e.owner===player&&!observer()&&!replay.active()&&game.winner==null&&!p.resigned?

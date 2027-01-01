@@ -65,3 +65,21 @@ Die Bilder stammen aus demselben angehaltenen Spielzustand pro Startwert, damit 
 | 2 | [Vorher](bilder/welt-2-vorher.jpg) · [Nachher](bilder/welt-2-nachher.jpg) | 16.146 | 5.867 | 0,1049 % |
 
 Bei angehaltener Simulation erreichten alle drei Schwenks 60,3 FPS. Im laufenden Spiel blieben die Browser am Ende der Schwenks höchstens einen Takt auseinander. 58,0 bis 59,8 FPS und Bildzeiten am 95. Perzentil bis 30,6 ms lassen noch Spielraum bei der Übernahme neuer Zustände. Die Messung belegt keine dauerhaften 60 FPS bei laufender Simulation.
+
+## Folgeoptimierung: Zustandsübernahme, Minikarte und Verdeckungsraster
+
+- `web/occlusion.js` indiziert stationäre Bäume in einem 64-m-XZ-Raster und verwaltet aktuell ausgeblendete Blocker in einer kleinen aktiven Menge. Im Automatikmodus prüft `occlusion.update()` nur Zellen entlang der sichtbaren Kamerastrahlen unterhalb der maximalen Baumhöhe; bei `solid` oder fehlenden sichtbaren Einheiten werden nur noch aktive Ausblendungen zurückgesetzt. `tests/occlusion-grid.test.js` prüft Ausblendung, Wiederherstellung, Moduswechsel und Entfernen auf 2.000 Bäumen.
+- `web/view.js` führt Sicht-, Kreis- und Ressourcenabgleich in einem Durchlauf zusammen, prüft unveränderte Ressourcen per Index-Fastpath auf `resources[]` statt wiederholter `Map.get()`- und `kernel.vision_index`-Aufrufe bei vollständiger Sicht, übergibt `morale.sync`, `ranges` und `schedulePreload` nur noch die nicht-statischen `animated`-Objekte und puffert die statischen Rohstoffe der Minikarte auf einer eigenen 172 × 172-Zwischenebene (`resourceLayer`), die nur bei tatsächlichen Rohstoff- oder Auswahländerungen neu gezeichnet wird.
+
+**Nachmessung (Ryzen 9 9900X3D, RTX 4090, Chromium 161.0.8219.4 Vulkan, 1.920 × 1.080, nativer `earth-web`-Server, Docker lokal nicht verfügbar; jeweils vorher → nachher):**
+
+| Startwert und Kamera | FPS | Bildzeit p50 / p95 ms | Verdeckung p50 / p95 ms | Zustandsübernahme p50 / p95 ms | Heap / Puffer MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 42 Übersicht (laufend) | 53,8 → 58,9 | 16,7 / 34,9 → 16,7 / 22,2 | 3,1 / 7,7 → 0,1 / 0,5 | 6,8 / 15,3 → 3,7 / 9,8 | 165,95 / 84,20 |
+| 42 Schwenk (laufend) | 38,3 → 48,8 | 23,4 / 54,9 → 19,1 / 33,9 | 4,5 / 8,3 → 0,4 / 0,6 | 10,6 / 14,8 → 5,2 / 6,3 | 166,52 / 87,31 |
+| 7 Übersicht (laufend) | 59,6 → 60,0 | 16,7 / 26,9 → 16,6 / 23,1 | 1,8 / 3,9 → 0,1 / 0,2 | 5,6 / 9,9 → 2,6 / 3,5 | 164,28 / 83,50 |
+| 7 Schwenk (laufend) | 58,9 → 60,1 | 16,5 / 29,9 → 16,6 / 24,5 | 2,0 / 3,3 → 0,1 / 0,3 | 5,8 / 8,7 → 2,7 / 3,2 | 164,28 / 83,50 |
+| 2 Übersicht (laufend) | 60,0 → 59,8 | 16,7 / 26,1 → 16,6 / 23,6 | 2,8 / 4,1 → 0,1 / 0,2 | 6,3 / 6,9 → 2,6 / 2,9 | 166,19 / 84,23 |
+| 2 Schwenk (laufend) | 57,5 → 58,5 | 16,2 / 30,4 → 16,6 / 26,2 | 2,8 / 3,5 → 0,1 / 0,2 | 6,7 / 8,2 → 2,7 / 3,1 | 166,31 / 84,23 |
+
+Bei angehaltener Simulation (`tests/forest-large-live.mjs`) erreichten alle drei Startwerte 60,1–60,3 FPS in Nahansicht, Übersicht und Schwenk (Seed 42: 0 langsame Bilder statt 3/1/3). Alle sechs Full-HD-Vergleichsbilder (`large-grove.jpg` und `large-overview.jpg` für 42, 7 und 2) blieben bytegleich. Der verbleibende p95-Anteil im laufenden Spiel stammt im Wesentlichen aus dem JSON-Empfang der vollständigen Entitätsliste (~24.800 Einträge) pro Takt.
