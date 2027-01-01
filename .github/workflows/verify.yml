@@ -157,6 +157,7 @@ jobs:
       - run: node tests/globe-formations.mjs
       - run: node tests/planet-groups.mjs
       - run: node tests/globe-attack.mjs
+      - run: node tests/globe-alerts.mjs
       - run: node tests/globe-gather.mjs
       - run: node --test tests/globe-sites.test.js
       - run: node tests/globe-construction.mjs

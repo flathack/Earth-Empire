@@ -631,12 +631,29 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       button.textContent=remaining!==null?epochName(target)+' · '+(remaining/10).toFixed(1)+' s':
         !town()?t('Freies Stadtzentrum nötig','Available town centre required'):t('Aufstieg · ','Advance · ')+epochName(target)
     }
-    let watching
+    let watching,responding
+    const alerts=names.map((name,id)=>{
+      const button=document.createElement('button')
+      button.type='button'
+      button.hidden=true
+      button.textContent=t('Angriff · ','Under attack · ')+name
+      button.title=t('Zum Angriffsort springen','Show attack location')
+      button.onclick=()=>{
+        const event=frame?.attacks?.[id]
+        if(!event||finished||body.id===id)return
+        watching=null
+        responding=event
+        send({SetCamera:{body_id:id}})
+      }
+      return button
+    })
+    $('attackAlerts').replaceChildren(...alerts)
     const watch=$('watchFlight')
     const nextFlight=()=>frame.flights.filter(f=>f.up).sort((a,b)=>a.ticks-b.ticks)[0]
     watch.onclick=()=>{
       const flight=nextFlight()
       if(!flight)return
+      responding=null
       watching=flight
       if(body.id===flight.to)centreOn(flight,true,31)
       else send({SetCamera:{body_id:flight.to}})
@@ -646,6 +663,10 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       showCheats(config.solo&&config.seat===0&&!finished,p.fast_build)
       body=config.bodies[p.viewed_body]
       $('orbit').value=body.id
+      for(const [id,button] of alerts.entries()){
+        button.hidden=!frame.attacks?.[id]
+        button.disabled=responding?.body_id===id
+      }
       const next=nextFlight()
       watch.hidden=!next
       if(next)watch.textContent=t('Anflug ansehen · ','Watch approach · ')+names[next.to]
@@ -689,7 +710,16 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       }
       const site=config.landings[body.id]
       let e=current()
-      if(watching?.to===body.id){
+      if(responding?.body_id===body.id){
+        // A lethal blow still has a location. Never select an unrelated unit.
+        e=units.find(row=>row.id===responding.unit_id)
+        extra.clear()
+        selected=e?.id??null
+        $('unit').value=selected
+        choices()
+        centreOn(e??responding,true,42)
+        responding=null
+      }else if(watching?.to===body.id){
         if(change)centreOn(watching,true,31)
         const landed=units.find(row=>row.id===watching.passenger)
         if(landed){
@@ -829,7 +859,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       render()
     }
     $('unit').onchange=()=>selectEntity(own().find(row=>row.id===+$('unit').value))
-    $('orbit').onchange=()=>{watching=null;send({SetCamera:{body_id:+$('orbit').value}})}
+    $('orbit').onchange=()=>{responding=watching=null;send({SetCamera:{body_id:+$('orbit').value}})}
     $('centreUnit').onclick=()=>{
       watching=null
       const site=config.landings[body.id]

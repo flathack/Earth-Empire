@@ -9,6 +9,17 @@ const BATCH: usize = 4096;
 #[derive(Default)]
 pub(super) struct Exploration {
     maps: HashMap<(u8, u32), Map>,
+    // Live notifications do not belong in saves or replay hashes.
+    attacks: std::collections::BTreeMap<(u8, u32), Attack>,
+}
+
+#[derive(serde::Serialize)]
+struct Attack {
+    tick: u64,
+    body_id: u32,
+    unit_id: u32,
+    up: [f64; 3],
+    forward: [f64; 3],
 }
 
 #[derive(Default)]
@@ -72,6 +83,30 @@ impl Map {
 }
 
 impl Exploration {
+    pub(super) fn step(&mut self, game: &mut System) {
+        let tick = game.tick() + 1;
+        game.step_with_hits(|victim| {
+            if let Some(owner) = victim.owner {
+                self.attacks.insert(
+                    (owner, victim.body_id),
+                    Attack {
+                        tick,
+                        body_id: victim.body_id,
+                        unit_id: victim.id,
+                        up: victim.up,
+                        forward: victim.forward,
+                    },
+                );
+            }
+        });
+        // At ten ticks per second, each unvisited world stays flagged for
+        // twelve seconds after the last blow. Visiting clears the alert.
+        self.attacks.retain(|&(seat, body), event| {
+            tick - event.tick < 120 && game.players()[usize::from(seat)].viewed_body != body
+        });
+        self.observe(game);
+    }
+
     pub(super) fn observe(&mut self, game: &System) {
         for e in game.entities() {
             let Some(owner) = e.owner else { continue };
@@ -95,6 +130,11 @@ impl Exploration {
         let mut frame = view(game, seat);
         let player = &game.players()[usize::from(seat)];
         let key = (player.team, player.viewed_body);
+        for (&(owner, body), event) in &self.attacks {
+            if owner == seat && body != player.viewed_body {
+                frame["attacks"][body.to_string()] = json!(event);
+            }
+        }
         let reset = !cursor.offsets.contains_key(&key);
         let offset = cursor.offsets.entry(key).or_default();
         let stamps = self
