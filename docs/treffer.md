@@ -216,7 +216,7 @@ Bei einem gültigen Schlag ermittelt der [Rust-Kontaktindex](../crates/earth-sim
 
 ## Gleichzeitige Landtreffer
 
-In neuen freien Partien gilt `volley: 1`. Direkte Treffer auf Soldaten und auf Bürger mit Angriffsbefehl werden innerhalb eines Simulationsschritts gesammelt. Auch der Flächenschaden des Elefanten zählt dazu. Nach den Aktionen berechnet Rust die verbleibenden Lebenspunkte. Erst danach reagieren untätige Überlebende auf einen noch lebenden feindlichen Angreifer. Ein bereits erteilter Gegenangriff kann im selben Schritt treffen, wenn die Waffe bereit und das Ziel in Reichweite ist.
+In neuen freien Partien gilt bis zur Endepoche XI `volley: 1` und ab Endepoche XII [`volley: 2`](luftabwehr.md). Der [Browsertest](../tests/draw-live.mjs) prüft in beiden Profilen die Endepochen XI und XII. Direkte Treffer auf Soldaten und auf Bürger mit Angriffsbefehl werden innerhalb eines Simulationsschritts gesammelt. Auch der Flächenschaden des Elefanten zählt dazu. Nach den Aktionen berechnet Rust die verbleibenden Lebenspunkte. Erst danach reagieren untätige Überlebende auf einen noch lebenden feindlichen Angreifer. Ein bereits erteilter Gegenangriff kann im selben Schritt treffen, wenn die Waffe bereit und das Ziel in Reichweite ist.
 
 Fallen die letzten Kämpfer von mindestens zwei Seiten in dieser Phase und bleibt keine siegfähige Partei übrig, endet die Partie unentschieden. Der Server sendet `winner: -1`. Laufende Partien haben weiterhin `winner: null`. Das Spiel zeigt „Unentschieden“ oder „Draw“. Ein leeres Testfeld allein löst kein Ergebnis aus.
 
