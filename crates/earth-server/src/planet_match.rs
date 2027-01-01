@@ -250,6 +250,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     initial.version = p.snapshot.version;
     initial.navigation = p.snapshot.navigation;
     initial.shared_economy = p.snapshot.shared_economy;
+    initial.limited_workplaces = p.snapshot.limited_workplaces;
     initial.expedition_ai = p.snapshot.expedition_ai;
     initial.second_planet_ai = p.snapshot.second_planet_ai;
     let mut exploration = Exploration::default();

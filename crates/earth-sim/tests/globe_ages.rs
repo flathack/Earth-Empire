@@ -933,3 +933,84 @@ fn barracks_upgrade_preserves_injuries_paid_orders_and_replay() {
         replay(start, &log, s.tick()).unwrap().snapshot()
     );
 }
+
+#[test]
+fn shared_workplaces_reserve_return_trips_and_reject_whole_groups() {
+    let mut s = System::standard(42, 2, 0, 1).unwrap();
+    let town = own(&s, TownCentre);
+    s.command(
+        0,
+        Command::TrainFive {
+            building_id: town,
+            kind: Villager,
+        },
+    )
+    .unwrap();
+    for _ in 0..300 {
+        s.step()
+    }
+    let workers: Vec<_> = s
+        .entities()
+        .iter()
+        .filter(|e| e.owner == Some(0) && e.kind == Villager)
+        .take(7)
+        .map(|e| e.id)
+        .collect();
+    assert_eq!(workers.len(), 7);
+    let source = |kind| {
+        s.entities()
+            .iter()
+            .find(|e| e.kind == kind && e.body_id == 0)
+            .unwrap()
+            .id
+    };
+    let (gold, berries, tree) = (source(Gold), source(Berries), source(Tree));
+    let group = |resource_id, n| Command::GatherGroup {
+        unit_ids: workers[..n].to_vec(),
+        resource_id,
+    };
+    let mut legacy = s.snapshot();
+    legacy.limited_workplaces = false;
+    System::restore(legacy)
+        .unwrap()
+        .command(0, group(gold, 7))
+        .unwrap();
+    s.command(0, group(tree, 7)).unwrap();
+    for site in [berries, gold] {
+        let before = s.snapshot();
+        assert!(s.command(0, group(site, 7)).is_err());
+        assert_eq!(s.snapshot(), before);
+        s.command(0, group(site, 6)).unwrap();
+        s.command(0, group(site, 6)).unwrap();
+    }
+    for _ in 0..200 {
+        s.step();
+        if workers[..6].iter().any(|&id| {
+            matches!(
+                s.entity(id).unwrap().order,
+                EntityOrder::ReturnResource { .. }
+            )
+        }) {
+            break;
+        }
+    }
+    assert!(workers[..6].iter().any(|&id| matches!(
+        s.entity(id).unwrap().order,
+        EntityOrder::ReturnResource { .. }
+    )));
+    let mut s = System::from_json(&s.to_json().unwrap()).unwrap();
+    let join = Command::Gather {
+        unit_id: workers[6],
+        resource_id: gold,
+    };
+    assert!(s.command(0, join.clone()).is_err());
+    s.command(
+        0,
+        Command::Gather {
+            unit_id: workers[0],
+            resource_id: tree,
+        },
+    )
+    .unwrap();
+    s.command(0, join).unwrap();
+}

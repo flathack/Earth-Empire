@@ -538,6 +538,8 @@ pub struct SystemSnapshot {
     pub shared_economy: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shared_sites: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub limited_workplaces: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<Setup>,
     pub seed: u32,
@@ -559,6 +561,7 @@ pub struct System {
     second_planet_ai: bool,
     shared_economy: bool,
     shared_sites: bool,
+    limited_workplaces: bool,
     setup: Option<Setup>,
     seed: u32,
     tick: u64,
@@ -717,6 +720,7 @@ impl System {
             navigation: Some(5),
             shared_economy: true,
             shared_sites: false,
+            limited_workplaces: true,
             setup: None,
             expedition_ai: ai_mask != 0,
             second_planet_ai: ai_mask != 0 && profile.expansion(),
@@ -793,6 +797,7 @@ impl System {
             navigation: self.navigation,
             shared_economy: self.shared_economy,
             shared_sites: self.shared_sites,
+            limited_workplaces: self.limited_workplaces,
             setup: self.setup,
             expedition_ai: self.expedition_ai,
             second_planet_ai: self.second_planet_ai,
@@ -1079,6 +1084,7 @@ impl System {
             navigation: snapshot.navigation,
             shared_economy: snapshot.shared_economy,
             shared_sites: snapshot.shared_sites,
+            limited_workplaces: snapshot.limited_workplaces,
             setup: snapshot.setup,
             expedition_ai: snapshot.expedition_ai,
             second_planet_ai: snapshot.second_planet_ai,
@@ -2337,6 +2343,9 @@ impl System {
             }
         };
         mix_u64(u64::from(self.version));
+        if self.limited_workplaces {
+            mix_u64(0x4d494e45)
+        }
         if self.shared_sites {
             mix_u64(0x53495445);
         }
