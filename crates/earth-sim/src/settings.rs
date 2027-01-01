@@ -32,15 +32,16 @@ pub struct Start {
     pub lock_observers: bool,
 }
 
+pub fn valid_world_limit(limit: u32) -> bool {
+    matches!(limit, 100 | 200 | 400 | 800 | 1200 | 1600)
+}
+
 impl Start {
     pub fn valid(self, kind: RoomKind) -> bool {
         self.first >= 1
             && self.first <= self.last
             && self.last <= if self.expansion { 15 } else { 14 }
-            && matches!(
-                self.world_limit,
-                None | Some(100 | 200 | 400 | 800 | 1200 | 1600)
-            )
+            && self.world_limit.is_none_or(valid_world_limit)
             && matches!(self.speed, 0.5 | 1. | 2.)
             && (self.speed == 1. || kind == RoomKind::Solo)
             && (self.difficulty.is_none()

@@ -1,3 +1,4 @@
+import {worldLimits} from './epochs.js'
 import {globeProfile} from './globe-profile.js'
 import {globeChart,transport} from './globe-minimap.js'
 import {globeHud} from './globe-hud.js'
@@ -58,7 +59,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     const stock=params.get('stock'),speed=Number(params.get('speed'))
     const setup=['river','deathmatch'].includes(stock)?
       {deathmatch:stock==='deathmatch',speed:solo&&[0.5,2].includes(speed)?speed:1}:undefined
-    connect({setup,seed:+$('seed').value,epoch:+age.value,profile:profile.value,
+    const limit=Number(params.get('worldLimit'))
+    connect({setup,world_limit:worldLimits.includes(limit)?limit:undefined,seed:+$('seed').value,epoch:+age.value,profile:profile.value,
       radius:planetRadii.includes(radius)?radius:2048,...(solo?{solo:true}:{})})
   }
   if(hosting&&validAge)$('duel').click()
@@ -586,7 +588,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         const button=recruits.children[index]
         const price=Object.entries(cost).filter(([,n])=>n)
         const missing=price.filter(([key,n])=>stock[key]<n)
-        const reason=upgrade&&frame.research?.includes(object)?t('Bereits beauftragt','Already queued'):full?t('Warteschlange voll','Queue full'):missing.length?
+        const reason=upgrade&&frame.research?.includes(object)?t('Bereits beauftragt','Already queued'):full?t('Warteschlange voll','Queue full'):
+          !upgrade&&frame.population?.free===0?t('Bevölkerungslimit erreicht','Population limit reached'):missing.length?
           t('Es fehlen ','Missing ')+missing.map(([key,n])=>(n-stock[key])+' '+materials[key]).join(' + '):''
         const costLabel=count=>price.map(([key,n])=>n*count+' '+materials[key]).join(' + ')
         const count=batch?.[index]
@@ -945,7 +948,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       }
       if(!$('training').hidden)training(e,p.stock)
       progression(p)
-      hud.update(p,current(),$('intro').textContent,frame.flights,names,seconds)
+      hud.update(p,current(),$('intro').textContent,frame.flights,names,seconds,frame.population)
       if(frame.victory!=='Ongoing'){
         finished=true
         contacts.clear()

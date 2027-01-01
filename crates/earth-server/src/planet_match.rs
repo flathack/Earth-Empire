@@ -52,6 +52,7 @@ struct Open {
     epoch: Option<u8>,
     profile: Option<EpochProfile>,
     setup: Option<Setup>,
+    world_limit: Option<u32>,
     #[serde(default)]
     solo: bool,
     join: Option<String>,
@@ -252,6 +253,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     initial.shared_economy = p.snapshot.shared_economy;
     initial.limited_workplaces = p.snapshot.limited_workplaces;
     initial.continuous_gather = p.snapshot.continuous_gather;
+    initial.world_limit = p.snapshot.world_limit;
     initial.brisk_walk = p.snapshot.brisk_walk;
     initial.expedition_ai = p.snapshot.expedition_ai;
     initial.second_planet_ai = p.snapshot.second_planet_ai;
@@ -359,6 +361,8 @@ fn config_packet(
 
 fn view(game: &System, seat: u8) -> Value {
     let player = &game.players()[seat as usize];
+    let population = game.population(seat);
+    let free = population.map_or(usize::MAX, |p| p.free);
     let ids = game.visible_entities(seat, player.viewed_body);
     let boarding = game.boarding_sites(seat);
     let offers = player.offers();
@@ -402,12 +406,12 @@ fn view(game: &System, seat: u8) -> Value {
                         }
                         player
                             .stock
-                            .training_purchase(kind.cost(), e.queue.len() as u32, true)
+                            .training_purchase(kind.cost(), e.queue.len() as u32, true,free)
                             .0
                     }).to_vec();
                     if player.infantry.is_some() {
                         batch.truncate(1);
-                        batch.extend(offers.iter().map(|offer|if e.kind!=EntityKind::Barracks||offer.upgrade{0}else{player.stock.training_purchase(offer.cost,e.queue.len() as u32,true).0}));
+                        batch.extend(offers.iter().map(|offer|if e.kind!=EntityKind::Barracks||offer.upgrade{0}else{player.stock.training_purchase(offer.cost,e.queue.len() as u32,true,free).0}));
                     }
                     row["batch"] = json!(batch);
                 }
@@ -467,7 +471,7 @@ fn view(game: &System, seat: u8) -> Value {
             "passenger":f.passengers[0].id,"count":f.passengers.len(), "up":f.landing_up,"forward":f.landing_forward})
         })
         .collect();
-    json!({"v":1,"tick":game.tick(),"player":player,"advance":game.advancement(seat),"entities":objects,"flights":flights,"victory":game.victory()})
+    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"entities":objects,"flights":flights,"victory":game.victory()})
 }
 
 // Frames are sent before stepping. A completion changes the length checked
@@ -861,6 +865,7 @@ pub async fn run(mut host: WebSocket) {
         epoch,
         profile,
         setup,
+        world_limit,
         solo,
         join,
         room,
@@ -870,6 +875,9 @@ pub async fn run(mut host: WebSocket) {
         return;
     };
 
+    if world_limit.is_some_and(|n| seed.is_none() || !earth_sim::settings::valid_world_limit(n)) {
+        return;
+    }
     if setup.is_some_and(|s| seed.is_none() || !s.valid(solo)) {
         return;
     }
@@ -1037,6 +1045,7 @@ pub async fn run(mut host: WebSocket) {
         .and_then(|system| system.with_shared_sites(true))
         .and_then(|system| system.with_infantry(true))
         .and_then(|system| system.with_setup(setup))
+        .and_then(|s| s.with_world_limit(world_limit.unwrap_or_default()))
         .map(System::continuous_harvest)
         .map(|s| s.with_brisk_walk(crate::clock_mode() == 2))
     })
@@ -1783,6 +1792,8 @@ mod tests {
         let dir = tempdir().unwrap();
         let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
         let mut game = System::standard(42, 2, 2, 2)
+            .unwrap()
+            .with_world_limit(100)
             .unwrap()
             .with_shared_sites(true)
             .unwrap()
