@@ -96,6 +96,22 @@ test('two clients share authoritative ticks, reject duplicate commands and resto
   assert.ok(restored.game.tick >= state.game.tick)
 })
 
+test('WAV effects are served unmodified for GET and HEAD', async t => {
+  const {start,webRoot} = await setup(t)
+  const wave = await readFile(new URL('../web/effects/wood.wav',import.meta.url))
+  await mkdir(join(webRoot,'effects'))
+  await writeFile(join(webRoot,'effects','wood.wav'),wave)
+  const {url} = await start()
+  for (const method of ['GET','HEAD']) {
+    const response = await fetch(url+'/effects/wood.wav',{method})
+    assert.equal(response.status,200)
+    assert.equal(response.headers.get('content-type'),'audio/wav')
+    assert.equal(Number(response.headers.get('content-length')),wave.length)
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()),method==='HEAD'?Buffer.alloc(0):wave)
+  }
+  assert.equal((await fetch(url+'/effects/missing.wav')).status,404)
+})
+
 test('static assets, health and private files stay separated', async t => {
   const { start, dir, webRoot } = await setup(t)
   await writeFile(join(webRoot, 'index.html'), 'ready')
