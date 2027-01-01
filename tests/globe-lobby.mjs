@@ -38,7 +38,7 @@ try{
     await page.waitForSelector('#planet-settings canvas')
     assert.equal(await page.inputValue('#planet-seed'),originalSeed)
     assert.equal(await page.isVisible('[name=room]'),false)
-    assert.equal(await page.isVisible('[name=profile]'),false)
+    assert.equal(await page.isVisible('[name=profile]'),true)
     assert.equal(await page.locator('#planet-age option').count(),15)
     assert.equal(await page.inputValue('#planet-radius'),'2048')
     await page.selectOption('#planet-radius','4096')
@@ -65,7 +65,27 @@ try{
   await guest.click('#cancel')
   await guest.click('#home [data-mode=solo]')
   assert.equal(await guest.isVisible('#planet-settings'),true)
-  assert.equal(await guest.isEnabled('[name=profile]'),false)
+  assert.equal(await guest.isEnabled('[name=profile]'),true)
+  assert.equal(await guest.inputValue('[name=stock]'),'river')
+  await guest.selectOption('[name=speed]','0.5')
+  await guest.selectOption('[name=mapShape]','rectangle')
+  await guest.selectOption('[name=startEpoch]','14')
+  await guest.selectOption('[name=stock]','deathmatch')
+  await guest.selectOption('[name=mapShape]','globe')
+  assert.equal(await guest.inputValue('#planet-age'),'14')
+  assert.equal(await guest.inputValue('[name=stock]'),'deathmatch')
+  assert.equal(await guest.inputValue('[name=speed]'),'0.5')
+  await guest.selectOption('[name=stock]','river')
+  const starts=[],stocks=[]
+  guest.on('websocket',ws=>{
+    if(!ws.url().endsWith('/planet-match'))return
+    let first=true
+    ws.on('framereceived',({payload})=>{
+      const packet=JSON.parse(payload)
+      if(packet.training)starts.push([packet.tickMs,packet.training.find(row=>row.kind==='Villager').ticks])
+      if(first&&packet.player){stocks.push(packet.player.stock.food);first=false}
+    })
+  })
   assert.equal(await guest.isDisabled('[name=mapShape] option[value=globe]'),false)
   assert.equal(await guest.inputValue('[name=mapShape]'),'globe')
   assert.match(await guest.innerText('#planet-rules'),/AI trains defenders/)
@@ -89,6 +109,8 @@ try{
   await guest.click('#resume-matches a')
   await guest.waitForSelector('#controls')
   assert.equal(new URL(guest.url()).hash,soloRoom)
+  assert.deepEqual(starts,[[200,56],[200,56]])
+  assert.equal(stocks[0],1200)
   assert.equal(await guest.inputValue('#radius'),'12000')
   assert.match(await guest.innerText('#title'),/vs AI/)
   guest.once('dialog',d=>d.accept())

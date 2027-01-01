@@ -60,7 +60,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         for job in &e.queue {
             if let Some(unit) = job.kind.unit() {
                 if !super::training_allowed(snapshot.version, e.kind, unit)
-                    || job.ticks_left > unit.build_ticks()
+                    || job.ticks_left > unit.duration(snapshot.shared_economy)
                 {
                     return None;
                 }

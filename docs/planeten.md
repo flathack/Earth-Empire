@@ -1,6 +1,10 @@
 # Planeten und Monde im ersten Release
 
-**Karteneinstellungen (#488, #614).** Beim ersten Öffnen ist der Kugelplanet ausgewählt. Das Hauptmenü merkt sich im Browser für Einzelspieler und Mehrspieler getrennt die zuletzt gewählte Kartenform. Für Kugelpartien bleiben Radius, Startepoche und Startwert erhalten, für rechteckige Karten Kartentyp, Landschaft, Größe, Startwert, Regelprofil und Epochenbereich. Ein leerer Startwert auf rechteckigen Zufallskarten bleibt zufällig. Einladungen und gespeicherte Partien verwenden weiterhin die Angaben der jeweiligen Partie.
+**Karteneinstellungen (#488, #614, #620).** Im Hauptmenü teilen Kugel und Rechteck die Auswahl für Regelwerk, Startepoche, Startressourcen und Solotempo. Der Browser merkt sich die Einstellungen getrennt für Einzelspieler und Mehrspieler. Beim Wechsel der Form bleiben die gemeinsamen Werte stehen. Radius und Startwert der Kugel sowie Landschaft, Größe und Startwert der Rechteckkarte bleiben separat gespeichert.
+
+**Wirtschaft.** Neue Partien über das Hauptmenü starten mit Flusswacht-Vorräten oder auf Wunsch mit Deathmatch-Vorräten. Bei Standardtempo ohne Boni dauert die Ausbildung eines Bürgers 56 Schritte (5,6 Sekunden). Zehn Rohstoffe brauchen 20 Arbeitsschritte (2 Sekunden) zuzüglich Hin- und Rückweg. Mit `EARTH_PACE=relaxed` dauert ein Schritt 250 statt 100 ms. Alte Spielstände behalten ihre damaligen Sammel- und Ausbildungsregeln. Direkte Atlasstarts ohne Vorratsauswahl behalten die bisherigen Anfangsbestände.
+
+**Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Die volle Auswahl an Gebäuden, Truppen, Zivilisationen, Forschung und Siegbedingungen der rechteckigen Karten fehlt noch.
 
 **Spielstand heute.** Unter **Einzelspieler** und **Mehrspieler** kannst du vor dem Start zwischen einer rechteckigen Karte und einem Kugelplaneten wählen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
 
@@ -28,7 +32,7 @@ Im Hauptmenü und im Planetenatlas legt das Epochenprofil die letzte erreichbare
 
 ## Kugelpartie gegen den Computer
 
-Wähle **Einzelspieler → Kartenform → Kugelplanet · gegen KI**. Lege Startwert, Startepoche und Planetenradius fest und klicke **Gegen Computer starten**. Du spielst auf denselben drei Himmelskörpern wie im Duell. Die Partie beginnt sofort. Über **Hauptmenü → Kugelpartie fortsetzen** kehrst du im selben Tab zurück. Sobald die einzige Verbindung getrennt ist, pausiert die Simulation.
+Wähle **Einzelspieler → Kartenform → Kugelplanet**. Lege Startwert, Startepoche und Planetenradius fest und klicke **Gegen Computer starten**. Du spielst auf denselben drei Himmelskörpern wie im Duell. Die Partie beginnt sofort. Über **Hauptmenü → Kugelpartie fortsetzen** kehrst du im selben Tab zurück. Sobald die einzige Verbindung getrennt ist, pausiert die Simulation.
 
 Der Computer bildet in seinen Siedlungen Verteidiger aus und schickt freie Soldaten gegen sichtbare Gegner in der Nähe. In neuen Partien ab Startepoche I bis XIV sammelt die KI auf der Heimatwelt Nahrung, Gold und Eisen. Bei Holzmangel schickt sie Bürger zum Holzfällen. Sie ersetzt verlorene Arbeiter, errichtet Kasernen im Sichtbereich ihrer Gebäude und bezahlt jeden Aufstieg aus ihren Vorräten. In XV kann die KI auf dem Mond siedeln, auch beim Direktstart. Nach der fertigen Mondgründung schickt die KI von der Heimatwelt aus einen weiteren Bürger und einen Soldaten zum zweiten Planeten (#618). Sie bezahlt die Flüge und Siedlungen aus ihrem Vorrat und lässt beim Start mindestens zwei Soldaten zu Hause. Bestehende Spielstände behalten ihre bisherigen Expeditionsregeln, damit das Replay reproduzierbar bleibt. Die Schwierigkeitsstufen der rechteckigen Karten gelten hier noch nicht.
 
@@ -92,7 +96,7 @@ Der [Grafiktest](../tests/globe-vision-scale.mjs) schwenkt bei 1.920 × 1.080 Pi
 
 [Full-HD-Aufnahme mit Kriegsnebel](bilder/kugel-sicht-554.jpg) · [Test der getrennten Sichtbereiche](../tests/globe-vision.test.js)
 
-Alte Partien der Version 3 behalten die Ausbildung ausschließlich im Stadtzentrum. Beim Start vor XV verwendet die Simulation jetzt Version 4 und die Deathmatch-Vorräte der regulären Partie. Die sechs Beerenstellen pro Startgebiet sind eine Auslegung für diese Karte. Der [Verlaufstest](../crates/earth-sim/tests/globe_ages.rs) prüft bei Startwert 42 alle Aufstiege, den Flug, die Landung und die Wiedergabe ohne zusätzliche Rohstoffe. Der Direktstart in XV behält Version 2 und die kleineren Startvorräte. Die Aufstiege schalten in diesem Modus bislang die Raumfahrt frei. Einheitenvarianten und die übrigen Technologien der regulären Partie fehlen noch.
+Alte Partien der Version 3 behalten die Ausbildung ausschließlich im Stadtzentrum. Direkte Atlasstarts vor XV verwenden Deathmatch-Vorräte. Die sechs Beerenstellen pro Startgebiet sind eine Auslegung für diese Karte. Der [Verlaufstest](../crates/earth-sim/tests/globe_ages.rs) prüft bei Startwert 42 alle Aufstiege, den Flug, die Landung und die Wiedergabe ohne zusätzliche Rohstoffe. Der Direktstart in XV behält Version 2 und die kleineren Startvorräte. Die Aufstiege schalten in diesem Modus bislang die Raumfahrt frei. Einheitenvarianten und die übrigen Technologien der regulären Partie fehlen noch.
 
 [Sammelpunkt setzen](bilder/sammelpunkt-569.jpg) (#569). Wähle eine Siedlung oder Kaserne und klicke auf das Flaggensymbol neben den Einheiten. Klicke dann auf trockenes Land auf dem Globus oder der taktischen Karte. Mit Esc brichst du die Zielwahl ab. Die Flagge ist nur für dich beim ausgewählten Gebäude sichtbar. Mit dem zweiten Symbol löschst du das Ziel.
 

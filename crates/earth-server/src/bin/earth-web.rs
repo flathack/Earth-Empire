@@ -31,3 +31,9 @@ async fn main() -> std::io::Result<()> {
 fn main() {
     panic!("earth-web requires Unix sockets")
 }
+
+fn match_tick_ms(speed: f64) -> u64 {
+    let relaxed = std::env::var("EARTH_PACE").is_ok_and(|s| s == "relaxed");
+    u64::from(earth_sim::settings::live_interval_ms(relaxed, speed))
+        / if speed == 2. { 2 } else { 1 }
+}

@@ -185,11 +185,7 @@ pub async fn run(mut ws: WebSocket) {
         }
         None
     };
-    let ms = if std::env::var("EARTH_PACE").is_ok_and(|s| s == "relaxed") {
-        250
-    } else {
-        100
-    };
+    let ms = crate::match_tick_ms(1.);
     let mut timer = interval(Duration::from_millis(ms));
     timer.set_missed_tick_behavior(MissedTickBehavior::Skip);
     // A planning clock is independent of movement speed. Never catch up

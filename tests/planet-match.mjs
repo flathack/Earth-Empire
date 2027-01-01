@@ -65,7 +65,7 @@ try{
     await page.keyboard.press('Tab')
     assert.equal(await page.evaluate(()=>document.activeElement.dataset.train),'Villager')
     assert.match(await page.textContent('#tip'),seat?/Villager.*50 food/:/Bürger.*50 Nahrung/)
-    // The first citizen takes only one second. Resolve pointer placement before
+    // Resolve pointer placement before
     // starting production and capture the actual queue even between slow paints.
     await page.mouse.move(icon.x+icon.width/2,icon.y+icon.height/2)
     await page.locator('#jobs').evaluate(jobs=>{

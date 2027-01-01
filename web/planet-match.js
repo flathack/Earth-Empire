@@ -53,7 +53,10 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
   $('duel').onclick=()=>{
     if(!$('seed').reportValidity())return
     const radius=+$('radius').value
-    connect({seed:+$('seed').value,epoch:+age.value,profile:profile.value,
+    const stock=params.get('stock'),speed=Number(params.get('speed'))
+    const setup=['river','deathmatch'].includes(stock)?
+      {deathmatch:stock==='deathmatch',speed:solo&&[0.5,2].includes(speed)?speed:1}:undefined
+    connect({setup,seed:+$('seed').value,epoch:+age.value,profile:profile.value,
       radius:planetRadii.includes(radius)?radius:2048,...(solo?{solo:true}:{})})
   }
   if(hosting&&validAge)$('duel').click()
@@ -121,6 +124,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
     }
     socket.onopen=()=>send({v:1,...open})
     const canvas=$('localMap'),ctx=canvas.getContext('2d',{willReadFrequently:software})
+    const seconds=ticks=>ticks*(config.tickMs??100)/1000
     let config,frame,body,centre,right,north,selected,signature,ground,finished
     let labels=kinds,resources=deposits,sites=[]
     const remember=exploration(),shade=tacticalMask(software)
@@ -505,7 +509,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         const costLabel=count=>price.map(([key,n])=>n*count+' '+materials[key]).join(' + ')
         const count=batch?.[index]
         const multi=count?t('Umschalt + Klick oder Eingabe','Shift + click or Enter')+' · '+count+' × '+kinds[kind]+' · '+costLabel(count):''
-        const label=[kinds[kind],costLabel(1),ticks/10+' s',reason,multi].filter(Boolean).join(' · ')
+        const label=[kinds[kind],costLabel(1),seconds(ticks)+' s',reason,multi].filter(Boolean).join(' · ')
         if(button.ariaLabel!==label){
           button.ariaLabel=label
           button.ariaDisabled=String(!!reason)
@@ -548,7 +552,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       }
       const job=queue[0]
       $('remaining').textContent=job?(kinds[job.kind]??t('Aufstieg','Advance'))+' · '+
-        (job.ticks_left?(job.ticks_left/10).toFixed(1)+' s':t('Wartet auf Platz','Waiting for space')):''
+        (job.ticks_left?seconds(job.ticks_left).toFixed(1)+' s':t('Wartet auf Platz','Waiting for space')):''
     }
     function choices(){
       const e=current(),box=$('action')
@@ -628,7 +632,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         t('Aufstieg im Stadtzentrum','Advancing at town centre'):
         [t('Kasernen ','Barracks ')+built+'/'+required,price.food+t(' Nahrung',' food'),price.gold+' Gold',price.iron+t(' Eisen',' iron')].join(' · ')
       button.title=$('agePrice').textContent
-      button.textContent=remaining!==null?epochName(target)+' · '+(remaining/10).toFixed(1)+' s':
+      button.textContent=remaining!==null?epochName(target)+' · '+seconds(remaining).toFixed(1)+' s':
         !town()?t('Freies Stadtzentrum nötig','Available town centre required'):t('Aufstieg · ','Advance · ')+epochName(target)
     }
     let watching,responding
@@ -835,7 +839,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       }
       if(!$('training').hidden)training(e,p.stock)
       progression(p)
-      hud.update(p,current(),$('intro').textContent,frame.flights,names)
+      hud.update(p,current(),$('intro').textContent,frame.flights,names,seconds)
       if(frame.victory!=='Ongoing'){
         finished=true
         contacts.clear()

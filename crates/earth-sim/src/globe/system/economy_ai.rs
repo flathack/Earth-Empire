@@ -132,7 +132,7 @@ impl System {
             return;
         };
         let current = match worker.order {
-            EntityOrder::Gather { resource_id } => Some(resource_id),
+            EntityOrder::Gather { resource_id, .. } => Some(resource_id),
             _ => None,
         };
         if current

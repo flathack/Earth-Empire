@@ -4,6 +4,8 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Baue eine Siedlung 
 
 [Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Mitarbeiten](AGENTS.md) · [Claude Code](CLAUDE.md) · [Offene Aufgaben](https://github.com/flathack/Earth-Empire/issues) · [Spielanleitung](docs/spieluebersicht.md)
 
+[Kugel und Rechteck](docs/planeten.md) teilen sich Regelwerk-Auswahl, Startepoche, Startressourcen und Solotempo. Die Kugel unterstützt derzeit zwei Plätze und eine kleinere Auswahl an Einheiten und Gebäuden.
+
 ## Lokal spielen
 
 Zum Spielen genügt Docker mit Compose. Falls du das Repository noch nicht lokal hast, hole es zuerst mit Git.

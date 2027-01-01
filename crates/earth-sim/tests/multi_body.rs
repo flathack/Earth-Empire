@@ -124,7 +124,7 @@ fn switching_camera_never_pauses_or_alters_simulation_on_other_bodies() {
     )
     .unwrap();
 
-    for tick in 0..30 {
+    for tick in 0..2 * EntityKind::Soldier.build_ticks() + 30 {
         if tick % 5 == 0 {
             roam.command(
                 0,
