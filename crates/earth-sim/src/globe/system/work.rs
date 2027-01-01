@@ -5,14 +5,105 @@ use super::{
     Vector, default_tangent,
 };
 
+use crate::globe::{
+    Pose,
+    district::logging::{building_clear, land_route},
+    dot,
+};
 impl System {
-    pub(super) fn work_route(
+    pub(super) fn route(
+        &self,
+        index: usize,
+        target: Vector,
+        reach: f64,
+    ) -> Result<(Vector, Vec<Vector>), CommandError> {
+        let e = &self.entities[index];
+        let body = self.body(e.body_id).ok_or(CommandError::UnknownBody)?;
+        let start = e.pose(body).ok_or(CommandError::InvalidUnit)?;
+        let mut dest = body
+            .pose(target, default_tangent(target))
+            .ok_or(CommandError::InvalidTarget)?;
+        let mut obstacles = Vec::new();
+        let mut margin = 0.;
+        let mut redirect = false;
+        if self.navigation >= Some(4) {
+            margin = (reach - 0.01).max(0.);
+            let team = self.players[usize::from(e.owner.ok_or(CommandError::NotOwned)?)].team;
+            for site in self
+                .entities
+                .iter()
+                .filter(|s| s.body_id == e.body_id && s.hp > 0 && s.kind.is_building())
+            {
+                let centre = site.pose(body).ok_or(CommandError::InvalidTarget)?;
+                let allied = |owner: Option<u8>| {
+                    owner.is_some_and(|id| self.players[usize::from(id)].team == team)
+                };
+                if !allied(site.owner)
+                    && !self.entities.iter().any(|o| {
+                        o.body_id == e.body_id
+                            && o.hp > 0
+                            && allied(o.owner)
+                            && o.pose(body)
+                                .and_then(|p| p.distance(centre))
+                                .is_some_and(|d| d <= o.kind.sight())
+                    })
+                {
+                    continue;
+                }
+                let clearance = site.kind.footprint() + e.kind.footprint();
+                let limit = libm::cos(clearance / body.radius());
+                obstacles.push((site.up, limit));
+                // Clicking inside a known building means walking up to its edge.
+                if reach == 0. && dot(dest.up(), site.up) >= limit {
+                    dest = centre;
+                    margin = clearance + 0.02;
+                    redirect = true;
+                }
+            }
+        }
+        let (end, path) = land_route(
+            Surface::new(body, self.seed),
+            start,
+            dest,
+            obstacles,
+            margin,
+        )
+        .ok_or(CommandError::BlockedSite)?;
+        Ok((if redirect { end } else { target }, path))
+    }
+
+    fn step_blocked(&self, index: usize, next: Pose) -> bool {
+        let e = &self.entities[index];
+        let body = next.body();
+        let Some(start) = e.pose(body) else {
+            return true;
+        };
+        let course = body.pose(start.up(), next.up()).unwrap_or(start);
+        let distance = start.distance(next).unwrap_or(0.);
+        // All structures within one step plus the largest footprint are
+        // inside this unit's own sight. Distant hidden contacts stay private.
+        let near = libm::cos(e.kind.sight() / body.radius());
+        self.entities.iter().any(|s| {
+            s.body_id == e.body_id
+                && s.hp > 0
+                && s.kind.is_building()
+                && dot(start.up(), s.up) >= near
+                && !building_clear(
+                    course,
+                    distance,
+                    s.up,
+                    libm::cos((s.kind.footprint() + e.kind.footprint()) / body.radius()),
+                )
+        })
+    }
+
+    pub(super) fn route_within_range(
         &self,
         index: usize,
         target: Vector,
         reach: f64,
     ) -> Result<Vec<Vector>, CommandError> {
-        if self.navigation != Some(2) {
+        if self.navigation < Some(2) {
             return Ok(vec![]);
         }
         let e = &self.entities[index];
@@ -26,7 +117,7 @@ impl System {
         {
             return Ok(vec![]);
         }
-        self.route(index, target)
+        self.route(index, target, reach).map(|(_, path)| path)
     }
 
     pub(super) fn start_gather(
@@ -35,7 +126,7 @@ impl System {
         resource_id: u32,
         target: Vector,
     ) -> Result<(), CommandError> {
-        let path = self.work_route(index, target, GATHER_RANGE)?;
+        let path = self.route_within_range(index, target, GATHER_RANGE)?;
         let worker = &mut self.entities[index];
         worker.waypoints = path;
         worker.order = EntityOrder::Gather { resource_id };
@@ -60,7 +151,7 @@ impl System {
             .collect();
         sites.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         for (_, depot_id, up) in sites {
-            if let Ok(path) = self.work_route(index, up, DEPOSIT_RANGE) {
+            if let Ok(path) = self.route_within_range(index, up, DEPOSIT_RANGE) {
                 let worker = &mut self.entities[index];
                 worker.waypoints = path;
                 worker.order = EntityOrder::ReturnResource { depot_id };
@@ -70,14 +161,14 @@ impl System {
         Err(CommandError::InvalidTarget)
     }
 
-    pub(super) fn stop_work(&mut self, index: usize) {
+    pub(super) fn stop_order(&mut self, index: usize) {
         self.entities[index].waypoints.clear();
         self.entities[index].order = EntityOrder::Idle;
     }
 
     pub(super) fn return_or_wait(&mut self, index: usize) {
         if self.send_to_depot(index).is_err() {
-            self.stop_work(index);
+            self.stop_order(index);
         }
     }
 
@@ -87,15 +178,37 @@ impl System {
         body: Body,
         surface: Surface,
         target: Vector,
-        margin: f64,
+        reach: f64,
     ) {
         let via = self.entities[index].waypoints.last().copied();
         let goal = via.unwrap_or(target);
-        let margin = if via.is_some() { 0. } else { margin };
+        let margin = if via.is_some() {
+            0.
+        } else if reach == 0. {
+            0.05
+        } else if self.navigation >= Some(4) {
+            reach - 0.01
+        } else if let EntityOrder::FoundBuilding { kind, .. } = self.entities[index].order {
+            kind.footprint() + 1.
+        } else {
+            reach * 0.5
+        };
         let Some(next) = self.walk_toward(index, body, surface, goal, margin) else {
-            self.stop_work(index);
+            self.stop_order(index);
             return;
         };
+        if self.navigation >= Some(4) && self.step_blocked(index, next) {
+            if reach == 0. {
+                if self.march(index, target).is_err() {
+                    self.stop_order(index);
+                }
+            } else if let Ok(path) = self.route_within_range(index, target, reach) {
+                self.entities[index].waypoints = path;
+            } else {
+                self.stop_order(index);
+            }
+            return;
+        }
         let entity = &mut self.entities[index];
         entity.up = next.up();
         entity.forward = next.forward();

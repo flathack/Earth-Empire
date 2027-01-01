@@ -1318,7 +1318,7 @@ function connect(){
     notice(message,0)
   }
   const soloChoices=solo&&!mission.scenario?JSON.parse(sessionStorage.getItem(soloKey(room))??'null')??undefined:undefined
-  ws.onopen=()=>ws.send(JSON.stringify({type:'join',soloChoices,scenario:mission.scenario,stateCodec:stateCodec(),room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
+  ws.onopen=()=>ws.send(JSON.stringify({type:'join',soloChoices,scenario:mission.scenario,stateCodec:stateCodec(),stateWindow:1,room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
   ws.onmessage=receiveStates(ws,m=>{
     if(m.type==='flare')return signals.receive(m)
     if(m.type==='diplomacy')return tributes.announce(m)

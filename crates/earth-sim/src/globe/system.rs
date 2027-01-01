@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod ages;
 mod arrivals;
+mod pursuit;
 mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
 
@@ -237,6 +238,9 @@ pub enum EntityOrder {
     },
     Attack {
         target_id: u32,
+        /// Last planned endpoint. Older matches follow the target directly.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        aim_up: Option<Vector>,
     },
     FoundBuilding {
         kind: EntityKind,
@@ -540,7 +544,7 @@ impl System {
             .collect();
 
         let mut system = Self {
-            navigation: Some(2),
+            navigation: Some(4),
             version: if epoch < 15 { VERSION } else { 2 },
             seed,
             tick: 0,
@@ -621,7 +625,7 @@ impl System {
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
-        if !matches!(snapshot.navigation, None | Some(1 | 2))
+        if !matches!(snapshot.navigation, None | Some(1..=4))
             || !(1..=VERSION).contains(&snapshot.version)
             || snapshot.bodies.is_empty()
             || !(2..=8).contains(&snapshot.players.len())
@@ -671,12 +675,29 @@ impl System {
             }
             let body = snapshot.bodies.iter().find(|b| b.id == e.body_id)?.body()?;
             e.pose(body)?;
+            if let EntityOrder::Attack { aim_up, .. } = e.order {
+                if aim_up.is_some() != (snapshot.navigation >= Some(3)) || !e.kind.is_mobile() {
+                    return None;
+                }
+                if let Some(up) = aim_up
+                    && unit(up)?.iter().zip(up).any(|(a, b)| (a - b).abs() > 1e-10)
+                {
+                    return None;
+                }
+            }
             if !e.waypoints.is_empty() {
                 if snapshot.navigation.is_none()
                     || !e.kind.is_mobile()
                     || e.waypoints.len() > 4096
                     || !(matches!(e.order, EntityOrder::MoveTo { .. })
-                        || snapshot.navigation == Some(2)
+                        || matches!(
+                            e.order,
+                            EntityOrder::Attack {
+                                aim_up: Some(_),
+                                ..
+                            }
+                        )
+                        || snapshot.navigation >= Some(2)
                             && e.kind == EntityKind::Villager
                             && matches!(
                                 e.order,
@@ -1024,22 +1045,11 @@ impl System {
         })
     }
 
-    fn route(&self, index: usize, target_up: Vector) -> Result<Vec<Vector>, CommandError> {
-        let e = &self.entities[index];
-        let body = self.body(e.body_id).ok_or(CommandError::UnknownBody)?;
-        let start = e.pose(body).ok_or(CommandError::InvalidUnit)?;
-        let dest = body
-            .pose(target_up, default_tangent(target_up))
-            .ok_or(CommandError::InvalidTarget)?;
-        super::district::logging::land_route(Surface::new(body, self.seed), start, dest)
-            .ok_or(CommandError::BlockedSite)
-    }
-
     fn march(&mut self, index: usize, target_up: Vector) -> Result<(), CommandError> {
-        let waypoints = if self.navigation.is_some() {
-            self.route(index, target_up)?
+        let (target_up, waypoints) = if self.navigation.is_some() {
+            self.route(index, target_up, 0.)?
         } else {
-            Vec::new()
+            (target_up, Vec::new())
         };
         let e = &mut self.entities[index];
         e.waypoints = waypoints;
@@ -1169,9 +1179,9 @@ impl System {
                     return Err(CommandError::WrongBody);
                 }
                 if self.entities[u_idx].carry > 0
-                    && (self.version >= 3 || self.navigation == Some(2))
+                    && (self.version >= 3 || self.navigation >= Some(2))
                 {
-                    self.work_route(u_idx, res.up, GATHER_RANGE)?;
+                    self.route_within_range(u_idx, res.up, GATHER_RANGE)?;
                     self.send_to_depot(u_idx)?;
                     if let Some((_, next)) = &mut self.entities[u_idx].cargo {
                         *next = resource_id;
@@ -1210,9 +1220,8 @@ impl System {
                 {
                     return Err(CommandError::InvalidTarget);
                 }
-                self.entities[u_idx].waypoints.clear();
-                self.entities[u_idx].order = EntityOrder::Attack { target_id };
-                Ok(())
+                let range = self.entities[u_idx].attack_range() + target.kind.footprint();
+                self.begin_attack(u_idx, target_id, target.up, range)
             }
             Command::FoundBuilding {
                 builder_id,
@@ -1254,7 +1263,8 @@ impl System {
                 if !self.site_clear_on_body(body_id, site_pose.up(), kind.footprint()) {
                     return Err(CommandError::BlockedSite);
                 }
-                let path = self.work_route(u_idx, site_pose.up(), kind.footprint() + 1.5)?;
+                let path =
+                    self.route_within_range(u_idx, site_pose.up(), kind.footprint() + 1.5)?;
                 if !self.players[usize::from(player)].stock.deduct(kind.cost()) {
                     return Err(CommandError::InsufficientResources);
                 }
@@ -1632,7 +1642,7 @@ impl System {
             match order {
                 EntityOrder::Idle | EntityOrder::Rally { .. } => {}
                 EntityOrder::MoveTo { target_up } => {
-                    self.follow_route(idx, body, surface, target_up, 0.05);
+                    self.follow_route(idx, body, surface, target_up, 0.);
                 }
                 EntityOrder::Gather { resource_id } => {
                     let Some(r_idx) = self
@@ -1644,7 +1654,7 @@ impl System {
                         if self.version >= 3 && self.entities[idx].carry > 0 {
                             self.return_or_wait(idx);
                         } else {
-                            self.stop_work(idx);
+                            self.stop_order(idx);
                         }
                         continue;
                     };
@@ -1654,7 +1664,7 @@ impl System {
                         .surface_distance(id, resource_id)
                         .unwrap_or(f64::INFINITY);
                     if dist > GATHER_RANGE || !self.entities[idx].waypoints.is_empty() {
-                        self.follow_route(idx, body, surface, res_up, GATHER_RANGE * 0.5);
+                        self.follow_route(idx, body, surface, res_up, GATHER_RANGE);
                     } else {
                         let mut amount = 2.min(self.entities[r_idx].hp as u32);
                         if self.version >= 3 {
@@ -1678,17 +1688,17 @@ impl System {
                             && e.body_id == body_id
                             && e.kind == EntityKind::TownCentre
                     }) else {
-                        if self.navigation == Some(2) {
+                        if self.navigation >= Some(2) {
                             self.return_or_wait(idx);
                         } else {
-                            self.stop_work(idx);
+                            self.stop_order(idx);
                         }
                         continue;
                     };
                     let depot_up = self.entities[d_idx].up;
                     let dist = self.surface_distance(id, depot_id).unwrap_or(f64::INFINITY);
                     if dist > DEPOSIT_RANGE || !self.entities[idx].waypoints.is_empty() {
-                        self.follow_route(idx, body, surface, depot_up, DEPOSIT_RANGE * 0.5);
+                        self.follow_route(idx, body, surface, depot_up, DEPOSIT_RANGE);
                     } else {
                         if self.version >= 3 {
                             self.deposit_cargo(idx);
@@ -1706,13 +1716,13 @@ impl System {
                         self.entities[idx].order = EntityOrder::Idle;
                     }
                 }
-                EntityOrder::Attack { target_id } => {
+                EntityOrder::Attack { target_id, aim_up } => {
                     let Some(t_idx) = self
                         .entities
                         .iter()
                         .position(|e| e.id == target_id && e.hp > 0 && e.body_id == body_id)
                     else {
-                        self.entities[idx].order = EntityOrder::Idle;
+                        self.stop_order(idx);
                         continue;
                     };
                     let target_up = self.entities[t_idx].up;
@@ -1721,6 +1731,17 @@ impl System {
                     let dist = self
                         .surface_distance(id, target_id)
                         .unwrap_or(f64::INFINITY);
+                    if let Some(aim) = aim_up {
+                        if dist > range {
+                            self.pursue(idx, t_idx, body, aim, range, dist);
+                            continue;
+                        }
+                        self.entities[idx].waypoints.clear();
+                        self.entities[idx].order = EntityOrder::Attack {
+                            target_id,
+                            aim_up: Some(target_up),
+                        };
+                    }
                     if dist > range {
                         if let Some(next_pose) =
                             self.walk_toward(idx, body, surface, target_up, range * 0.5)
@@ -1751,7 +1772,7 @@ impl System {
                         .and_then(|p| p.distance(site_pose))
                         .unwrap_or(f64::INFINITY);
                     if dist > kind.footprint() + 1.5 || !self.entities[idx].waypoints.is_empty() {
-                        self.follow_route(idx, body, surface, target_up, kind.footprint() + 1.);
+                        self.follow_route(idx, body, surface, target_up, kind.footprint() + 1.5);
                     } else if ticks_left > 1 {
                         self.entities[idx].order = EntityOrder::FoundBuilding {
                             kind,
@@ -1897,6 +1918,17 @@ impl System {
                     mix_u64(f64_bits(c));
                 }
             }
+            if let EntityOrder::Attack {
+                target_id,
+                aim_up: Some(aim),
+            } = e.order
+            {
+                mix_u64(0x41545441434b);
+                mix_u64(u64::from(target_id));
+                for c in aim {
+                    mix_u64(f64_bits(c));
+                }
+            }
             if self.navigation.is_some()
                 && let EntityOrder::MoveTo { target_up } = e.order
             {
@@ -1905,7 +1937,7 @@ impl System {
                     mix_u64(f64_bits(c));
                 }
             }
-            if self.navigation == Some(2)
+            if self.navigation >= Some(2)
                 && !e.waypoints.is_empty()
                 && !matches!(e.order, EntityOrder::MoveTo { .. })
             {

@@ -51,24 +51,29 @@ impl Budget {
 struct Field {
     surface: Surface,
     obstacles: Vec<(Vector, f64)>,
+    allow_exit: bool,
 }
-/// Shared terrain-only search for match units. Keep the same 35 cm disc as
+/// Shared land search for match units. Keep the same 35 cm disc as
 /// the scout. Stop at a deterministic slice limit on inaccessible islands.
 pub(in crate::globe) fn land_route(
     surface: Surface,
     start: Pose,
     end: Pose,
-) -> Option<Vec<Vector>> {
+    obstacles: Vec<(Vector, f64)>,
+    reach: f64,
+) -> Option<(Vector, Vec<Vector>)> {
     let field = Field {
         surface,
-        obstacles: Vec::new(),
+        obstacles,
+        allow_exit: true,
     };
-    let mut plan = std::pin::pin!(field.search(start, end, 24.));
+    let mut plan = std::pin::pin!(field.search(start, end, 24., reach));
     for _ in 0..64 {
         if let Poll::Ready(result) = plan.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
             // The final destination already lives in MoveTo. Pop intermediate
             // waypoints from the back in travel order.
-            return Some(result?.into_iter().skip(1).map(|p| p.up()).collect());
+            let mut path = result?.into_iter().map(|p| p.up());
+            return Some((path.next()?, path.collect()));
         }
     }
     None
@@ -77,6 +82,13 @@ pub(in crate::globe) fn land_route(
 fn facing(start: Pose, end: Pose) -> Pose {
     let dir = end.up();
     start.body().pose(start.up(), dir).unwrap_or(start)
+}
+// Units spawned within a foundation may leave along an outward arc.
+pub(in crate::globe) fn building_clear(course: Pose, d: f64, n: Vector, limit: f64) -> bool {
+    if dot(n, course.up()) >= limit {
+        return d == 0. || dot(n, course.forward()) <= 1e-12;
+    }
+    arc_clear(course, d, n, limit)
 }
 fn arc_clear(course: Pose, d: f64, n: Vector, limit: f64) -> bool {
     let (s, c) = libm::sincos(d / course.body().radius());
@@ -98,11 +110,13 @@ impl Field {
     }
     fn check(&self, course: Pose, d: f64, probes: &mut usize) -> bool {
         let r = course.body().radius();
-        if !self
-            .obstacles
-            .iter()
-            .all(|&(n, limit)| arc_clear(course, d, n, limit))
-        {
+        if !self.obstacles.iter().all(|&(n, limit)| {
+            if self.allow_exit {
+                building_clear(course, d, n, limit)
+            } else {
+                arc_clear(course, d, n, limit)
+            }
+        }) {
             return false;
         }
         // A failing sample can reject an arc early. Passing these
@@ -145,13 +159,19 @@ impl Field {
     }
 
     async fn route(&self, start: Pose, end: Pose) -> Option<Vec<Pose>> {
-        self.search(start, end, 64.).await
+        self.search(start, end, 64., 0.).await
     }
 
-    async fn search(&self, start: Pose, end: Pose, divisions: f64) -> Option<Vec<Pose>> {
+    async fn search(
+        &self,
+        start: Pose,
+        end: Pose,
+        divisions: f64,
+        reach: f64,
+    ) -> Option<Vec<Pose>> {
         let mut budget = Budget::default();
         let r = start.body().radius();
-        if !self.open(end, 0.) || !self.open(start, 0.) {
+        if reach == 0. && !self.open(end, 0.) || !self.open(start, 0.) {
             return None;
         }
         let mut nodes = vec![(start, 0., 0usize)];
@@ -165,8 +185,13 @@ impl Field {
             let course = facing(at, end);
             let d = at.distance(end)?;
             budget.reserve().await;
-            if self.check(course, d, &mut budget.probes) {
-                let mut out = vec![end];
+            let travel = (d - reach).max(0.);
+            if self.check(course, travel, &mut budget.probes) {
+                let mut out = vec![if reach > 0. {
+                    course.advance(travel)?
+                } else {
+                    end
+                }];
                 let mut j = i;
                 while j != 0 {
                     out.push(nodes[j].0);
@@ -254,6 +279,7 @@ impl Logging {
         Field {
             surface: self.district.surface,
             obstacles,
+            allow_exit: false,
         }
     }
     fn here(&self) -> Pose {
