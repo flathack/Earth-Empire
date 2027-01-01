@@ -5,7 +5,7 @@ use earth_sim::globe::{
     Body,
     district::{
         District, Plot,
-        logging::{Logging, Phase},
+        logging::{Logging, Phase, Planning},
     },
 };
 use serde::Deserialize;
@@ -172,9 +172,18 @@ pub async fn run(mut ws: WebSocket) {
     };
     let mut timer = interval(Duration::from_millis(ms));
     timer.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    // A planning clock is independent of movement speed. Never catch up
+    // missed slices in a burst, even after many queued destination changes.
+    let mut clock = interval(Duration::from_millis(8));
+    clock.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let mut pending: Option<Planning> = None;
+    let mut building = false;
+    let mut announced = false;
     let mut remaining = 1024;
     loop {
-        if let Some(room) = &room {
+        if pending.is_none()
+            && let Some(room) = &room
+        {
             let text = serde_json::json!({"worker":game.worker(),"plots":game.plots()}).to_string();
             room.1.send_replace(text.clone());
             if !send(&mut ws, text).await {
@@ -188,43 +197,104 @@ pub async fn run(mut ws: WebSocket) {
             game.worker().phase,
             Phase::Idle | Phase::Stationed | Phase::Blocked
         );
-        let msg = tokio::select! {
-        _=timer.tick(),if active=>{
-        let Ok(updated)=tokio::task::spawn_blocking(move||{game.tick();game}).await else{return};
-        game=updated;
-        continue
-        },
-        result=timeout(Duration::from_secs(300),ws.recv())=>result,
+        enum Event {
+            Plan,
+            Tick,
+            Input(Message),
+        }
+        let event = tokio::select! {
+            _=clock.tick(),if pending.is_some()=>Event::Plan,
+            _=timer.tick(),if active && pending.is_none()=>Event::Tick,
+            result=timeout(Duration::from_secs(300),ws.recv()),if !building=>match result {
+                Ok(Some(Ok(message)))=>Event::Input(message),
+                _=>return,
+            },
         };
-        remaining -= 1;
-        let raw = match msg {
-            Ok(Some(Ok(Message::Text(t)))) => t,
-            Ok(Some(Ok(Message::Ping(_) | Message::Pong(_)))) => continue,
-            _ => return,
-        };
-        if let Ok(job) = serde_json::from_str::<Travel>(&raw) {
-            let mut accepted = false;
-            if open.live && job.id == open.id && job.seat == open.seat && job.worker == 2 {
-                let target = match job.destination {
-                    Destination::Land(n) => Some(n),
-                    Destination::Recall => None,
-                };
-                let Ok((updated, ok)) = tokio::task::spawn_blocking(move || {
-                    let ok = game.travel(body, target);
-                    (game, ok)
+        let msg = match event {
+            Event::Tick => {
+                let Ok(updated) = tokio::task::spawn_blocking(move || {
+                    game.tick();
+                    game
                 })
                 .await
                 else {
                     return;
                 };
                 game = updated;
-                accepted = ok;
+                continue;
             }
-            if accepted {
-                if !active {
-                    timer.reset()
+            Event::Plan => {
+                let mut plan = pending.take().unwrap();
+                let Ok((plan, result)) = tokio::task::spawn_blocking(move || {
+                    let result = plan.advance();
+                    (plan, result)
+                })
+                .await
+                else {
+                    return;
+                };
+                match result {
+                    std::task::Poll::Pending => {
+                        pending = Some(plan);
+                        if !announced && !building {
+                            if !send(&mut ws, r#"{"planning":true}"#.into()).await {
+                                return;
+                            }
+                            announced = true;
+                        }
+                    }
+                    std::task::Poll::Ready((updated, status)) => {
+                        game = updated;
+                        announced = false;
+                        if building {
+                            building = false;
+                            if !send(&mut ws, status.err().map_or(0, |e| e as u32).to_string())
+                                .await
+                            {
+                                return;
+                            }
+                        } else if status.is_err()
+                            && !send(&mut ws, r#"{"rejected":true}"#.into()).await
+                        {
+                            return;
+                        }
+                        if !active && status.is_ok() {
+                            timer.reset()
+                        }
+                    }
                 }
+                continue;
+            }
+            Event::Input(message) => message,
+        };
+        remaining -= 1;
+        let raw = match msg {
+            Message::Text(t) => t,
+            Message::Ping(_) | Message::Pong(_) => continue,
+            _ => return,
+        };
+        if let Ok(job) = serde_json::from_str::<Travel>(&raw) {
+            if open.live && job.id == open.id && job.seat == open.seat && job.worker == 2 {
+                let target = match job.destination {
+                    Destination::Land(n) => Some(n),
+                    Destination::Recall => None,
+                };
+                // Replace a pending search, never a committed journey. All
+                // candidates start at the last published simulation step.
+                pending = Some(Planning::travel(game.clone(), body, target));
             } else if !send(&mut ws, r#"{"rejected":true}"#.into()).await {
+                return;
+            }
+            continue;
+        }
+        if pending.is_some() {
+            // Do not interleave changes to obstacles or the worker with a route.
+            let reply = if serde_json::from_str::<Build>(&raw).is_ok() {
+                (earth_sim::globe::district::Failure::Access as u32).to_string()
+            } else {
+                r#"{"rejected":true}"#.into()
+            };
+            if !send(&mut ws, reply).await {
                 return;
             }
             continue;
@@ -269,20 +339,11 @@ pub async fn run(mut ws: WebSocket) {
         let Ok(Build { at, yaw, airfield }) = serde_json::from_str::<Build>(&raw) else {
             return;
         };
-        let Ok((updated, status)) = tokio::task::spawn_blocking(move || {
-            let status = game
-                .place(body, Plot { at, yaw, airfield })
-                .err()
-                .map_or(0, |e| e as u32);
-            (game, status)
-        })
-        .await
-        else {
-            return;
-        };
-        game = updated;
-        if !send(&mut ws, status.to_string()).await {
-            return;
-        }
+        building = true;
+        pending = Some(Planning::place(
+            game.clone(),
+            body,
+            Plot { at, yaw, airfield },
+        ));
     }
 }

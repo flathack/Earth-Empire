@@ -13,6 +13,7 @@ pub struct Report {
     pub remaining: f64,
     pub stopped: bool,
 }
+#[derive(Clone)]
 pub(super) struct March {
     pose: Pose,
     distance: f64,

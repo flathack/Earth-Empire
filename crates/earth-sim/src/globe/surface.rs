@@ -97,6 +97,16 @@ impl Surface {
     /// worst possible drop across the disc before bounding the next step.
     /// This is conservative near shallow shores. Obstacles are separate.
     pub fn walk_disc(self, start: Pose, budget: f64, clearance: f64) -> Option<Travel> {
+        self.walk_counted(start, budget, clearance, &mut 0)
+    }
+
+    pub(super) fn walk_counted(
+        self,
+        start: Pose,
+        budget: f64,
+        clearance: f64,
+        samples: &mut usize,
+    ) -> Option<Travel> {
         if !clearance.is_finite() || clearance < 0. {
             return None;
         }
@@ -109,6 +119,7 @@ impl Surface {
         let mut pose = start;
         let mut metres = 0.;
         let margin = bound * clearance / radius;
+        *samples += 1;
         let mut height = self.relief(start.up()) - margin;
         if height <= 0. {
             return None;
@@ -132,6 +143,7 @@ impl Surface {
                 });
             }
             let candidate = start.advance(next)?;
+            *samples += 1;
             height = self.relief(candidate.up()) - margin;
             if height <= 0. {
                 return Some(Travel {

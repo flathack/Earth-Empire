@@ -24,12 +24,10 @@ Die [Gesamtplanung #55](https://github.com/flathack/Earth-Empire/issues/55) bün
 
 ## Aktuelle Arbeiten an der Testsiedlung
 
-Die lokale Holzlieferung funktioniert in der [3D-Ansicht](docs/planeten.md#3d-siedlung). Folgende Beiträge können darauf parallel aufbauen. Prüfe vor dem Start die Zuweisung im verlinkten Issue.
+Die lokale Holzlieferung, der bewachsene Fernbereich und die [Wegsuche in Abschnitten](docs/planeten.md#wegsuche-in-abschnitten) funktionieren in der [3D-Ansicht](docs/planeten.md#3d-siedlung). Folgende Beiträge können darauf parallel aufbauen. Prüfe vor dem Start die Zuweisung im verlinkten Issue.
 
 | Aufgabe | Abnahme |
 | --- | --- |
-| [#502 · Wegsuche](https://github.com/flathack/Earth-Empire/issues/502) | Die Routenberechnung um Küsten beschleunigen und die Auswirkungen auf laufende Spielräume messen. Prüfe getrennte Inseln, Zielwechsel und Rückruf. |
-| [#501 · Fernbereich](https://github.com/flathack/Earth-Empire/issues/501) | Den Übergang zwischen Lager und nachgeladenem Terrain mit Vegetation, Wasser und Blick zurück zur Siedlung in zwei Profilen prüfen. |
 | [#498 · Materialien und Horizont](https://github.com/flathack/Earth-Empire/issues/498) | Dächer, Boden, Waldränder und Ferne bei identischer Kamera vor und nach der Änderung vergleichen. Startwert 42, Radius 2.048 m, Full HD und Bildzeiten dokumentieren. |
 
 Gemeinsamer Test ist der [vollständige Browserdurchlauf](AGENTS.md#änderungen-prüfen). Bei Änderungen am Format der Serverdaten zuerst ein Beispiel im Issue hinterlegen, damit beide Beiträge zusammenpassen.

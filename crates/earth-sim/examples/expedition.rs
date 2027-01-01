@@ -3,7 +3,7 @@ use earth_sim::globe::{
     Body,
     district::{
         District,
-        logging::{Logging, Phase},
+        logging::{Logging, Phase, Planning},
     },
     settlement::camps,
 };
@@ -25,7 +25,19 @@ fn main() {
         );
         for (destination, phase) in [(Some(goal.up()), Phase::Stationed), (None, Phase::Idle)] {
             let start = Instant::now();
-            let accepted = game.travel(body, destination);
+            let mut job = Planning::travel(game, body, destination);
+            let mut slices = 0;
+            let mut longest = std::time::Duration::ZERO;
+            let accepted = loop {
+                let begin = Instant::now();
+                let result = job.advance();
+                longest = longest.max(begin.elapsed());
+                slices += 1;
+                if let std::task::Poll::Ready((next, status)) = result {
+                    game = next;
+                    break status.is_ok();
+                }
+            };
             let planning = start.elapsed();
             if !accepted {
                 println!("no route found in {planning:?}");
@@ -39,7 +51,7 @@ fn main() {
             }
             let elapsed = start.elapsed();
             println!(
-                "{phase:?} planning={planning:?} steps={} simulation={elapsed:?}",
+                "{phase:?} planning={planning:?} slices={slices} max={longest:?} steps={} simulation={elapsed:?}",
                 game.worker().tick - tick
             );
         }

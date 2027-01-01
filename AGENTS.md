@@ -58,6 +58,7 @@ node tests/planet-atlas.mjs
 node tests/district.mjs
 node tests/district-logging.mjs
 node tests/district-recall.mjs
+node tests/district-planning.mjs
 node tests/district-sectors.mjs
 SMOKE=1 node tests/district-view.mjs
 MAP_SIZE=9 node tests/generated-match.mjs

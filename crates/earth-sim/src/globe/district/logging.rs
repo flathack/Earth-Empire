@@ -8,7 +8,54 @@ use crate::{
     navigation::{self, Obstacle, approach::Target, speed::land_citizen_speed},
     vision::vision_radius,
 };
-use std::f64::consts::TAU;
+use std::{
+    f64::consts::TAU,
+    pin::Pin,
+    task::{Context, Poll, Waker},
+};
+
+// This private executor only drives the cooperative route search. Its
+// suspension points never depend on IO, wall-clock time or another task.
+fn finish<T>(job: impl Future<Output = T>) -> T {
+    let mut job = std::pin::pin!(job);
+    loop {
+        if let Poll::Ready(result) = job.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            return result;
+        }
+    }
+}
+
+type Outcome = (Logging, Result<(), Failure>);
+/// Own the simulation until a complete order can be committed or rolled
+/// back. No observer can see a half-placed structure or a partial route.
+pub struct Planning(Pin<Box<dyn Future<Output = Outcome> + Send>>);
+impl Planning {
+    pub fn travel(mut game: Logging, body: Body, goal: Option<crate::globe::Vector>) -> Self {
+        Self(Box::pin(async move {
+            let accepted = game.travel_sliced(body, goal).await;
+            (
+                game,
+                if accepted {
+                    Ok(())
+                } else {
+                    Err(Failure::Access)
+                },
+            )
+        }))
+    }
+    pub fn place(mut game: Logging, body: Body, plot: Plot) -> Self {
+        Self(Box::pin(async move {
+            let status = game.place_sliced(body, plot).await;
+            (game, status)
+        }))
+    }
+    /// Run one fixed slice. Poll again next planning tick only if pending.
+    pub fn advance(&mut self) -> Poll<Outcome> {
+        self.0
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+    }
+}
 
 mod expedition;
 mod patrol;
@@ -44,6 +91,7 @@ pub struct Worker {
     pub wood: u32,
     pub stock: [u32; TREES],
 }
+#[derive(Clone)]
 pub struct Logging {
     route: Vec<crate::globe::Pose>,
     march: Option<patrol::March>,
@@ -91,11 +139,14 @@ impl Logging {
         self.district.plots()
     }
     pub fn place(&mut self, body: Body, p: Plot) -> Result<(), Failure> {
+        finish(self.place_sliced(body, p))
+    }
+    async fn place_sliced(&mut self, body: Body, p: Plot) -> Result<(), Failure> {
         if self.march.is_some() || p.hits(self.state.at, PERSON, true) {
             return Err(Failure::Occupied);
         }
         self.district.place(body, p)?;
-        if self.state.journey.is_some() && !self.replan() {
+        if self.state.journey.is_some() && !self.replan().await {
             self.district.plots.pop();
             return Err(Failure::Access);
         }

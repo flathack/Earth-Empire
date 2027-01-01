@@ -156,7 +156,26 @@ Für den Vergleich liefen zwei Chromium-Profile mit 1.920 × 1.080 Pixeln und Vu
 
 Der längste Ausreißer fiel im zweiten Lauf kleiner aus, das 95. Perzentil war höher. Die gerundeten Werte von `performance.memory` beziehen sich auf den Browserkontext. Sie enthalten keine belastbare Messung des GPU-Speichers oder des Gesamtbedarfs beider Profile.
 
-Mit `cargo run --release --locked -p earth-sim --example expedition` lassen sich Planung und reine Simulation getrennt messen. Im ersten lokalen Durchlauf vor der Optimierung brauchte die Routenberechnung für 550 m auf dem Heimatplaneten 0,30 ms und für 1.500 m auf dem großen Planeten 0,27 ms. Die 275-m-Strecke um die Küste auf dem Mond erforderte 937 ms, der Rückruf 309 ms. Diese Einzelmessungen umfassen weder die Erzeugung des Startlagers noch die Netzwerkzeit. Die Wegsuche verwirft inzwischen zuerst Kollisionen und testet den erforderlichen Abstand zur Küste an ausgewählten Punkten. Nur eine vollständige Prüfung des Wegstücks kann es freigeben. Drei Wiederholungen auf demselben Rechner ergaben für den Mond 88,4 bis 88,8 ms für den Hinweg und 19,3 bis 20,7 ms beim Rückruf. Es blieb bei 984 und 952 Schritten. [#502](https://github.com/flathack/Earth-Empire/issues/502) behandelt die noch fehlende Aufteilung der Arbeit auf mehrere Simulationsschritte und den Fall unerreichbarer Ziele.
+Mit `cargo run --release --locked -p earth-sim --example expedition` lassen sich Planung und reine Simulation getrennt messen. Im ersten lokalen Durchlauf vor der Optimierung brauchte die Routenberechnung für 550 m auf dem Heimatplaneten 0,30 ms und für 1.500 m auf dem großen Planeten 0,27 ms. Die 275-m-Strecke um die Küste auf dem Mond erforderte 937 ms, der Rückruf 309 ms. Diese Einzelmessungen umfassen weder die Erzeugung des Startlagers noch die Netzwerkzeit. Die Wegsuche verwirft inzwischen zuerst Kollisionen und testet den erforderlichen Abstand zur Küste an ausgewählten Punkten. Nur eine vollständige Prüfung des Wegstücks kann es freigeben. Drei Wiederholungen auf demselben Rechner ergaben für den Mond 88,4 bis 88,8 ms für den Hinweg und 19,3 bis 20,7 ms beim Rückruf. Es blieb bei 984 und 952 Schritten.
+
+### Wegsuche in Abschnitten
+
+Der [Rust-Kern](../crates/earth-sim/src/globe/district/logging/expedition.rs) unterbricht die Suche vor dem nächsten Bogen nach 512 Bogenprüfungen oder mindestens 16.000 Höhenproben. Einen begonnenen Bogen prüft er vollständig. Bei einem blockierten Direktweg kann er zusätzlich einen geschlossenen Wasserring um das Ziel nachweisen. Dazu muss sogar die maximal mögliche Höhe zwischen benachbarten Messpunkten unter dem Meeresspiegel liegen. Ein negatives Ergebnis dieser Prüfung lässt die normale Wegsuche weiterlaufen.
+
+Der [Server](../crates/earth-server/src/district.rs) plant mit einem separaten Intervall von 8 ms. Eine neue Zielangabe ersetzt die laufende Suche ab der zuletzt veröffentlichten Position. Die Meldung `{"planning":true}` gilt nur für den Auftraggeber. Bei Ablehnung bleibt der bisherige Auftrag erhalten. Ein Bau mit neuer Route wird erst nach abgeschlossener Prüfung veröffentlicht. Der Bürger wartet während der Planung. Andere Räume laufen unabhängig weiter.
+
+| Strecke | Dauer vor Aufteilung | Rechenzeit danach | Abschnitte | Längster Abschnitt | Bewegungsschritte |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Heimatplanet 550 m | 0,28 ms | 0,29 ms | 2 | 0,28 ms | 1.578 |
+| Rückruf | 2,06 ms | 2,28 ms | 6 | 0,54 ms | 1.601 |
+| Mond 275 m | 83,71 ms | 85,61 ms | 59 | 2,93 ms | 984 |
+| Rückruf | 18,85 ms | 19,22 ms | 26 | 2,61 ms | 952 |
+| Großer Planet 1.500 m | 0,23 ms | 0,27 ms | 2 | 0,26 ms | 4.215 |
+| Rückruf | 2,79 ms | 3,05 ms | 7 | 0,50 ms | 4.246 |
+
+Einzelmessungen desselben Release-Beispiels auf derselben Maschine, jeweils verstrichene Zeit ohne Pausen zwischen den Abschnitten. Die längste gemessene Zeit ist keine Echtzeitgarantie. Bei der Mondroute vergleicht der Rust-Test jeden Schritt mit der synchron berechneten Route.
+
+Der [Browsertest](../tests/district-planning.mjs) verwendet den Mond mit Radius 384 m, Startwert 2 und Platz 8. Das Ziel nach einer Drehung um 240° und 948 m liegt auf einer getrennten Insel. Alle acht Aufträge wurden abgelehnt, der Bürger blieb unverändert. Nach 24 schnellen Zielwechseln erhielt Chromium in drei Durchläufen nach 475 bis 476 ms die 337,53 m lange Route um die Küste. Ein zweiter Raum lief währenddessen je fünf Schritte weiter. Diese Zeiten enthalten die geplanten Warteintervalle und die lokale WebSocket-Verbindung.
 
 ## Wie die Küste geprüft wird
 

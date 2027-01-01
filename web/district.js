@@ -249,6 +249,11 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
       invite.href=link;invite.hidden=false
       return
     }
+    if(packet.planning){
+      notice.textContent=t('Weg wird gesucht · Neues Ziel möglich …','Finding route · You can change destination …')
+      log.disabled=$('north').disabled=$('south').disabled=true
+      return
+    }
     if(packet.worker){
       const wasMarching=marching()
       const wasAway=!!worker?.journey

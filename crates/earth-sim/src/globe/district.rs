@@ -68,6 +68,7 @@ impl Plot {
     }
 }
 
+#[derive(Clone)]
 pub struct District {
     centre: Pose,
     surface: Surface,

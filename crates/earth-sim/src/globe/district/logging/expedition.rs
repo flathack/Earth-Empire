@@ -9,6 +9,8 @@ use crate::globe::{
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, BinaryHeap},
+    future::poll_fn,
+    task::Poll,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
@@ -20,6 +22,32 @@ pub struct Journey {
     pub travelled: f64,
     pub recall: bool,
 }
+// Yield between arcs, never in the middle of certifying one. A single
+// arc adds at most 4097 terrain probes. Count short rejected attempts too.
+#[derive(Default)]
+struct Budget {
+    probes: usize,
+    arcs: usize,
+}
+impl Budget {
+    async fn reserve(&mut self) {
+        if self.probes >= 16000 || self.arcs >= 512 {
+            *self = Self::default();
+            let mut first = true;
+            poll_fn(|cx| {
+                if std::mem::take(&mut first) {
+                    cx.waker().wake_by_ref();
+                    Poll::Pending
+                } else {
+                    Poll::Ready(())
+                }
+            })
+            .await;
+        }
+        self.arcs += 1;
+    }
+}
+
 struct Field {
     surface: Surface,
     obstacles: Vec<(Vector, f64)>,
@@ -32,6 +60,9 @@ impl Field {
     // Closest point on a short great-circle arc maximizes the dot
     // product with the obstacle centre, including both endpoints.
     fn open(&self, course: Pose, d: f64) -> bool {
+        self.check(course, d, &mut 0)
+    }
+    fn check(&self, course: Pose, d: f64, probes: &mut usize) -> bool {
         let r = course.body().radius();
         let angle = d / r;
         let (s, c) = libm::sincos(angle);
@@ -51,7 +82,8 @@ impl Field {
         // A failing sample can reject an arc early. Passing these
         // samples never replaces continuous clearance verification.
         let margin = crate::globe::surface::relief_bound() * PERSON * r.min(2048.) / r;
-        let dry = |f: f64| {
+        let mut dry = |f: f64| {
+            *probes += 1;
             self.surface
                 .height(course.advance(d * f).unwrap().up())
                 .unwrap()
@@ -61,10 +93,33 @@ impl Field {
             return false;
         }
         self.surface
-            .walk_disc(course, d, PERSON)
+            .walk_counted(course, d, PERSON, probes)
             .is_some_and(|t| t.progress == Progress::Complete)
     }
-    fn route(&self, start: Pose, end: Pose) -> Option<Vec<Pose>> {
+    // A circle of radius d on the sphere has circumference <= TAU*d.
+    // Every point lies within half a sample spacing of a probe. Only
+    // reject when the relief bound proves the entire ring submerged.
+    fn water_ring(&self, end: Pose, distance: f64, probes: &mut usize) -> bool {
+        const N: u32 = 1024;
+        let r = end.body().radius();
+        let slope = crate::globe::surface::relief_bound() * r.min(2048.) / r;
+        [18., 36., 72., 144., 288.].into_iter().any(|d| {
+            if d >= distance {
+                return false;
+            }
+            let margin = slope * TAU * d / (2. * f64::from(N)) + 1e-8;
+            (0..N).all(|i| {
+                *probes += 1;
+                let ray = end.turn(TAU * f64::from(i) / f64::from(N)).unwrap();
+                self.surface
+                    .height(ray.advance(d).unwrap().up())
+                    .is_some_and(|h| h < -margin)
+            })
+        })
+    }
+
+    async fn route(&self, start: Pose, end: Pose) -> Option<Vec<Pose>> {
+        let mut budget = Budget::default();
         let r = start.body().radius();
         if !self.open(end, 0.) || !self.open(start, 0.) {
             return None;
@@ -79,7 +134,8 @@ impl Field {
             let (at, cost, _) = nodes[i];
             let course = facing(at, end);
             let d = at.distance(end)?;
-            if self.open(course, d) {
+            budget.reserve().await;
+            if self.check(course, d, &mut budget.probes) {
                 let mut out = vec![end];
                 let mut j = i;
                 while j != 0 {
@@ -87,6 +143,9 @@ impl Field {
                     j = nodes[j].2;
                 }
                 return Some(out);
+            }
+            if i == 0 && self.water_ring(end, d, &mut budget.probes) {
+                return None;
             }
             let mut stride = (r / 64.).clamp(4., 128.).min(d.max(1.));
             // Resolve narrow gaps around structures at walking scale.
@@ -108,7 +167,8 @@ impl Field {
                     if seen.get(&bin).is_some_and(|&old| old <= g + 0.1) {
                         break;
                     }
-                    if self.open(ray, step) {
+                    budget.reserve().await;
+                    if self.check(ray, step, &mut budget.probes) {
                         seen.insert(bin, g);
                         let score = g + next.distance(end)? * 1.35;
                         frontier.push(Reverse(((score * 1000.) as u64, nodes.len())));
@@ -145,6 +205,9 @@ impl Logging {
         }
     }
     pub fn travel(&mut self, body: Body, goal: Option<Vector>) -> bool {
+        super::finish(self.travel_sliced(body, goal))
+    }
+    pub(super) async fn travel_sliced(&mut self, body: Body, goal: Option<Vector>) -> bool {
         if self.district.centre.body() != body
             || self.march.is_some()
             || self.state.load != 0
@@ -170,7 +233,7 @@ impl Logging {
             }
             self.district.position(self.district.fixed[2].0).unwrap()
         };
-        let Some(route) = self.field().route(start, end) else {
+        let Some(route) = self.field().route(start, end).await else {
             return false;
         };
         let travelled = self.state.journey.map_or(0., |j| j.travelled);
@@ -192,13 +255,13 @@ impl Logging {
         self.route = route;
         true
     }
-    pub(super) fn replan(&mut self) -> bool {
+    pub(super) async fn replan(&mut self) -> bool {
         let start = self.here();
         let field = self.field();
         if self.state.phase == Phase::Stationed {
             return field.open(start, 0.);
         }
-        let Some(route) = field.route(start, *self.route.first().unwrap()) else {
+        let Some(route) = field.route(start, *self.route.first().unwrap()).await else {
             return false;
         };
         self.state.journey.as_mut().unwrap().remaining = length(start, &route);
@@ -251,6 +314,68 @@ fn length(mut p: Pose, route: &[Pose]) -> f64 {
 mod tests {
     use super::*;
     #[test]
+    fn separated_island_rejects_repeated_orders_without_moving() {
+        let b = Body::new(1, 384.).unwrap();
+        let mut game = Logging::new(District::new(b, 2, 7).unwrap());
+        let target = game
+            .district
+            .centre
+            .turn(24. * TAU / 36.)
+            .unwrap()
+            .advance(948.)
+            .unwrap();
+        let field = game.field();
+        assert!(field.open(target, 0.));
+        assert!(field.water_ring(target, game.here().distance(target).unwrap(), &mut 0));
+        let before = game.worker().clone();
+        for _ in 0..8 {
+            let mut job = Planning::travel(game, b, Some(target.up()));
+            let Poll::Ready((next, Err(Failure::Access))) = job.advance() else {
+                panic!("expected early island rejection")
+            };
+            assert_eq!(next.worker(), &before);
+            game = next;
+        }
+    }
+
+    #[test]
+    fn sliced_coast_and_recall_match_every_synchronous_step() {
+        let b = Body::new(1, 384.).unwrap();
+        let mut direct = Logging::new(District::new(b, 2, 7).unwrap());
+        let mut sliced = direct.clone();
+        let target = direct.district.centre.advance(275.).unwrap().up();
+        for (destination, steps) in [(Some(target), 984), (None, 952)] {
+            assert!(direct.travel(b, destination));
+            let mut job = Planning::travel(sliced, b, destination);
+            let mut slices = 0;
+            loop {
+                slices += 1;
+                if let Poll::Ready((game, status)) = job.advance() {
+                    assert!(status.is_ok());
+                    sliced = game;
+                    break;
+                }
+                assert!(slices < 200);
+            }
+            assert!(slices > 1);
+            assert_eq!(sliced.worker(), direct.worker());
+            for _ in 0..steps {
+                direct.tick();
+                sliced.tick();
+                assert_eq!(sliced.worker(), direct.worker());
+            }
+            assert_eq!(
+                sliced.worker().phase,
+                if destination.is_some() {
+                    Phase::Stationed
+                } else {
+                    Phase::Idle
+                }
+            );
+        }
+    }
+
+    #[test]
     fn coast_detour() {
         let b = Body::new(1, 384.).unwrap();
         let g = Logging::new(District::new(b, 2, 7).unwrap());
@@ -265,7 +390,7 @@ mod tests {
                 .progress,
             Progress::Coast
         );
-        let route = field.route(start, end).unwrap();
+        let route = finish(field.route(start, end)).unwrap();
         assert!(length(start, &route) > 250.);
         let mut p = start;
         for next in route.into_iter().rev() {
