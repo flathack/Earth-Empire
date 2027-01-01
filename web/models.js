@@ -1,3 +1,6 @@
+import {continentalUniversity} from './continental-university.js'
+import {continentalHospital} from './continental-hospital.js'
+import {continentalTemple} from './continental-temple.js'
 import {stableModel} from './stable-model.js'
 import {treeWood} from './tree-model.js'
 import {berryModel} from './berry-model.js'
@@ -57,16 +60,16 @@ export async function models(benchmark=false){
     if(!benchmark&&['gold','iron','stone'].includes(e.type))return outcrop(e.type,e.id)
     if(isFort(e.type))return fortModel(e.type,colors[e.owner],epoch)
     if(isWonder(e.type))return wonderModel(e.type,colors[e.owner],epoch,e.arena)
-    if(e.type==='temple')return templeModel(colors[e.owner],epoch)
+    if(e.type==='temple')return (e.housing===2?continentalTemple:templeModel)(colors[e.owner],epoch)
     if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type,epoch,heritage)
-    if(e.type==='hospital')return hospitalModel(colors[e.owner],epoch)
+    if(e.type==='hospital')return (e.housing===2?continentalHospital:hospitalModel)(colors[e.owner],epoch)
     if(e.type==='stable')return stableModel(colors[e.owner],epoch)
     if(e.type==='siege')return siegeWorkshopModel(colors[e.owner],epoch)
     if(e.type==='soldier'&&gear==='field-gun')return gunModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='stone-launcher')return launcherModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='siege-tower')return siegeTowerModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='ram')return ramModel(e.unit,colors[e.owner])
-    if(e.type==='university')return universityModel(colors[e.owner],epoch)
+    if(e.type==='university')return (e.housing===2?continentalUniversity:universityModel)(colors[e.owner],epoch)
     if(e.type==='barracks'&&e.housing===2)return barracksModel(colors[e.owner],epoch)
     if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch,e.housing)
     if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner],epoch)

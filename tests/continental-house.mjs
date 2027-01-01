@@ -8,7 +8,7 @@ import {terrainHeight} from '../web/terrain-rules.js'
 // room. The second click first hits the enlarged footprint of the first.
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 const profile=process.env.PROFILE||'EE'
-const kind=process.env.BARRACKS?'barracks':'house'
+const kind=process.env.HALL??(process.env.BARRACKS?'barracks':'house')
 const tag=kind==='house'?1:2
 const room=kind+'-'+profile+'-'+Date.now()
 const url=origin+'/?room='+room+'&profile='+profile+'&stock=deathmatch&speed=2&count=2&frameProbe=1&mapType=generated&terrainKind=3&mapSize=8&startEpoch=3&seed=42'
@@ -43,7 +43,7 @@ async function join(){
   })
   await page.goto(url)
   await wait(()=>client.game?.tick>0,'first state')
-  assert.equal(client.game.housing,2)
+  assert.equal(client.game.housing,3)
   return client
 }
 try{
@@ -130,6 +130,10 @@ try{
   assert.equal(guest.game.entities.filter(e=>e.type===kind&&e.owner===0).length,0,'fog leaked a building')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
+  if(kind==='hospital'){
+    await page.mouse.click(...await at(site.x,site.z))
+    await page.locator('#info').filter({hasText:/\b8 m\b/}).waitFor({timeout:5000})
+  }
   await snap('complete')
   const fps=await page.locator('#world').evaluate(canvas=>new Promise(resolve=>{
     let frames=0
@@ -144,7 +148,7 @@ try{
   const {tick}=host.game,ids=sites(host.game).map(e=>e.id),previous=host.source
   await page.reload()
   await wait(()=>host.source!==previous&&host.game.tick>tick,'reconnect')
-  assert.equal(host.game.housing,2)
+  assert.equal(host.game.housing,3)
   assert.deepEqual(sites(host.game).map(e=>[e.id,e.housing]),ids.map(id=>[id,tag]))
   assert.deepEqual(errors,[])
   console.log(browser.version(),room,'free placement, spacing, fog and reconnect passed',orders)

@@ -634,8 +634,8 @@ test('continental barracks clear all eight rotating camps on all seven landscape
 
 for(const revision of [1,2])test('continental barracks placement, training and replay in housing revision '+revision,t=>{
   const game=createGame(2,arenaOptions)
+  game.housing=revision
   if(revision===1){
-    game.housing=1
     for(const e of game.entities)delete e.housing
   }
   const data=room(game)
@@ -655,6 +655,27 @@ for(const revision of [1,2])test('continental barracks placement, training and r
   assert.deepEqual(replay(loaded.replay,game.tick),game)
   loaded.game.entities.find(e=>e.id===site.id).housing=revision===2?undefined:2
   assert.throws(()=>checkSave(loaded),/Kaserne/)
+})
+
+for(const kind of ['hospital','temple','university'])test('continental '+kind+' footprint survives fog, loading and replay',t=>{
+  for(const revision of [2,3]){
+    const game=createGame(2,arenaOptions)
+    game.housing=revision
+    const data=room(game)
+    order(data,{...arenaOrder,kind})
+    const site=game.entities.at(-1),large=revision===3
+    assert.equal(footprint(site),large?6:2)
+    const view=playerView(game,0,data.fog[0])
+    assert.equal(view.entities.find(e=>e.id===site.id).housing,large?2:undefined)
+    const nearby={...arenaOrder,kind,x:site.x+8}
+    const blocked=checkSite(view.entities,0,kind,nearby,game.settings,Infinity,game.aviation,game.wonders,revision)
+    assert.equal(blocked.error,large?'occupied':undefined)
+    tick(data)
+    const loaded=restore(t,data)
+    assert.deepEqual(replay(loaded.replay,game.tick),game)
+    loaded.game.entities.find(e=>e.id===site.id).housing=large?undefined:2
+    assert.throws(()=>checkSave(loaded),/Gebäudegrundriss/)
+  }
 })
 
 test('continental house edge agrees across fog, shore obstacles and automatic target selection',()=>{
@@ -706,7 +727,7 @@ for(const large of [true,false])test('continental house preserves '+(large?'larg
   const build={...arenaOrder,kind:'house'}
   order(data,build)
   const site=game.entities.at(-1),view=playerView(game,0,data.fog[0])
-  assert.equal(view.housing,large?2:undefined)
+  assert.equal(view.housing,large?3:undefined)
   assert.equal(footprint(view.entities.find(e=>e.id===site.id)),large?4:1.65)
   const other={...build,x:site.x+6}
   const preview=checkSite(view.entities,0,'house',other,game.settings,Infinity,game.aviation,game.wonders,view.housing)

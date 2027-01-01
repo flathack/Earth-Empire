@@ -640,7 +640,7 @@ export function checkSave(data){
     for(const e of snapshot.entities??[]){
       if(e.housing!==housingVersion(e.type,snapshot.housing)||
         e.housing&&checkSite([],e.owner,e.type,e,snapshot.settings,Infinity,snapshot.aviation,snapshot.wonders,snapshot.housing).error)
-        throw new IncompatibleSave(e.type==='barracks'?'Ungültige Kaserne':'Ungültiges Wohnhaus')
+        throw new IncompatibleSave(e.type==='barracks'?'Ungültige Kaserne':e.type==='house'?'Ungültiges Wohnhaus':'Ungültiger Gebäudegrundriss')
     }
     if(!validWonders(snapshot))throw new IncompatibleSave('Ungültiger Wunderstand')
     if(!validImprovements(snapshot))throw new IncompatibleSave('Ungültige Einheitenverbesserung')

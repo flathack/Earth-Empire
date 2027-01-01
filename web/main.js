@@ -624,7 +624,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       else if(e.type==='priest')$('info').textContent+=(lang==='de'?' · Gegner rechts anklicken':' · Right-click an enemy')
     }
     if(game.medicine&&e.type==='hospital'){
-      $('info').textContent+=' · '+careLabel(medicalRank(p,'healing'),lang)
+      $('info').textContent+=' · '+careLabel(medicalRank(p,'healing'),lang,game.housing>=3)
       if(spaceDockRepairRank(p))$('info').textContent+=' · '+medicalLabel(spaceDockResearch[0],lang,p)
     }
     if(game.ward&&e.type==='university')$('info').textContent+=' · '+wardInfo(kernel.ward_radius(wardLevel(p)))
@@ -1208,7 +1208,7 @@ function refresh(){
     if(!p.tech||!enabled(game,tech)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action('research',tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    const effect=tech.fortRank?fortEffect(tech.fortRank,lang,p):tech.site==='temple'?faithLabel(tech,lang,p):tech.site==='hospital'?medicalLabel(tech,lang,p):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
+    const effect=tech.fortRank?fortEffect(tech.fortRank,lang,p):tech.site==='temple'?faithLabel(tech,lang,p):tech.site==='hospital'?medicalLabel(tech,lang,p,game.housing>=3):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')

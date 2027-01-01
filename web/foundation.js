@@ -6,7 +6,7 @@ import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.j
 
 // Half-extents include the side racks and the raised porch. Leave room
 // for a flight of seven 28 cm steps within the 6 m circular site.
-const barracksSide=4.32,barracksEnd=3.54
+const hallSide=4.32,hallEnd=3.54
 // Visual supports only. Keep the simulation's continuous hit and collision
 // footprint intact. Local -Z points towards the launch on a generated shore.
 export function foundationPlan(settings,type,x,z,extended=false,yaw=0,aviation=3,arena,housing){
@@ -16,9 +16,9 @@ export function foundationPlan(settings,type,x,z,extended=false,yaw=0,aviation=3
   const s=Math.sin(angle),c=Math.cos(angle)
   const ground=(u,v)=>terrainHeight(settings,x+c*u+s*v,z-s*u+c*v)
   const radius=footprint({type,owner:0,arena,housing})
-  const barracks=type==='barracks'&&housing===2
-  const side=dock?1.44:barracks?barracksSide:type==='house'?(housing===1?2.64:1.29):radius
-  const back=dock?-2.45:barracks?-barracksEnd:-side,front=dock?1.8:-back
+  const hall=housing===2
+  const side=dock?1.44:hall?hallSide:type==='house'?(housing===1?2.64:1.29):radius
+  const back=dock?-2.45:hall?-hallEnd:-side,front=dock?1.8:-back
   // Bound both the continuous surface and the triangles that the camera
   // sees. A triangle cannot rise above its highest vertex. Include the
   // neighbouring grid vertices on each side, even for a diagonal pier.
@@ -52,7 +52,7 @@ const transform=new T.Object3D(),tint=new T.Color()
 export function supports(type,preview,aviation,arena,housing){
   const extended=type==='airfield'&&aviation>=2
   const dock=isShoreBuilding(type)
-  const barracks=type==='barracks'&&housing===2
+  const hall=housing===2
   const aspect=type==='colosseum'?arenaAspect:1
   const round=type==='colosseum'||type==='granary'||type==='farm'||type==='university'||type==='temple'||type==='hospital'
   const mesh=new T.InstancedMesh(round?plinth:block,preview??finish(dock?'wood':'clay'),dock?36:96)
@@ -80,7 +80,7 @@ export function supports(type,preview,aviation,arena,housing){
       beam(0,-.04,0,r,.082,r*aspect,type==='farm'?0x67452e:0xa89b80)
       return
     }
-    const end=barracks?barracksEnd:r
+    const end=hall?hallEnd:r
     beam(0,-depth/2,0,2*r-.07,depth,2*end-.07,0x645949)
     // Offset the joints between courses. One instanced draw per building.
     const rows=Math.min(3,Math.ceil(depth/.33)),h=depth/rows
@@ -96,7 +96,7 @@ export function supports(type,preview,aviation,arena,housing){
       }
     }
     beam(0,-.04,0,2*r+.04,.082,2*end+.04,0xa89b80)
-    if(barracks){
+    if(hall){
       // A 14 cm threshold steps down onto the slab. Continue from its
       // edge to the terrain, leaving the full double doorway unobstructed.
       const tread=.28,half=1.2

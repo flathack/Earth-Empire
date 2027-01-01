@@ -1,6 +1,6 @@
 //! One simultaneous land healing pulse. Hospital positions are a snapshot of
 //! finished, surviving buildings. Passengers stay outside the world list.
-use crate::medicine::{medical_radius, medical_restore};
+use crate::medicine::{care_radius, restore_in_radius};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -23,6 +23,10 @@ pub struct Patient {
 /// Sort only scratch positions. Use the same subtraction as the exact
 /// circle test at both boundaries, including fractional and negative sites.
 pub fn pulse(sites: &mut [Hospital], patients: &mut [Patient], ranks: &[u32]) {
+    pulse_with_layout(sites, patients, ranks, false)
+}
+
+fn pulse_with_layout(sites: &mut [Hospital], patients: &mut [Patient], ranks: &[u32], large: bool) {
     sites.sort_unstable_by(|a, b| a.owner.cmp(&b.owner).then_with(|| a.x.total_cmp(&b.x)));
     for patient in patients {
         let Some(&rank) = ranks.get(patient.owner as usize) else {
@@ -31,7 +35,7 @@ pub fn pulse(sites: &mut [Hospital], patients: &mut [Patient], ranks: &[u32]) {
         if patient.hp <= 0. || patient.hp >= patient.limit {
             continue;
         }
-        let radius = f64::from(medical_radius(rank));
+        let radius = care_radius(rank, large);
         let start = sites.partition_point(|s| {
             s.owner < patient.owner || (s.owner == patient.owner && patient.x - s.x > radius)
         });
@@ -40,7 +44,14 @@ pub fn pulse(sites: &mut [Hospital], patients: &mut [Patient], ranks: &[u32]) {
             if site.owner != patient.owner || dx < -radius {
                 break;
             }
-            let hp = medical_restore(rank, patient.hp, patient.limit, dx, patient.z - site.z);
+            let hp = restore_in_radius(
+                rank,
+                patient.hp,
+                patient.limit,
+                dx,
+                patient.z - site.z,
+                radius,
+            );
             if hp > patient.hp {
                 patient.hp = hp;
                 break;
@@ -91,10 +102,10 @@ mod wasm {
         })
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn care_pulse(levels: u32) {
+    pub extern "C" fn care_pulse(levels: u32, large: bool) {
         let ranks: [u32; 8] = std::array::from_fn(|i| (levels >> (4 * i)) & 15);
         SITES.with_borrow_mut(|sites| {
-            PATIENTS.with_borrow_mut(|patients| pulse(sites, patients, &ranks))
+            PATIENTS.with_borrow_mut(|patients| pulse_with_layout(sites, patients, &ranks, large))
         });
     }
 }

@@ -340,7 +340,7 @@ Der [Bautest](../tests/continental-arena.mjs) platziert das Gebäude frei mit vi
 
 ## Wohnhaus auf Kontinentalkarten
 
-Die Spielversionen `housing:1` und `housing:2` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
+Die Spielversionen `housing:1` bis `housing:3` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
 
 | Maß | Bisher | Kontinental |
 | --- | ---: | ---: |
@@ -366,7 +366,7 @@ Der [Bautest](../tests/continental-house.mjs) platziert Häuser per Maus, prüft
 
 ## Kaserne auf Kontinentalkarten
 
-Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:2`. Die [Kaserne neben vier Bürgern](bilder/kaserne-kontinental-nah.jpg) hat 8 × 5 m Außenmaß. Bei 25 cm Wänden bleiben 7,50 × 4,50 m innen. An beiden Längswänden ist Platz für je vier Liegen mit 2 × 0,85 m, dazwischen für einen 3,50 m breiten Gang. Diese Maße beschreiben den Platzbedarf. Das Spiel zeigt die Außenansicht. Die [moderne Variante](bilder/kaserne-kontinental-modern.jpg) und die drei früheren Stile haben ein 1,80 × 2,20 m großes Tor und eine 14 cm hohe Schwelle. Die Stufen vor dem Eingang haben 28 cm Auftritt.
+Die große Kaserne gibt es auf 2.048 × 2.048 m ab `housing:2`. Die [Kaserne neben vier Bürgern](bilder/kaserne-kontinental-nah.jpg) hat 8 × 5 m Außenmaß. Bei 25 cm Wänden bleiben 7,50 × 4,50 m innen. An beiden Längswänden ist Platz für je vier Liegen mit 2 × 0,85 m, dazwischen für einen 3,50 m breiten Gang. Diese Maße beschreiben den Platzbedarf. Das Spiel zeigt die Außenansicht. Die [moderne Variante](bilder/kaserne-kontinental-modern.jpg) und die drei früheren Stile haben ein 1,80 × 2,20 m großes Tor und eine 14 cm hohe Schwelle. Die Stufen vor dem Eingang haben 28 cm Auftritt.
 
 Die [Übersicht](bilder/kaserne-kontinental-fern.jpg) zeigt den Größenvergleich zum Wohnhaus. Die freie Platzierung verwendet 6 m Bauradius und höchstens 1,20 m Höhenunterschied. Zwei Kasernen brauchen mindestens 12,25 m Abstand, Kaserne und Wohnhaus 10,25 m. Bei [belegtem Platz](bilder/kaserne-kontinental-belegt.jpg) bleibt der Holzvorrat unverändert. Sicht und automatische Zielwahl erfassen den Rand der Kaserne. Der Soldatenausgang liegt außerhalb der Baufläche.
 
@@ -378,6 +378,24 @@ Rust platziert die Mittelpunkte von Stadtzentrum und Kaserne 9,50 m auseinander 
 EARTH_URL=http://127.0.0.1:8081 BARRACKS=1 PROFILE=AoC node tests/continental-house.mjs
 EARTH_URL=http://127.0.0.1:8081 SCALE_BARRACKS=3 node tests/settlement-scale.mjs
 ```
+
+## Tempel, Hospital und Universität
+
+Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:3`. Alle drei Gebäude übernehmen die Baufläche der großen Kaserne mit der Gebäudekennung 2. Der Baukörper misst 8 × 5 m, der Eingang 1,80 × 2,20 m. Der Bauradius von 6 m lässt Raum für die Treppe. Der Abstand zwischen zwei solchen Gebäuden beträgt mindestens 12,25 m. Die freie Platzierung bleibt stufenlos.
+
+| Gebäude neben Bürgern | Planung für 7,50 × 4,50 m Innenraum | Höhe je Baustil in m |
+|---|---|---|
+| [Tempel](bilder/tempel-kontinental-nah.jpg) | Sechs Bänke in zwei Gruppen, 1,80 m Mittelgang und Altar | 5,60 / 8,86 / 7,47 / 5,48 |
+| [Hospital](bilder/hospital-kontinental-nah.jpg) | Vier Betten zu 2 × 0,86 m und 3,50 m breiter Gang | 5,30 / 5,85 / 5,00 / 4,27 |
+| [Universität](bilder/universitaet-kontinental-nah.jpg) | Zwei Lesebereiche mit je 2,85 m Breite und 1,80 m Mittelgang | 6,79 / 7,45 / 6,40 / 6,40 |
+
+Die Innenmaße dienen der Planung der Außenmodelle. Die Räume sind nicht begehbar. Die [Modellübersicht](modelle/spiel.md) enthält alle zwölf Varianten.
+
+**Heilung.** Zum bisherigen Heilradius kommt der Bauradius hinzu. Auf Rang null reicht der [grüne Kreis](bilder/hospital-kontinental-heilung.jpg) somit 8 m vom Mittelpunkt und 2 m über den Bauplatz hinaus. Die Schutzradien von Tempel und Universität reichen bereits über den Bauplatz hinaus und bleiben gleich. Kleinere Karten, Szenarien und ältere Spielstände behalten ihre bisherigen Modelle und Reichweiten.
+
+**Prüfung.** Mit laufendem Testserver und gesetztem `EARTH_URL` prüft `HALL=hospital PROFILE=EE node tests/continental-house.mjs` Bau, Abstand, Sicht des Gegners und Wiederverbindung in zwei Browsern. Für die anderen Gebäude `HALL=temple` oder `HALL=university` setzen. Die Vergleichsbilder entstehen mit `HALL=temple SCALE_BARRACKS=6 node tests/settlement-scale.mjs` für die Epochen 3, 6, 9 und 12.
+
+**Messung.** Chromium 161 mit Vulkan auf einer RTX 5070 Ti erreichte bei 1.920 × 1.080 Pixeln 56 bis 62 Bilder pro Sekunde in den 24 Vergleichsansichten. Die Szene enthält vier Bürger, ein Wohnhaus und eines der drei Gebäude. Die Messung erlaubt keine Aussage zu großen Schlachten.
 
 ## Marinewerft auf Kontinentalkarten
 

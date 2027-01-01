@@ -79,10 +79,11 @@ export const isShoreBuilding=type=>type==='dock'||type==='navalYard'
 export function housingVersion(type,revision){
   if(type==='house'&&revision>=1)return 1
   if(type==='barracks'&&revision>=2)return 2
+  if(revision>=3&&(type==='temple'||type==='hospital'||type==='university'))return 2
 }
 
 export function footprint(e){
-  if(e.type==='barracks'&&e.housing===2)return kernel.barracks_radius()
+  if(e.housing===2)return kernel.barracks_radius()
   if(e.type==='airfield')return kernel.airfield_radius()
   if(e.type==='house'&&e.housing===1)return kernel.housing_radius()
   if(e.type==='wall')return .7

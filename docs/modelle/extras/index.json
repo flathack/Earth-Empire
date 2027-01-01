@@ -1222,6 +1222,45 @@
     "triangles": 5300
   },
   {
+    "id": "ruin-temple-continental",
+    "de": "Ruine · Tempel · Kontinental",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      8.721,
+      1.369,
+      6.814
+    ],
+    "triangles": 2312
+  },
+  {
+    "id": "ruin-hospital-continental",
+    "de": "Ruine · Hospital · Kontinental",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      8.331,
+      1.518,
+      6.647
+    ],
+    "triangles": 2312
+  },
+  {
+    "id": "ruin-university-continental",
+    "de": "Ruine · Universität · Kontinental",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      9.01,
+      1.458,
+      6.861
+    ],
+    "triangles": 2312
+  },
+  {
     "id": "ruin-barracks-continental",
     "de": "Ruine · Kaserne · Kontinental",
     "group": "Ruinen",

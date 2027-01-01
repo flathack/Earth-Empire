@@ -71,7 +71,7 @@ function build(type,arena,housing){
   const rand=sequence(seedFor(type))
   const w=workshop(),r=footprint({type,housing}),size=Math.max(.52,r*.92)
   const clay=finish('clay'),wood=finish('wood')
-  if(type==='barracks'&&housing===2){
+  if(housing===2){
     // Preserve the actual perimeter and open doorway. Fragments stay at
     // masonry scale rather than inflating the compact lodge's debris.
     for(const sign of [-1,1]){
@@ -203,7 +203,7 @@ function build(type,arena,housing){
 export function ruinModel(type,arena,housing){
   if(!hasRuin(type))return null
   const key=type==='colosseum'&&arena===2?'continental-colosseum':type==='house'&&housing===1?'continental-house':
-    type==='barracks'&&housing===2?'continental-barracks':type
+    housing===2?'continental-'+type:type
   if(!templates.has(key))templates.set(key,build(type,arena,housing))
   return templates.get(key).clone()
 }
@@ -214,7 +214,7 @@ export function ruins(scene,height,limit=48){
     if(!hasRuin(type)||!Number.isFinite(x)||!Number.isFinite(z))return
     const node=ruinModel(type,arena,housing)
     node.position.set(x,height(x,z),z)
-    node.rotation.y=type==='colosseum'&&arena===2||type==='barracks'&&housing===2?0:Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
+    node.rotation.y=type==='colosseum'&&arena===2||housing===2?0:Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
     scene.add(node)
     active.push(node)
     if(active.length>limit){

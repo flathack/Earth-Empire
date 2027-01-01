@@ -6,6 +6,14 @@ import * as T from 'three'
 // Keep these independent from the model cache and the simulation.
 const boatVent=[0,.58,0]
 const largeBarracksVents=[[1.65,4.62,.24],[1.65,4.44,.24],[2.59,5.35,-.74],[2.15,3.69,-.6]]
+// Roof intersections at x=1.5, z=0.65 plus 3 cm clearance.
+const roofVents=heights=>heights.map(y=>[1.5,y+.03,.65])
+const hallVents=new Map([
+  ['barracks',largeBarracksVents],
+  ['hospital',roofVents([5.046,5.596,4.581,3.744])],
+  ['temple',roofVents([4.985,5.481,6.274,5.48])],
+  ['university',roofVents([4.506,5.021,5.601,5.601])]
+])
 const largeHouseVents=[[.25,4.1,.2],[.25,3.98,.2],[.25,3.66,.2],[1.78,3.42,.72]]
 const vents=new Map([
   ['house',      [.25,2.77,.2]],
@@ -197,7 +205,7 @@ export function damageEffects(scene,height=()=>0){
     if(game?.vision?.length===10000)for(const e of game.entities){
       if(e.remembered||e.owner<0||e.buildLeft||!(e.hp>0&&(e.burning||e.hp<e.maxHp*.45)))continue
       const continental=e.type==='house'&&e.housing===1?largeHouseVents:
-        e.type==='barracks'&&e.housing===2?largeBarracksVents:null
+        e.housing===2?hallVents.get(e.type):null
       const vent=continental?continental[epochStyle(game.players?.[e.owner]?.epoch??e.epoch)]:
         e.burning&&e.type==='boat'?boatVent:vents.get(e.type)
       if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue

@@ -3250,6 +3250,38 @@
     "triangles": 2124
   },
   {
+    "id": "temple-s0-continental",
+    "base": "temple",
+    "de": "Tempel · Kontinental",
+    "object": 39,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "temple",
+    "level": 0,
+    "family": "temple",
+    "source": "web/continental-temple.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      9.133,
+      5.598,
+      6.24
+    ],
+    "triangles": 7254
+  },
+  {
     "id": "temple-s1",
     "base": "temple",
     "de": "Tempel",
@@ -3279,6 +3311,38 @@
       3.64
     ],
     "triangles": 2468
+  },
+  {
+    "id": "temple-s1-continental",
+    "base": "temple",
+    "de": "Tempel · Kontinental",
+    "object": 39,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "temple",
+    "level": 0,
+    "family": "temple",
+    "source": "web/continental-temple.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.648,
+      8.859,
+      6.01
+    ],
+    "triangles": 5432
   },
   {
     "id": "temple-s2",
@@ -3312,6 +3376,38 @@
     "triangles": 2304
   },
   {
+    "id": "temple-s2-continental",
+    "base": "temple",
+    "de": "Tempel · Kontinental",
+    "object": 39,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "temple",
+    "level": 0,
+    "family": "temple",
+    "source": "web/continental-temple.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.63,
+      7.465,
+      6.01
+    ],
+    "triangles": 9624
+  },
+  {
     "id": "temple-s3",
     "base": "temple",
     "de": "Tempel",
@@ -3341,6 +3437,38 @@
       3.511
     ],
     "triangles": 2428
+  },
+  {
+    "id": "temple-s3-continental",
+    "base": "temple",
+    "de": "Tempel · Kontinental",
+    "object": 39,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "temple",
+    "level": 0,
+    "family": "temple",
+    "source": "web/continental-temple.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.63,
+      5.48,
+      6.01
+    ],
+    "triangles": 5672
   },
   {
     "id": "hospital-s0",
@@ -3374,6 +3502,38 @@
     "triangles": 3080
   },
   {
+    "id": "hospital-s0-continental",
+    "base": "hospital",
+    "de": "Hospital · Kontinental",
+    "object": 62,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "hospital",
+    "level": 0,
+    "family": "hospital",
+    "source": "web/continental-hospital.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.93,
+      5.315,
+      6.332
+    ],
+    "triangles": 7079
+  },
+  {
     "id": "hospital-s1",
     "base": "hospital",
     "de": "Hospital",
@@ -3403,6 +3563,38 @@
       2.718
     ],
     "triangles": 3260
+  },
+  {
+    "id": "hospital-s1-continental",
+    "base": "hospital",
+    "de": "Hospital · Kontinental",
+    "object": 62,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "hospital",
+    "level": 0,
+    "family": "hospital",
+    "source": "web/continental-hospital.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.945,
+      5.865,
+      6.335
+    ],
+    "triangles": 7079
   },
   {
     "id": "hospital-s2",
@@ -3436,6 +3628,38 @@
     "triangles": 3200
   },
   {
+    "id": "hospital-s2-continental",
+    "base": "hospital",
+    "de": "Hospital · Kontinental",
+    "object": 62,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "hospital",
+    "level": 0,
+    "family": "hospital",
+    "source": "web/continental-hospital.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.918,
+      5.021,
+      6.33
+    ],
+    "triangles": 7115
+  },
+  {
     "id": "hospital-s3",
     "base": "hospital",
     "de": "Hospital",
@@ -3465,6 +3689,38 @@
       2.605
     ],
     "triangles": 2972
+  },
+  {
+    "id": "hospital-s3-continental",
+    "base": "hospital",
+    "de": "Hospital · Kontinental",
+    "object": 62,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "hospital",
+    "level": 0,
+    "family": "hospital",
+    "source": "web/continental-hospital.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.54,
+      4.29,
+      6.098
+    ],
+    "triangles": 6671
   },
   {
     "id": "university-s0",
@@ -3498,6 +3754,38 @@
     "triangles": 14784
   },
   {
+    "id": "university-s0-continental",
+    "base": "university",
+    "de": "Universität · Kontinental",
+    "object": 60,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "university",
+    "level": 0,
+    "family": "university",
+    "source": "web/continental-university.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.78,
+      6.805,
+      6.058
+    ],
+    "triangles": 5650
+  },
+  {
     "id": "university-s1",
     "base": "university",
     "de": "Universität",
@@ -3527,6 +3815,38 @@
       3.26
     ],
     "triangles": 15136
+  },
+  {
+    "id": "university-s1-continental",
+    "base": "university",
+    "de": "Universität · Kontinental",
+    "object": 60,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "university",
+    "level": 0,
+    "family": "university",
+    "source": "web/continental-university.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.78,
+      7.465,
+      6.065
+    ],
+    "triangles": 6730
   },
   {
     "id": "university-s2",
@@ -3560,6 +3880,38 @@
     "triangles": 14976
   },
   {
+    "id": "university-s2-continental",
+    "base": "university",
+    "de": "Universität · Kontinental",
+    "object": 60,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "university",
+    "level": 0,
+    "family": "university",
+    "source": "web/continental-university.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.615,
+      6.422,
+      6.013
+    ],
+    "triangles": 6972
+  },
+  {
     "id": "university-s3",
     "base": "university",
     "de": "Universität",
@@ -3589,6 +3941,38 @@
       3.194
     ],
     "triangles": 8320
+  },
+  {
+    "id": "university-s3-continental",
+    "base": "university",
+    "de": "Universität · Kontinental",
+    "object": 60,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "university",
+    "level": 0,
+    "family": "university",
+    "source": "web/continental-university.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.615,
+      6.422,
+      6.013
+    ],
+    "triangles": 5892
   },
   {
     "id": "granary-s0",

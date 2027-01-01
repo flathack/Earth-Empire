@@ -11,6 +11,7 @@ import {fitWall,fortProgress} from './fort-model.js'
 import {epochModelTypes,epochStyle} from './epoch-style.js'
 import {operationalDock} from './shipyard.js'
 import {occlusion} from "./occlusion.js"
+import {medicalRank} from './medicine.js'
 import {activeTemple,hurricaneOf,targetedSpell,invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
 import {crowd} from './crowd.js'
 import {fixResourcePose,forestCrowd,mountCrowd} from './mount-crowd.js'
@@ -326,6 +327,8 @@ export async function view(canvas,map,onRecovered,measure){
         for(const ward of state.entities)if(activeTemple(ward))
           show(ward,templeRadius(ward.owner===focus.owner?p:null),0x69cfaa)
       }
+      if(focus.type==='hospital'&&focus.owner===viewer&&state.housing>=3&&!focus.planned)
+        show(focus,kernel.care_radius(medicalRank(p,'healing'),true),0x87d9aa)
       if(focus.type==='temple')show(focus,templeRadius(p),0x69cfaa)
       if(specialist(focus.type))show(focus,faithRange(p,focus.type),0xf3da9c)
     }
@@ -460,6 +463,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.type=e.type
         node.userData.unit=e.unit
         node.userData.level=level
+        node.userData.housing=e.housing
         if(e.housing)node.userData.barHeight=constructionDepth(e.type,e.housing)+.4
         if(epoch!==undefined)node.userData.epoch=epoch
         if(e.type==='boat')Object.assign(node.userData,{transport:!!e.transport,warRaft:!!e.warRaft})
@@ -634,7 +638,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       if(fallen)continue
       if(hasRuin(type)&&!planned&&!buildLeft&&hp>0)
-        siteRuins.add({id,type,arena:type==='colosseum'?n.userData.level:undefined,housing:type==='house'||type==='barracks'?n.userData.level:undefined,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
+        siteRuins.add({id,type,arena:type==='colosseum'?n.userData.level:undefined,housing:n.userData.housing,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
       if(type==='boat'&&hp>0&&sameSeat&&continuous&&!state.players?.[owner]?.resigned){
         const x=n.userData.boatX,z=n.userData.boatZ
         // With more than two seats a resignation need not end the game.

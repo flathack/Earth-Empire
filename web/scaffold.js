@@ -79,7 +79,7 @@ import {isWonder,arenaAspect} from './wonders.js'
 export function scaffold(type,arena,housing){
   const home=type==='house'&&housing===1
   const continental=type==='colosseum'&&arena===2
-  const r=type==='barracks'&&housing===2?6:home?4:continental?12:type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
+  const r=housing===2?6:home?4:continental?12:type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
   const key=home?'house':r
   if(!cache.has(key)){
     const group=new T.Group()

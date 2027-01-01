@@ -4,7 +4,7 @@ import {command,step,createGame} from '../src/sim.js'
 import {recordFrom,recordOrder,replay,checksum} from '../src/replay.js'
 import {updateVision,playerView} from '../src/visibility.js'
 import {checkSave,IncompatibleSave} from '../src/saves.js'
-import {medicalRank,medicalResearch,spaceDockResearch,spaceDockRepairRank,spaceDockRepair,medicalLabel} from '../web/medicine.js'
+import {careLabel,medicalRank,medicalResearch,spaceDockResearch,spaceDockRepairRank,spaceDockRepair,medicalLabel} from '../web/medicine.js'
 import {available,enabled} from '../web/research.js'
 import {kernel} from '../web/kernel.js'
 import {hospitalModel} from '../web/hospital.js'
@@ -341,5 +341,20 @@ test('hospital batches survive WASM growth and reuse with eight different owners
     }))
     heal({players,entities:[...patients,...hospitals.toReversed()]})
     for(const p of patients)assert.equal(p.hp,[3,4,5,6,8][p.owner%5])
+  }
+})
+
+test('continental healing reaches beyond the walls at every rank and matches both HUD languages',()=>{
+  for(const housing of [2,3])for(let rank=0;rank<=4;rank++){
+    const large=housing>=3
+    const radius=[2,3,5,7,9][rank]+(large?6:0)
+    const player={tech:medicalResearch.filter(t=>t.healing<=rank).map(t=>t.id)}
+    const site={type:'hospital',owner:0,x:0,z:0,hp:100,...large?{housing:2}:{}}
+    const patients=[radius,radius+.001].map(x=>({type:'villager',owner:0,hp:1,maxHp:65,x,z:0}))
+    const game={housing,players:[player],entities:[site,...patients]}
+    heal(game)
+    assert.equal(patients[0].hp,1+kernel.medical_rate(rank))
+    assert.equal(patients[1].hp,1)
+    for(const lang of ['de','en'])assert.ok(careLabel(rank,lang,large).endsWith(' '+radius+' m'))
   }
 })

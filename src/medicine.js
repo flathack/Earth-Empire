@@ -53,6 +53,6 @@ export function heal(game,treated){
     health[5*i+3]=e.maxHp
     seats[10*i+8]=e.owner
   }
-  kernel.care_pulse(levels)
+  kernel.care_pulse(levels,game.housing>=3)
   for(let i=0;i<patients.length;i++)patients[i].hp=Math.max(patients[i].hp,health[5*i+2])
 }

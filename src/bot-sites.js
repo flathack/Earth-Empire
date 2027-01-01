@@ -1,7 +1,7 @@
 import {kernel} from '../web/kernel.js'
 import {hasRefits} from '../web/cargo.js'
 import {isDepot} from '../web/civic.js'
-import {checkSite,footprint} from '../web/construction.js'
+import {checkSite,footprint,housingVersion} from '../web/construction.js'
 import {hasRiver,isGenerated,landSegment} from '../web/terrain-rules.js'
 import {decide} from './planning.js'
 import {visionAt} from './visibility.js'
@@ -20,7 +20,7 @@ function open(view,owner,kind,x,z){
 
 export function siteFor(town,view,reserved,dock,kind='barracks'){
   const generated=isGenerated(view.settings)
-  const radius=footprint({type:kind,owner:town.owner,housing:view.housing})
+  const radius=footprint({type:kind,owner:town.owner,housing:housingVersion(kind,view.housing)})
   const sites=decide(kernel.camp_sites,{
     town:point(town),tick:view.tick??0,generated,river:hasRiver(view.settings),radius,depot_radius:depotRadius,
     reserved:reserved?point(reserved):null,dock:dock?point(dock):null,

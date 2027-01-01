@@ -45,22 +45,22 @@ export function spaceDockRepair(player){
   return {rate:kernel.space_dock_repair_rate(rank),radius:kernel.space_dock_repair_radius(rank)}
 }
 
-export function careLabel(rank,lang){
+export function careLabel(rank,lang,large=false){
   return (lang==='de'?'Heilung':'Healing')+' · +'+kernel.medical_rate(rank)+
-    (lang==='de'?' TP/s':' HP/s')+' · '+kernel.medical_radius(rank)+' m'
+    (lang==='de'?' TP/s':' HP/s')+' · '+kernel.care_radius(rank,large)+' m'
 }
 
 export function citizenSpeed(player,rank=medicalRank(player,'citizenSpeed'),medicine=true){
   return kernel.land_citizen_speed(!!medicine,lowWord(player?.civilization?.mask??0),rank)
 }
 
-export function medicalLabel(tech,lang,p){
+export function medicalLabel(tech,lang,p,large=false){
   if(tech.spaceDockRepair){
     const {rate,radius}=spaceDockRepair({tech:[tech.id]})
     return (lang==='de'?'Weltraumreparatur':'Space dock repair')+' · +'+rate+
       (lang==='de'?' TP/s':' HP/s')+' · '+radius+' m'
   }
-  if(tech.healing)return careLabel(tech.healing,lang)
+  if(tech.healing)return careLabel(tech.healing,lang,large)
   if(tech.population)return (lang==='de'?'Bevölkerung':'Population')+' +'+kernel.medical_population(tech.population)
   if(tech.citizenSpeed)return (lang==='de'?'Bürger':'Citizen')+' · '+(citizenSpeed(p,tech.citizenSpeed)*10).toFixed(2)+' m/s'
   const rank=tech.citizenCombat

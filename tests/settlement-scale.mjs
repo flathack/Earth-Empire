@@ -26,12 +26,14 @@ const ishtar=Number(process.env.SCALE_ISHTAR||0)
 const riders=process.env.SCALE_RIDERS
 const siege=!!process.env.SCALE_SIEGE
 const housing=Number(process.env.SCALE_HOUSE||0)
+const hall=process.env.HALL||'barracks'
+assert.ok(['barracks','hospital','temple','university'].includes(hall))
 const barracks=Number(process.env.SCALE_BARRACKS||0)
 const scenes={
   barracks:{
-    epoch:barracks,center:11.5,distances:[37,17],suffix:'-barracks-'+barracks,
+    epoch:barracks,center:11.5,distances:[37,hall==='barracks'?17:hall==='temple'?26:21],suffix:'-'+hall+'-'+barracks,
     positions:[[-18,15.55],[-20,15.65],[-14.5,15.8],[-12.6,15.8]],
-    buildings:[[300,'barracks',-18,12],[301,'house',-6,12]]
+    buildings:[[300,hall,-18,12],[301,'house',-6,12]]
   },
   housing:{
     epoch:housing,center:13.9,distances:[31,11],suffix:'-house-'+housing,
@@ -300,7 +302,7 @@ try{
         const world=wood.getWorldScale(new Vector3())
         door={width:size.x*world.x,height:size.y*world.y}
       }
-      const entrance=scene.getObjectByName('barracks-door')
+      const entrance=scene.getObjectByName(state.entities.find(e=>e.id===300)?.type+'-door')
       const gate=entrance&&new Box3().setFromObject(entrance,true).getSize(new Vector3()).toArray()
       // Verify that scene transforms do not shrink the measured entrances.
       for(const type of ['babel','ishtar','alexandria','zeus','pharos','colosseum']){

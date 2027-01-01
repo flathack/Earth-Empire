@@ -76,7 +76,29 @@ pub extern "C" fn medical_pulse(tick: f64) -> bool {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn medical_restore(rank: u32, hp: f64, limit: f64, dx: f64, dz: f64) -> f64 {
-    let radius = f64::from(medical_radius(rank));
+    restore_in_radius(rank, hp, limit, dx, dz, f64::from(medical_radius(rank)))
+}
+
+// A continental ward extends past its own exclusion disc. Keep healing
+// amounts and the ranges in pre-existing rooms unchanged.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn care_radius(rank: u32, large: bool) -> f64 {
+    f64::from(medical_radius(rank))
+        + if large {
+            crate::terrain::barracks_radius()
+        } else {
+            0.
+        }
+}
+
+pub(crate) fn restore_in_radius(
+    rank: u32,
+    hp: f64,
+    limit: f64,
+    dx: f64,
+    dz: f64,
+    radius: f64,
+) -> f64 {
     if hp > 0. && hp < limit && dx * dx + dz * dz <= radius * radius {
         (hp + f64::from(medical_rate(rank))).min(limit)
     } else {
