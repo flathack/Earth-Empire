@@ -5,13 +5,16 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {createGame} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
-import {assetIds} from '../web/building-assets.js'
+import {epochStyle} from '../web/epoch-style.js'
+import {styleIds} from '../web/building-assets.js'
 
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 const dir=process.env.OUT||'build/building-assets'
 await mkdir(dir,{recursive:true})
 const at={house:[[-38,2],[-28,2],[-18,2]],settlement:[[-4,2]],granary:[[-38,16]],barracks:[[-24,16]],temple:[[-10,16]],hospital:[[-31,31]],university:[[-16,31]],town:[[10,16]],capital:[[0,31]],farm:[[10,0]],colosseum:[[34,20]]}
-const game=createGame(2,{profile:'AoC',startEpoch:3,mapType:'generated',mapSize:8,terrainKind:3,seed:42})
+// EPOCH=7 compares the models for epochs VI to VIII.
+const epoch=+(process.env.EPOCH||3),ids=styleIds(epochStyle(epoch)),otherEpoch=epochStyle(epoch)?3:7
+const game=createGame(2,{profile:'AoC',startEpoch:epoch,mapType:'generated',mapSize:8,terrainKind:3,seed:42})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 ;[[-24.9,20.6],[-37.1,20.4],[-9.3,21],[-16,35.4]].forEach((p,i)=>{[citizens[i].x,citizens[i].z]=p})
 game.entities=[...citizens]
@@ -36,7 +39,7 @@ try{
       <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
       <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
     await page.goto(origin+'/scale?frameProbe=1'+(mode==='nachher'?'&modelle=1':''))
-    const load=await page.evaluate(async state=>{
+    const load=await page.evaluate(async ({state,external})=>{
       const start=performance.now()
       const {view}=await import('/view.js')
       const {Scene,Box3,Vector3}=await import('three')
@@ -96,10 +99,21 @@ try{
           return {type:e.type,top:+(box.max.y-node.position.y).toFixed(2)}
         })
       }
-      sync(state)
-      await frame()
+      const modelled=()=>state.entities.filter(e=>e.housing||e.arena).map(e=>find(e.id)?.userData.assetId)
+      // The models of a style load on first use and replace the others later.
+      window.settle=async next=>{
+        const limit=performance.now()+30000,old=new Set(scene?modelled():[])
+        do{sync(next);await frame()}while(external&&performance.now()<limit&&modelled().some(id=>!id||next!==state&&old.has(id)))
+        return modelled()
+      }
+      window.age=epoch=>{
+        const next=structuredClone(state)
+        next.players[0].epoch=epoch
+        return window.settle(next)
+      }
+      await window.settle(state)
       return Math.round(performance.now()-start)
-    },state)
+    },{state,external:mode==='nachher'})
     const out=report[mode]={load,views:{}}
     for(const [name,x,z,distance] of [['dorf',-22,17,62],['strategie',-22,14,38],['nah-tempel',-10,18,17],['nah-haus',-28,3,14],['nah-kaserne',-24,18,17],['nah-stadt',10,15,27],['nah-hauptstadt',0,30,27],['nah-feld',10,0,13],['nah-kolosseum',34,22,38],['arena',34,20,24],['fern',-22,17,110]].filter(v=>!smoke||['dorf','nah-tempel'].includes(v[0]))){
       out.views[name]=await page.evaluate(([x,z,d])=>window.look(x,z,d),[x,z,distance])
@@ -117,6 +131,7 @@ try{
     }
     await page.evaluate(()=>window.change({owner:1}))
     await page.screenshot({path:`${dir}/rot-${mode}.jpg`,quality:94})
+    if(mode==='nachher'&&!smoke)out.aged=await page.evaluate(epoch=>window.age(epoch),otherEpoch)
     out.problems=[...new Set(problems)]
     await page.close()
   }
@@ -129,7 +144,8 @@ try{
   const after=report.nachher
   assert.ok(after,'Nachher-Lauf fehlt')
   assert.ok(after.views.dorf.buildings.every(b=>b.asset),'Modell fehlt')
-  assert.equal(after.views.dorf.buildings.length,assetIds.length)
+  assert.equal(after.views.dorf.buildings.length,ids.length)
+  if(after.aged)assert.deepEqual([...new Set(after.aged)].sort(),styleIds(epochStyle(otherEpoch)).sort())
   for(const v of Object.values(after.views)){
     assert.equal(v.glError,0)
     for(const b of v.buildings)assert.ok(Math.abs(b.bottom)<.06,JSON.stringify(b))

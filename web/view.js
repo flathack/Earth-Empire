@@ -130,7 +130,7 @@ export async function view(canvas,map,onRecovered,measure){
   sun.shadow.bias=-.0002
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
   const external=new URLSearchParams(location.search).get('modelle')==='1'
-  const [buildTerrain,procedural,assets]=await Promise.all([prepareLandscape(lite),models(),external?buildingAssets(renderer):null])
+  const [buildTerrain,procedural]=await Promise.all([prepareLandscape(lite),models()]),assets=external?buildingAssets(renderer):null
   const model=(e,gear,epoch,heritage,climate)=>assets?.create(e,colors[e.owner],epoch)??procedural(e,gear,epoch,heritage,climate)
   const mask=fog()
   let terrain,animals,moored,plains=false,seed=0
@@ -481,7 +481,7 @@ export async function view(canvas,map,onRecovered,measure){
       const rebuild=moved||needsModelRebuild(old,e,level)
       const epoch=epochModelTypes.has(type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
       const heritage=(type==='villager'||type==='soldier'||specialist(type))?wardrobe(state.players?.[e.owner]?.civilization):0
-      if(rebuild||type==='navalYard'&&!!old?.userData.oceanYard!==(state.submarines===4)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
+      if(rebuild||type==='navalYard'&&!!old?.userData.oceanYard!==(state.submarines===4)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)||old&&assets?.arrived(old,e,epoch)){
         const animal=type==='deer'||type==='carcass'
         const node=animal?deer(type==='carcass'):
           specialModel(e,colors[e.owner],epoch??3,state.aviation,state.submarines)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
@@ -494,7 +494,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.level=level
         node.userData.housing=e.housing
         if(node.userData.townStage)node.userData.barHeight=9.4
-        else if(e.housing)node.userData.barHeight=constructionDepth(type,e.housing)+.4
+        else if(e.housing)node.userData.barHeight=(node.userData.sinkDepth??constructionDepth(type,e.housing))+.4
         if(epoch!==undefined)node.userData.epoch=epoch
         if(type==='boat')Object.assign(node.userData,{transport:!!e.transport,warRaft:!!e.warRaft})
         node.userData.facing=old?.userData.facing??0
@@ -631,7 +631,7 @@ export async function view(canvas,map,onRecovered,measure){
       }else if(isWonder(e.type)){
         wonderProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(node.userData.townStage||e.housing||e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
-        const depth=node.userData.townStage?9:constructionDepth(e.type,e.housing)
+        const depth=Math.max(node.userData.sinkDepth??0,node.userData.townStage?9:constructionDepth(e.type,e.housing))
         for(const child of node.children){
           if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
           if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y

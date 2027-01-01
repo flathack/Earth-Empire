@@ -9,18 +9,22 @@ import {stageTriangles} from './wonder-models.js'
 // node tools/assets/install-buildings.mjs copies them to web/modelle.
 // Without ?modelle=1, or for a missing file, the procedural model stays in use.
 const halls=['town','capital','settlement','granary','barracks','temple','hospital','university']
-const houses=[1,2,3].map(n=>`house-s0-v${n}-continental`)
-const field='farm-s0-continental',arena='colosseum-s0-continental'
-export const assetIds=[...houses,...halls.map(type=>type+'-s0-continental'),field,arena]
+// Styles 0 and 1 cover epochs I to V and VI to VIII.
+export const assetStyles=2
+export const styleIds=style=>[
+  ...[1,2,3].map(n=>`house-s${style}-v${n}-continental`),
+  ...[...halls,'farm','colosseum'].map(type=>`${type}-s${style}-continental`)
+]
+export const assetIds=Array.from({length:assetStyles},(_,style)=>styleIds(style)).flat()
 // Distance from the camera in metres, up to which each level is used.
 export const ranges=[18,45,90]
 
 export function assetId({type,id=0,housing,arena:revision},epoch=3){
-  if(epochStyle(epoch)!==0)return null
-  if(type==='house'&&housing===1)return houses[Math.abs(id)%3]
-  if(type==='farm'&&housing===1)return field
-  if(type==='colosseum'&&revision===2)return arena
-  return housing===2&&halls.includes(type)?type+'-s0-continental':null
+  const style=epochStyle(epoch)
+  if(style>=assetStyles)return null
+  if(type==='house'&&housing===1)return `house-s${style}-v${Math.abs(id)%3+1}-continental`
+  if(type==='farm'&&housing===1||type==='colosseum'&&revision===2||housing===2&&halls.includes(type))return `${type}-s${style}-continental`
+  return null
 }
 
 // Move to a coarser level 8 % beyond the limit, and back at the limit.
@@ -32,11 +36,9 @@ export function assetLevel(distance,current=0,lite=false){
 
 // The packed GLB files name shared textures by URL. Transcode each one once and
 // hand the same object to every building.
-function sharedTextures(renderer){
+function sharedTextures(renderer,pool){
   const ktx=new KTX2Loader().setTranscoderPath('/vendor/three/examples/jsm/libs/basis/').detectSupport(renderer)
-  const pool=new Map()
   return {
-    pool,
     load(url,done,progress,fail){
       const key=new URL(url,location.href).href
       if(!pool.has(key))pool.set(key,ktx.loadAsync(key).then(texture=>{
@@ -49,29 +51,37 @@ function sharedTextures(renderer){
   }
 }
 
-export async function buildingAssets(renderer,base='/modelle/'){
-  const textures=sharedTextures(renderer),loader=new GLTFLoader().setKTX2Loader(textures),library=new Map()
-  await Promise.all(assetIds.map(async id=>{
-    try{
-      const levels=await Promise.all([0,1,2,3].map(async n=>{
-        const gltf=await loader.loadAsync(`${base}${id}/${n?'lod'+n:id}.glb`)
-        gltf.scene.traverse(mesh=>{
-          if(!mesh.isMesh)return
-          mesh.castShadow=mesh.receiveShadow=true
-          mesh.userData.assetLevel=n
-          mesh.visible=n===0
-        })
-        if(id===arena){
+export function buildingAssets(renderer,base='/modelle/'){
+  const pool=new Map(),library=new Map(),loading=new Map()
+  let textures,pending=0
+  // A player needs one style at a time. Load each one when its epoch comes up
+  // and keep the procedural models on screen until then.
+  async function loadStyle(style){
+    // Two epochs on one map share the transcoder.
+    if(!pending++)textures=sharedTextures(renderer,pool)
+    const loader=new GLTFLoader().setKTX2Loader(textures)
+    await Promise.all(styleIds(style).map(async id=>{
+      try{
+        const levels=await Promise.all([0,1,2,3].map(async n=>{
+          const gltf=await loader.loadAsync(`${base}${id}/${n?'lod'+n:id}.glb`)
+          gltf.scene.traverse(mesh=>{
+            if(!mesh.isMesh)return
+            mesh.castShadow=mesh.receiveShadow=true
+            mesh.userData.assetLevel=n
+            mesh.visible=n===0
+          })
           const height=new T.Box3().setFromObject(gltf.scene).max.y
           gltf.scene.userData.height=height
-          gltf.scene.traverse(mesh=>{if(mesh.isMesh)stageTriangles(mesh.geometry,height)})
-        }
-        return gltf.scene
-      }))
-      library.set(id,levels)
-    }catch(error){console.warn('Building asset '+id+' unavailable',error)}
-  }))
-  textures.dispose()
+          if(id.startsWith('colosseum')){
+            gltf.scene.traverse(mesh=>{if(mesh.isMesh)stageTriangles(mesh.geometry,height)})
+          }
+          return gltf.scene
+        }))
+        library.set(id,levels)
+      }catch(error){console.warn('Building asset '+id+' unavailable',error)}
+    }))
+    if(!--pending)textures.dispose()
+  }
   const dyed=new Map(),views=new WeakMap()
   function dye(material,team){
     if(!/team/.test(material.name))return material
@@ -84,12 +94,20 @@ export async function buildingAssets(renderer,base='/modelle/'){
     return dyed.get(key)
   }
   function create(e,team,epoch){
-    const levels=library.get(assetId(e,epoch))
-    if(!levels)return null
+    const id=assetId(e,epoch),levels=library.get(id)
+    if(!levels){
+      const style=epochStyle(epoch)
+      if(id&&!loading.has(style))loading.set(style,loadStyle(style))
+      return null
+    }
     const node=new T.Group(),hall=new T.Group()
     hall.name='building-asset'
     node.userData.external=true
-    if(levels[0].userData.height)node.userData.barHeight=levels[0].userData.height+.4
+    node.userData.assetId=id
+    const height=levels[0].userData.height
+    if(e.type==='colosseum')node.userData.barHeight=height+.4
+    // The roof has to start below the ground, whatever the procedural depth is.
+    node.userData.sinkDepth=height+.2
     for(const level of levels)hall.add(level.clone())
     hall.traverse(mesh=>{if(mesh.isMesh)mesh.material=dye(mesh.material,team)})
     node.add(hall)
@@ -113,5 +131,7 @@ export async function buildingAssets(renderer,base='/modelle/'){
     }
     return true
   }
-  return {create,detail,loaded:[...library.keys()],textures:textures.pool}
+  // True once the model has arrived for a node built without it.
+  const arrived=(node,e,epoch)=>!node.userData.external&&library.has(assetId(e,epoch))
+  return {create,detail,arrived}
 }
