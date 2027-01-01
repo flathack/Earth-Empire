@@ -34,7 +34,29 @@ pub async fn run() -> io::Result<()> {
         .to_str()
         .ok_or(io::ErrorKind::InvalidInput)?
         .to_owned();
-    let mut child = Command::new("node")
+    let mut worker = Command::new("node");
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::process::CommandExt;
+
+        let parent = std::process::id() as libc::pid_t;
+        // The worker cannot save or serve without the gateway. Arm the death
+        // signal before exec, then check for a parent lost between fork and prctl.
+        // SAFETY: the post-fork hook uses only libc calls and constructs no
+        // allocated error messages. The spawning thread runs the host to exit.
+        unsafe {
+            worker.pre_exec(move || {
+                if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                if libc::getppid() != parent {
+                    return Err(io::Error::from_raw_os_error(libc::ESRCH));
+                }
+                Ok(())
+            });
+        }
+    }
+    let mut child = worker
         .arg("src/server.js")
         .env("EARTH_WORKER", &socket)
         .env_remove("SAVE_DIR")

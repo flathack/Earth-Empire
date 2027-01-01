@@ -10,6 +10,59 @@ impl System {
         if self.navigation >= Some(4) { 12 } else { 0 }
     }
 
+    pub fn can_stop(&self) -> bool {
+        // A stop can release a foundation. Only offer it with revision 5 refunds.
+        self.navigation >= Some(5)
+    }
+
+    pub(super) fn mobile_indices(
+        &self,
+        player: u8,
+        ids: &[u32],
+        body: u32,
+    ) -> Result<Vec<usize>, CommandError> {
+        let mut indices = Vec::with_capacity(ids.len());
+        for (i, &id) in ids.iter().enumerate() {
+            if ids[..i].contains(&id) {
+                return Err(CommandError::InvalidUnit);
+            }
+            let index = self
+                .entities
+                .iter()
+                .position(|e| e.id == id && e.hp > 0)
+                .ok_or(CommandError::UnknownEntity)?;
+            let e = &self.entities[index];
+            if e.owner != Some(player) {
+                return Err(CommandError::NotOwned);
+            }
+            if e.body_id != body {
+                return Err(CommandError::WrongBody);
+            }
+            if !e.kind.is_mobile() {
+                return Err(CommandError::InvalidUnit);
+            }
+            indices.push(index);
+        }
+        Ok(indices)
+    }
+
+    pub(super) fn stop_units(
+        &mut self,
+        player: u8,
+        ids: &[u32],
+        body: u32,
+    ) -> Result<(), CommandError> {
+        if !self.can_stop() || !(1..=self.formation_limit()).contains(&ids.len()) {
+            return Err(CommandError::InvalidUnit);
+        }
+        let indices = self.mobile_indices(player, ids, body)?;
+        // Validate the entire selection before releasing the first foundation.
+        for index in indices {
+            self.stop_order(index);
+        }
+        Ok(())
+    }
+
     pub(super) fn group_march(
         &mut self,
         player: u8,
@@ -24,25 +77,12 @@ impl System {
         let slots =
             formation_slots(dest, formation, ids.len(), 1.8).ok_or(CommandError::InvalidTarget)?;
         let mut plans = Vec::with_capacity(ids.len());
-        for (i, (&id, slot)) in ids.iter().zip(slots).enumerate() {
-            if ids[..i].contains(&id) {
-                return Err(CommandError::InvalidUnit);
-            }
-            let idx = self
-                .entities
-                .iter()
-                .position(|e| e.id == id && e.hp > 0)
-                .ok_or(CommandError::UnknownEntity)?;
+        for (idx, slot) in self
+            .mobile_indices(player, ids, body)?
+            .into_iter()
+            .zip(slots)
+        {
             let e = &self.entities[idx];
-            if e.owner != Some(player) {
-                return Err(CommandError::NotOwned);
-            }
-            if e.body_id != body {
-                return Err(CommandError::WrongBody);
-            }
-            if !e.kind.is_mobile() {
-                return Err(CommandError::InvalidUnit);
-            }
             if !self.is_dry_site(body, slot.up(), e.kind.footprint()) {
                 return Err(CommandError::NotDryLand);
             }
@@ -57,6 +97,7 @@ impl System {
             *path = route;
         }
         for (idx, target_up, waypoints) in plans {
+            self.release_site(idx);
             self.entities[idx].waypoints = waypoints;
             self.entities[idx].order = EntityOrder::MoveTo { target_up };
         }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {buildStage} from './globe-sites.js'
 import {launchEffects} from './launch-effects.js'
 import {globeArrivals} from './globe-arrivals.js'
 import {lunarSupply,supplyModel} from './lunar-supplies.js'
@@ -11,6 +12,7 @@ const types={Launchpad:'launchpad',TownCentre:'town',Barracks:'barracks',Village
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
 export function surfaceModels(renderer,scene,camera,sphere,software,submit){
+  renderer.localClippingEnabled=true
   const sun=new T.DirectionalLight(0xffefd7,2.4)
   const sky=new T.HemisphereLight(0xf1f6ff,0xa69578,1.35)
   sky.position.set(0,0,1)
@@ -33,6 +35,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
   const basis=new T.Matrix4(),localEye=new T.Vector3()
   let factory,loading,radius,raf,previous=0
   function remove(entry){
+    entry.stage?.dispose()
     entry.effects?.dispose()
     entry.root.removeFromParent()
     if(entry.person&&entry.node)releaseRig(entry.node)
@@ -89,7 +92,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
         entries.set(row.id,entry)
       }
       entry.row=row
-      if(type==='launchpad'){
+      if(type==='launchpad'&&!row.builder){
         const elapsed=launches.get(row.id)
         if(elapsed!==entry.elapsed){
           entry.elapsed=elapsed
@@ -123,7 +126,14 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
       if(!entry.node){
         entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):factory(e,undefined,entry.epoch)
         root.add(entry.node)
-        if(e.type==='launchpad')entry.effects=launchEffects(entry.node)
+        if(e.type==='launchpad'&&!row.builder)entry.effects=launchEffects(entry.node)
+      }
+      if(row.builder){
+        if(entry.stage?.node!==entry.node){
+          entry.stage?.dispose()
+          entry.stage=buildStage(root,entry.node,e.type)
+        }
+        entry.stage.update(row.up,sphere.quaternion,radius,row.progress)
       }
       normal.fromArray(row.up)
       if(!root.visible||!entry.person)root.position.copy(normal)
@@ -166,9 +176,10 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit){
   }
   function pick(ray){
     let best,distance=Infinity
-    for(const {root,row} of entries.values()){
+    for(const {root,row,stage} of entries.values()){
       if(!root.visible)continue
-      const hit=ray.intersectObject(root,true)[0]
+      const hits=ray.intersectObject(root,true)
+      const hit=stage?hits.find(stage.accepts):hits[0]
       if(hit&&hit.distance<distance){distance=hit.distance;best=row}
     }
     return best

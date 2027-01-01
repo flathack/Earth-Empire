@@ -286,6 +286,7 @@ fn config_packet(
         "bodies": game.bodies(),
         "landings": landings(game, seat),
         "formationLimit":game.formation_limit(),
+        "canStop":game.can_stop(),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "training": (RECRUITS.map(|kind| json!({
             "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
@@ -370,6 +371,21 @@ fn view(game: &System, seat: u8) -> Value {
                 }
                 row["queue"] = json!(e.queue);
                 row["carry"] = json!(e.carry);
+                if e.carry > 0 {
+                    row["material"] = json!(match e.cargo.map(|c| c.0) {
+                        Some(EntityKind::Tree) => "wood",
+                        Some(EntityKind::Berries) => "food",
+                        Some(EntityKind::Gold) => "gold",
+                        Some(EntityKind::Stone) => "stone",
+                        None if e.carry_wood => "wood",
+                        _ => "iron",
+                    });
+                }
+                if let Some(refund) = game.construction_refund(e)
+                    && let EntityOrder::FoundBuilding { kind, .. } = e.order
+                {
+                    row["construction"] = json!({"refund":refund,"total":kind.build_ticks()});
+                }
             }
             row
         })
@@ -393,6 +409,15 @@ fn view(game: &System, seat: u8) -> Value {
 // in Rust simulation, but a subsequent purchase can restore the same length
 // and kind. Reject edits based on the old frame even in that case.
 fn current_queue(cmd: &Command, orders: &[RecordedCommand]) -> bool {
+    if let Command::CancelBuilding {
+        builder_id,
+        seen_tick,
+        ..
+    } = cmd
+    {
+        return !orders.iter().rev().take_while(|entry|entry.tick>*seen_tick).any(|entry|
+            matches!(&entry.command,Command::FoundBuilding{builder_id:id,..} if id==builder_id));
+    }
     let Command::CancelJob {
         building_id,
         seen_tick,
@@ -428,7 +453,18 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
         |id: &u32| ids.contains(id) && game.entity(*id).is_some_and(|e| e.owner == Some(seat));
     let allowed = match &cmd {
         Command::SetCamera { .. } | Command::Resign => true,
-        Command::MoveGroup {
+        Command::Deliver {
+            unit_ids,
+            body_id,
+            depot_id,
+        } => {
+            *body_id == body
+                && depot_id.as_ref().is_none_or(own)
+                && unit_ids.len() <= game.formation_limit()
+                && unit_ids.iter().all(own)
+        }
+        Command::Stop { unit_ids, body_id }
+        | Command::MoveGroup {
             unit_ids, body_id, ..
         } => {
             *body_id == body && unit_ids.len() <= game.formation_limit() && unit_ids.iter().all(own)
@@ -457,6 +493,7 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
             unit_id,
             resource_id,
         } => own(unit_id) && ids.contains(resource_id),
+        Command::CancelBuilding { builder_id, .. } => own(builder_id),
         Command::FoundBuilding {
             body_id,
             builder_id,
@@ -950,6 +987,28 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
+    fn stale_cancel_cannot_hit_a_new_foundation() {
+        let cancel = |seen_tick| Command::CancelBuilding {
+            builder_id: 7,
+            kind: EntityKind::TownCentre,
+            seen_tick,
+        };
+        let log = [RecordedCommand {
+            tick: 4,
+            player: 0,
+            command: Command::FoundBuilding {
+                builder_id: 7,
+                kind: EntityKind::TownCentre,
+                body_id: 0,
+                target_up: [1., 0., 0.],
+                target_forward: [0., 1., 0.],
+            },
+        }];
+        assert!(!current_queue(&cancel(3), &log));
+        assert!(current_queue(&cancel(4), &log));
+    }
+
+    #[test]
     fn stale_cancel_cannot_hit_an_identical_replacement() {
         let cancel = |seen_tick| Command::CancelJob {
             building_id: 4,
@@ -1167,6 +1226,63 @@ mod tests {
     }
 
     #[test]
+    fn delivery_keeps_material_private_and_checks_target_and_view() {
+        let mut initial = System::standard(42, 2, 0, 14).unwrap().snapshot();
+        let town = initial
+            .entities
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+            .unwrap()
+            .clone();
+        let worker = initial
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+            .unwrap();
+        let id = worker.id;
+        worker.carry = 4;
+        worker.cargo = Some((EntityKind::Gold, 0));
+        worker.carry_wood = false;
+        worker.up = town.up;
+        worker.forward = town.forward;
+        let other = initial
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(1) && e.kind == EntityKind::TownCentre)
+            .unwrap();
+        other.up = town.up;
+        other.forward = town.forward;
+        let foreign = other.id;
+        let mut game = System::restore(initial).unwrap();
+        let row = |seat| {
+            view(&game, seat)["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["id"] == id)
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(row(0)["material"], "gold");
+        assert!(row(1).get("material").is_none());
+        assert!(row(1).get("carry").is_none());
+        let deliver = |depot_id| Command::Deliver {
+            unit_ids: vec![id],
+            body_id: 0,
+            depot_id: Some(depot_id),
+        };
+        assert!(!submit(&mut game, 0, deliver(foreign)));
+        assert!(!submit(&mut game, 1, deliver(foreign)));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 1 }));
+        assert!(!submit(&mut game, 0, deliver(town.id)));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 0 }));
+        assert!(submit(&mut game, 0, deliver(town.id)));
+        let gold = game.players()[0].stock.gold;
+        game.step();
+        assert_eq!(game.players()[0].stock.gold, gold + 4);
+    }
+
+    #[test]
     fn only_observed_targets_and_same_body_orders() {
         let mut game = System::standard(42, 2, 0, 15).unwrap();
         let villager = game
@@ -1176,6 +1292,14 @@ mod tests {
             .unwrap();
         let unit_id = villager.id;
         let target_up = villager.up;
+        let stop = Command::Stop {
+            unit_ids: vec![unit_id],
+            body_id: 0,
+        };
+        assert!(submit(&mut game, 0, stop.clone()));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 1 }));
+        assert!(!submit(&mut game, 0, stop));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 0 }));
         let other = game
             .entities()
             .iter()

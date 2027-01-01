@@ -33,6 +33,7 @@ function startServer(port,saveDir){
   const bin=process.env.EARTH_WEB_BIN||'target/debug/earth-web'
   const child=spawn(bin,[],{
     env:{...process.env,PORT:String(port),SAVE_DIR:saveDir},
+    detached:true, // private Unix process group includes the simulation worker
     stdio:['ignore','pipe','pipe']
   })
   let stderr=''
@@ -40,10 +41,11 @@ function startServer(port,saveDir){
   return {child,getStderr:()=>stderr}
 }
 
-async function stopServer(child){
-  if(child.exitCode!==null)return
+async function stopServer(child,signal='SIGTERM'){
+  if(child.exitCode!==null||child.signalCode!==null)return
   const exited=new Promise(resolve=>child.once('exit',resolve))
-  child.kill('SIGTERM')
+  if(signal==='SIGKILL')process.kill(-child.pid,signal)
+  else child.kill(signal)
   await exited
 }
 
@@ -85,8 +87,9 @@ let server=startServer(port,saveDir)
 
 try{
   await waitHealth(base)
-  const ctxA=await browser.newContext({viewport:{width:1440,height:940}})
-  const ctxB=await browser.newContext({viewport:{width:1440,height:940}})
+  const options={viewport:{width:1440,height:940},deviceScaleFactor:process.env.GPU?1:0.375}
+  const ctxA=await browser.newContext(options)
+  const ctxB=await browser.newContext(options)
   const a=await ctxA.newPage()
   const b=await ctxB.newPage()
   await attachHooks(a,errors)
@@ -277,16 +280,31 @@ try{
   assert.equal(await b.locator('#notice').textContent(),'Reconnected.')
   assert.deepEqual(await checkTrail(),recovered)
 
-  // Launch interplanetary transfer to Moon and explicitly save mid-flight.
+  // The trip lasts 25 ticks. Trigger the real save control on the first flight
+  // frame, without waiting for another render or Playwright actionability check.
   await a.selectOption('#action','fly1')
+  await a.evaluate(()=>{
+    delete window.lastSaved
+    connection.addEventListener('message',function saveFlight({data}){
+      const frame=JSON.parse(data)
+      if(!frame.flights?.length)return
+      connection.removeEventListener('message',saveFlight)
+      window.departure=frame.flights[0]
+      window.launchpad=frame.entities.find(e=>e.kind==='Launchpad').id
+      document.querySelector('#saveMatch').click()
+    })
+  })
   await a.click('#execute')
-  await a.waitForFunction(()=>frameData.flights.length===1)
-  const departure=await a.evaluate(()=>frameData.flights[0])
-  assert.deepEqual(departure.pads,[await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Launchpad').id)])
-  await a.click('#saveMatch')
-  await a.waitForFunction(()=>window.lastSaved?.saved===true)
+  await a.waitForFunction(()=>window.lastSaved?.saved===true,null,{polling:25})
+  // A graceful shutdown writes another snapshot. Simulate a crash here so
+  // only the acknowledged save can restore the flight (earlier restart is graceful).
+  await stopServer(server.child,'SIGKILL')
+  const {departure,launchpad,saved}=await a.evaluate(()=>({
+    departure:window.departure,launchpad:window.launchpad,saved:window.lastSaved
+  }))
+  assert.deepEqual(departure.pads,[launchpad])
   const savedNotice=await a.locator('#notice').textContent()
-  assert.match(savedNotice,/^Gespeichert · Takt \d+ · Replay \d+$/)
+  assert.equal(savedNotice,`Gespeichert · Takt ${saved.tick} · Replay ${saved.replay_orders}`)
 
   // Verify persisted file on disk: 0600 mode, no plaintext tokens, active transfer recorded.
   const saveFile=join(saveDir,'planet-matches',infoA.room+'.json')
@@ -297,11 +315,16 @@ try{
   assert.ok(!rawSave.includes(infoB.token))
   const parsedSave=JSON.parse(rawSave)
   assert.equal(parsedSave.payload.version,1)
+  assert.equal(parsedSave.payload.snapshot.tick,saved.tick)
+  assert.equal(parsedSave.payload.sim_hash,saved.sim_hash)
+  assert.equal(parsedSave.payload.replay.length,saved.replay_orders)
   assert.equal(parsedSave.payload.snapshot.transfers.length,1)
+  const [flight]=parsedSave.payload.snapshot.transfers
+  assert.ok(flight.ticks_left>0&&flight.ticks_left<flight.total_ticks)
+  assert.deepEqual(flight.passengers.map(p=>p.id),[villager])
   assert.ok(parsedSave.payload.replay.length>=3)
 
   // Phase B: Full server restart mid-transfer!
-  await stopServer(server.child)
   await a.waitForSelector('#reconnectMatch:not([hidden])')
   await b.waitForSelector('#reconnectMatch:not([hidden])')
   await a.evaluate(()=>{delete window.resumedFlight})
@@ -325,6 +348,7 @@ try{
   assert.deepEqual(resumed.up,departure.up)
   assert.deepEqual(resumed.forward,departure.forward)
   assert.ok(resumed.elapsed>=departure.elapsed)
+  assert.ok(resumed.elapsed>=flight.total_ticks-flight.ticks_left)
   // Verify visibility isolation and Moon landing after server restart.
   assert.equal(await b.inputValue('#orbit'),'2')
   assert.deepEqual(await b.evaluate(()=>frameData.flights),[])
