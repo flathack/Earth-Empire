@@ -1,5 +1,5 @@
 //! Native oracle for tests/multi-body.test.js and tests/multi-body-browser.mjs.
-use earth_sim::globe::system::{run_audit, transit_ticks};
+use earth_sim::globe::system::{globe_age_audit, run_audit, transit_ticks};
 
 fn main() {
     for seed in [0, 2, 7, 42] {
@@ -12,6 +12,7 @@ fn main() {
                 transit_ticks(0, 2),
             ],
             words,
+            globe_age_audit(seed).to_string(),
         );
         println!("{}", serde_json::to_string(&row).unwrap());
     }

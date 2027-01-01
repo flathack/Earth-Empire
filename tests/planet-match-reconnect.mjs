@@ -85,6 +85,8 @@ try{
   await attachHooks(b,errors)
 
   await a.goto(base+'/planet.html?seed=42')
+  assert.equal(await a.locator('#startAge option').count(),15)
+  await a.selectOption('#startAge','14')
   await a.click('#duel')
   await a.waitForSelector('#invite[href]')
   const invite=await a.locator('#invite').getAttribute('href')
@@ -154,15 +156,49 @@ try{
 
   const villager=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Villager').id)
   await a.selectOption('#unit',String(villager))
-  await a.selectOption('#action','Launchpad')
-  const box=await a.locator('#localMap').boundingBox()
-  for(let i=0;i<12;i++){
-    const angle=i*Math.PI/6
-    await a.mouse.click(box.x+box.width*(.5+.125*Math.cos(angle)),box.y+box.height*(.5+.125*Math.sin(angle)))
-    await a.waitForFunction(n=>(window.rejects||0)>n||frameData.entities.some(e=>e.order?.FoundBuilding),i)
-    if(await a.evaluate(()=>frameData.entities.some(e=>e.order?.FoundBuilding)))break
+  async function construct(kind,distance){
+    await a.selectOption('#action',kind)
+    await a.locator('#localMap').scrollIntoViewIfNeeded()
+    const box=await a.locator('#localMap').boundingBox()
+    const initial=await a.evaluate(k=>frameData.entities.filter(e=>e.kind===k).length,kind)
+    for(let i=0;i<16;i++){
+      const n=await a.evaluate(()=>window.rejects||0)
+      const angle=i*Math.PI/8
+      await a.mouse.click(box.x+box.width*(.5+distance*Math.cos(angle)),box.y+box.height*(.5+distance*Math.sin(angle)))
+      await a.waitForFunction(n=>(window.rejects||0)>n||frameData.entities.some(e=>e.order?.FoundBuilding),n)
+      if(await a.evaluate(()=>frameData.entities.some(e=>e.order?.FoundBuilding)))break
+    }
+    await a.waitForFunction(([k,n])=>frameData.entities.filter(e=>e.kind===k).length>n,[kind,initial],{timeout:25000})
   }
-  await a.waitForFunction(()=>frameData.entities.some(e=>e.kind==='Launchpad'))
+  assert.equal(await a.isDisabled('#advance'),true)
+  assert.equal(await a.locator('#action option[value=Launchpad]').count(),0)
+  assert.match(await b.innerText('#intro'),/Nano Age/)
+  const miner=await a.evaluate(()=>frameData.entities.filter(e=>e.kind==='Villager')[1].id)
+  await a.selectOption('#unit',String(miner))
+  await a.selectOption('#action','gather-Gold')
+  await a.click('#execute')
+  await a.waitForFunction(()=>frameData.player.stock.gold>10000)
+  await a.selectOption('#unit',String(villager))
+  await construct('Barracks',.26)
+  await a.click('#advance')
+  await a.waitForFunction(()=>frameData.advance?.remaining>0)
+  assert.equal(await a.evaluate(()=>frameData.player.stock.food),12000)
+  if(process.env.AGE_CAPTURE)await a.screenshot({path:process.env.AGE_CAPTURE,fullPage:true})
+  await a.click('#saveMatch')
+  await a.waitForFunction(()=>window.lastSaved?.saved===true)
+  await stopServer(server.child)
+  await a.waitForSelector('#reconnectMatch:not([hidden])')
+  server=startServer(port,saveDir)
+  await waitHealth(base)
+  await Promise.all([a.reload(),b.reload()])
+  await a.waitForFunction(()=>window.frameData?.advance?.remaining>0)
+  await b.waitForFunction(()=>window.frameData?.player.viewed_body===2)
+  await a.waitForFunction(()=>frameData.player.space_flight,null,{timeout:55000})
+  assert.equal(await a.evaluate(()=>frameData.player.stock.food),12000)
+  assert.equal(await b.evaluate(()=>frameData.player.epoch),14)
+  assert.equal(await a.isVisible('#advance'),false)
+  await a.selectOption('#unit',String(villager))
+  await construct('Launchpad',.125)
 
   // Phase A: Live reload reconnect for Seat 1 while Seat 0 stays active.
   await b.reload()
@@ -233,7 +269,7 @@ try{
     assert.equal(await page.locator('#resume-matches a').count(),0)
   }
   assert.deepEqual(errors,[])
-  console.log('Planet match reconnect passed: live reload, mid-transfer save, server restart, replay check, Moon landing and victory')
+  console.log('Planet match reconnect passed: age XIV to XV across restart, live reload, mid-transfer save, server restart, replay check, Moon landing and victory')
 }finally{
   await browser.close()
   await stopServer(server.child)

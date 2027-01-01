@@ -1,0 +1,285 @@
+use earth_sim::globe::system::{
+    Command, CommandError,
+    EntityKind::{self, *},
+    EntityOrder, JobKind, RecordedCommand, System, replay,
+};
+
+fn own(s: &System, kind: EntityKind) -> u32 {
+    s.entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == kind)
+        .unwrap()
+        .id
+}
+fn order(s: &mut System, log: &mut Vec<RecordedCommand>, cmd: Command) {
+    s.command(0, cmd.clone()).unwrap();
+    log.push(RecordedCommand {
+        tick: s.tick(),
+        player: 0,
+        command: cmd,
+    });
+}
+fn build(s: &mut System, log: &mut Vec<RecordedCommand>, kind: EntityKind) {
+    let builder_id = own(s, Villager);
+    let centre = s
+        .entity(own(s, TownCentre))
+        .unwrap()
+        .pose(s.body(0).unwrap())
+        .unwrap();
+    for ring in 1..=5 {
+        for i in 0..6 * ring {
+            let site = centre
+                .turn(std::f64::consts::TAU * f64::from(i) / f64::from(6 * ring))
+                .unwrap()
+                .advance(16. * f64::from(ring))
+                .unwrap();
+            let command = Command::FoundBuilding {
+                builder_id,
+                kind,
+                body_id: 0,
+                target_up: site.up(),
+                target_forward: site.forward(),
+            };
+            if s.command(0, command.clone()).is_err() {
+                continue;
+            }
+            log.push(RecordedCommand {
+                tick: s.tick(),
+                player: 0,
+                command,
+            });
+            for _ in 0..600 {
+                s.step();
+                if s.entity(builder_id).unwrap().order == EntityOrder::Idle {
+                    return;
+                }
+            }
+        }
+    }
+    panic!("failed to build {kind:?}");
+}
+
+#[test]
+fn age_cost_priority_and_replay_survive_a_restart() {
+    let mut s = System::standard(42, 2, 0, 14).unwrap();
+    let start = s.snapshot();
+    let mut log = vec![];
+    let building_id = own(&s, TownCentre);
+    let advance = Command::Advance { building_id };
+    assert_eq!(
+        s.command(0, advance.clone()),
+        Err(CommandError::AgeUnavailable)
+    );
+    build(&mut s, &mut log, Barracks);
+    assert_eq!(s.command(1, advance.clone()), Err(CommandError::NotOwned));
+    for _ in 0..2 {
+        order(
+            &mut s,
+            &mut log,
+            Command::Train {
+                building_id,
+                kind: Villager,
+            },
+        );
+    }
+    let mut poor = s.snapshot();
+    poor.players[0].stock.iron = 1499;
+    let mut poor = System::restore(poor).unwrap();
+    let before = poor.snapshot();
+    assert_eq!(
+        poor.command(0, advance.clone()),
+        Err(CommandError::InsufficientResources)
+    );
+    assert_eq!(poor.snapshot(), before);
+    order(&mut s, &mut log, advance.clone());
+    assert_eq!(
+        s.command(0, advance.clone()),
+        Err(CommandError::AgeUnavailable)
+    );
+    assert_eq!(s.players()[0].stock.food, 11900);
+    assert_eq!(s.players()[0].stock.gold, 8500);
+    assert_eq!(s.players()[0].stock.iron, 8500);
+    assert_eq!(
+        s.entity(building_id).unwrap().queue[1].kind,
+        JobKind::Advance
+    );
+    for _ in 0..389 {
+        s.step();
+    }
+    assert!(!s.players()[0].space_flight);
+    let bytes = serde_json::to_vec(&s.snapshot()).unwrap();
+    let mut restored = System::restore(serde_json::from_slice(&bytes).unwrap()).unwrap();
+    restored.step();
+    assert!(restored.players()[0].space_flight);
+    assert_eq!(restored.players()[1].epoch, 14);
+    assert_eq!(
+        restored.command(0, advance),
+        Err(CommandError::AgeUnavailable)
+    );
+    assert_eq!(
+        restored.snapshot(),
+        replay(start, &log, restored.tick()).unwrap().snapshot()
+    );
+}
+
+#[test]
+fn prehistoric_to_moon_with_only_normal_commands() {
+    let mut s = System::standard(42, 2, 0, 1).unwrap();
+    let start = s.snapshot();
+    let mut log = vec![];
+    let town = own(&s, TownCentre);
+    let workers: Vec<_> = s
+        .entities()
+        .iter()
+        .filter(|e| e.owner == Some(0) && e.kind == Villager)
+        .map(|e| e.id)
+        .collect();
+    for age in 2..=15 {
+        while s.advancement(0).unwrap().built < 2 * (age - 1) {
+            build(&mut s, &mut log, Barracks);
+        }
+        let mut next = s.advancement(0).unwrap();
+        if age == 15 {
+            next.price.gold += 100;
+            next.price.iron += 200;
+        }
+        assert_eq!(u32::from(next.target), age);
+        let mut assigned = None;
+        let deadline = s.tick() + 50000;
+        while !s.players()[0].stock.can_afford(next.price) {
+            let stock = s.players()[0].stock;
+            assert!(s.tick() < deadline, "age {age} {stock:?}");
+            let kind = if stock.food < next.price.food {
+                Berries
+            } else if stock.gold < next.price.gold {
+                Gold
+            } else {
+                Iron
+            };
+            let resource_id = s
+                .entities()
+                .iter()
+                .filter(|e| e.kind == kind && e.body_id == 0)
+                .min_by(|a, b| {
+                    s.surface_distance(town, a.id)
+                        .unwrap()
+                        .total_cmp(&s.surface_distance(town, b.id).unwrap())
+                })
+                .unwrap()
+                .id;
+            for &unit_id in &workers[1..] {
+                if assigned != Some(resource_id)
+                    || s.entity(unit_id).unwrap().order == EntityOrder::Idle
+                {
+                    order(
+                        &mut s,
+                        &mut log,
+                        Command::Gather {
+                            unit_id,
+                            resource_id,
+                        },
+                    );
+                }
+            }
+            assigned = Some(resource_id);
+            for _ in 0..10 {
+                s.step();
+            }
+        }
+        order(&mut s, &mut log, Command::Advance { building_id: town });
+        for _ in 0..next.ticks {
+            s.step();
+        }
+        assert_eq!(u32::from(s.players()[0].epoch), age);
+    }
+    build(&mut s, &mut log, Launchpad);
+    let landing = s.dry_landing_pose(1, 0).unwrap();
+    order(
+        &mut s,
+        &mut log,
+        Command::LaunchTransfer {
+            passenger_ids: vec![workers[0]],
+            from_body: 0,
+            to_body: 1,
+            landing_up: landing.up(),
+            landing_forward: landing.forward(),
+        },
+    );
+    for _ in 0..25 {
+        s.step();
+    }
+    assert_eq!(s.entity(workers[0]).unwrap().body_id, 1);
+    assert_eq!(
+        s.snapshot(),
+        replay(start, &log, s.tick()).unwrap().snapshot()
+    );
+}
+
+#[test]
+fn switching_sources_delivers_old_cargo_before_mining() {
+    let mut game = System::standard(42, 2, 0, 1).unwrap();
+    let unit_id = own(&game, Villager);
+    let source = |kind| {
+        game.entities()
+            .iter()
+            .find(|e| e.kind == kind && e.body_id == 0)
+            .unwrap()
+            .id
+    };
+    let (berries, gold) = (source(Berries), source(Gold));
+    game.command(
+        0,
+        Command::Gather {
+            unit_id,
+            resource_id: berries,
+        },
+    )
+    .unwrap();
+    for _ in 0..100 {
+        game.step();
+        if game.entity(unit_id).unwrap().carry > 0 {
+            break;
+        }
+    }
+    let partial = game.entity(unit_id).unwrap().carry;
+    assert!((1..10).contains(&partial));
+    game.command(
+        0,
+        Command::Gather {
+            unit_id,
+            resource_id: gold,
+        },
+    )
+    .unwrap();
+    let mut restored = System::from_json(&game.to_json().unwrap()).unwrap();
+    for _ in 0..250 {
+        restored.step();
+    }
+    let stock = restored.players()[0].stock;
+    assert_eq!(stock.food, 15000 + partial);
+    assert!(stock.gold >= 10020);
+    assert_eq!(stock.iron, 10000);
+    assert_eq!(stock.wood, 15000);
+}
+
+#[test]
+fn malformed_advancement_and_invalid_epochs_cannot_be_loaded() {
+    let mut game = System::standard(42, 2, 0, 14).unwrap();
+    let building_id = own(&game, TownCentre);
+    build(&mut game, &mut vec![], Barracks);
+    game.command(0, Command::Advance { building_id }).unwrap();
+    for invalid in [0, 16] {
+        assert!(System::standard(42, 2, 0, invalid).is_none());
+        let mut snapshot = game.snapshot();
+        snapshot.players[0].epoch = invalid;
+        assert!(System::restore(snapshot).is_none());
+    }
+    let mut snapshot = game.snapshot();
+    let town = snapshot
+        .entities
+        .iter_mut()
+        .find(|e| e.id == building_id)
+        .unwrap();
+    town.queue.push(town.queue[0]);
+    assert!(System::restore(snapshot).is_none());
+}

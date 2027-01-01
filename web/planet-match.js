@@ -1,18 +1,25 @@
+import {epochs} from './epochs.js'
 import {readSession,writeSession,clearSession} from './planet-sessions.js'
 import {Vector3} from 'three'
 import {kernel} from './kernel.js'
 
 const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
+const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
 export function setupMatch({t,names,joinKey,matchRoom,focus}){
+  const epochName=i=>t(epochs[i].de,epochs[i].en)
+  $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
+  for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
+  $('startAge').value='15'
   const kinds={
+    Barracks:t('Kaserne','Barracks'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
     TownCentre:t('Siedlung','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
   }
   $('duel').textContent=t('Kugelpartie · 2 Spieler','Globe match · 2 players')
-  $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value})}
+  $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value,epoch:+$('startAge').value})}
   if(joinKey)connect({join:joinKey})
   else if(matchRoom){
     const saved=readSession(matchRoom)
@@ -23,8 +30,7 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
     for(const node of document.querySelectorAll('form,aside>section,nav,#lang'))node.hidden=true
     $('match').hidden=false
     $('title').textContent=t('Kugelpartie','Globe match')
-    $('intro').textContent=t('Epoche XV · Spielstand wird gespeichert. Bei Trennung neu laden.',
-      'Epoch XV · Match is saved. Reload to reconnect after a disconnect.')
+    $('intro').textContent=t('Bei Trennung neu laden.','Reload to reconnect.')
     $('matchHome').textContent=t('Hauptmenü','Main menu')
     $('matchHome').href='/?lang='+document.documentElement.lang
     $('exitMatch').textContent=t('Partie verlassen','Leave match')
@@ -82,8 +88,17 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
       const add=(id,name)=>box.add(new Option(name,id))
       if(mobile(e)){
         add('move',t('Gehen','Move'))
-        if(e.kind==='Villager')for(const kind of ['Launchpad','TownCentre'])add(kind,kinds[kind])
-        names.forEach((name,i)=>{if(i!==body.id)add('fly'+i,'↗ '+name)})
+        if(e.kind==='Villager'){
+          if(frame.player.start_epoch){
+            add('Barracks',kinds.Barracks+t(' · 225 Holz',' · 225 wood'))
+            for(const kind of Object.keys(deposits)){
+              if(frame.entities.some(row=>row.kind===kind))add('gather-'+kind,t('Sammeln · ','Gather · ')+kinds[kind])
+            }
+          }
+          if(frame.player.space_flight)add('Launchpad',kinds.Launchpad)
+          add('TownCentre',kinds.TownCentre)
+        }
+        if(frame.player.space_flight)names.forEach((name,i)=>{if(i!==body.id)add('fly'+i,'↗ '+name)})
       }else if(e?.kind==='TownCentre')for(const kind of ['Villager','Soldier'])add(kind,kinds[kind])
       $('execute').disabled=!box.length
       if(!e){
@@ -91,19 +106,51 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
         return
       }
       if(!mobile(e)){
-        $('tip').textContent=e.kind==='TownCentre'?t('Einheit wählen und Ausbildung beauftragen.','Choose a unit and order training.'):
+        $('tip').textContent=e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):e.kind==='TownCentre'?t('Einheit wählen und Ausbildung beauftragen.','Choose a unit and order training.'):
           t('Zum Start eine Einheit in der Nähe auswählen.','Select a nearby unit to launch.')
+        return
+      }
+      if(!frame.player.space_flight){
+        $('tip').textContent=t('Karte anklicken zum Bauen und Bewegen. Zum Sammeln einen Rohstoff auswählen und bestätigen.',
+          'Click the map to build or move. To gather, select a resource and confirm.')
         return
       }
       $('tip').textContent=t('Karte anklicken zum Gehen, Bauen, Sammeln oder Angreifen. Für Reisen bis 12 m an die Rampe gehen.',
         'Click map to move, build, gather or attack. For flights, move within 12 m of a pad.')
     }
+    const town=()=>own().find(e=>e.kind==='TownCentre'&&e.queue.length<8)
+    $('advance').onclick=()=>{
+      const site=town()
+      if(site&&!$('advance').disabled)send({Advance:{building_id:site.id}})
+    }
+    function progression(p){
+      $('intro').textContent=p.epoch+' · '+epochName(p.epoch)
+      const next=frame.advance
+      $('nextAge').hidden=!next
+      if(!next)return
+      const {price,built,required,target,remaining}=next
+      const funds=p.stock.food>=price.food&&p.stock.gold>=price.gold&&p.stock.iron>=price.iron
+      const button=$('advance')
+      button.disabled=remaining!==null||built<required||!funds||!town()
+      $('agePrice').textContent=remaining!==null?
+        t('Aufstieg im Stadtzentrum','Advancing at town centre'):
+        [t('Kasernen ','Barracks ')+built+'/'+required,price.food+t(' Nahrung',' food'),price.gold+' Gold',price.iron+t(' Eisen',' iron')].join(' · ')
+      button.textContent=remaining!==null?epochName(target)+' · '+(remaining/10).toFixed(1)+' s':
+        !town()?t('Freies Stadtzentrum nötig','Available town centre required'):t('Aufstieg · ','Advance · ')+epochName(target)
+    }
     function render(){
       const p=frame.player,change=body?.id!==p.viewed_body
       body=config.bodies[p.viewed_body]
       $('orbit').value=body.id
-      const units=own(),key=body.id+':'+units.map(e=>e.id).join(',')
+      const sources=p.start_epoch?Object.keys(deposits).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
+      const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id).join(',')+':'+sources.join(',')
       if(key!==signature){
+        $('legend').replaceChildren(...sources.map(kind=>{
+          const label=document.createElement('span')
+          label.style.color=deposits[kind]
+          label.textContent='● '+kinds[kind]
+          return label
+        }))
         signature=key
         $('unit').replaceChildren(...units.map(e=>new Option(kinds[e.kind]+' · '+e.id,e.id)))
         if(!current())selected=units.find(mobile)?.id??units[0]?.id
@@ -129,9 +176,10 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
         const [x,y]=project(row.up)
         if(vec(row.up).dot(centre)<0)continue
         const mine=row.owner===p.seat
-        ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':row.kind==='Tree'?'#86bc85':'#beaf9c'
+        ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':deposits[row.kind]??'#beaf9c'
         ctx.beginPath()
-        if(row.kind==='TownCentre'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
+        if(row.kind==='Barracks')ctx.rect(x-31,y-21,62,42)
+        else if(row.kind==='TownCentre'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
         else ctx.arc(x,y,mobile(row)?9:6,0,Math.PI*2)
         ctx.fill()
         if(row.id===selected){
@@ -139,7 +187,8 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
           ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke()
         }
       }
-      $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Holz ','Wood ')+p.stock.wood,
+      progression(p)
+      $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Nahrung ','Food ')+p.stock.food,'Gold '+p.stock.gold,t('Stein ','Stone ')+p.stock.stone,t('Holz ','Wood ')+p.stock.wood,
         t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
       if(frame.victory!=='Ongoing'){
         finished=true
@@ -158,6 +207,13 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
       $('notice').textContent=''
       if(e.kind==='TownCentre')return send({Train:{building_id:e.id,kind:action}})
       if(!mobile(e))return
+      if(action.startsWith('gather-')){
+        const origin=vec(e.up)
+        const source=frame.entities.filter(row=>row.kind===action.slice(7))
+          .sort((a,b)=>vec(a.up).distanceToSquared(origin)-vec(b.up).distanceToSquared(origin))[0]
+        if(source)send({Gather:{unit_id:e.id,resource_id:source.id}})
+        return
+      }
       if(action.startsWith('fly')){
         const to_body=Number(action.slice(3))
         return send({LaunchTransfer:{passenger_ids:[e.id],from_body:body.id,to_body,...config.landings[to_body]}})
@@ -165,7 +221,9 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
       if(!point){$('notice').textContent=t('Ziel auf der kleinen Karte anklicken.','Click a target on the small map.');return}
       const target_up=unproject(...point)
       if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward:north.toArray()}})
-      const target=frame.entities.find(row=>row.owner!==config.seat&&vec(row.up).distanceTo(vec(target_up))*body.radius<1.6)
+      const target=frame.entities.filter(row=>row.owner!==config.seat)
+        .map(row=>({row,distance:vec(row.up).distanceTo(vec(target_up))*body.radius}))
+        .filter(item=>item.distance<1.6).sort((a,b)=>a.distance-b.distance)[0]?.row
       if(target?.owner===null)return send({Gather:{unit_id:e.id,resource_id:target.id}})
       if(target)return send({Attack:{unit_id:e.id,target_id:target.id}})
       send({Move:{unit_id:e.id,body_id:body.id,target_up}})

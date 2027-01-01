@@ -67,6 +67,11 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 .spatial #travelError:not(:empty){position:absolute;left:1rem;bottom:7.5rem;z-index:2}
 #travelError:empty{display:none}
 #localMap{height:auto;aspect-ratio:1;cursor:crosshair;border:1px solid #485d61}
+#legend{display:flex;flex-wrap:wrap;gap:0 .6rem;font-size:.8rem}
+#nextAge{padding:.35rem .65rem;background:#172b30;border-left:2px solid #d6b170}
+#nextAge button{width:100%;margin-bottom:.4rem}
+#nextAge button:disabled{background:#263b42;color:#c0cccd;cursor:default}
+#nextAge p{color:#e0d6bc;font-size:.84rem}
 #match{width:min(100%,360px)}#match button,#match select{margin:.25rem 0;padding:.4rem}#match p{margin:.5rem 0}#invite{overflow-wrap:anywhere}
 [hidden]{display:none!important}
 </style>
@@ -91,6 +96,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 <dl><dt id="circ"></dt><dd id="length"></dd></dl>
 <dl><dt id="area"></dt><dd id="surface"></dd></dl>
 <button type="button" id="camp"></button>
+<label><span id="ageLabel"></span><select id="startAge"></select></label>
 <button type="button" id="duel"></button>
 <button type="button" id="plan" hidden></button>
 <output id="result" aria-live="polite"></output>
@@ -99,8 +105,10 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
   <a id="invite" target="_blank" rel="noopener"></a>
   <p id="status"></p>
   <div hidden id="controls">
+    <div id="nextAge" hidden><p id="agePrice"></p><button id="advance"></button></div>
     <select id="orbit"></select>
     <canvas id="localMap" width="600" height="600"></canvas>
+    <div id="legend"></div>
     <select id="unit"></select>
     <div class="pair"><select id="action"></select><button id="execute"></button></div>
     <p id="tip"></p>

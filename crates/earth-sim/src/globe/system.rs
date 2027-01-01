@@ -14,9 +14,11 @@ use super::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
+mod ages;
 mod arrivals;
+pub use ages::{Advancement, JobKind, globe_age_audit};
 
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 const VILLAGER_SPEED: f64 = 0.36;
 const SOLDIER_SPEED: f64 = 0.45;
 const BOARDING_RANGE: f64 = 12.0;
@@ -54,6 +56,11 @@ pub enum EntityKind {
     Soldier,
     Tree,
     Mineral,
+    Barracks,
+    Berries,
+    Gold,
+    Stone,
+    Iron,
 }
 
 impl EntityKind {
@@ -62,29 +69,37 @@ impl EntityKind {
     }
 
     pub fn is_building(self) -> bool {
-        matches!(self, Self::TownCentre | Self::Launchpad)
+        matches!(self, Self::TownCentre | Self::Launchpad | Self::Barracks)
     }
 
     pub fn is_resource(self) -> bool {
-        matches!(self, Self::Tree | Self::Mineral)
+        matches!(
+            self,
+            Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone
+        )
     }
 
     pub fn footprint(self) -> f64 {
         match self {
             Self::TownCentre => 4.0,
+            Self::Barracks => crate::terrain::barracks_radius(),
             Self::Launchpad => 4.5,
             Self::Villager | Self::Soldier => 0.35,
-            Self::Tree | Self::Mineral => 1.0,
+            Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
+                1.0
+            }
         }
     }
 
     pub fn sight(self) -> f64 {
         match self {
             Self::TownCentre => 24.0,
-            Self::Launchpad => 22.0,
+            Self::Barracks | Self::Launchpad => 22.0,
             Self::Villager => 14.0,
             Self::Soldier => 18.0,
-            Self::Tree | Self::Mineral => 0.0,
+            Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
+                0.0
+            }
         }
     }
 
@@ -95,17 +110,20 @@ impl EntityKind {
             Self::Villager => 65,
             Self::Soldier => 110,
             Self::Tree => 500,
-            Self::Mineral => 1500,
+            Self::Barracks | Self::Mineral => 1500,
+            Self::Berries => 2500,
+            Self::Stone | Self::Gold | Self::Iron => 300_000,
         }
     }
 
     pub fn build_ticks(self) -> u32 {
         match self {
             Self::TownCentre => 20,
+            Self::Barracks => 90,
             Self::Launchpad => 16,
             Self::Villager => 10,
             Self::Soldier => 12,
-            Self::Tree | Self::Mineral => 0,
+            Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => 0,
         }
     }
 
@@ -117,6 +135,10 @@ impl EntityKind {
                 stone: 100,
                 gold: 0,
                 iron: 0,
+            },
+            Self::Barracks => Stock {
+                wood: 225,
+                ..Stock::default()
             },
             Self::Launchpad => Stock {
                 food: 0,
@@ -139,7 +161,9 @@ impl EntityKind {
                 gold: 0,
                 iron: 30,
             },
-            Self::Tree | Self::Mineral => Stock::default(),
+            Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
+                Stock::default()
+            }
         }
     }
 }
@@ -177,7 +201,7 @@ impl Stock {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ProductionJob {
-    pub kind: EntityKind,
+    pub kind: JobKind,
     pub ticks_left: u32,
 }
 
@@ -217,6 +241,8 @@ pub struct Entity {
     pub cooldown: u32,
     pub carry: u32,
     pub carry_wood: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cargo: Option<(EntityKind, u32)>,
     pub queue: Vec<ProductionJob>,
     pub order: EntityOrder,
 }
@@ -260,6 +286,8 @@ pub struct PlayerState {
     pub team: u8,
     pub ai: bool,
     pub epoch: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_epoch: Option<u8>,
     pub space_flight: bool,
     pub viewed_body: u32,
     pub stock: Stock,
@@ -310,6 +338,9 @@ pub enum Command {
         body_id: u32,
         target_up: Vector,
         target_forward: Vector,
+    },
+    Advance {
+        building_id: u32,
     },
     Train {
         building_id: u32,
@@ -378,6 +409,7 @@ pub enum CommandError {
     OutOfBoardingRange,
     InvalidPassengers,
     QueueFull,
+    AgeUnavailable,
 }
 
 pub fn transit_ticks(from_body: u32, to_body: u32) -> u32 {
@@ -437,21 +469,32 @@ impl System {
                 team: seat,
                 ai: (ai_mask & (1 << seat)) != 0,
                 epoch,
+                start_epoch: (epoch < 15).then_some(epoch),
                 space_flight,
                 viewed_body: 0,
-                stock: Stock {
-                    food: 1500,
-                    wood: 1200,
-                    stone: 800,
-                    gold: 1000,
-                    iron: 1200,
+                stock: if epoch < 15 {
+                    Stock {
+                        food: 15000,
+                        wood: 15000,
+                        stone: 5000,
+                        gold: 10000,
+                        iron: 10000,
+                    }
+                } else {
+                    Stock {
+                        food: 1500,
+                        wood: 1200,
+                        stone: 800,
+                        gold: 1000,
+                        iron: 1200,
+                    }
                 },
                 resigned: false,
             })
             .collect();
 
         let mut system = Self {
-            version: VERSION,
+            version: if epoch < 15 { VERSION } else { 2 },
             seed,
             tick: 0,
             next_entity_id: 1,
@@ -463,6 +506,10 @@ impl System {
             victory: VictoryState::Ongoing,
         };
 
+        if epoch < 15 {
+            system.populate_ages(&home_camps, &moon_camps, &second_camps);
+            return Some(system);
+        }
         for (seat, camp) in home_camps.iter().enumerate() {
             let owner = Some(seat as u8);
             for &(kind_id, pose) in &camp.entities {
@@ -529,6 +576,7 @@ impl System {
         {
             return None;
         }
+        ages::validate(&snapshot)?;
         let mut bodies = BTreeSet::new();
         let mut ids = BTreeSet::new();
         let mut transfers = BTreeSet::new();
@@ -539,6 +587,18 @@ impl System {
             spec.body()?;
         }
         for (idx, p) in snapshot.players.iter().enumerate() {
+            if snapshot.version >= 3 {
+                let first = p.start_epoch?;
+                if !(1..15).contains(&first)
+                    || !(first..=15).contains(&p.epoch)
+                    || p.space_flight != (p.epoch == 15)
+                    || p.start_epoch != snapshot.players[0].start_epoch
+                {
+                    return None;
+                }
+            } else if p.start_epoch.is_some() {
+                return None;
+            }
             if usize::from(p.seat) != idx {
                 return None;
             }
@@ -737,6 +797,7 @@ impl System {
             cooldown: 0,
             carry: 0,
             carry_wood: true,
+            cargo: None,
             queue: Vec::new(),
             order: EntityOrder::Idle,
         });
@@ -905,6 +966,16 @@ impl System {
                 if self.entities[u_idx].body_id != res.body_id {
                     return Err(CommandError::WrongBody);
                 }
+                if self.version >= 3 && self.entities[u_idx].carry > 0 {
+                    let depot_id = self
+                        .nearest_depot_on_body(player, res.body_id, u_idx)
+                        .ok_or(CommandError::InvalidTarget)?;
+                    if let Some((_, next)) = &mut self.entities[u_idx].cargo {
+                        *next = resource_id;
+                    }
+                    self.entities[u_idx].order = EntityOrder::ReturnResource { depot_id };
+                    return Ok(());
+                }
                 self.entities[u_idx].order = EntityOrder::Gather { resource_id };
                 Ok(())
             }
@@ -947,7 +1018,7 @@ impl System {
                 target_up,
                 target_forward,
             } => {
-                if !kind.is_building() {
+                if !kind.is_building() || (kind == EntityKind::Barracks && self.version < 3) {
                     return Err(CommandError::InvalidTarget);
                 }
                 let body = self.body(body_id).ok_or(CommandError::UnknownBody)?;
@@ -991,6 +1062,7 @@ impl System {
                 };
                 Ok(())
             }
+            Command::Advance { building_id } => self.advance_epoch(player, building_id),
             Command::Train { building_id, kind } => {
                 if !kind.is_mobile() {
                     return Err(CommandError::InvalidUnit);
@@ -1015,7 +1087,11 @@ impl System {
                     return Err(CommandError::InsufficientResources);
                 }
                 self.entities[b_idx].queue.push(ProductionJob {
-                    kind,
+                    kind: if kind == EntityKind::Villager {
+                        JobKind::Villager
+                    } else {
+                        JobKind::Soldier
+                    },
                     ticks_left: kind.build_ticks(),
                 });
                 Ok(())
@@ -1215,7 +1291,9 @@ impl System {
                     } else {
                         centre
                     };
-                    spawned.push((owner, job.kind, pose));
+                    if let Some(kind) = job.kind.unit() {
+                        spawned.push((owner, kind, pose));
+                    }
                 }
             }
         }
@@ -1363,6 +1441,15 @@ impl System {
                         .iter()
                         .position(|e| e.id == resource_id && e.hp > 0 && e.body_id == body_id)
                     else {
+                        // Another worker may take the last portion while we still carry a partial load.
+                        if self.version >= 3
+                            && self.entities[idx].carry > 0
+                            && let Some(owner) = self.entities[idx].owner
+                            && let Some(depot_id) = self.nearest_depot_on_body(owner, body_id, idx)
+                        {
+                            self.entities[idx].order = EntityOrder::ReturnResource { depot_id };
+                            continue;
+                        }
                         self.entities[idx].order = EntityOrder::Idle;
                         continue;
                     };
@@ -1381,7 +1468,12 @@ impl System {
                             self.entities[idx].order = EntityOrder::Idle;
                         }
                     } else {
-                        let amount = 2.min(self.entities[r_idx].hp as u32);
+                        let mut amount = 2.min(self.entities[r_idx].hp as u32);
+                        if self.version >= 3 {
+                            amount = amount.min(CARRY_CAP - self.entities[idx].carry);
+                            self.entities[idx].cargo =
+                                Some((self.entities[r_idx].kind, resource_id));
+                        }
                         self.entities[r_idx].hp -= amount as i32;
                         self.entities[idx].carry =
                             (self.entities[idx].carry + amount).min(CARRY_CAP);
@@ -1420,6 +1512,10 @@ impl System {
                             self.entities[idx].order = EntityOrder::Idle;
                         }
                     } else {
+                        if self.version >= 3 {
+                            self.deposit_cargo(idx);
+                            continue;
+                        }
                         let amount = self.entities[idx].carry;
                         if let Some(owner) = self.entities[idx].owner {
                             if self.entities[idx].carry_wood {
@@ -1613,6 +1709,9 @@ impl System {
             mix_u64(u64::from(p.team));
             mix_u64(u64::from(p.ai));
             mix_u64(u64::from(p.epoch));
+            if let Some(first) = p.start_epoch {
+                mix_u64(u64::from(first));
+            }
             mix_u64(u64::from(p.space_flight));
             mix_u64(u64::from(p.resigned));
             mix_u64(u64::from(p.stock.food));
@@ -1630,6 +1729,10 @@ impl System {
             mix_u64(e.hp as u64);
             mix_u64(u64::from(e.cooldown));
             mix_u64(u64::from(e.carry));
+            if let Some((kind, id)) = e.cargo {
+                mix_u64(kind as u64);
+                mix_u64(u64::from(id));
+            }
             mix_u64(e.queue.len() as u64);
             for job in &e.queue {
                 mix_u64(job.kind as u64);

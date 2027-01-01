@@ -43,6 +43,7 @@ static ACTIVE: LazyLock<Mutex<HashMap<String, mpsc::Sender<RoomEvent>>>> =
 struct Open {
     v: u8,
     seed: Option<u32>,
+    epoch: Option<u8>,
     join: Option<String>,
     room: Option<String>,
     token: Option<String>,
@@ -152,7 +153,7 @@ fn save_match(
         seed: game.seed(),
         seats: 2,
         ai_mask: 0,
-        epoch: 15,
+        epoch: game.players()[0].start_epoch.unwrap_or(15),
         seat_digests: seat_digests.clone(),
         snapshot: game.snapshot(),
         replay: orders.to_vec(),
@@ -188,7 +189,8 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         || p.room != room
         || p.seats != 2
         || p.ai_mask != 0
-        || p.epoch != 15
+        || !(1..=15).contains(&p.epoch)
+        || (p.epoch < 15) != (p.snapshot.version >= 3)
         || p.replay.len() > MAX_REPLAY_ORDERS
         || p.replay
             .last()
@@ -306,7 +308,7 @@ fn view(game: &System, seat: u8) -> Value {
         .filter(|f| f.owner == seat)
         .map(|f| json!({"to":f.to_body,"ticks":f.ticks_left}))
         .collect();
-    json!({"v":1,"tick":game.tick(),"player":player,"entities":objects,"flights":flights,"victory":game.victory()})
+    json!({"v":1,"tick":game.tick(),"player":player,"advance":game.advancement(seat),"entities":objects,"flights":flights,"victory":game.victory()})
 }
 
 fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
@@ -329,7 +331,7 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
             builder_id,
             ..
         } => *body_id == body && own(builder_id),
-        Command::Train { building_id, .. } => own(building_id),
+        Command::Advance { building_id } | Command::Train { building_id, .. } => own(building_id),
         Command::LaunchTransfer {
             passenger_ids,
             from_body,
@@ -598,6 +600,7 @@ pub async fn run(mut host: WebSocket) {
     let Ok(Open {
         v: 1,
         seed,
+        epoch,
         join,
         room,
         token,
@@ -606,6 +609,9 @@ pub async fn run(mut host: WebSocket) {
         return;
     };
 
+    if epoch.is_some() && (seed.is_none() || !matches!(epoch, Some(1..=15))) {
+        return;
+    }
     // Reconnect to a live or persisted room using seat token.
     if let (None, None, Some(room_id), Some(tok)) = (seed, &join, room, token) {
         if !valid_room_name(&room_id) || tok.is_empty() || tok.len() > 128 {
@@ -719,7 +725,8 @@ pub async fn run(mut host: WebSocket) {
     };
     WAITING.lock().unwrap().remove(&key);
     let Some(mut guest) = guest else { return };
-    let Ok(Some(game)) = task::spawn_blocking(move || System::standard(seed, 2, 0, 15)).await
+    let Ok(Some(game)) =
+        task::spawn_blocking(move || System::standard(seed, 2, 0, epoch.unwrap_or(15))).await
     else {
         return;
     };

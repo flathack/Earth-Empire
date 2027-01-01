@@ -22,7 +22,9 @@ try{
       const ptr=k.multi_body_audit(seed)
       if(!ptr)throw Error('multi_body_audit rejected seed '+seed)
       const words=[...new Uint32Array(k.memory.buffer,ptr,12)]
-      return [seed,transits,words]
+      const ageHash=BigInt.asUintN(64,k.globe_age_audit(seed))
+      if(!ageHash)throw Error('age audit rejected seed '+seed)
+      return [seed,transits,words,ageHash.toString()]
     })
   },rows.map(([seed])=>seed))
   assert.deepEqual(actual,rows)

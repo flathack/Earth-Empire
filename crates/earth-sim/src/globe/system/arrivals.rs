@@ -110,7 +110,13 @@ impl System {
             if job.ticks_left > 0 || (!due_now && !self.tick.is_multiple_of(10)) {
                 continue;
             }
-            let kind = job.kind;
+            let Some(kind) = job.kind.unit() else {
+                town.queue.remove(0);
+                let player = &mut self.players[usize::from(owner)];
+                player.epoch += 1;
+                player.space_flight = player.epoch == 15;
+                continue;
+            };
             let town = &self.entities[i];
             let Some(centre) = self.body(town.body_id).and_then(|b| town.pose(b)) else {
                 continue;
