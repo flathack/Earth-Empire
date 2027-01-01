@@ -38,7 +38,7 @@ try{
       <style>body{margin:0}#world{width:100vw;height:100vh}#map{display:none}</style>
       <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
       <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
-    await page.goto(origin+'/scale?frameProbe=1'+(mode==='nachher'?'&modelle=1':''))
+    await page.goto(origin+'/scale?frameProbe=1'+(mode==='nachher'?'&modelle=1':'&modelle=0'))
     const load=await page.evaluate(async ({state,external})=>{
       const start=performance.now()
       const {view}=await import('/view.js')

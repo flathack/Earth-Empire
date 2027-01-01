@@ -1,11 +1,11 @@
 // A running match with separate profiles. The host uses the local building GLB
-// files (?modelle=1), the guest the procedural models. Both see the same game.
+// files (automatic preview or ?modelle=1), the guest the procedural models. Both see the same game.
 import {chromium} from 'playwright'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {installPilot} from './helpers/orders.js'
 import {checkSite} from '../web/construction.js'
-import {styleIds} from '../web/building-assets.js'
+import {assetId} from '../web/building-assets.js'
 
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081',dir='build/building-assets'
 await mkdir(dir,{recursive:true})
@@ -14,19 +14,20 @@ const browser=await chromium.launch({args:process.env.GPU?
   ['--enable-unsafe-swiftshader']})
 const kinds=['house','settlement','granary','barracks','temple']
 const room=origin+'/?room=gebaeude-'+Date.now()+'&startEpoch=3&stock=deathmatch&mapType=generated&mapSize=8&terrainKind=3&seed=42&revealMap=1'
-const errors=[],views=[],pages=[],requests=[0,0]
+const errors=[],views=[],pages=[],requests=[[],[]]
+const automatic=(await (await fetch(origin+'/model-preview/index.json')).json()).ids.length>0
 async function join(seat){
   const context=await browser.newContext({viewport:{width:1600,height:900}}),page=pages[seat]=await context.newPage()
   await page.addInitScript(installPilot)
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-  page.on('request',r=>{if(r.url().endsWith('.glb')&&r.url().includes('/modelle/'))requests[seat]++})
+  page.on('request',r=>{if(/\/(modelle|model-preview)\/.+\.glb$/.test(r.url()))requests[seat].push(r.url())})
   page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
     const packet=JSON.parse(payload)
     if(packet.type==='error')errors.push(packet.message)
     if(packet.type==='state')views[seat]=packet.game
   }))
-  await page.goto(room+(seat?'':'&modelle=1'))
+  await page.goto(room+(seat?'&modelle=0':automatic?'':'&modelle=1'))
 }
 async function wait(use,ms=40000){
   const limit=Date.now()+ms
@@ -61,12 +62,24 @@ try{
   await wait(()=>kinds.every(k=>own(k).some(e=>!e.buildLeft)),70000)
   await pages[0].screenshot({path:dir+'/partie-0.png'})
   const before=own('house').map(e=>e.id)
+  const needed=new Set(['town',...kinds].flatMap(own).map(e=>assetId(e,3)))
+  const checkFiles=async()=>{
+    for(const id of needed){
+      assert.ok(id)
+      for(const file of [id,'lod1','lod2','lod3'])
+        await wait(()=>requests[0].some(path=>path.endsWith('/'+id+'/'+file+'.glb')))
+    }
+  }
+  await checkFiles()
+  requests[0]=[]
+  views[0]=null
   await pages[0].reload()
-  await wait(()=>own('house').length)
+  await wait(()=>views[0]&&own('house').length)
+  await checkFiles()
   await pages[0].waitForTimeout(2500)
   await pages[0].screenshot({path:dir+'/partie-wieder.png'})
   assert.deepEqual(own('house').map(e=>e.id),before)
-  assert.ok(requests[0]>=8*styleIds(0).length&&requests[1]===0,'GLB-Anfragen '+requests)
+  assert.deepEqual(requests[1],[])
   assert.deepEqual(errors,[])
-  console.log('Bau, Fertigstellung und Wiederbeitritt bestanden. GLB-Anfragen',requests)
+  console.log('Bau, Fertigstellung und Wiederbeitritt bestanden. GLB-Anfragen',requests.map(r=>r.length))
 }finally{await browser.close()}

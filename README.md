@@ -21,6 +21,7 @@ docker compose up -d --build --wait
 
 [Spiel öffnen](http://127.0.0.1:8080/) · [Kartenatlas](http://127.0.0.1:8080/atlas.html) · [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) · [Server prüfen](http://127.0.0.1:8080/health)
 
+- **Lokale Gebäudemodelle** lassen sich mit der [automatischen Docker-Vorschau](docs/modelle/lieferung.md#automatische-docker-vorschau) auf beiden Kartenformen testen.
 - **Port 8080 belegt?** Mit `EARTH_PORT=8090 docker compose up -d --build --wait` starten und [Port 8090](http://127.0.0.1:8090/) öffnen.
 - **Testpartie zu zweit** – Erstelle einen Raum und öffne den Einladungslink in einem zweiten Browserprofil. Compose bindet den Server nur lokal.
 - **Ruhigeres Tempo** – `EARTH_PACE=relaxed docker compose up -d --build --wait` setzt vier statt zehn Schritte pro Sekunde. Das Klangpaket ist bei beiden Geschwindigkeiten enthalten.

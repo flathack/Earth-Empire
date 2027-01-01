@@ -7,7 +7,7 @@ import {stageTriangles} from './wonder-models.js'
 // Trial import of external buildings (#366). The GLB files are local and never
 // committed: tools/assets/pack-buildings.py compresses them, and
 // node tools/assets/install-buildings.mjs copies them to web/modelle.
-// Without ?modelle=1, or for a missing file, the procedural model stays in use.
+// The optional Docker preview supplies a versioned subset of these IDs.
 const halls=['town','capital','settlement','granary','barracks','temple','hospital','university']
 // Styles 0 and 1 cover epochs I to V and VI to VIII.
 export const assetStyles=2
@@ -51,35 +51,47 @@ function sharedTextures(renderer,pool){
   }
 }
 
-export function buildingAssets(renderer,base='/modelle/'){
+export async function localBuildings(renderer){
+  const mode=new URLSearchParams(location.search).get('modelle')
+  if(mode==='0')return null
+  try{
+    const response=await fetch('/model-preview/index.json',{cache:'no-store'})
+    if(response.ok){
+      const {version,ids}=await response.json()
+      if(/^[0-9a-f]{64}$/.test(version)&&Array.isArray(ids)){
+        return buildingAssets(renderer,'/model-preview/'+version+'/',new Set(ids))
+      }
+    }
+  }catch(error){console.warn('Building preview unavailable',error)}
+  return mode==='1'?buildingAssets(renderer):null
+}
+
+export function buildingAssets(renderer,base='/modelle/',available=null){
   const pool=new Map(),library=new Map(),loading=new Map()
   let textures,pending=0
-  // A player needs one style at a time. Load each one when its epoch comes up
-  // and keep the procedural models on screen until then.
-  async function loadStyle(style){
+  // Keep the procedural building until all four levels are ready.
+  async function load(id){
     // Two epochs on one map share the transcoder.
     if(!pending++)textures=sharedTextures(renderer,pool)
     const loader=new GLTFLoader().setKTX2Loader(textures)
-    await Promise.all(styleIds(style).map(async id=>{
-      try{
-        const levels=await Promise.all([0,1,2,3].map(async n=>{
-          const gltf=await loader.loadAsync(`${base}${id}/${n?'lod'+n:id}.glb`)
-          gltf.scene.traverse(mesh=>{
-            if(!mesh.isMesh)return
-            mesh.castShadow=mesh.receiveShadow=true
-            mesh.userData.assetLevel=n
-            mesh.visible=n===0
-          })
-          const height=new T.Box3().setFromObject(gltf.scene).max.y
-          gltf.scene.userData.height=height
-          if(id.startsWith('colosseum')){
-            gltf.scene.traverse(mesh=>{if(mesh.isMesh)stageTriangles(mesh.geometry,height)})
-          }
-          return gltf.scene
-        }))
-        library.set(id,levels)
-      }catch(error){console.warn('Building asset '+id+' unavailable',error)}
-    }))
+    try{
+      const levels=await Promise.all([0,1,2,3].map(async n=>{
+        const gltf=await loader.loadAsync(`${base}${id}/${n?'lod'+n:id}.glb`)
+        gltf.scene.traverse(mesh=>{
+          if(!mesh.isMesh)return
+          mesh.castShadow=mesh.receiveShadow=true
+          mesh.userData.assetLevel=n
+          mesh.visible=n===0
+        })
+        const height=new T.Box3().setFromObject(gltf.scene).max.y
+        gltf.scene.userData.height=height
+        if(id.startsWith('colosseum')){
+          gltf.scene.traverse(mesh=>{if(mesh.isMesh)stageTriangles(mesh.geometry,height)})
+        }
+        return gltf.scene
+      }))
+      library.set(id,levels)
+    }catch(error){console.warn('Building asset '+id+' unavailable',error)}
     if(!--pending)textures.dispose()
   }
   const dyed=new Map(),views=new WeakMap()
@@ -96,8 +108,7 @@ export function buildingAssets(renderer,base='/modelle/'){
   function create(e,team,epoch){
     const id=assetId(e,epoch),levels=library.get(id)
     if(!levels){
-      const style=epochStyle(epoch)
-      if(id&&!loading.has(style))loading.set(style,loadStyle(style))
+      if(id&&(!available||available.has(id))&&!loading.has(id))loading.set(id,load(id))
       return null
     }
     const node=new T.Group(),hall=new T.Group()

@@ -1,0 +1,77 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {mkdir,mkdtemp,readFile,rm,symlink,writeFile} from 'node:fs/promises'
+import {checkTexture,publish,texturePaths} from '../tools/assets/preview-buildings.mjs'
+
+// Synthetic triangle and a short texture header for structural checks only.
+function triangle(uri='../textures/a.ktx2'){
+  const json=JSON.stringify({
+    asset:{version:'2.0'},buffers:[{byteLength:44}],
+    bufferViews:[{buffer:0,byteLength:36},{buffer:0,byteOffset:36,byteLength:6}],
+    accessors:[{bufferView:0,componentType:5126,type:'VEC3',count:3},{bufferView:1,componentType:5123,type:'SCALAR',count:3}],
+    meshes:[{primitives:[{attributes:{POSITION:0},indices:1}]}],
+    images:[{mimeType:'image/ktx2',uri}]
+  })
+  const n=Math.ceil(json.length/4)*4,b=Buffer.alloc(28+n+44)
+  b.write('glTF')
+  b.writeUInt32LE(2,4)
+  b.writeUInt32LE(b.length,8)
+  b.writeUInt32LE(n,12)
+  b.write('JSON'+json.padEnd(n),16)
+  b.writeUInt32LE(44,20+n)
+  b.write('BIN',24+n)
+  b.writeFloatLE(1,28+n+12)
+  b.writeFloatLE(1,28+n+28)
+  b.writeUInt16LE(1,28+n+38)
+  b.writeUInt16LE(2,28+n+40)
+  return b
+}
+function texture(){
+  const b=Buffer.alloc(120)
+  b.write('ab4b5458203230bb0d0a1a0a','hex')
+  for(const field of [20,24,40])b.writeUInt32LE(1,field)
+  b.writeBigUInt64LE(104n,80)
+  b.writeBigUInt64LE(16n,88)
+  return b
+}
+
+test('preview rejects external URIs, invalid chunks and truncated mipmaps',()=>{
+  for(const uri of ['https://example.org/a.ktx2','../textures/../a.ktx2','../textures/%2Fa.ktx2'])
+    assert.throws(()=>texturePaths(triangle(uri)))
+  assert.throws(()=>texturePaths(triangle().subarray(0,-1)))
+  assert.throws(()=>checkTexture(texture().subarray(0,-1)))
+})
+
+test('preview publishes complete known sets, versions textures and omits broken sets and symlinks',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'earth-preview-')),out=join(root,'web')
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const town='town-s0-continental',hall='barracks-s1-continental'
+  await mkdir(join(root,'textures'))
+  const file=join(root,'textures/a.ktx2')
+  await writeFile(file,texture())
+  for(const id of [town,hall,'private']){
+    await mkdir(join(root,id))
+    for(const level of [id,'lod1','lod2','lod3'])await writeFile(join(root,id,level+'.glb'),triangle())
+  }
+  const first=await publish(root,out)
+  assert.deepEqual(first.ids,[town,hall])
+  assert.deepEqual(await publish(root,out),first)
+  await assert.rejects(readFile(join(out,first.version,'private/private.glb')))
+  const next=texture()
+  next[119]=1
+  await writeFile(file,next)
+  const second=await publish(root,out)
+  assert.notEqual(first.version,second.version)
+  assert.deepEqual(await readFile(join(out,second.version,'textures/a.ktx2')),next)
+  const path=join(root,hall,'lod2.glb')
+  await writeFile(path,'truncated')
+  assert.deepEqual((await publish(root,out)).ids,[town])
+  await rm(path)
+  await symlink(join(root,town,'lod2.glb'),path)
+  assert.deepEqual((await publish(root,out)).ids,[town])
+  await rm(file)
+  assert.deepEqual((await publish(root,out)).ids,[])
+  assert.deepEqual(JSON.parse(await readFile(join(out,'index.json'))).ids,[])
+})

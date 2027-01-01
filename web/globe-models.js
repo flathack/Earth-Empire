@@ -2,6 +2,7 @@ import * as T from 'three'
 import {launchEffects} from './launch-effects.js'
 import {globeArrivals} from './globe-arrivals.js'
 import {lunarSupply,supplyModel} from './lunar-supplies.js'
+import {localBuildings} from './building-assets.js'
 import {models,colors} from './models.js'
 import {pose,detail} from './people.js'
 import {treeDetail} from './tree-model.js'
@@ -38,10 +39,15 @@ export function surfaceModels(renderer,scene,camera,sphere){
     if(entry.person&&entry.node)releaseRig(entry.node)
     entries.delete(entry.e.id)
   }
+  let assets
   function sync(frame,body,refresh){
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
-      loading=models().then(make=>{factory=make;refresh()}).catch(error=>console.warn('Globe models',error))
+      loading=Promise.all([models(),localBuildings(renderer)]).then(([make,library])=>{
+        factory=make
+        assets=library
+        refresh()
+      }).catch(error=>console.warn('Globe models',error))
     }
     const typeOf=kind=>lunarSupply(body,kind)??types[kind]
     const rows=new Map(frame.entities.map(row=>[row.id,row]))
@@ -115,8 +121,13 @@ export function surfaceModels(renderer,scene,camera,sphere){
       if(!entry)continue
       const {root,e}=entry
       if(!show){root.visible=false;continue}
+      if(entry.node&&assets?.arrived(entry.node,e,entry.epoch)){
+        entry.node.removeFromParent()
+        entry.node=null
+      }
       if(!entry.node){
-        entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):factory(e,undefined,entry.epoch)
+        entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):
+          assets?.create(e,colors[e.owner],entry.epoch)??factory(e,undefined,entry.epoch)
         root.add(entry.node)
         if(e.type==='launchpad')entry.effects=launchEffects(entry.node)
       }
@@ -126,6 +137,10 @@ export function surfaceModels(renderer,scene,camera,sphere){
       forward.fromArray(row.forward).projectOnPlane(normal).normalize()
       root.quaternion.setFromRotationMatrix(basis.makeBasis(side.crossVectors(normal,forward),normal,forward))
       const distance=normal.distanceTo(localEye)*radius
+      if(entry.node.userData.external){
+        assets.detail(entry.node,distance,false)
+        pin.dataset.asset=entry.node.userData.assetId
+      }else delete pin.dataset.asset
       if(entry.person)detail(entry.node,distance)
       if(e.type==='tree')treeDetail(entry.node,distance,false)
       count++

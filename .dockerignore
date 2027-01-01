@@ -14,3 +14,5 @@ web/near-worker.bundle.js
 
 # Local model trials must stay outside published images.
 web/modelle/
+web/model-preview/*
+!web/model-preview/index.json
