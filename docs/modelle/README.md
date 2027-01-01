@@ -12,8 +12,8 @@ Für die Suche den Ordner vollständig herunterladen und **index.html** lokal ö
 
 | Bereich | Bilder | Inhalt |
 |---|---:|---|
-| [Spiel](spiel.md) | 397 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
-| [Umwelt](umwelt.md) | 138 | Vegetation, Tiere, Rohstoffe, Bauphasen, Wracks und Geschosse |
+| [Spiel](spiel.md) | 401 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
+| [Umwelt](umwelt.md) | 139 | Vegetation, Tiere, Rohstoffe, Bauphasen, Wracks und Geschosse |
 | [Teile](teile.md) | 46 | Waffen, Schilde, Reittiere und drei vorhandene GLB-Dateien |
 | [Bedarf](bedarf.md) | 131 | 120 offene Motive und 11 optionale Szenariorequisiten |
 
@@ -26,6 +26,10 @@ Die Marinewerft liegt in zwei Ausführungen vor. [Industrie](live/navalYard-s2.w
 ### Siedlung, Stadtzentrum und Hauptstadt
 
 Die drei [Ausbaustufen](../bauen.md#stadtzentrum-auf-kontinentalkarten) haben je vier Baustile mit der Kennung `-continental` und je eine Ruine. Grundfläche und Eingang bleiben beim Ausbau erhalten. Stadtzentrum und Hauptstadt erhalten ein zweites Geschoss.
+
+### Felder
+
+Die vier [kontinentalen Feldmodelle](../bauen.md#felder-auf-kontinentalkarten) haben 4 m Bauradius und zwei einander kreuzende Wege. Beim Austausch des Getreides den Arbeitsplatz in der Mitte frei lassen. Die abgebrannte Variante steht im Umweltkatalog. Kleine Partien und alte Spielstände verwenden weiterhin die kompakten Modelle.
 
 ### Kornspeicher
 

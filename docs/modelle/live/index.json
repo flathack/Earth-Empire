@@ -3254,6 +3254,38 @@
     "triangles": 20920
   },
   {
+    "id": "farm-s0-continental",
+    "base": "farm",
+    "de": "Feld · Kontinental",
+    "object": 42,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "farm",
+    "level": 0,
+    "family": "farm",
+    "source": "web/continental-farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      7.97,
+      1.334,
+      7.97
+    ],
+    "triangles": 31972
+  },
+  {
     "id": "farm-s1",
     "base": "farm",
     "de": "Feld",
@@ -3283,6 +3315,38 @@
       3.24
     ],
     "triangles": 21596
+  },
+  {
+    "id": "farm-s1-continental",
+    "base": "farm",
+    "de": "Feld · Kontinental",
+    "object": 42,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "farm",
+    "level": 0,
+    "family": "farm",
+    "source": "web/continental-farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      7.97,
+      1.735,
+      7.97
+    ],
+    "triangles": 33276
   },
   {
     "id": "farm-s2",
@@ -3316,6 +3380,38 @@
     "triangles": 21632
   },
   {
+    "id": "farm-s2-continental",
+    "base": "farm",
+    "de": "Feld · Kontinental",
+    "object": 42,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "farm",
+    "level": 0,
+    "family": "farm",
+    "source": "web/continental-farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      7.97,
+      2.963,
+      7.97
+    ],
+    "triangles": 31732
+  },
+  {
     "id": "farm-s3",
     "base": "farm",
     "de": "Feld",
@@ -3345,6 +3441,38 @@
       3.24
     ],
     "triangles": 21444
+  },
+  {
+    "id": "farm-s3-continental",
+    "base": "farm",
+    "de": "Feld · Kontinental",
+    "object": 42,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "farm",
+    "level": 0,
+    "family": "farm",
+    "source": "web/continental-farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      7.97,
+      1.738,
+      7.97
+    ],
+    "triangles": 31500
   },
   {
     "id": "temple-s0",

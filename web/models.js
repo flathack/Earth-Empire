@@ -18,6 +18,7 @@ import {barracksModel} from './barracks.js'
 import {houseModel} from './house.js'
 import {civicModel} from './civic-models.js'
 import {outcrop} from './outcrops.js'
+import {continentalFarm} from './continental-farm.js'
 import {farmModel} from './farm.js'
 import {finishLodge} from './lodge.js'
 import {launcherModel} from './launcher-model.js'
@@ -77,6 +78,7 @@ export async function models(benchmark=false){
     if(e.housing===2&&['settlement','town','capital'].includes(e.type))return continentalTown(e.type,colors[e.owner],epoch)
     if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner],epoch)
     if(e.type==='granary'&&e.housing===2)return continentalGranary(colors[e.owner],epoch)
+    if(e.type==='farm'&&e.housing===1)return continentalFarm(epoch)
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type,epoch)
     if(e.type==='town'||e.type==='barracks'||e.type==='archery'){
       const key='lodge:'+e.type+':'+e.owner+':'+epochStyle(epoch)

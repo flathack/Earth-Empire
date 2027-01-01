@@ -31,7 +31,7 @@ import {wonderProgress} from './wonder-models.js'
 import {isFort,wallLine,fortRank,towerRange,fortSupported} from './forts.js'
 import {fortFacing,lineFacing} from './fort-orientation.js'
 import {isWonder,arenaVersion} from './wonders.js'
-import {runwaySite,checkSite,hasFieldSpace,housingVersion,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
+import {runwaySite,checkSite,fieldMinimum,fieldReach,hasFieldSpace,housingVersion,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
 import {hasRuin,ruins} from './ruins.js'
@@ -326,8 +326,10 @@ export async function view(canvas,map,onRecovered,measure){
       mesh.scale.setScalar(radius)
     }
     if(kind==='farm'){
-      for(const store of state.entities)if(hasFieldSpace(state.entities,store,viewer))
-        show(store,kernel.field_reach(store.housing===2),0xe2be69)
+      for(const store of state.entities)if(hasFieldSpace(state.entities,store,viewer)){
+        show(store,fieldMinimum(store,state.housing),0xea9966)
+        show(store,fieldReach(store,state.housing),0xe2be69)
+      }
     }
     if(focus&&!focus.buildLeft&&state.players[focus.owner]){
       const p=state.players[focus.owner]
@@ -340,7 +342,7 @@ export async function view(canvas,map,onRecovered,measure){
           show(ward,templeRadius(ward.owner===focus.owner?p:null),0x69cfaa)
       }
       if(kind!=='farm'&&focus.type==='granary'&&focus.owner===viewer&&!focus.planned)
-        show(focus,kernel.field_reach(focus.housing===2),0xe2be69)
+        show(focus,fieldReach(focus,state.housing),0xe2be69)
       if(focus.type==='hospital'&&focus.owner===viewer&&state.housing>=3&&!focus.planned)
         show(focus,kernel.care_radius(medicalRank(p,'healing'),true),0x87d9aa)
       if(focus.type==='temple')show(focus,templeRadius(p),0x69cfaa)

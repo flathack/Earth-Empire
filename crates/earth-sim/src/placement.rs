@@ -11,7 +11,12 @@ pub extern "C" fn site_allowed(x: f64, z: f64, river: bool) -> bool {
 /// quarter metre, units use their actual collision radius.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn site_overlaps(dx: f64, dz: f64, radius: f64, other: f64, unit: bool) -> bool {
-    dx.hypot(dz) < other + radius + if unit { 0. } else { 0.25 }
+    dx.hypot(dz) < site_distance(radius, other, unit)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn site_distance(radius: f64, other: f64, unit: bool) -> f64 {
+    other + radius + if unit { 0. } else { 0.25 }
 }
 
 // Keep the edge by the hangar fixed. The remaining width grows away from it.

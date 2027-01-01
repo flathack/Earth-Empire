@@ -79,6 +79,7 @@ export const isShoreBuilding=type=>type==='dock'||type==='navalYard'
 export function housingVersion(type,revision){
   if(type==='house'&&revision>=1)return 1
   if(type==='barracks'&&revision>=2)return 2
+  if(revision>=6&&type==='farm')return 1
   if(revision>=5&&(type==='settlement'||isTown(type)))return 2
   if(revision>=4&&type==='granary')return 2
   if(revision>=3&&(type==='temple'||type==='hospital'||type==='university'))return 2
@@ -87,7 +88,7 @@ export function housingVersion(type,revision){
 export function footprint(e){
   if(e.housing===2)return kernel.barracks_radius()
   if(e.type==='airfield')return kernel.airfield_radius()
-  if(e.type==='house'&&e.housing===1)return kernel.housing_radius()
+  if(e.housing===1)return kernel.housing_radius()
   if(e.type==='wall')return .7
   if(e.type==='gate'||e.type==='tower')return 1.25
   if(arenaVersion(e.type,e.arena))return kernel.arena_radius()
@@ -100,6 +101,9 @@ export function footprint(e){
 
 export const isWalker=e=>['priest','prophet','villager','soldier'].includes(e.type)
 
+export const fieldMinimum=(store,revision)=>kernel.site_distance(
+  footprint({type:'farm',housing:housingVersion('farm',revision)}),footprint(store),false)
+export const fieldReach=(store,revision)=>kernel.plot_reach(store.housing===2,revision>=6)
 export const hasFieldSpace=(entities,e,owner)=>e.type==='granary'&&e.owner===owner&&!e.buildLeft&&
   entities.filter(plot=>plot.granary===e.id).length<8
 
@@ -158,7 +162,7 @@ export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,
   const distance=e=>Math.hypot(e.x-x,e.z-z)
   let granary
   if(type==='farm'){
-    granary=entities.find(e=>hasFieldSpace(entities,e,owner)&&distance(e)<=kernel.field_reach(e.housing===2))
+    granary=entities.find(e=>hasFieldSpace(entities,e,owner)&&distance(e)<=fieldReach(e,housingRevision))
     if(!granary)return {error:'granary'}
   }
   for(const e of entities){

@@ -11,6 +11,7 @@ const field=!!process.env.SCALE_FIELD,fort=!!process.env.SCALE_FORT
 const yard=Number(process.env.SCALE_YARD||0)
 const care=Number(process.env.SCALE_CARE||0)
 const academy=Number(process.env.SCALE_ACADEMY||0)
+const plot=Number(process.env.SCALE_PLOT||0)
 const grain=Number(process.env.SCALE_GRAIN||0)
 const stag=!!process.env.SCALE_STAG
 const marine=Number(process.env.SCALE_MARINE||0)
@@ -104,6 +105,11 @@ const scenes={
     epoch:3,center:12,distances:[25,8],suffix:'-stag',
     positions:[[-20.24,12.12],[-15.32,12.08],[-21.18,11.8],[-14.33,12]],buildings:[]
   },
+  plot:{
+    epoch:plot,center:12,distances:[38,15],suffix:'-plot-'+plot,
+    positions:[[-18,12],[-18,14.4],[-15.1,12],[-22.2,12]],
+    buildings:[[300,'farm',-18,12],[301,'granary',-30.5,12]]
+  },
   grain:{
     epoch:grain,center:13.12,distances:[33,16],suffix:'-grain-'+grain,
     positions:[[-20.54,13.74],[-19.36,13.71],[-16,12],[-16.1,13.81]],
@@ -146,13 +152,13 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({barracks,housing,range,siege,riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
+const selected=Object.entries({barracks,housing,range,siege,riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,plot,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
-const game=createGame(2,{profile:'AoC',startEpoch:epoch,...ocean?{mapType:'generated',mapSize:8,terrainKind:1,seed:42}:arena||housing||barracks?{mapType:'generated',mapSize:8,terrainKind:3,seed:42}:{}})
+const game=createGame(2,{profile:'AoC',startEpoch:epoch,...ocean?{mapType:'generated',mapSize:8,terrainKind:1,seed:42}:arena||housing||barracks||plot?{mapType:'generated',mapSize:8,terrainKind:3,seed:42}:{}})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 for(const [i,e] of citizens.entries())[e.x,e.z]=positions[i]
 game.entities=[...citizens]
@@ -175,7 +181,7 @@ if(siege)for(const [i,unit,x,z,facing] of [
 ])game.entities.push({type:'soldier',unit,id:305+i,x,z,owner:0,hp:190,maxHp:275,facing,...i>=2?{passengers:[{id:400+i,type:'soldier',unit:'spearman',owner:0,hp:85,maxHp:85}]}:{}})
 if(fort)game.entities.push({type:'soldier',unit:'cavalry-archer',id:305,x:-18,z:12,owner:0,hp:100,maxHp:100})
 for(const [id,type,x,z] of buildings)
-  game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[],...arena?{arena:2}:housing||barracks?{housing:type==='house'?1:2}:{}})
+  game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[],...arena?{arena:2}:housing||barracks||plot?{housing:type==='house'||type==='farm'?1:2}:{}})
 const state=playerView(game,0,updateVision(game)[0])
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:

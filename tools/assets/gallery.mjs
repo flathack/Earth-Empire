@@ -26,6 +26,8 @@ const purpose=r=>{
   if(r.housing===2&&r.base==='granary')return r.de+' mit Bauradius 6 m. Außenwände 8 × 5 m, Tor 1,80 × 2,20 m, 2,40 m Mittelgang, vier 2,40 × 1,85 m Getreideboxen. Ladeluke, Seilzug und Ährenzeichen erhalten.'
   if(r.housing===2&&r.base!=='barracks')return r.de+' mit Bauradius 6 m. Außenwände 8 × 5 m, Wandstärke 25 cm. Mittiges Tor 1,80 × 2,20 m. Vorplatz und Durchgang frei lassen.'
   if(r.housing===2)return 'Kontinentalkaserne mit Bauradius '+footprint({type:r.base,housing:2})+' m. Außenwände 8 × 5 m, Wandstärke 25 cm. Mittiges Tor 1,80 × 2,20 m. Vorplatz und Durchgang frei lassen.'
+  if(r.id==='ruin-farm-continental')return 'Abgebranntes Feld mit Bauradius 4 m. Vier Getreidebeete mit verkohlten Stoppeln. Beide Wege offen lassen.'
+  if(r.housing===1&&r.base==='farm')return r.de+' mit Bauradius 4 m. Vier Getreidebeete, zwei kreuzende 1,20 m breite Wege und freier Ernteplatz mit 0,80 m Radius. Geräte an den Rand stellen.'
   if(r.housing===1)return 'Kontinentalhaus mit Bauradius '+footprint({type:r.base,housing:1})+' m. Außenwände 4,80 × 4 m, Wandstärke 20 cm. Türblatt 0,834 × 2,018 m. Eingang, Stufen und Dachüberstände freihalten.'
   if(r.arena===2){
     const radius=footprint({type:r.base,arena:r.arena})

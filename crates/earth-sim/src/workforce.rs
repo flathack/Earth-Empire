@@ -207,6 +207,17 @@ pub extern "C" fn field_reach(large: bool) -> f64 {
     }
 }
 
+/// A 4 m radius crop plot needs a wider belt than the compact field.
+/// Earlier continental matches keep their exact store-to-field limit.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn plot_reach(large: bool, wide: bool) -> f64 {
+    if large && wide {
+        crate::terrain::barracks_radius() + crate::terrain::housing_radius() + 3.5
+    } else {
+        field_reach(large)
+    }
+}
+
 /// Twelve visible plot candidates lie on a 4.5 m ring. Adjacent plots
 /// overlap, but two steps give 4.5 m of separation. Find a first field
 /// compatible with as many as three growers, with a stable angular tie break.

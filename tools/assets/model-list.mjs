@@ -62,6 +62,8 @@ export function liveModels(){
         rows.push(row,{...row,housing:2,source:'web/continental-town.js',id:key+'-continental',de:row.de+' · Kontinental'})
       }else if(id==='barracks'){
         rows.push(row,{...row,housing:2,source:'web/barracks.js',id:key+'-continental',de:row.de+' · Kontinental'})
+      }else if(id==='farm'){
+        rows.push(row,{...row,housing:1,source:'web/continental-farm.js',id:key+'-continental',de:row.de+' · Kontinental'})
       }else if(id==='house'){
         rows.push(row,{...row,housing:1,id:key+'-continental',de:row.de+' · Kontinental'})
       }else if(id==='colosseum'){

@@ -2,7 +2,7 @@
 use super::{Terrain, sites::distance};
 use crate::placement::{site_allowed, site_overlaps};
 use crate::vision::{Mask, vision_index};
-use crate::workforce::{farm_layout, field_reach, granary_offset};
+use crate::workforce::{farm_layout, granary_offset, plot_reach};
 use earth_protocol::vision::VISIBLE;
 use serde::Deserialize;
 
@@ -51,11 +51,23 @@ impl Plots {
         let terrain = if self.generated { Some(active?) } else { None };
         let width = terrain.map_or(100, |t| t.width as u32);
         let large = self.generated && self.granary_radius == super::barracks_radius();
-        // Keep a 1.2 m path between the granary and each field. At
-        // 8.85 m even adjacent candidates are 4.58 m apart, so a full
-        // granary can serve all eight plots without skipping directions.
-        let ring = if large { 8.85 } else { 4.5 };
-        let reach = field_reach(large);
+        let wide = large && self.field_radius == super::housing_radius();
+        // Eight 4 m plots leave 2.5 m around the store and 1.56 m
+        // between adjacent plots. Keep both former layouts intact.
+        let mut compass = super::RING;
+        let (directions, ring) = if wide {
+            for [dx, dz] in &mut compass {
+                let length = dx.hypot(*dz);
+                *dx /= length;
+                *dz /= length;
+            }
+            // Change the first choice if a hidden contact blocks a visible centre.
+            compass.rotate_left((self.tick as usize / 60) % 8);
+            (&compass[..], 12.5)
+        } else {
+            (&RING[..], if large { 8.85 } else { 4.5 })
+        };
+        let reach = plot_reach(large, wide);
         let free = |p: Point, field: bool| {
             let [x, z] = p;
             if mask[vision_index(x, z, width)] != VISIBLE {
@@ -68,6 +80,7 @@ impl Plots {
             };
             let allowed = match terrain {
                 Some(t) if large && !field => t.barracks(p),
+                Some(t) if wide => t.house(p),
                 Some(t) => t.site(p, r),
                 None => site_allowed(x, z, self.river),
             };
@@ -78,7 +91,7 @@ impl Plots {
         };
         let layout = |center: Point| {
             let mut slots = 0;
-            for (i, dir) in RING.iter().enumerate() {
+            for (i, dir) in directions.iter().enumerate() {
                 let p = offset(center, *dir, ring);
                 // Existing granaries must be complete and have space.
                 if self.field && !self.stores.iter().any(|&s| distance(s, p) <= reach) {
@@ -93,7 +106,9 @@ impl Plots {
         };
         if self.field {
             let first = layout(self.center).trailing_zeros() as usize;
-            return RING.get(first).map(|&dir| offset(self.center, dir, ring));
+            return directions
+                .get(first)
+                .map(|&dir| offset(self.center, dir, ring));
         }
         if large {
             let map = terrain?;
@@ -103,7 +118,14 @@ impl Plots {
             let phase = (self.tick as usize / 60 * 17) % 64;
             let mut best = None;
             let mut capacity = 1;
-            for radius in [12., 14.5, 16., 10.] {
+            // The outer candidates leave room for a complete ring even
+            // on the side facing the 6 m town, when already explored.
+            let radii: &[f64] = if wide {
+                &[12.5, 14.5, 16., 21.5, 23.]
+            } else {
+                &[12., 14.5, 16., 10.]
+            };
+            for &radius in radii {
                 for i in 0..64 {
                     let angle = std::f64::consts::TAU * ((i + phase) % 64) as f64 / 64.;
                     let p = offset(self.center, [angle.cos(), angle.sin()], radius);
@@ -153,6 +175,7 @@ impl Plots {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::workforce::field_reach;
     use earth_protocol::vision::{CELLS, EXPLORED};
 
     fn plan() -> Plots {
@@ -271,6 +294,83 @@ mod tests {
             let field = plots.choose(&mask, Some(&map)).unwrap();
             assert_eq!(mask[vision_index(field[0], field[1], 2048)], VISIBLE);
             plots.obstacles.push((field, plots.field_radius, false));
+        }
+    }
+
+    #[test]
+    fn wide_fields_leave_harvest_paths_and_fit_all_eight_on_open_land() {
+        let map = Terrain::with_revision(crate::terrain::Kind::Plains as u32, 8, 8, 42, 5).unwrap();
+        let mask = [VISIBLE; CELLS];
+        for &town in &map.starts {
+            let mut p = continental(town);
+            p.obstacles[0].1 = p.granary_radius;
+            p.field_radius = super::super::housing_radius();
+            let store = p.choose(&mask, Some(&map)).unwrap();
+            assert!(map.barracks(store));
+            assert!(distance(store, town) >= 12.25);
+            p.field = true;
+            p.center = store;
+            p.obstacles.push((store, p.granary_radius, false));
+            p.stores.push(store);
+            let first = p.choose(&mask, Some(&map)).unwrap();
+            p.tick = 60;
+            assert_ne!(p.choose(&mask, Some(&map)), Some(first));
+            for _ in 0..8 {
+                let field = p.choose(&mask, Some(&map)).unwrap();
+                assert!((distance(field, store) - 12.5).abs() < 1e-9);
+                assert!(distance(field, store) <= plot_reach(true, true));
+                assert!(map.segment(store, field, false));
+                assert!(map.house(field));
+                for &(other, radius, _) in &p.obstacles {
+                    let clearance = if radius == p.field_radius { 1.5 } else { 0.25 };
+                    assert!(distance(other, field) >= p.field_radius + radius + clearance);
+                }
+                p.obstacles.push((field, p.field_radius, false));
+            }
+            assert_eq!(p.choose(&mask, Some(&map)), None);
+        }
+    }
+
+    #[test]
+    fn wide_fields_have_a_visible_pair_on_every_start_plateau() {
+        for terrain in crate::terrain::KINDS {
+            let map = Terrain::with_revision(terrain as u32, 8, 8, 42, 5).unwrap();
+            let rows = map.camp_rows(true);
+            let mut contacts = crate::vision::contacts::Contacts::default();
+            let (entities, _) = rows.as_chunks::<3>();
+            let (camps, _) = entities.as_chunks::<24>();
+            for camp in &camps[..map.starts.len()] {
+                let [_, x, z] = camp[0];
+                let [_, bx, bz] = camp[1];
+                let mut p = continental([x, z]);
+                p.obstacles[0].1 = p.granary_radius;
+                p.obstacles.push(([bx, bz], p.granary_radius, false));
+                p.field_radius = super::super::housing_radius();
+                let mut mask = [EXPLORED; CELLS];
+                assert_eq!(p.choose(&mask, Some(&map)), None);
+                contacts.reset(2048);
+                // Only own buildings and units illuminate the initial terrain.
+                for (i, &[_, x, z]) in camp[..8].iter().enumerate() {
+                    contacts.add(x, z, if i == 0 { 17 } else { 12 }, Some(&mut mask));
+                }
+                for &[_, x, z] in &camp[8..] {
+                    if contacts.sees(x, z) {
+                        p.obstacles.push(([x, z], 0.8, false));
+                    }
+                }
+                let store = p.choose(&mask, Some(&map)).unwrap();
+                p.field = true;
+                p.center = store;
+                p.obstacles.push((store, p.granary_radius, false));
+                assert_eq!(p.choose(&mask, Some(&map)), None);
+                p.stores.push(store);
+                for _ in 0..2 {
+                    let field = p.choose(&mask, Some(&map)).unwrap();
+                    assert_eq!(mask[vision_index(field[0], field[1], 2048)], VISIBLE);
+                    assert!(map.house(field));
+                    p.obstacles.push((field, p.field_radius, false));
+                }
+            }
         }
     }
 

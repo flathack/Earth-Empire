@@ -21,7 +21,7 @@ function fieldSite(view,center,field,visible){
   loadVision(view.vision)
   return decide(kernel.field_site,{
     center:point(center),tick:view.tick??0,field,generated:isGenerated(settings),river:hasRiver(settings),
-    field_radius:footprint({type:'farm',owner}),
+    field_radius:footprint({type:'farm',owner,housing:housingVersion('farm',view.housing)}),
     granary_radius:footprint({type:'granary',owner,housing:housingVersion('granary',view.housing)}),
     obstacles,stores:field?entities.filter(e=>hasFieldSpace(entities,e,owner)).map(point):[],
     soldiers:visible.filter(e=>e.type==='soldier').map(point)

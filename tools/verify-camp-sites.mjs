@@ -11,7 +11,7 @@ const results={stable:0,settlement:0,barracks:0,granary:0,pair:0}
 for(let terrainKind=0;terrainKind<7;terrainKind++){
   for(const profile of ['EE','AoC'])for(const kind of Object.keys(results)){
     const game=createGame(8,{mapType:'generated',terrainKind,mapSize:8,seed:42,startEpoch:9,profile})
-    assert.equal(game.housing,5)
+    assert.equal(game.housing,6)
     assert.equal(game.settings.terrainVersion,5)
     const fog=updateVision(game)
     for(let player=0;player<8;player++){

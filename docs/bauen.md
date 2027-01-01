@@ -340,7 +340,7 @@ Der [Bautest](../tests/continental-arena.mjs) platziert das Gebäude frei mit vi
 
 ## Wohnhaus auf Kontinentalkarten
 
-Die Spielversionen `housing:1` bis `housing:5` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
+Die Spielversionen `housing:1` bis `housing:6` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
 
 | Maß | Bisher | Kontinental |
 | --- | ---: | ---: |
@@ -401,13 +401,13 @@ Die Innenmaße dienen der Planung der Außenmodelle. Die Räume sind nicht begeh
 
 Den großen Speicher gibt es auf 2.048 × 2.048 m ab `housing:4`. Der [Kornspeicher neben Bürgern](bilder/kornspeicher-kontinental-nah.jpg) hat einen 8 × 5 m großen Baukörper und 6 m Bauradius. Das 1,80 × 2,20 m große Tor führt über eine 14 cm hohe Schwelle zum geplanten 2,40 m breiten Mittelgang. Vier Getreideboxen zu je 2,40 × 1,85 m passen daneben. Die Dachhöhen der vier Baustile betragen 5,74 / 6,40 / 6,32 / 6,00 m. Die [späte Bauform](bilder/kornspeicher-kontinental-modern.jpg) trägt Dachlüfter.
 
-**Feldanlage.** Beim [Platzieren eines Feldes](bilder/kornspeicher-kontinental-vorschau.jpg) zeigt ein goldener Kreis die Reichweite jedes fertigen eigenen Speichers mit freiem Platz. Beim [ausgewählten Speicher](bilder/kornspeicher-kontinental-feld.jpg) steht die Belegung, etwa 1/8. Die Feldmitte darf bis zu 10,35 m vom Speicherzentrum entfernt liegen. Damit bleiben wie beim kompakten Speicher 4,35 m ab dem Rand der Baufläche. Der Feldradius bleibt 1,65 m. Die Anpassung dient dem neuen Maßstab. Ertrag, Arbeitstempo und die Grenze von acht Feldern bleiben unverändert. Kleinere Karten, Szenarien und ältere Partien behalten 1,65 m Speicherradius und 6 m Reichweite.
+**Feldanlage in Version 4 und 5.** Beim [Platzieren eines Feldes](bilder/kornspeicher-kontinental-vorschau.jpg) zeigt ein goldener Kreis die Reichweite jedes fertigen eigenen Speichers mit freiem Platz. Beim [ausgewählten Speicher](bilder/kornspeicher-kontinental-feld.jpg) steht die Belegung, etwa 1/8. Die Feldmitte darf bis zu 10,35 m vom Speicherzentrum entfernt liegen. Damit bleiben wie beim kompakten Speicher 4,35 m ab dem Rand der Baufläche. Der Feldradius bleibt 1,65 m. Die Anpassung dient dem neuen Maßstab. Ertrag, Arbeitstempo und die Grenze von acht Feldern bleiben unverändert. Kleinere Karten, Szenarien und ältere Partien behalten 1,65 m Speicherradius und 6 m Reichweite.
 
 **Prüfung.** `HALL=granary PROFILE=EE node tests/continental-house.mjs` prüft mit gesetztem `EARTH_URL` zwei Browserplätze, freie Platzierung, zu engen Bau, Kriegsnebel, den Feldzähler und die Zuordnung nach Wiederbeitritt. [Simulationstests](../tests/generated-match.test.js) laden einen Spielstand auf dem Rückweg und vergleichen Ablieferung und Replay für beide Speichergrößen. Die [KI](ki.md#feldwirtschaft) nutzt ihre eigenen Suchabstände. Die acht Full-HD-Vergleichsansichten mit vier Bürgern und Wohnhaus erreichten auf einer RTX 5070 Ti in Chromium 161 mit Vulkan 57 bis 62 FPS. Das ist eine kleine Szene.
 
 ## Stadtzentrum auf Kontinentalkarten
 
-Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:5`. Der Bauplatz bleibt beim Ausbau am selben Ort. Der Server reserviert schon für die Siedlung 6 m Radius. Gebäude mit dem gleichen Radius brauchen 12,25 m Abstand zwischen den Mittelpunkten. Bürger können weiterhin aus allen Richtungen anliefern.
+Das große Stadtzentrum gilt auf 2.048 × 2.048 m ab `housing:5`. Der Bauplatz bleibt beim Ausbau am selben Ort. Der Server reserviert schon für die Siedlung 6 m Radius. Gebäude mit dem gleichen Radius brauchen 12,25 m Abstand zwischen den Mittelpunkten. Bürger können weiterhin aus allen Richtungen anliefern.
 
 | Ausbaustufe | Besetzung | Höhe der vier Baustile in m |
 |---|---|---|
@@ -417,9 +417,24 @@ Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:5`. Der Bauplatz blei
 
 Das Tor misst 1,80 × 2,20 m. Der Baukörper misst 8 × 5 m. Die Siedlung hat ein Geschoss mit vier Arbeitsplätzen. Im Stadtzentrum und in der Hauptstadt nimmt eine gegenläufige Treppe die rechte Seite ein. Sie hat 1,06 m Laufbreite, ein 1 m tiefes Podest und 16 Steigungen von je 18 cm. Bei 2,88 m Geschosshöhe bleiben 2,72 m lichte Höhe. Die Besetzung ist ein Spielwert. Das Spiel simuliert keine Innenräume mit 50 Arbeitsplätzen.
 
-**Start und Wirtschaft.** Auf der [neuen Startfläche](kartengenerator.md#verteilung) bleibt zwischen den Bauflächen von Stadtzentrum und Kaserne ein Meter Weg. Die KI prüft Minenlager in 7,25 m Abstand vom Erz. Die bisherige Bonusreichweite würde bereits innerhalb der großen Gebäude enden. Ab Version 5 profitieren Minen bis etwa 7,47 m vom Mittelpunkt und zugeordnete Felder bis 10,35 m vom besetzten Speicher. Frühere Partien behalten ihre bisherigen Reichweiten.
+**Start und Wirtschaft.** Auf der [neuen Startfläche](kartengenerator.md#verteilung) bleibt zwischen den Bauflächen von Stadtzentrum und Kaserne ein Meter Weg. Die KI prüft Minenlager in 7,25 m Abstand vom Erz. Die bisherige Bonusreichweite würde bereits innerhalb der großen Gebäude enden. Ab Version 5 profitieren Minen bis etwa 7,47 m vom Mittelpunkt und zugeordnete Felder bis 10,35 m vom besetzten Speicher. Ab Version 6 reicht der Feldbonus bis 13,50 m. Frühere Partien behalten ihre bisherigen Reichweiten.
 
 **Tests.** `HALL=settlement PROFILE=AoC node tests/continental-house.mjs` prüft mit gesetztem `EARTH_URL` zwei Browserplätze, freie Platzierung, zu engen Bau, Bürgerausbildung, [Ausbau zur Hauptstadt](bilder/hauptstadt-kontinental-partie.jpg) und Wiederbeitritt. Die Simulation prüft beide Übergänge einschließlich Laden und Replay. Die 24 Full-HD-Ansichten der zwölf Modelle mit vier Bürgern und einem Haus erreichten auf einer RTX 5070 Ti in Chromium 161 mit Vulkan 55 bis 61 FPS. Diese Messung gilt für kleine Szenen.
+
+## Felder auf Kontinentalkarten
+
+Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:6`. Ein Feld ist ein kleiner Nutzgarten mit 4 m Bauradius. Zwei mindestens 1,20 m breite Wege teilen das Getreide in vier Beete. In der Mitte bleiben 0,80 m Radius für einen Bürger frei. Die Wege sind Teil des Modells. Die Wegfindung erlaubt weiterhin das Durchqueren der Beete.
+
+| Nahaufnahme | Getreidehöhe bis | Gesamthöhe mit Ausstattung |
+| --- | ---: | ---: |
+| [Hacke und Korb](bilder/feld-kontinental-3.jpg) | 1,26 m | 1,35 m |
+| [Vogelscheuche](bilder/feld-kontinental-6.jpg) | 1,19 m | 1,74 m |
+| [Windpumpe](bilder/feld-kontinental-9.jpg) | 1,12 m | 2,97 m |
+| [Solarbewässerung](bilder/feld-kontinental-12.jpg) | 1,04 m | 1,75 m |
+
+In der [Bauvorschau](bilder/feld-kontinental-vorschau.jpg) die Feldmitte frei zwischen den beiden Kreisen eines eigenen fertigen Speichers setzen. Der innere Kreis markiert 10,25 m Mindestabstand, der äußere 13,50 m Höchstabstand. Ein [ausgewählter Speicher](bilder/feld-kontinental-bau.jpg) zeigt Belegung und Reichweite. Bis zu acht Felder mit jeweils einem Bürger sind möglich. Arbeitstempo und Ertrag pro Ladung bleiben gleich. Die [KI](ki.md) plant mit 12,50 m Abstand zum Speicherzentrum. Spieler können auch andere Abstände und Winkel wählen.
+
+Für die Vergleichsszene mit vier Bürgern `SCALE_PLOT=9 node tests/settlement-scale.mjs` mit gesetzter `EARTH_URL` ausführen. Die Werte 3, 6, 9 und 12 wählen die vier Baustile. Nahaufnahmen und [Strategieansicht](bilder/feld-kontinental-fern.jpg) ergaben in Chromium bei 1.920 × 1.080 auf einer RTX 5070 Ti 58 bis 62 Bilder/s. Die Messung gilt für ein Feld. Bei bis zu 33.276 Dreiecken pro Feld bleibt der Aufwand großer Anbauflächen zu prüfen.
 
 ## Marinewerft auf Kontinentalkarten
 

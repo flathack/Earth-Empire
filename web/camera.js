@@ -6,9 +6,10 @@ const clearance={
   airfield:[3.2,5.4],navalYard:[2.6,5],town:[3.4,6],capital:[3.6,7],barracks:[2,3.55],archery:[2.3,3.8],stable:[2,4.2],siege:[2,5.2],university:[2,5.95],hospital:[2,4.7],temple:[2,5.75],
   granary:[1.65,4.9],house:[1.85,3.3],settlement:[2.6,4.2],tree:[2.6,6]
 }
-const largeHouse=[4,4.6],largeBarracks=[6,6.3]
+const largePlot=[4,3.2],largeHouse=[4,4.6],largeBarracks=[6,6.3]
 const publicHalls={barracks:largeBarracks,temple:[6,9],hospital:[6,6.4],university:[6,8],granary:[6,7],settlement:[6,6],town:[6,12.7],capital:[6,13.1]}
 function continental(type,housing){
+  if(type==='farm'&&housing===1)return largePlot
   if(type==='house'&&housing===1)return largeHouse
   if(housing===2)return publicHalls[type]
 }

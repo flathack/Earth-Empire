@@ -127,6 +127,21 @@ function build(type,arena,housing){
     }
     return w.finishBatch()
   }
+  if(type==='farm'&&housing===1){
+    w.add(new T.CylinderGeometry(3.92,3.98,.09,48).translate(0,.01,0),0x6a543e,clay)
+    // Keep the cross paths clear between the burned rows.
+    for(const sx of [-1,1])for(const sz of [-1,1])for(let i=0;i<7;i++){
+      const x=.81+.37*i,end=Math.sqrt(3.65**2-x*x)
+      const g=new T.CylinderGeometry(.13,.16,end-.7,6).rotateX(Math.PI/2)
+      w.add(g.translate(sx*x,.065,sz*(end+.7)/2),i%2?0x45352b:0x513f32,clay)
+      for(let j=0;j<7;j++){
+        const h=.08+rand()*.25
+        const stalk=new T.CylinderGeometry(.012,.019,h,5).rotateX(rand()-.5)
+        w.add(stalk.translate(sx*x,h*.5+.14,sz*(.85+rand()*(end-.85))),charred[j%3],wood)
+      }
+    }
+    return w.finishBatch()
+  }
   if(type==='farm'){
     // A low mound of straw and turned earth, with a few burnt fence stakes.
     const mound=new T.SphereGeometry(size*.78,12,6,.1,6.1,0,.55)
@@ -202,7 +217,7 @@ function build(type,arena,housing){
 
 export function ruinModel(type,arena,housing){
   if(!hasRuin(type))return null
-  const key=type==='colosseum'&&arena===2?'continental-colosseum':type==='house'&&housing===1?'continental-house':
+  const key=type==='colosseum'&&arena===2?'continental-colosseum':housing===1?'continental-'+type:
     housing===2?'continental-'+type:type
   if(!templates.has(key))templates.set(key,build(type,arena,housing))
   return templates.get(key).clone()
@@ -214,7 +229,7 @@ export function ruins(scene,height,limit=48){
     if(!hasRuin(type)||!Number.isFinite(x)||!Number.isFinite(z))return
     const node=ruinModel(type,arena,housing)
     node.position.set(x,height(x,z),z)
-    node.rotation.y=type==='colosseum'&&arena===2||housing===2?0:Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
+    node.rotation.y=type==='colosseum'&&arena===2||housing===2||type==='farm'&&housing===1?0:Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
     scene.add(node)
     active.push(node)
     if(active.length>limit){

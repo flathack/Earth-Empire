@@ -160,9 +160,10 @@ pub extern "C" fn continental_delivery(
     dx: f64,
     dz: f64,
     load: f64,
+    wide: bool,
 ) -> f64 {
     let reach = if object == GRANARY.object {
-        crate::workforce::field_reach(true)
+        crate::workforce::plot_reach(true, wide)
     } else {
         20_f64.sqrt() + crate::terrain::barracks_radius() - 3.
     };

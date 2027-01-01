@@ -13,7 +13,7 @@ import {validQueueEdit} from '../web/production.js'
 import {hasWater,isGenerated} from '../web/terrain-rules.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {cavalryById} from '../web/stable.js'
-import {housingVersion,buildTicks,buildPrice,checkSite,validRunway,continentalAirfield} from '../web/construction.js'
+import {fieldMinimum,fieldReach,housingVersion,buildTicks,buildPrice,checkSite,validRunway,continentalAirfield} from '../web/construction.js'
 import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
 import {wallLine,fortSupported} from '../web/forts.js'
@@ -637,9 +637,23 @@ export function checkSave(data){
     if(!validForts(snapshot))throw new IncompatibleSave('Ungültige Befestigung')
     if(snapshot.housing&&(snapshot.scenario||!isGenerated(snapshot.settings)||snapshot.settings.mapSize!==8))
       throw new IncompatibleSave('Ungültige Wohnhauskarte')
+    const plots=new Map()
     for(const e of snapshot.entities??[]){
+      if(e.type==='farm'&&snapshot.housing>=6){
+        const id=e.granary
+        if(!Number.isSafeInteger(id)||id<=0||id>=e.id)throw new IncompatibleSave('Ungültiger Feldspeicher')
+        if(!plots.has(id))plots.set(id,{store:snapshot.entities.find(s=>s.id===id),count:0})
+        const group=plots.get(id),s=group.store
+        const range=s&&Math.hypot(e.x-s.x,e.z-s.z)
+        if(++group.count>8||s&&(s.type!=='granary'||s.owner!==e.owner||s.buildLeft||
+           range<fieldMinimum(s,snapshot.housing)-1e-9||range>fieldReach(s,snapshot.housing)))
+          throw new IncompatibleSave('Ungültiger Feldspeicher')
+      }
+      // A store may have been destroyed since construction. An empty
+      // neighbour list isolates the terrain check from its former owner.
+      const error=e.housing&&checkSite([],e.owner,e.type,e,snapshot.settings,Infinity,snapshot.aviation,snapshot.wonders,snapshot.housing).error
       if(e.housing!==housingVersion(e.type,snapshot.housing)||
-        e.housing&&checkSite([],e.owner,e.type,e,snapshot.settings,Infinity,snapshot.aviation,snapshot.wonders,snapshot.housing).error)
+        error&&!(e.type==='farm'&&error==='granary'))
         throw new IncompatibleSave(e.type==='barracks'?'Ungültige Kaserne':e.type==='house'?'Ungültiges Wohnhaus':'Ungültiger Gebäudegrundriss')
     }
     if(!validWonders(snapshot))throw new IncompatibleSave('Ungültiger Wunderstand')

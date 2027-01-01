@@ -40,6 +40,6 @@ export function deposit(player,worker,site,source,housing=0){
     (source.type!=='farm'||source.granary===site.id)
   const delivery=housing>=5&&site.housing===2?kernel.continental_delivery:kernel.civic_delivery
   const amount=linked?delivery(civic[site.type].object,site.staff??0,
-    goods[resource]??0,goods[source.type]??0,source.x-site.x,source.z-site.z,worker.load):worker.load
+    goods[resource]??0,goods[source.type]??0,source.x-site.x,source.z-site.z,worker.load,housing>=6):worker.load
   player[resource]+=amount
 }

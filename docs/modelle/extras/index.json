@@ -1326,6 +1326,19 @@
     "triangles": 2312
   },
   {
+    "id": "ruin-farm-continental",
+    "de": "Ruine · Feld · Kontinental",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      7.96,
+      0.562,
+      7.96
+    ],
+    "triangles": 4784
+  },
+  {
     "id": "ruin-house-continental",
     "de": "Ruine · Wohnhaus · Kontinental",
     "group": "Ruinen",

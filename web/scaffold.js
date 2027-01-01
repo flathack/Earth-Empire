@@ -21,7 +21,16 @@ function frame(radius,high,home=false){
     parts.push(geometry)
   }
   const r=home?2.62:radius*.79
-  if(radius===6){
+  if(radius===4&&!home){
+    // Stakes and cord mark four beds, with the paths left open.
+    for(let i=0;i<4;i++){
+      const point=(j,y)=>[3.85*Math.cos(i*Math.PI/2+.18+j*.30),y,3.85*Math.sin(i*Math.PI/2+.18+j*.30)]
+      for(let j=0;j<=4;j++){
+        beam(point(j,0),point(j,.55),.042,0x765034)
+        if(j)beam(point(j-1,.37),point(j,.37),.014,0xd1b47e)
+      }
+    }
+  }else if(radius===6){
     // Build the two long faces in bays with two tiers of bracing.
     // The front centre bay stays open even in the survey phase.
     function bay(a,b){
@@ -79,7 +88,7 @@ import {isWonder,arenaAspect} from './wonders.js'
 export function scaffold(type,arena,housing){
   const home=type==='house'&&housing===1
   const continental=type==='colosseum'&&arena===2
-  const r=housing===2?6:home?4:continental?12:type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
+  const r=housing===2?6:housing===1?4:continental?12:type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
   const key=home?'house':r
   if(!cache.has(key)){
     const group=new T.Group()

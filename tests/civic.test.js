@@ -183,3 +183,17 @@ test('continental staffing bonuses reach nearby mines and all linked fields from
     if(type==='granary')assert.equal(amount(5,{...source,granary:2}),100)
   }
 })
+
+test('staffed granary credits exactly its own field up to the new outer limit',()=>{
+  const worker={resource:'food',source:10,load:100}
+  const store={id:9,type:'granary',x:0,z:0,staff:8,housing:2}
+  const food=(housing,x,granary=9)=>{
+    const player={food:0}
+    deposit(player,worker,store,{id:10,type:'farm',granary,x,z:0},housing)
+    return player.food
+  }
+  assert.equal(food(6,13.5),124)
+  assert.equal(food(6,13.501),100)
+  assert.equal(food(6,12.5,8),100)
+  assert.equal(food(5,12.5),100)
+})

@@ -43,7 +43,7 @@ async function join(){
   })
   await page.goto(url)
   await wait(()=>client.game?.tick>0,'first state')
-  assert.equal(client.game.housing,5)
+  assert.equal(client.game.housing,6)
   return client
 }
 try{
@@ -132,7 +132,7 @@ try{
   await page.waitForTimeout(400)
   if(kind==='granary'){
     await page.mouse.click(...await at(site.x,site.z))
-    await page.locator('#info').filter({hasText:/0[/]8 · 10[.,]35 m/}).waitFor({timeout:5000})
+    await page.locator('#info').filter({hasText:/0[/]8 · 10[.,]25–13[.,]5 m/}).waitFor({timeout:5000})
   }
   if(kind==='hospital'){
     await page.mouse.click(...await at(site.x,site.z))
@@ -146,7 +146,7 @@ try{
     let pos
     for(let i=0;i<32;i++){
       const angle=Math.PI/2+i*Math.PI/16
-      const x=site.x+9*Math.cos(angle),z=site.z+9*Math.sin(angle)
+      const x=site.x+12.5*Math.cos(angle),z=site.z+12.5*Math.sin(angle)
       const check=checkSite(g.entities,0,'farm',{x,z},g.settings,Infinity,g.aviation,g.wonders,g.housing)
       if(check.granary?.id===site.id&&inside(await at(x,z))){
         pos=await at(x,z)
@@ -162,8 +162,11 @@ try{
     await wait(()=>field()?.hp&&!field().buildLeft,'finished field')
     await page.keyboard.press('Escape')
     await page.mouse.click(...await at(site.x,site.z))
-    await page.locator('#info').filter({hasText:/1[/]8 · 10[.,]35 m/}).waitFor({timeout:5000})
+    await page.locator('#info').filter({hasText:/1[/]8 · 10[.,]25–13[.,]5 m/}).waitFor({timeout:5000})
     await snap('field')
+    assert.equal(field().housing,1)
+    const food=host.game.players[0].food
+    await wait(()=>host.game.players[0].food>food,'grain delivered to granary')
   }
   if(kind==='settlement'){
     const base=()=>host.game.entities.find(e=>e.id===town.id)
@@ -197,10 +200,10 @@ try{
   const {tick}=host.game,ids=sites(host.game).map(e=>e.id),previous=host.source
   await page.reload()
   await wait(()=>host.source!==previous&&host.game.tick>tick,'reconnect')
-  assert.equal(host.game.housing,5)
+  assert.equal(host.game.housing,6)
   assert.deepEqual(sites(host.game).map(e=>[e.id,e.housing]),ids.map(id=>[id,tag]))
   if(kind==='settlement')assert.ok(host.game.entities.some(e=>e.id===town.id&&e.type==='capital'&&e.housing===2&&e.staff===15))
-  if(kind==='granary')assert.ok(host.game.entities.some(e=>e.granary===site.id&&!e.buildLeft))
+  if(kind==='granary')assert.ok(host.game.entities.some(e=>e.granary===site.id&&e.housing===1&&!e.buildLeft))
   assert.deepEqual(errors,[])
   console.log(browser.version(),room,'free placement, spacing, fog and reconnect passed',orders)
 }finally{await browser.close()}

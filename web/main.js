@@ -7,7 +7,7 @@ import {frigates,frigateStatsFor} from './navy.js'
 import {ferryLabels,ferryQueue} from './ferry-labels.js'
 import {hunterOrder,hunters} from './submarine.js'
 import {frigateLabels,frigateQueue} from './frigate-labels.js'
-import {gateStatus,runwaySite,runwayDimensions} from './construction.js'
+import {fieldMinimum,fieldReach,gateStatus,runwaySite,runwayDimensions} from './construction.js'
 import {metalPrice,shiftPrice} from './metallurgy.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {buildBlock,launchHint,productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
@@ -616,7 +616,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+entitySight(e,sightBonus(p),game.forts,p)
     if(e.type==='granary'){
       const count=game.entities.filter(f=>f.granary===e.id).length
-      const range=kernel.field_reach(e.housing===2).toLocaleString(lang)
+      const range=[fieldMinimum(e,game.housing),fieldReach(e,game.housing)].map(m=>m.toLocaleString(lang)).join('–')
       $('info').textContent+=(lang==='de'?' · Felder ':' · Fields ')+count+'/8 · '+range+' m'
     }
     if(e.type==='temple')$('info').textContent+=(lang==='de'?' · Schutzradius ':' · Protection radius ')+templeRadius(p)+' m'

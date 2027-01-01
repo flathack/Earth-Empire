@@ -18,6 +18,7 @@ const hallVents=new Map([
   ['temple',roofVents([4.985,5.481,6.274,5.48])],
   ['university',roofVents([4.506,5.021,5.601,5.601])]
 ])
+const largePlotVents=[1.20,1.13,1.06,.98].map(y=>[-1.52,y,1.5])
 const largeHouseVents=[[.25,4.1,.2],[.25,3.98,.2],[.25,3.66,.2],[1.78,3.42,.72]]
 const vents=new Map([
   ['house',      [.25,2.77,.2]],
@@ -209,6 +210,7 @@ export function damageEffects(scene,height=()=>0){
     if(game?.vision?.length===10000)for(const e of game.entities){
       if(e.remembered||e.owner<0||e.buildLeft||!(e.hp>0&&(e.burning||e.hp<e.maxHp*.45)))continue
       const continental=e.type==='house'&&e.housing===1?largeHouseVents:
+        e.type==='farm'&&e.housing===1?largePlotVents:
         e.housing===2?hallVents.get(e.type):null
       const vent=continental?continental[epochStyle(game.players?.[e.owner]?.epoch??e.epoch)]:
         e.burning&&e.type==='boat'?boatVent:vents.get(e.type)

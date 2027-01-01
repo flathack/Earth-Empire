@@ -168,6 +168,7 @@ export function extras(){
   for(const [type,label,age] of [['temple','Tempel',1],['hospital','Hospital',3],['university','Universität',3],['granary','Kornspeicher',3],['settlement','Siedlung',1],['town','Stadtzentrum',1],['capital','Hauptstadt',1]])
     add('Ruinen','ruin-'+type+'-continental','Ruine · '+label+' · Kontinental','ruins',()=>ruinModel(type,undefined,2),span(age))
   add('Ruinen','ruin-barracks-continental','Ruine · Kaserne · Kontinental','ruins',()=>ruinModel('barracks',undefined,2),span(1))
+  add('Ruinen','ruin-farm-continental','Ruine · Feld · Kontinental','ruins',()=>ruinModel('farm',undefined,1),span(3))
   add('Ruinen','ruin-house-continental','Ruine · Wohnhaus · Kontinental','ruins',()=>ruinModel('house',undefined,1),span(1))
   for(const [i,first] of [2,4,8,11,13].entries())
     add('Wracks','wreck-fishing-'+i,'Wrack · Fischerboot '+i,'wrecks',()=>wreckModel(false,i),span(first))
