@@ -45,6 +45,8 @@ impl Obstacle {
 
 #[derive(Deserialize, Default)]
 pub struct Camp {
+    #[serde(default)]
+    tick: u32,
     town: Point,
     generated: bool,
     river: bool,
@@ -75,7 +77,20 @@ impl Camp {
                 .iter()
                 .any(|e| e.own && e.kind == "barracks" && coastal(e.at));
         let side = if self.town[1] < 0. { -1. } else { 1. };
-        let primary = OPENING.len() + if self.generated { DIRECTIONS.len() } else { 0 };
+        // The old nine metre ring intersects a six metre barracks and
+        // the three metre town centre. Keep the new rings in town sight.
+        let large = self.generated && self.radius == super::barracks_radius();
+        let radii: &[f64] = if !self.generated {
+            &[]
+        } else if large {
+            &[12., 14.5, 16.]
+        } else {
+            &[9.]
+        };
+        // A foundation can fit between a grove and a steep slope over
+        // only a few degrees. Subdivide the old 16 bearings for large sites.
+        let bearings = if large { 64 } else { DIRECTIONS.len() };
+        let primary = OPENING.len() + radii.len() * bearings;
         let extra = if self.reserved.is_some() || self.dock.is_some() {
             32
         } else {
@@ -83,15 +98,26 @@ impl Camp {
         };
         let mut sites = Vec::new();
         let mut fallback = Vec::new();
-        for i in 0..primary + extra {
-            let [dx, dz] = if i < OPENING.len() {
-                OPENING[i]
-            } else if i < primary {
-                DIRECTIONS[i - OPENING.len()].map(|d| 9. * d)
-            } else {
-                ring(i - primary, false)
-            };
+        let rings = radii.iter().flat_map(|&radius| {
+            (0..bearings).map(move |i| {
+                let direction = if large {
+                    let angle = std::f64::consts::TAU * i as f64 / bearings as f64;
+                    [angle.cos(), angle.sin()]
+                } else {
+                    DIRECTIONS[i]
+                };
+                direction.map(|d| radius * d)
+            })
+        });
+        let candidates = OPENING
+            .into_iter()
+            .chain(rings)
+            .chain((0..extra).map(|i| ring(i, false)));
+        for (i, [dx, dz]) in candidates.enumerate() {
             let p = [self.town[0] + side * dx, self.town[1] + side * dz];
+            if large && site_overlaps(dx, dz, self.radius, self.depot_radius, false) {
+                continue;
+            }
             if i >= primary && self.reserved.is_none() && !inland && !coastal(p) {
                 continue;
             }
@@ -118,6 +144,17 @@ impl Camp {
                 fallback.push(p);
             } else {
                 sites.push(p);
+            }
+        }
+        // An unseen resource can block a visible centre. Vary the search
+        // without exposing hidden contacts to the planner. Keep reserved
+        // depot sites last, even across a retry.
+        if large {
+            for group in [&mut sites, &mut fallback] {
+                if !group.is_empty() {
+                    let offset = (self.tick as usize / 60 * 17) % group.len();
+                    group.rotate_left(offset);
+                }
             }
         }
         sites.extend(fallback);
@@ -227,6 +264,27 @@ mod tests {
         let mine = [-15.51985424949238, 21.36385424949238];
         assert_eq!(distance(town, mine), 8.);
         assert_eq!(distance(town, town), 0.);
+    }
+
+    #[test]
+    fn continental_camp_rings_stay_in_sight_and_clear_the_town() {
+        let mut camp = Camp {
+            town: [234.75, -342.125],
+            generated: true,
+            radius: crate::terrain::barracks_radius(),
+            depot_radius: 3.,
+            ..Default::default()
+        };
+        let candidates = camp.sites();
+        let radii: Vec<_> = candidates.iter().map(|&p| distance(p, camp.town)).collect();
+        assert!(radii.iter().all(|d| (9.25..=17.).contains(d)));
+        for ring in [12., 14.5, 16.] {
+            assert!(radii.iter().filter(|d| (**d - ring).abs() < 1e-8).count() >= 64);
+        }
+        camp.radius = 2.;
+        let old = camp.sites();
+        assert_eq!(old[0], [234.75, -334.125]);
+        assert_eq!(old.len(), 22);
     }
 
     #[test]

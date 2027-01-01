@@ -29,7 +29,7 @@ import {wonderProgress} from './wonder-models.js'
 import {isFort,wallLine,fortRank,towerRange,fortSupported} from './forts.js'
 import {fortFacing,lineFacing} from './fort-orientation.js'
 import {isWonder,arenaVersion} from './wonders.js'
-import {runwaySite,checkSite,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
+import {runwaySite,checkSite,housingVersion,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
 import {hasRuin,ruins} from './ruins.js'
@@ -460,7 +460,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.type=e.type
         node.userData.unit=e.unit
         node.userData.level=level
-        if(e.housing===1)node.userData.barHeight=constructionDepth(e.type,e.housing)+.4
+        if(e.housing)node.userData.barHeight=constructionDepth(e.type,e.housing)+.4
         if(epoch!==undefined)node.userData.epoch=epoch
         if(e.type==='boat')Object.assign(node.userData,{transport:!!e.transport,warRaft:!!e.warRaft})
         node.userData.facing=old?.userData.facing??0
@@ -588,7 +588,7 @@ export async function view(canvas,map,onRecovered,measure){
         fortProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(isWonder(e.type)){
         wonderProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
-      }else if(e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
+      }else if(e.housing||e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
         for(const child of node.children){
           if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
           if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y
@@ -634,7 +634,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       if(fallen)continue
       if(hasRuin(type)&&!planned&&!buildLeft&&hp>0)
-        siteRuins.add({id,type,arena:type==='colosseum'?n.userData.level:undefined,housing:type==='house'?n.userData.level:undefined,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
+        siteRuins.add({id,type,arena:type==='colosseum'?n.userData.level:undefined,housing:type==='house'||type==='barracks'?n.userData.level:undefined,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
       if(type==='boat'&&hp>0&&sameSeat&&continuous&&!state.players?.[owner]?.resigned){
         const x=n.userData.boatX,z=n.userData.boatZ
         // With more than two seats a resignation need not end the game.
@@ -693,7 +693,7 @@ export async function view(canvas,map,onRecovered,measure){
       sections.length=0
     }
     const arena=arenaVersion(kind,game.wonders)
-    const housing=kind==='house'?game.housing:undefined
+    const housing=housingVersion(kind,game.housing)
     const ocean=kind==='navalYard'&&game.submarines===4
     const key=arena||housing||ocean?kind+':continental:'+style:kind==='airfield'?kind+':'+game.aviation+':'+style:style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){

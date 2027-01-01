@@ -5,6 +5,7 @@ import * as T from 'three'
 // Local chimney points on the exposed roof slope or the tops of the stalks.
 // Keep these independent from the model cache and the simulation.
 const boatVent=[0,.58,0]
+const largeBarracksVents=[[1.65,4.62,.24],[1.65,4.44,.24],[2.59,5.35,-.74],[2.15,3.69,-.6]]
 const largeHouseVents=[[.25,4.1,.2],[.25,3.98,.2],[.25,3.66,.2],[1.78,3.42,.72]]
 const vents=new Map([
   ['house',      [.25,2.77,.2]],
@@ -195,8 +196,9 @@ export function damageEffects(scene,height=()=>0){
     // trail alive after loss of vision, repairs or destruction.
     if(game?.vision?.length===10000)for(const e of game.entities){
       if(e.remembered||e.owner<0||e.buildLeft||!(e.hp>0&&(e.burning||e.hp<e.maxHp*.45)))continue
-      const vent=e.type==='house'&&e.housing===1?
-        largeHouseVents[epochStyle(game.players?.[e.owner]?.epoch??e.epoch)]:
+      const continental=e.type==='house'&&e.housing===1?largeHouseVents:
+        e.type==='barracks'&&e.housing===2?largeBarracksVents:null
+      const vent=continental?continental[epochStyle(game.players?.[e.owner]?.epoch??e.epoch)]:
         e.burning&&e.type==='boat'?boatVent:vents.get(e.type)
       if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue
       const scale=100/worldSize(game.settings)

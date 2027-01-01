@@ -324,6 +324,27 @@ mod wasm {
 mod tests {
     use super::*;
     #[test]
+    fn continental_barracks_recruit_exits_outside_foundation_and_nearby_houses() {
+        let radius = crate::terrain::barracks_radius();
+        let terrain = Terrain::new(crate::terrain::Kind::Plains as u32, 8, 2, 42).unwrap();
+        let site = Site {
+            center: [0., 0.],
+            radius,
+            river: false,
+            terrain: Some(&terrain),
+            obstacles: &[
+                [0., 0., radius],
+                [10.25, 0., crate::terrain::housing_radius()],
+            ],
+        };
+        let Completion::Recruit([x, z]) = site.tick(Job::Land, 1) else {
+            panic!("expected a legal exit")
+        };
+        assert!((x.hypot(z) - 6.6).abs() < 1e-8);
+        assert!((x - 10.25).hypot(z) >= 4.36);
+    }
+
+    #[test]
     fn release_one_recruit_only_after_space_opens() {
         let mut site = Site {
             center: [-12.25, 8.5],

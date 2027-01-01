@@ -2812,6 +2812,38 @@
     "triangles": 6120
   },
   {
+    "id": "barracks-s0-continental",
+    "base": "barracks",
+    "de": "Kaserne · Kontinental",
+    "object": 34,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "barracks",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/barracks.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.91,
+      4.926,
+      6.46
+    ],
+    "triangles": 6054
+  },
+  {
     "id": "barracks-s1",
     "base": "barracks",
     "de": "Kaserne",
@@ -2841,6 +2873,38 @@
       3.633
     ],
     "triangles": 8524
+  },
+  {
+    "id": "barracks-s1-continental",
+    "base": "barracks",
+    "de": "Kaserne · Kontinental",
+    "object": 34,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "barracks",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/barracks.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.91,
+      6.255,
+      6.457
+    ],
+    "triangles": 6314
   },
   {
     "id": "barracks-s2",
@@ -2874,6 +2938,38 @@
     "triangles": 6288
   },
   {
+    "id": "barracks-s2-continental",
+    "base": "barracks",
+    "de": "Kaserne · Kontinental",
+    "object": 34,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "barracks",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/barracks.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.91,
+      5.375,
+      6.449
+    ],
+    "triangles": 4934
+  },
+  {
     "id": "barracks-s3",
     "base": "barracks",
     "de": "Kaserne",
@@ -2903,6 +2999,38 @@
       2.859
     ],
     "triangles": 6380
+  },
+  {
+    "id": "barracks-s3-continental",
+    "base": "barracks",
+    "de": "Kaserne · Kontinental",
+    "object": 34,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "barracks",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/barracks.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 2,
+    "dimensions": [
+      8.33,
+      5.465,
+      6.153
+    ],
+    "triangles": 4560
   },
   {
     "id": "archery-s0",

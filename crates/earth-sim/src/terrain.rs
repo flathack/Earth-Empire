@@ -1,7 +1,8 @@
 //! Continuous terrain for new scenarios. Existing river and plains saves keep
 //! their original generators. Horizontal coordinates and heights are metres.
 mod arena;
-pub use arena::{arena_radius, housing_radius};
+pub(crate) use arena::housing_edge;
+pub use arena::{arena_radius, barracks_radius, housing_radius};
 pub mod expedition;
 pub mod fields;
 pub mod fleet;
@@ -522,6 +523,10 @@ pub(crate) mod wasm {
         ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.house([x, z])))
     }
     #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_barracks(x: f64, z: f64) -> bool {
+        ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.barracks([x, z])))
+    }
+    #[unsafe(no_mangle)]
     pub extern "C" fn terrain_arena(x: f64, z: f64) -> bool {
         ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.arena([x, z])))
     }
@@ -606,8 +611,8 @@ pub(crate) mod wasm {
     }
     // Copy three points before any further request using the path buffer.
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_harbor(seat: usize) -> *const f64 {
-        let proposal = ACTIVE.with_borrow(|t| t.as_ref()?.harbor(seat));
+    pub extern "C" fn terrain_harbor(seat: usize, large: bool) -> *const f64 {
+        let proposal = ACTIVE.with_borrow(|t| t.as_ref()?.camp_harbor(seat, large));
         PATH.with_borrow_mut(|path| {
             path.clear();
             if let Some(points) = proposal {
@@ -913,10 +918,13 @@ pub(crate) mod wasm {
     thread_local! {static SPAWNS:RefCell<Vec<f64>>=const{RefCell::new(Vec::new())};}
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_rows() -> usize {
+    pub extern "C" fn terrain_rows(large: bool) -> usize {
         ACTIVE.with_borrow(|active| {
             SPAWNS.with_borrow_mut(|rows| {
-                *rows = active.as_ref().map(Terrain::spawn_rows).unwrap_or_default();
+                *rows = active
+                    .as_ref()
+                    .map(|map| map.camp_rows(large))
+                    .unwrap_or_default();
                 rows.len()
             })
         })

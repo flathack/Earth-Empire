@@ -13,7 +13,7 @@ import {validQueueEdit} from '../web/production.js'
 import {hasWater,isGenerated} from '../web/terrain-rules.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {cavalryById} from '../web/stable.js'
-import {buildTicks,buildPrice,checkSite,validRunway,continentalAirfield} from '../web/construction.js'
+import {housingVersion,buildTicks,buildPrice,checkSite,validRunway,continentalAirfield} from '../web/construction.js'
 import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
 import {wallLine,fortSupported} from '../web/forts.js'
@@ -638,9 +638,9 @@ export function checkSave(data){
     if(snapshot.housing&&(snapshot.scenario||!isGenerated(snapshot.settings)||snapshot.settings.mapSize!==8))
       throw new IncompatibleSave('Ungültige Wohnhauskarte')
     for(const e of snapshot.entities??[]){
-      if(e.housing!==(e.type==='house'?snapshot.housing:undefined)||
+      if(e.housing!==housingVersion(e.type,snapshot.housing)||
         e.housing&&checkSite([],e.owner,e.type,e,snapshot.settings,Infinity,snapshot.aviation,snapshot.wonders,snapshot.housing).error)
-        throw new IncompatibleSave('Ungültiges Wohnhaus')
+        throw new IncompatibleSave(e.type==='barracks'?'Ungültige Kaserne':'Ungültiges Wohnhaus')
     }
     if(!validWonders(snapshot))throw new IncompatibleSave('Ungültiger Wunderstand')
     if(!validImprovements(snapshot))throw new IncompatibleSave('Ungültige Einheitenverbesserung')

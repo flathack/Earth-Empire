@@ -112,7 +112,7 @@ test('continental atlas berths allow the complete transport hull to turn and emb
   for(const terrainKind of [0,1,4,5,6])for(let seed=40;seed<=44;seed++){
     worldSize({mapType:'generated',terrainVersion:4,terrainKind,mapSize:8,mapPlayers:8,seed})
     for(let i=0;i<8;i++){
-      const ptr=kernel.terrain_harbor(i)
+      const ptr=kernel.terrain_harbor(i,true)
       assert.ok(ptr)
       const [x,z]=new Float64Array(kernel.memory.buffer,ptr,6)
       supplyPiers({entities:[]},i,{x,z},true)

@@ -26,19 +26,14 @@ impl Observer {
     /// Each row contains x, z, footprint radius and prior target flag.
     /// A negative radius marks a contact that the weapon cannot damage.
     pub fn choose(&self, rows: &[[f64; 4]]) -> Option<Choice> {
-        self.choose_from(
-            rows.iter()
-                .copied()
-                .enumerate()
-                .map(|(i, row)| (i, row, false)),
-        )
+        self.choose_from(rows.iter().copied().enumerate().map(|(i, row)| (i, row, 0)))
     }
 
-    fn choose_from(&self, rows: impl Iterator<Item = (usize, [f64; 4], bool)>) -> Option<Choice> {
+    fn choose_from(&self, rows: impl Iterator<Item = (usize, [f64; 4], u32)>) -> Option<Choice> {
         let [x, z] = self.position;
         let mut nearest = f64::INFINITY;
         let mut winner: Option<Choice> = None;
-        for (index, [tx, tz, radius, prior], house) in rows {
+        for (index, [tx, tz, radius, prior], housing) in rows {
             if radius < 0. || !radius.is_finite() {
                 continue;
             }
@@ -72,7 +67,7 @@ impl Observer {
             let seen = if self.precise {
                 let extension = if self.width == 2048
                     && (radius == crate::terrain::arena_radius()
-                        || house && radius == crate::terrain::housing_radius())
+                        || radius == f64::from(crate::terrain::housing_edge(housing)))
                 {
                     radius as u32
                 } else {
@@ -114,7 +109,7 @@ struct Contact {
     bucket: usize,
     ignored: bool,
     hidden_from: u8,
-    house: bool,
+    housing: u32,
 }
 
 #[derive(Default)]
@@ -150,10 +145,10 @@ impl ContactIndex {
     }
 
     pub fn insert(&mut self, position: [f64; 2], radius: f64, owner: u32, id: f64) {
-        self.insert_site(position, radius, owner, id, false)
+        self.insert_site(position, radius, owner, id, 0)
     }
 
-    fn insert_site(&mut self, position: [f64; 2], radius: f64, owner: u32, id: f64, house: bool) {
+    fn insert_site(&mut self, position: [f64; 2], radius: f64, owner: u32, id: f64, housing: u32) {
         if self.width == 0 {
             return;
         }
@@ -168,7 +163,7 @@ impl ContactIndex {
             bucket,
             ignored: false,
             hidden_from: 0,
-            house,
+            housing,
         });
     }
 
@@ -317,7 +312,7 @@ impl ContactIndex {
                         c.radius,
                         if c.id == prior { 1. } else { 0. },
                     ],
-                    c.house,
+                    c.housing,
                 ))
             });
         observer.choose_from(rows)
@@ -337,8 +332,8 @@ mod adapter {
         INDEX.with_borrow_mut(|index| index.reset(width))
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn march_insert(x: f64, z: f64, radius: f64, owner: u32, id: f64, house: bool) {
-        INDEX.with_borrow_mut(|index| index.insert_site([x, z], radius, owner, id, house))
+    pub extern "C" fn march_insert(x: f64, z: f64, radius: f64, owner: u32, id: f64, housing: u32) {
+        INDEX.with_borrow_mut(|index| index.insert_site([x, z], radius, owner, id, housing))
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn march_relocate(slot: usize, x: f64, z: f64) {
@@ -446,6 +441,27 @@ mod tests {
             width: 100,
             guard: false,
             automatic: None,
+        }
+    }
+
+    #[test]
+    fn continental_barracks_march_uses_edge_only_on_tagged_contacts() {
+        let o = Observer {
+            range: 20.,
+            width: 2048,
+            precise: true,
+            ..observer()
+        };
+        for (tag, range, seen) in [
+            (0, 18., false),
+            (1, 18., false),
+            (2, 18., true),
+            (2, 18.001, false),
+        ] {
+            let mut index = ContactIndex::default();
+            index.reset(2048);
+            index.insert_site([range, 0.], crate::terrain::barracks_radius(), 1, 7., tag);
+            assert_eq!(index.find(&o, 2, f64::NAN).is_some(), seen);
         }
     }
 

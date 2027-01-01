@@ -166,9 +166,9 @@ test('large rooms preserve exact building sites, bounds and replay after loading
     const site={type:'build',kind:'house',ids:[3],x:-.33*width+6.12268,z:-8.3611}
     assert.ok(site.x < -224)
     if(mapSize===8){
-      // A berry bush 3.975 m away now intersects the larger foundation.
+      // A berry bush about 2.13 m away now intersects the larger foundation.
       assert.equal(command(game,0,site),'occupied')
-      site.x+=3
+      site.x+=7
     }
     order(data,site)
     assert.equal(command(game,0,{type:'move',ids:[7],x:width/2+.001,z:0}),'position')
@@ -428,6 +428,8 @@ test('old and new continental saves replay their original runway revision',t=>{
     const data=room(game)
     const cmd={type:'build',kind:'airfield',ids:[3],x:-678.3585495931694,z:-11.607361411981165,
       runway:{version:1,yaw:-2.9292036732051034}}
+    assert.equal(command(game,0,cmd),'occupied')
+    cmd.z-=2
     order(data,cmd)
     tick(data)
     const loaded=restore(t,data)
@@ -615,6 +617,46 @@ test(profile+' shallow docks stay buildable but never charge for a stranded boat
 
 const arenaOptions={mapType:'generated',terrainKind:3,mapSize:8,startEpoch:14,seed:42,stock:'deathmatch'}
 const arenaOrder={type:'build',kind:'colosseum',x:-653.59,z:-1.59,ids:[3,4,5,6]}
+test('continental barracks clear all eight rotating camps on all seven landscapes',()=>{
+  for(let terrainKind=0;terrainKind<7;terrainKind++){
+    const game=createGame(8,{...arenaOptions,terrainKind})
+    const camps=game.entities.filter(e=>e.type==='barracks')
+    assert.equal(camps.length,8)
+    for(const site of camps){
+      assert.equal(footprint(site),6)
+      const others=game.entities.filter(e=>e!==site)
+      assert.equal(checkSite(others,site.owner,site.type,site,game.settings,Infinity,game.aviation,game.wonders,game.housing).error,undefined)
+      for(const e of others.filter(e=>e.owner===site.owner))
+        assert.ok(Math.hypot(site.x-e.x,site.z-e.z)>=6+footprint(e))
+    }
+  }
+})
+
+for(const revision of [1,2])test('continental barracks placement, training and replay in housing revision '+revision,t=>{
+  const game=createGame(2,arenaOptions)
+  if(revision===1){
+    game.housing=1
+    for(const e of game.entities)delete e.housing
+  }
+  const data=room(game)
+  const build={...arenaOrder,kind:'barracks'}
+  order(data,build)
+  const site=game.entities.at(-1),r=revision===2?6:2
+  assert.equal(footprint(site),r)
+  for(let i=0;i<500&&site.buildLeft;i++)tick(data)
+  assert.equal(site.buildLeft,0)
+  const before=game.nextId
+  order(data,{type:'train',kind:'soldier',ids:[site.id]})
+  for(let i=0;i<300&&site.queue.length;i++)tick(data)
+  const recruit=game.entities.find(e=>e.id===before)
+  assert.equal(recruit.type,'soldier')
+  assert.ok(Math.hypot(recruit.x-site.x,recruit.z-site.z)>=r+footprint(recruit))
+  const loaded=restore(t,data)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+  loaded.game.entities.find(e=>e.id===site.id).housing=revision===2?undefined:2
+  assert.throws(()=>checkSave(loaded),/Kaserne/)
+})
+
 test('continental house edge agrees across fog, shore obstacles and automatic target selection',()=>{
   const game=createGame(2,arenaOptions)
   const worker=game.entities.find(e=>e.id===3)
@@ -656,12 +698,15 @@ test('continental house preview and completed steps share the same foundation',(
 
 for(const large of [true,false])test('continental house preserves '+(large?'large':'legacy')+' foundations across construction and replay',t=>{
   const game=createGame(2,arenaOptions)
-  if(!large)delete game.housing
+  if(!large){
+    delete game.housing
+    for(const e of game.entities)delete e.housing
+  }
   const data=room(game)
   const build={...arenaOrder,kind:'house'}
   order(data,build)
   const site=game.entities.at(-1),view=playerView(game,0,data.fog[0])
-  assert.equal(view.housing,large?1:undefined)
+  assert.equal(view.housing,large?2:undefined)
   assert.equal(footprint(view.entities.find(e=>e.id===site.id)),large?4:1.65)
   const other={...build,x:site.x+6}
   const preview=checkSite(view.entities,0,'house',other,game.settings,Infinity,game.aviation,game.wonders,view.housing)

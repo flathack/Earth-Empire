@@ -17,10 +17,10 @@ export function startingMap(count,seed){
   return decode(data,4,count,generator)
 }
 
-export function generatedMap(settings){
+export function generatedMap(settings,large=false){
   const {terrainKind,mapSize,mapPlayers,seed,terrainVersion,resourceVersion}=settings
   worldSize(settings)
-  const length=kernel.terrain_rows()
+  const length=kernel.terrain_rows(large)
   if(length<mapPlayers*75||length%3)throw Error('Invalid terrain rows')
   const rows=new Float64Array(kernel.memory.buffer,kernel.terrain_ptr(),length)
   return decode(rows,0,mapPlayers,{version:1,terrainKind,mapSize,mapPlayers,seed,terrainVersion,resourceVersion})

@@ -69,7 +69,7 @@ function markHarbor(){
   ctx.drawImage(reliefMap,0,0)
   $('proposal').textContent=''
   if(!harbor.value)return
-  const ptr=k.terrain_harbor(Number(harbor.value)-1)
+  const ptr=k.terrain_harbor(Number(harbor.value)-1,true)
   if(!ptr){
     $('proposal').textContent=t('Kein Vorschlag gefunden','No suggestion found')
     return
@@ -123,7 +123,7 @@ function render(){
   })
   const zone=k.terrain_climate()
   relief(zone)
-  const length=k.terrain_rows()
+  const length=k.terrain_rows(true)
   const rows=new Float64Array(k.memory.buffer,k.terrain_ptr(),length)
   const counts=labels.map(()=>0)
   objects=[]

@@ -180,7 +180,9 @@ mod tests {
         assert!(!save_revision(27, 8, 8));
         assert!(save_revision(28, 1, 1));
         assert!(!save_revision(28, 1, 0));
-        assert!(!save_revision(28, 2, 2));
+        assert!(save_revision(28, 2, 2));
+        assert!(!save_revision(28, 2, 1));
+        assert!(!save_revision(28, 3, 3));
         assert!(!save_revision(29, 1, 1));
     }
 }

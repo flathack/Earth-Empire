@@ -1,9 +1,10 @@
-//! Continental arena and residential foundations use their own test. Keep the eight-point
+//! Continental arena, house and barracks foundations use their own test. Keep the eight-point
 //! sampler and its radius limit unchanged for existing maps and replays.
 use super::Terrain;
 
 const ARENA: i32 = 12;
 const HOUSE: i32 = 4;
+const BARRACKS: i32 = 6;
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn arena_radius() -> f64 {
@@ -15,7 +16,26 @@ pub extern "C" fn housing_radius() -> f64 {
     f64::from(HOUSE)
 }
 
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn barracks_radius() -> f64 {
+    f64::from(BARRACKS)
+}
+
+// Entity tags are independent of the match revision. A house in a match
+// with large barracks keeps its four metre contact radius.
+pub(crate) fn housing_edge(tag: u32) -> u32 {
+    match tag {
+        1 => HOUSE as u32,
+        2 => BARRACKS as u32,
+        _ => 0,
+    }
+}
+
 impl Terrain {
+    pub fn barracks(&self, point: [f64; 2]) -> bool {
+        self.continental_site(point, BARRACKS)
+    }
+
     pub fn arena(&self, point: [f64; 2]) -> bool {
         self.continental_site(point, ARENA)
     }
@@ -124,6 +144,38 @@ mod tests {
     }
 
     #[test]
+    fn barracks_foundation_and_walking_clearance_follow_the_six_metre_edge() {
+        use crate::{ballistics::weapon_reach, navigation::clear, placement::site_overlaps};
+        let plain = Terrain::new(Kind::Plains as u32, 8, 8, 42).unwrap();
+        let r = barracks_radius();
+        assert_eq!(r, 6.);
+        assert!(plain.barracks([13.6347, -21.382]));
+        assert!(plain.barracks([-1018., 1018.]));
+        assert!(!plain.barracks([-1018.00001, 0.]));
+        assert!(
+            !Terrain::new(Kind::Plains as u32, 7, 2, 42)
+                .unwrap()
+                .barracks([0., 0.])
+        );
+        assert!(foundation(BARRACKS, |x, _| Some(3. + x * 0.09)));
+        assert!(!foundation(BARRACKS, |x, _| Some(3. + x * 0.10001)));
+        assert!(site_overlaps(10.249, 0., r, housing_radius(), false));
+        assert!(!site_overlaps(10.25, 0., r, housing_radius(), false));
+        assert_eq!(weapon_reach(3., r), 9.);
+        let block = [[0., 0., r]];
+        let start = [-10., 5.];
+        let goal = [10., 5.];
+        assert!(!clear(start, goal, &block, false));
+        let path = plain.path(start, goal, false, &block).unwrap();
+        assert!(!path.is_empty());
+        let mut prev = start;
+        for next in path.into_iter().rev().chain([goal]) {
+            assert!(clear(prev, next, &block, false));
+            prev = next;
+        }
+    }
+
+    #[test]
     fn residential_spacing_walkers_and_combat_share_the_same_edge() {
         use crate::{ballistics::weapon_reach, navigation::clear, placement::site_overlaps};
         let r = housing_radius();
@@ -154,6 +206,8 @@ mod tests {
         assert!(map.site([x, 0.], 4.));
         assert!(!map.house([x - 6., 0.]));
         assert!(map.house([x + 32., 0.]));
+        assert!(!map.barracks([x - 6., 0.]));
+        assert!(map.barracks([x + 32., 0.]));
         assert!(!map.arena([x, 0.]));
         assert!(map.arena([x + 32., 0.]));
     }

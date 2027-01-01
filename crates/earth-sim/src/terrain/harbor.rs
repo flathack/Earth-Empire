@@ -7,12 +7,18 @@ impl Terrain {
     /// Search along the bearing to each shoal, then on parallel approaches
     /// on either side if a resource is in the way.
     pub fn harbor(&self, seat: usize) -> Option<[Point; 3]> {
-        let &[x, z] = self.starts.get(seat)?;
+        self.camp_harbor(seat, false)
+    }
+
+    pub(super) fn camp_harbor(&self, seat: usize, large: bool) -> Option<[Point; 3]> {
+        self.starts.get(seat)?;
+        let large = large && self.width == 2048.;
         if matches!(self.kind, super::Kind::Highlands | super::Kind::Plains) {
             return None;
         }
-        let rows = self.spawn_rows();
+        let rows = self.camp_rows(large);
         let (rows, _) = rows.as_chunks::<3>();
+        let [_, x, z] = rows[seat * 24];
         let worker = rows
             .iter()
             .skip(seat * 24)
@@ -27,7 +33,7 @@ impl Terrain {
             let radius = if id == Kind::Town as u32 {
                 3.
             } else if id == Kind::Barracks as u32 {
-                2.
+                if large { super::barracks_radius() } else { 2. }
             } else {
                 0.8
             };

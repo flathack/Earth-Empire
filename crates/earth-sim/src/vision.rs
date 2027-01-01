@@ -133,10 +133,10 @@ mod wasm {
         width: u32,
         exact: bool,
         arena: bool,
-        house: bool,
+        housing: u32,
     ) -> bool {
         if exact {
-            SHORE_CONTACTS.with_borrow(|c| c.sees_site(x, z, arena, house))
+            SHORE_CONTACTS.with_borrow(|c| c.sees_site(x, z, arena, housing))
         } else {
             SHORE_MASK.with_borrow(|m| m.get(vision_index(x, z, width)) == Some(&VISIBLE))
         }
@@ -175,11 +175,11 @@ mod wasm {
         memory: bool,
         explored: bool,
         arena: bool,
-        house: bool,
+        housing: u32,
     ) -> u8 {
         let level = if own || planned {
             UNKNOWN
-        } else if CONTACTS.with_borrow(|c| c.sees_site(x, z, arena, house)) {
+        } else if CONTACTS.with_borrow(|c| c.sees_site(x, z, arena, housing)) {
             VISIBLE
         } else if memory && explored {
             EXPLORED

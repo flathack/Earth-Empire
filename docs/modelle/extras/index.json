@@ -1222,6 +1222,19 @@
     "triangles": 5300
   },
   {
+    "id": "ruin-barracks-continental",
+    "de": "Ruine · Kaserne · Kontinental",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      8.934,
+      1.331,
+      6.583
+    ],
+    "triangles": 2312
+  },
+  {
     "id": "ruin-house-continental",
     "de": "Ruine · Wohnhaus · Kontinental",
     "group": "Ruinen",

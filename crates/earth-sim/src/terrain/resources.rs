@@ -15,7 +15,12 @@ impl Stream {
 impl Terrain {
     /// Triples [entity ID, x, z], in spawn order. No map header.
     pub fn spawn_rows(&self) -> Vec<f64> {
+        self.camp_rows(false)
+    }
+
+    pub fn camp_rows(&self, large: bool) -> Vec<f64> {
         use Kind::*;
+        let large = large && self.width == 2048.;
         let mut rows = Vec::new();
         let rotation = mix(self.seed ^ 0x524f5441) % 4;
         for (seat, &[x, z]) in self.starts.iter().enumerate() {
@@ -28,6 +33,33 @@ impl Terrain {
                 };
                 rows.extend([kind as u32 as f64, x + dx, z + dz]);
             };
+            // Keep both discs inside the flat 11.5 m start plateau, in
+            // the same entity order as earlier maps. Rotate the whole camp.
+            if large {
+                add(Town, -4.5, 0.);
+                add(Barracks, 5., 0.);
+                for i in 0..4 {
+                    add(Villager, 1.3 * f64::from(i) - 6.45, -5.)
+                }
+                for i in 0..2 {
+                    add(Soldier, 1.5 + 1.4 * f64::from(i), -6.5)
+                }
+                add(Berries, -8.5, -4.);
+                add(Stone, -9., -1.);
+                add(Iron, -4.5, -9.);
+                add(Gold, 6., -8.);
+                let mut grove = Stream(self.seed ^ 0x574f4f44);
+                for i in 0..12 {
+                    let dx = -9. + 2. * f64::from(i % 4);
+                    let dz = 4. + 2. * f64::from(i / 4);
+                    add(
+                        Tree,
+                        dx + 0.2 * (grove.draw() - 0.5),
+                        dz + 0.2 * (grove.draw() - 0.5),
+                    )
+                }
+                continue;
+            }
             add(Town, 0., 0.);
             add(Barracks, 6.5, 0.);
             for i in 0..4 {
@@ -124,8 +156,18 @@ impl Terrain {
                 }
             }
         }
-        for &[x, z] in &self.starts {
-            rows.extend([Deer as u32 as f64, x - 10.3, z])
+        for (seat, &[x, z]) in self.starts.iter().enumerate() {
+            let (dx, dz) = if large {
+                match (rotation + seat as u32) % 4 {
+                    0 => (-9., 1.5),
+                    1 => (-1.5, -9.),
+                    2 => (9., -1.5),
+                    _ => (1.5, 9.),
+                }
+            } else {
+                (-10.3, 0.)
+            };
+            rows.extend([Deer as u32 as f64, x + dx, z + dz])
         }
         if !matches!(self.kind, Landscape::Highlands | Landscape::Plains) {
             let mut shoals: Vec<[f64; 2]> = vec![];

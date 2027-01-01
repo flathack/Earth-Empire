@@ -74,7 +74,15 @@ export function refund(site,resource='wood',revision=fortLatest,player){
 
 export const isShoreBuilding=type=>type==='dock'||type==='navalYard'
 
+// The room revision enables successive models. Entity tags stay stable
+// when a later revision adds a different building to the same map.
+export function housingVersion(type,revision){
+  if(type==='house'&&revision>=1)return 1
+  if(type==='barracks'&&revision>=2)return 2
+}
+
 export function footprint(e){
+  if(e.type==='barracks'&&e.housing===2)return kernel.barracks_radius()
   if(e.type==='airfield')return kernel.airfield_radius()
   if(e.type==='house'&&e.housing===1)return kernel.housing_radius()
   if(e.type==='wall')return .7
@@ -118,7 +126,7 @@ const intersects=(field,point,r,aviation)=>kernel.runway_circle(point.x-field.x,
 export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,aviation=1,wonderRevision=1,housingRevision=0){
   const {x,z,runway}=site
   const arena=arenaVersion(type,wonderRevision)
-  const housing=type==='house'?housingRevision:undefined
+  const housing=housingVersion(type,housingRevision)
   if((arena||housing)&&(!isGenerated(settings)||settings.mapSize!==8))return {error:'position'}
   if(aviation===4&&!continentalAirfield(settings)||!validRunway(runway,type,aviation))return {error:'position'}
   const yaw=runway?.yaw??0
@@ -126,7 +134,8 @@ export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,
   if(isGenerated(settings)){
     if(arena||housing){
       worldSize(settings)
-      if(!(housing?kernel.terrain_house(x,z):kernel.terrain_arena(x,z)))return {error:'position'}
+      const valid=housing===2?kernel.terrain_barracks:housing?kernel.terrain_house:kernel.terrain_arena
+      if(!valid(x,z))return {error:'position'}
     }else if(isShoreBuilding(type)){
       if(!landing(settings,x,z))return {error:'shore'}
     }else if(!terrainSite(settings,x,z,footprint({type,owner})))return {error:'position'}

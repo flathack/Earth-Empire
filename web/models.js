@@ -9,6 +9,7 @@ import {wonderModel} from './wonder-models.js'
 import {templeModel} from './temple.js'
 import {hospitalModel} from './hospital.js'
 import {universityModel} from './university.js'
+import {barracksModel} from './barracks.js'
 import {houseModel} from './house.js'
 import {civicModel} from './civic-models.js'
 import {outcrop} from './outcrops.js'
@@ -66,6 +67,7 @@ export async function models(benchmark=false){
     if(e.type==='soldier'&&gear==='siege-tower')return siegeTowerModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='ram')return ramModel(e.unit,colors[e.owner])
     if(e.type==='university')return universityModel(colors[e.owner],epoch)
+    if(e.type==='barracks'&&e.housing===2)return barracksModel(colors[e.owner],epoch)
     if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch,e.housing)
     if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner],epoch)
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type,epoch)

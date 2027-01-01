@@ -233,7 +233,8 @@ Eine Welteinheit entspricht einem Meter. Auf der [Vergleichsaufnahme vor der Än
 | --- | --- |
 | Wohnhaus, drei Varianten in vier Baustilen | Türblatt 0,83 m breit und 2,02 m hoch |
 | [Wohnhaus auf Kontinentalkarten](#wohnhaus-auf-kontinentalkarten), drei Varianten in vier Baustilen | Außenwände 4,80 × 4,00 m, Innenraum 4,40 × 3,60 m, gleiches Türblatt |
-| Stadtzentrum, Kaserne und Schießplatz | Unterkante des Querbalkens über 2,10 m, freie Breite mindestens 0,90 m |
+| [Kaserne auf Kontinentalkarten](#kaserne-auf-kontinentalkarten) | Tor 1,80 × 2,20 m, Bauradius 6 m |
+| Stadtzentrum, kompakte Kaserne und Schießplatz | Unterkante des Querbalkens über 2,10 m, freie Breite mindestens 0,90 m |
 | [Flugplatz](bilder/massstab-hangar.jpg), beide Baustile | Turmtür 0,88 × 2,06 m, Hangarschiene rund 2,49 m über dem Boden |
 | [Marinewerft](bilder/werft-nachher.jpg), beide Baustile | Rolltor 1,12 × 2,16 m ab Kaideck, über 2,20 m Kopffreiheit über den Schienen |
 | [Hospital](bilder/heilung-nachher.jpg), vier Baustile | Tür 0,98 × 2,15 m, Matratzen 0,65 × 1,96 m |
@@ -302,7 +303,7 @@ Für zwei gedrehte Bahnen prüft Rust die vier lokalen Achsen auf Trennung und d
 
 ### Kaserne und Schießplatz
 
-Die vier Baustile passen einschließlich Fahnen und Zielscheiben auf das jeweils 4 × 4 Welteinheiten große Fundament. Die Kaserne ist jetzt 3,80 bis 3,94 Einheiten breit, zuvor waren es 6,14 bis 6,36. Der Schießplatz wurde um 0,25 Einheiten zur Front verschoben und um vier Prozent verkleinert. Vorschau und fertiges Gebäude verwenden dieselbe Ausrichtung. Der Auswahlkreis folgt dem unveränderten Bauradius von zwei Einheiten. Die kreisförmige Kollisionsprüfung bleibt bestehen, daher können sich Fundamente bei diagonaler Anordnung an den Ecken überschneiden.
+Auf kleinen Karten und in bisherigen Spielständen gilt weiterhin die kompakte Ausführung. Die vier Baustile passen einschließlich Fahnen und Zielscheiben auf das jeweils 4 × 4 Welteinheiten große Fundament. Die Kaserne ist jetzt 3,80 bis 3,94 Einheiten breit, zuvor waren es 6,14 bis 6,36. Der Schießplatz wurde um 0,25 Einheiten zur Front verschoben und um vier Prozent verkleinert. Vorschau und fertiges Gebäude verwenden dieselbe Ausrichtung. Der Auswahlkreis folgt dem unveränderten Bauradius von zwei Einheiten. Die kreisförmige Kollisionsprüfung bleibt bestehen, daher können sich Fundamente bei diagonaler Anordnung an den Ecken überschneiden.
 
 [Vorher](bilder/ausbildung-vorher.jpg) und [nachher](bilder/ausbildung-nachher.jpg) zeigen dieselben Baupositionen am Fluss. Reproduzierbar mit `EARTH_URL=http://127.0.0.1:8081 node tests/training-scale.mjs`. In Chromium 151 auf einer GeForce RTX 5070 Ti mit Vulkan bei 1920 × 1080 erreichten beide Aufnahmen 60 FPS über je 60 Bildintervalle. Die Messung gilt für diese kleine Siedlung.
 
@@ -339,7 +340,7 @@ Der [Bautest](../tests/continental-arena.mjs) platziert das Gebäude frei mit vi
 
 ## Wohnhaus auf Kontinentalkarten
 
-Neue freie Partien mit 2.048 m Kantenlänge verwenden `housing:1`. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
+Die Spielversionen `housing:1` und `housing:2` verwenden auf 2.048 m großen Karten dasselbe Wohnhaus. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
 
 | Maß | Bisher | Kontinental |
 | --- | ---: | ---: |
@@ -362,6 +363,21 @@ EARTH_URL=http://127.0.0.1:8081 SCALE_HOUSE=3 node tests/settlement-scale.mjs
 ```
 
 Der [Bautest](../tests/continental-house.mjs) platziert Häuser per Maus, prüft die Ablehnung bei 6 m Abstand ohne Holzverlust, die [Fertigstellung](bilder/wohnhaus-kontinental-partie.jpg), den Kriegsnebel des zweiten Spielers und den Wiederbeitritt. Für den zweiten Durchlauf `PROFILE=AoC` setzen, für weitere Baustile die Epochen 6, 9 oder 12. In Chromium 161 mit Vulkan auf einer RTX 5070 Ti bei 1920 × 1080 maßen die Bürger in der Vergleichsszene je nach Haltung und Kopfbedeckung 1,645 bis 1,876 m. Die acht Ansichten bei [31 m](bilder/wohnhaus-kontinental-fern.jpg) und 11 m Kameraabstand erreichten 61 bis 62 FPS, die beiden kleinen Partien rund 60 FPS über 90 Bilder. Für große Städte und Schlachten ist das nicht aussagekräftig.
+
+## Kaserne auf Kontinentalkarten
+
+Neue freie Partien auf 2.048 × 2.048 m verwenden `housing:2`. Die [Kaserne neben vier Bürgern](bilder/kaserne-kontinental-nah.jpg) hat 8 × 5 m Außenmaß. Bei 25 cm Wänden bleiben 7,50 × 4,50 m innen. An beiden Längswänden ist Platz für je vier Liegen mit 2 × 0,85 m, dazwischen für einen 3,50 m breiten Gang. Diese Maße beschreiben den Platzbedarf. Das Spiel zeigt die Außenansicht. Die [moderne Variante](bilder/kaserne-kontinental-modern.jpg) und die drei früheren Stile haben ein 1,80 × 2,20 m großes Tor und eine 14 cm hohe Schwelle. Die Stufen vor dem Eingang haben 28 cm Auftritt.
+
+Die [Übersicht](bilder/kaserne-kontinental-fern.jpg) zeigt den Größenvergleich zum Wohnhaus. Die freie Platzierung verwendet 6 m Bauradius und höchstens 1,20 m Höhenunterschied. Zwei Kasernen brauchen mindestens 12,25 m Abstand, Kaserne und Wohnhaus 10,25 m. Bei [belegtem Platz](bilder/kaserne-kontinental-belegt.jpg) bleibt der Holzvorrat unverändert. Sicht und automatische Zielwahl erfassen den Rand der Kaserne. Der Soldatenausgang liegt außerhalb der Baufläche.
+
+Rust platziert die Mittelpunkte von Stadtzentrum und Kaserne 9,50 m auseinander auf der ebenen Startfläche. Bürger, Soldaten, Wald, Erz, Beeren und Wild drehen sich mit dem Lager. Der Atlas berücksichtigt das bei Hafenvorschlägen. Die KI prüft neben den direkten Kandidaten je 64 Richtungen in 12, 14,5 und 16 m Abstand vom Zentrum. Alle 60 Ticks ändert sie die Reihenfolge, damit ein im Nebel verborgenes Vorkommen nicht dauerhaft denselben Bauauftrag verhindert. Reservierte Lagerplätze bleiben nachrangig. Im Spielstand tragen Kasernen die Kennung 2 und Häuser weiterhin 1. Partien ohne Wohnhausversion, mit Version 1 und Szenarien behalten die kompakte Kaserne.
+
+[Tests](../tests/generated-match.test.js) prüfen alle acht Startplätze auf sieben Landschaften mit Seed 42 sowie Ausbildung, Speichern und Replay. In der [Browserpartie](bilder/kaserne-kontinental-partie.jpg) mit zwei Clients wurden Bau, Ablehnung, Kriegsnebel und Wiederbeitritt geprüft. Chromium 161 mit Vulkan auf einer RTX 5070 Ti bei 1.920 × 1.080 Pixeln erreichte 60,6 FPS im EE-Profil und 60,9 FPS im AoC-Profil über je 90 Bilder. Das sind kleine Siedlungen ohne Gefecht.
+
+```sh
+EARTH_URL=http://127.0.0.1:8081 BARRACKS=1 PROFILE=AoC node tests/continental-house.mjs
+EARTH_URL=http://127.0.0.1:8081 SCALE_BARRACKS=3 node tests/settlement-scale.mjs
+```
 
 ## Marinewerft auf Kontinentalkarten
 

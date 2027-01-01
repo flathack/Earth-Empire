@@ -21,7 +21,28 @@ function frame(radius,high,home=false){
     parts.push(geometry)
   }
   const r=home?2.62:radius*.79
-  if(radius===12){
+  if(radius===6){
+    // Build the two long faces in bays with two tiers of bracing.
+    // The front centre bay stays open even in the survey phase.
+    function bay(a,b){
+      const point=(p,y)=>[p[0],y,p[1]]
+      for(const y of high?[1.98,3.54]:[.25])
+        beam(point(a,y),point(b,y),.067,0x95623c)
+      if(!high)return
+      beam(point(a,.25),point(b,1.98),.047,0x81532c)
+      beam(point(b,1.98),point(a,3.54),.047,0x81532c)
+      for(const p of [a,b])beam(point(p,1.87),point(p,2.01),.078,0xc0a37b)
+    }
+    const x=4.26,z=3.48
+    for(const s of [-1,1]){
+      const face=[-x,-2.8,-1.4,1.4,2.8,x].map(u=>[u,s*z])
+      const end=[-z,-z/2,0,z/2,z].map(v=>[s*x,v])
+      for(const [u,v] of [...face,...end.slice(1,-1)])
+        beam([u,0,v],[u,high?3.77:.62,v],.068,0x765034)
+      for(let i=1;i<face.length;i++)if(i!==3||s<0)bay(face[i-1],face[i])
+      for(let i=1;i<end.length;i++)bay(end[i-1],end[i])
+    }
+  }else if(radius===12){
     const point=(i,y)=>[11.78*Math.sin(i*Math.PI/16),y,11.78*arenaAspect*Math.cos(i*Math.PI/16)]
     for(let i=0;i<32;i++){
       if(i%8===0||i%8===7)continue
@@ -58,7 +79,7 @@ import {isWonder,arenaAspect} from './wonders.js'
 export function scaffold(type,arena,housing){
   const home=type==='house'&&housing===1
   const continental=type==='colosseum'&&arena===2
-  const r=home?4:continental?12:type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
+  const r=type==='barracks'&&housing===2?6:home?4:continental?12:type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
   const key=home?'house':r
   if(!cache.has(key)){
     const group=new T.Group()

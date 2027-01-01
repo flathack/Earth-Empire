@@ -102,7 +102,7 @@ function constructionOrder({view,player,town,barracks,stable,own,workers,troops,
         return {type:'build',ids:[builders[0].id],kind:'barracks',...site}
       }
       case 'Stable': {
-        const site=siteFor(town,view)
+        const site=siteFor(town,view,undefined,undefined,'stable')
         if(site)return {type:'build',ids:[builders[0].id],kind:'stable',...site}
         return
       }

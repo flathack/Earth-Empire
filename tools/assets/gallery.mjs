@@ -20,6 +20,8 @@ const purpose=r=>{
   if(r.glb)return ''
   if(r.id==='ruin-colosseum-continental')return 'Ruine der Kontinentalarena. Bruchstücke am ovalen Grundriss mit Bauradius '+footprint({type:'colosseum',arena:2})+' m ausrichten. Stufen und Reste der Arkaden getrennt liefern.'
   if(r.id==='ruin-house-continental')return 'Ruine des Kontinentalhauses. Bruchstücke innerhalb des Bauradius von '+footprint({type:'house',housing:1})+' m anordnen. Mauerreste, Balken und Schutt getrennt liefern.'
+  if(r.id==='ruin-barracks-continental')return 'Ruine der Kontinentalkaserne. Bauradius von 6 m einhalten. Mauerreste und Balken auf den 8 × 5 m großen Baukörper abstimmen.'
+  if(r.housing===2)return 'Kontinentalkaserne mit Bauradius '+footprint({type:r.base,housing:2})+' m. Außenwände 8 × 5 m, Wandstärke 25 cm. Mittiges Tor 1,80 × 2,20 m. Vorplatz und Durchgang frei lassen.'
   if(r.housing===1)return 'Kontinentalhaus mit Bauradius '+footprint({type:r.base,housing:1})+' m. Außenwände 4,80 × 4 m, Wandstärke 20 cm. Türblatt 0,834 × 2,018 m. Eingang, Stufen und Dachüberstände freihalten.'
   if(r.arena===2){
     const radius=footprint({type:r.base,arena:r.arena})

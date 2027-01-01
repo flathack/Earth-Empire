@@ -26,7 +26,13 @@ const ishtar=Number(process.env.SCALE_ISHTAR||0)
 const riders=process.env.SCALE_RIDERS
 const siege=!!process.env.SCALE_SIEGE
 const housing=Number(process.env.SCALE_HOUSE||0)
+const barracks=Number(process.env.SCALE_BARRACKS||0)
 const scenes={
+  barracks:{
+    epoch:barracks,center:11.5,distances:[37,17],suffix:'-barracks-'+barracks,
+    positions:[[-18,15.55],[-20,15.65],[-14.5,15.8],[-12.6,15.8]],
+    buildings:[[300,'barracks',-18,12],[301,'house',-6,12]]
+  },
   housing:{
     epoch:housing,center:13.9,distances:[31,11],suffix:'-house-'+housing,
     positions:[[-18.92,15.22],[-16.4,15.1],[-20.9,14.7],[-14.2,15.2]],
@@ -138,13 +144,13 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({housing,range,siege,riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
+const selected=Object.entries({barracks,housing,range,siege,riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
-const game=createGame(2,{profile:'AoC',startEpoch:epoch,...ocean?{mapType:'generated',mapSize:8,terrainKind:1,seed:42}:arena||housing?{mapType:'generated',mapSize:8,terrainKind:3,seed:42}:{}})
+const game=createGame(2,{profile:'AoC',startEpoch:epoch,...ocean?{mapType:'generated',mapSize:8,terrainKind:1,seed:42}:arena||housing||barracks?{mapType:'generated',mapSize:8,terrainKind:3,seed:42}:{}})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 for(const [i,e] of citizens.entries())[e.x,e.z]=positions[i]
 game.entities=[...citizens]
@@ -167,7 +173,7 @@ if(siege)for(const [i,unit,x,z,facing] of [
 ])game.entities.push({type:'soldier',unit,id:305+i,x,z,owner:0,hp:190,maxHp:275,facing,...i>=2?{passengers:[{id:400+i,type:'soldier',unit:'spearman',owner:0,hp:85,maxHp:85}]}:{}})
 if(fort)game.entities.push({type:'soldier',unit:'cavalry-archer',id:305,x:-18,z:12,owner:0,hp:100,maxHp:100})
 for(const [id,type,x,z] of buildings)
-  game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[],...arena?{arena:2}:housing?{housing:1}:{}})
+  game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[],...arena?{arena:2}:housing||barracks?{housing:type==='house'?1:2}:{}})
 const state=playerView(game,0,updateVision(game)[0])
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
@@ -285,7 +291,7 @@ try{
       if(state.entities.some(e=>e.type==='house')){
         const wood=scene.children.find(n=>n.userData.type==='house').getObjectByName('wood')
         const vertices=wood.geometry.attributes.position
-        const face=[],front=state.housing===1?2.062:.762
+        const face=[],front=state.housing>=1?2.062:.762
         // Front edges of the seven boards, as in house.test.js. Measure
         // after every parent transform, including any renderer scaling.
         for(let i=0;i<vertices.count;i++)if(Math.abs(vertices.getZ(i)-front)<.00001)
@@ -294,6 +300,8 @@ try{
         const world=wood.getWorldScale(new Vector3())
         door={width:size.x*world.x,height:size.y*world.y}
       }
+      const entrance=scene.getObjectByName('barracks-door')
+      const gate=entrance&&new Box3().setFromObject(entrance,true).getSize(new Vector3()).toArray()
       // Verify that scene transforms do not shrink the measured entrances.
       for(const type of ['babel','ishtar','alexandria','zeus','pharos','colosseum']){
         if(!state.entities.some(e=>e.type===type))continue
@@ -302,7 +310,7 @@ try{
         const scale=part.getWorldScale(new Vector3())
         if(scale.toArray().some(v=>Math.abs(v-1)>1e-5))throw Error(type+' world scale '+scale.toArray())
       }
-      return {distance:client.listener().distance,heights,door,fps:Math.round(60000/(frames.at(-1)-frames[0]))}
+      return {distance:client.listener().distance,heights,door,gate,fps:Math.round(60000/(frames.at(-1)-frames[0]))}
     }
   },{state,center})
   for(const distance of distances){
@@ -310,6 +318,11 @@ try{
     console.log(result)
     await page.screenshot({path:dir+'/'+distance+'.jpg',quality:94})
     assert.equal(result.heights.length,4)
+    if(barracks){
+      const [width,height]=result.gate
+      assert.ok(Math.abs(width-1.8)<.01&&Math.abs(height-2.2)<.01)
+      assert.ok(height-Math.max(...result.heights)>.2)
+    }
     if(!process.env.SCALE_BASELINE&&buildings.some(([,type])=>type==='house')){
       const {width,height}=result.door
       assert.ok(width>=.82&&width<=.86)

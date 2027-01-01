@@ -10,7 +10,6 @@ import {availableWorker} from './workforce.js'
 export const smallIslands=settings=>isGenerated(settings)&&settings.terrainKind===5
 const point=e=>[e.x,e.z]
 const depotRadius=footprint({type:'settlement',owner:0})
-const radius=footprint({type:'barracks',owner:0})
 const dockRadius=footprint({type:'dock',owner:0})
 
 // Use only the filtered snapshot. Recheck candidates in priority order with
@@ -19,15 +18,16 @@ function open(view,owner,kind,x,z){
   return visionAt(view,x,z)==='2'&&!checkSite(view.entities,owner,kind,{x,z},view.settings,Infinity,view.aviation,view.wonders,view.housing).error
 }
 
-export function siteFor(town,view,reserved,dock){
+export function siteFor(town,view,reserved,dock,kind='barracks'){
   const generated=isGenerated(view.settings)
+  const radius=footprint({type:kind,owner:town.owner,housing:view.housing})
   const sites=decide(kernel.camp_sites,{
-    town:point(town),generated,river:hasRiver(view.settings),radius,depot_radius:depotRadius,
+    town:point(town),tick:view.tick??0,generated,river:hasRiver(view.settings),radius,depot_radius:depotRadius,
     reserved:reserved?point(reserved):null,dock:dock?point(dock):null,
     obstacles:view.entities.map(e=>({at:point(e),kind:e.type,neutral:e.owner<0,own:e.owner===town.owner}))
   })
   // Legacy scenarios use the original border and clearance checks in Rust.
-  for(const [x,z] of sites)if(!generated||open(view,town.owner,'barracks',x,z))return {x,z}
+  for(const [x,z] of sites)if(!generated||open(view,town.owner,kind,x,z))return {x,z}
 }
 
 // Preserve the exact trigonometric results of the existing host for land maps.

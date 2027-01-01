@@ -45,7 +45,7 @@ import {assignLane,shareBridge} from './bridge.js'
 import {traffic,reserve} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
-import {continentalAirfield,isShoreBuilding,buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
+import {housingVersion,continentalAirfield,isShoreBuilding,buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
 import {civic,isTown,staffCount,foundation,surveyRadius} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
@@ -107,7 +107,8 @@ export function createGame(count=2,input,scenario) {
     input=scenarioSettings(scenario)
   }
   const settings=settingsFor(input,undefined,count)
-  const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
+  const large=!scenario&&isGenerated(settings)&&settings.mapSize===8
+  const layout=isGenerated(settings)?generatedMap(settings,large):startingMap(count,settings.seed)
   const game = { settings,movement:8,construction:2,harvest:scenario?1:2,hunting:1,fishing:1,ballistics:2,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.volley=1
@@ -124,7 +125,7 @@ export function createGame(count=2,input,scenario) {
     if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=continentalAirfield(settings)?4:isGenerated(settings)?3:2
     game.wonders=isGenerated(settings)&&settings.mapSize===8?2:1
-    if(isGenerated(settings)&&settings.mapSize===8)game.housing=1
+    if(large)game.housing=2
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
   }
@@ -139,6 +140,7 @@ export function createGame(count=2,input,scenario) {
     for(const [type,x,z] of layout.camps[i]){
       const owner=type==='town'||type==='barracks'||type==='soldier'||type==='villager'?i:-1
       const entity=spawn(game,type,owner,x,z)
+      if(large&&type==='barracks')entity.housing=2
       if(type==='town')entity.staff=civic.town.min
       if(type==='soldier')equip(entity,troop)
     }
@@ -511,7 +513,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
       if(structure==='siege'&&!kernel.siege_available(game.siege,p.epoch))return 'epoch'
       if(structure==='archery'?!canBuildRange(p):['farm','granary','university','hospital'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
       const arena=arenaVersion(structure,game.wonders)
-      const housing=structure==='house'?game.housing:undefined
+      const housing=housingVersion(structure,game.housing)
       const r=radius({type:structure,owner,arena,housing})
       const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings,chainStart,game.aviation,game.wonders,game.housing)
       if(error)return error

@@ -23,7 +23,7 @@ export function visionAt(view,x,z){
 function access(vision,e,width,own=false,memory=false,exact=false){
   if(exact){
     const explored=memory&&vision[kernel.vision_index(e.x,e.z,width)]!=='0'
-    return kernel.sight_access(e.x,e.z,own,!!e.planned,memory,explored,e.arena===2,e.housing===1)
+    return kernel.sight_access(e.x,e.z,own,!!e.planned,memory,explored,e.arena===2,e.housing??0)
   }
   const level=vision.charCodeAt(kernel.vision_index(e.x,e.z,width))
   return kernel.vision_access(level,own,!!e.planned,memory)
@@ -33,7 +33,7 @@ const visible = (vision,entity,width,exact) => access(vision,entity,width,false,
 
 export function seesContact(observer,target,extra=0,settings,forts,revision){
   const covers=revision===1?kernel.vision_distance:kernel.vision_covers
-  const sight=entitySight(observer,extra,forts)+(target.arena===2?kernel.arena_radius():target.housing===1?kernel.housing_radius():0)
+  const sight=entitySight(observer,extra,forts)+(target.arena===2?kernel.arena_radius():target.housing===1?kernel.housing_radius():target.housing===2?kernel.barracks_radius():0)
   return !target.planned&&(!target.hunter||detectsHunter(observer,target,sight))&&
     !!covers(observer.x,observer.z,target.x,target.z,sight,worldSize(settings))
 }

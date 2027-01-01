@@ -55,6 +55,7 @@ try{
         ['-continental',/Bauradius 12 m.*je 32 Bögen.*2,92 m Geschosshöhe.*Sechs Sitzreihen mit vier Treppen/]
       ]],
       ['extras','Ruinen','ruin-colosseum-continental',[''],[['',/Ruine der Kontinentalarena.*Bauradius 12 m/]]],
+      ['extras','Ruinen','ruin-barracks-continental',[''],[['',/Ruine der Kontinentalkaserne.*Bauradius von 6 m/]]],
       ['extras','Ruinen','ruin-house-continental',[''],[['',/Ruine des Kontinentalhauses.*Bauradius von 4 m/]]],
       ['live','Gebäude','airfield-s',[2,3],[
         ['',/20 × 1,6 m.*−10 bis \+10 m.*Z = 1,06 m/],

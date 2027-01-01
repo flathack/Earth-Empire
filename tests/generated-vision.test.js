@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {broadcastViews,canTarget,playerView,seesContact,updateVision,visionAt} from '../src/visibility.js'
+import {siteFor} from '../src/bot-sites.js'
 import {botCommands} from '../src/bot.js'
 import {createGame,command,step} from '../src/sim.js'
 import {landPoint,landSegment} from '../web/terrain-rules.js'
@@ -44,6 +45,20 @@ test('distant contacts in the same outer quadrant stay hidden after reload and c
   const view=playerView(game,0,fog[0])
   assert.equal(visionAt(view,mine.x,mine.z),'1')
   assert.deepEqual(view.entities.map(e=>[e.id,e.hp,!!e.remembered]),[[1,100,false],[4,100,true]])
+})
+
+test('continental barracks search moves on after an unseen deposit blocks a site',()=>{
+  const game=createGame(2,settings(8,0))
+  const view=playerView(game,0,updateVision(game)[0])
+  const town=view.entities.find(e=>e.type==='town')
+  const attempt=tick=>{
+    const point=siteFor(town,{...view,tick})
+    assert.ok(point)
+    return command(game,0,{type:'build',kind:'barracks',ids:[3],...point})
+  }
+  assert.equal(attempt(0),'occupied')
+  assert.equal(attempt(120),null)
+  assert.equal(game.entities.at(-1).housing,2)
 })
 
 test('computer builds and explores on dry ground beyond the old river boundary',()=>{

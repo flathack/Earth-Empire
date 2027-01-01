@@ -71,6 +71,24 @@ function build(type,arena,housing){
   const rand=sequence(seedFor(type))
   const w=workshop(),r=footprint({type,housing}),size=Math.max(.52,r*.92)
   const clay=finish('clay'),wood=finish('wood')
+  if(type==='barracks'&&housing===2){
+    // Preserve the actual perimeter and open doorway. Fragments stay at
+    // masonry scale rather than inflating the compact lodge's debris.
+    for(const sign of [-1,1]){
+      for(let i=0;i<10;i++){
+        const x=(i-4.5)*.8
+        if(sign>0&&Math.abs(x)<1)continue
+        block(w,rand,size,x,sign*2.39,0,.24+rand()**2*1.12,.32,.76,stone[i%5])
+      }
+      for(let i=0;i<6;i++)
+        block(w,rand,size,sign*3.86,(i-2.5)*.76,0,.22+rand()**2*1.4,.74,.34,stone[i%5])
+      for(let i=0;i<4;i++)
+        beam(w,rand,2.6,sign*(1+rand()*1.7),rand()*3-1.5,rand()*Math.PI,1.55+rand()*1.5,charred[i%3])
+    }
+    for(let i=0;i<48;i++)
+      rock(w,rand,size,rand()*8.64-4.32,rand()*6.6-3.3,.09+.28*rand(),stone[i%5])
+    return w.finishBatch()
+  }
   if(type==='colosseum'&&arena===2){
     // Leave broken piers on the original ellipse, with human-scale debris.
     for(let i=0;i<32;i++){
@@ -184,7 +202,8 @@ function build(type,arena,housing){
 
 export function ruinModel(type,arena,housing){
   if(!hasRuin(type))return null
-  const key=type==='colosseum'&&arena===2?'continental-colosseum':type==='house'&&housing===1?'continental-house':type
+  const key=type==='colosseum'&&arena===2?'continental-colosseum':type==='house'&&housing===1?'continental-house':
+    type==='barracks'&&housing===2?'continental-barracks':type
   if(!templates.has(key))templates.set(key,build(type,arena,housing))
   return templates.get(key).clone()
 }
@@ -195,7 +214,7 @@ export function ruins(scene,height,limit=48){
     if(!hasRuin(type)||!Number.isFinite(x)||!Number.isFinite(z))return
     const node=ruinModel(type,arena,housing)
     node.position.set(x,height(x,z),z)
-    node.rotation.y=type==='colosseum'&&arena===2?0:Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
+    node.rotation.y=type==='colosseum'&&arena===2||type==='barracks'&&housing===2?0:Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
     scene.add(node)
     active.push(node)
     if(active.length>limit){
