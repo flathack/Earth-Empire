@@ -49,7 +49,7 @@ try{
   await p.selectOption('#crew','0')
   await status(p,'[data-citizen="1"][data-phase=Idle]')
   if(spatial)await remote(p,1,false)
-  assert.ok(await p.isDisabled('#expedition'))
+  assert.ok(await p.isEnabled('#expedition'))
   assert.ok(await p.isDisabled('#north'))
   assert.ok(await p.isHidden('#recall'))
   assert.ok(await w.isHidden('#logging'))

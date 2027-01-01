@@ -173,6 +173,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
     travel.land.visible=wasRemote
     if(!state)return
     const far=!!state.journey&&hypot(...state.at)>(wasRemote?70:85)
+    if(switched)travel.reset()
     if(!far){
       if(wasRemote||!state.journey||hypot(...state.at)<76)travel.reset()
       else travel.prepare(state.journey.up)
@@ -191,18 +192,19 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
     for(const [i,w] of workers.entries()){
       const actor=crew[i]
       // Never project a remote traveller into the camp's flat height grid.
-      const shown=i===selected||!far&&(!w.journey||hypot(...w.at)<=85)
+      const at=i===selected?renderedAt:far&&w.journey?travel.project(w.journey.up):w.at
+      const shown=i===selected||(far?!!w.journey&&hypot(...at)<=85:!w.journey||hypot(...at)<=85)
       const reappeared=shown&&!actor.node.visible
       actor.node.visible=shown
       if(!actor.state||w.tick!==actor.state.tick||local.changed||reappeared||switched&&i===selected){
         const now=performance.now()
         actor.duration=actor.state?T.MathUtils.clamp(now-actor.started,75,260):100
         actor.started=now
-        if(shown&&i!==selected&&(!visible||!actor.state||wasRemote&&!far||reappeared))actor.node.position.set(w.at[0],ground(...w.at),w.at[1])
+        if(shown&&i!==selected&&(!visible||!actor.state||local.changed||reappeared))actor.node.position.set(at[0],ground(...at),at[1])
         actor.from=[actor.node.position.x,actor.node.position.z]
       }
       actor.state=w
-      actor.to=i===selected?renderedAt:w.at
+      actor.to=at
     }
     worker=state
     trees.forEach((tree,i)=>{tree.visible=!far&&state.stock[i]>0})

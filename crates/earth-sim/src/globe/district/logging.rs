@@ -121,7 +121,9 @@ pub struct Logging {
     helpers: [Hand; 3],
     slot: usize,
     stopping: bool,
-    route: Vec<crate::globe::Pose>,
+    routes: [Vec<crate::globe::Pose>; 4],
+    // Oldest route moves first. Later travellers yield at crossings.
+    priority: Vec<usize>,
     march: Option<patrol::March>,
     district: District,
     state: Worker,
@@ -171,7 +173,8 @@ impl Logging {
             slot: 2,
             stopping: false,
             march: None,
-            route: vec![],
+            routes: Default::default(),
+            priority: vec![],
             district,
             state,
             effort: 0.,
@@ -184,14 +187,10 @@ impl Logging {
     pub fn workers(&self) -> [&Worker; 4] {
         std::array::from_fn(|i| self.actor(i + 2))
     }
-    // A single route can span many ticks. Keep its owner in the solver
-    // slot until arrival back at camp, but preserve public worker IDs.
+    // Only the radial patrol keeps the solver slot between ticks.
     fn select_scout(&mut self, worker: u32) -> bool {
         if !(2..=5).contains(&worker) || self.march.is_some() {
             return false;
-        }
-        if self.state.journey.is_some() {
-            return self.slot == worker as usize;
         }
         if worker != 2 {
             self.swap_hand(worker as usize)
@@ -199,7 +198,7 @@ impl Logging {
         true
     }
     fn release_scout(&mut self) {
-        if self.slot != 2 && self.march.is_none() && self.state.journey.is_none() {
+        if self.slot != 2 && self.march.is_none() {
             self.swap_hand(self.slot)
         }
     }
@@ -241,7 +240,8 @@ impl Logging {
         let owner = self.slot;
         if !(2..=5).contains(&worker)
             || body != self.district.centre.body()
-            || slot == owner && (self.march.is_some() || self.state.journey.is_some())
+            || slot == owner && self.march.is_some()
+            || self.actor(slot).journey.is_some()
         {
             return false;
         }
@@ -310,11 +310,12 @@ impl Logging {
         if self.march.is_some() || self.workers().iter().any(|w| p.hits(w.at, PERSON, true)) {
             return Err(Failure::Occupied);
         }
-        self.district.place(body, p)?;
-        if self.state.journey.is_some() && !self.replan().await {
-            self.district.plots.pop();
+        let mut candidate = self.clone();
+        candidate.district.place(body, p)?;
+        if !candidate.replan_all().await {
             return Err(Failure::Access);
         }
+        *self = candidate;
         self.path.clear();
         for h in &mut self.helpers {
             h.path.clear()
@@ -328,27 +329,33 @@ impl Logging {
         {
             return Err(Failure::Occupied);
         }
-        if let Some(journey) = plan.state.journey {
-            // Terrain and buildings were locked during the search, but a
-            // colleague may now be standing on a previously clear segment.
-            for slot in 2..=5 {
-                let at = self.actor(slot).at;
-                if slot != plan.slot
-                    && at != plan.actor(slot).at
-                    && !plan.allows_camp_step(journey, at)
-                {
-                    return Err(Failure::Access);
-                }
-            }
-            if self.actor(plan.slot).at != plan.state.at || !self.select_scout(plan.slot as u32) {
+        // A changed camp position must clear every proposed route.
+        for slot in 2..=5 {
+            let actor = self.actor(slot);
+            if actor.at != plan.actor(slot).at
+                && (plan.actor(slot).journey.is_some()
+                    || !plan
+                        .priority
+                        .iter()
+                        .all(|&id| plan.route_clear(id, actor.location.up())))
+            {
                 return Err(Failure::Access);
             }
-            self.state.journey = Some(journey);
-            self.state.phase = plan.state.phase;
-            self.state.patrol = None;
-            self.state.source = None;
-            self.route = plan.route;
         }
+        for &slot in &plan.priority {
+            let planned = plan.actor(slot);
+            let live = if slot == 2 {
+                &mut self.state
+            } else {
+                &mut self.helpers[slot - 3].state
+            };
+            live.journey = planned.journey;
+            live.phase = planned.phase;
+            live.patrol = None;
+            live.source = None;
+        }
+        self.priority = plan.priority;
+        self.routes = plan.routes;
         if let Some(p) = plot {
             self.district.plots.push(p);
             self.path.clear();
@@ -523,7 +530,26 @@ impl Logging {
     fn tick_workers(&mut self, advance_scout: bool) {
         // Step the scout first. Restore canonical slot order for camp work,
         // skipping the scout even on the exact tick of returning home.
-        let scout = (self.march.is_some() || self.state.journey.is_some()).then_some(self.slot);
+        let scout = self.march.is_some().then_some(self.slot);
+        if advance_scout && !self.priority.is_empty() {
+            for i in 0..self.priority.len() {
+                let slot = self.priority[i];
+                if slot != 2 {
+                    self.swap_hand(slot)
+                }
+                self.step(None);
+                if slot != 2 {
+                    self.swap_hand(slot)
+                }
+            }
+            self.priority.retain(|&slot| {
+                if slot == 2 {
+                    self.state.journey.is_some()
+                } else {
+                    self.helpers[slot - 3].state.journey.is_some()
+                }
+            });
+        }
         if let Some(slot) = scout {
             if advance_scout {
                 self.step(None);
@@ -533,7 +559,9 @@ impl Logging {
             }
         }
         for slot in 2..=5 {
-            if Some(slot) == scout || matches!(self.actor(slot).phase, Phase::Idle | Phase::Blocked)
+            if Some(slot) == scout
+                || self.actor(slot).journey.is_some()
+                || matches!(self.actor(slot).phase, Phase::Idle | Phase::Blocked)
             {
                 continue;
             }
@@ -546,7 +574,7 @@ impl Logging {
             }
         }
         if let Some(slot) = scout.filter(|&s| s != 2)
-            && (self.march.is_some() || self.actor(slot).journey.is_some())
+            && self.march.is_some()
         {
             self.swap_hand(slot);
         }
@@ -580,13 +608,15 @@ impl Logging {
         // Leave its remaining segments clear until the scout passes.
         if let Some(id) = scout {
             let hand = &self.helpers[(if id == 2 { self.slot } else { id }) - 3];
-            if let Some(march) = &self.march {
-                if !march.allows(&hand.state, &hand.path, at, self.clearance_scale()) {
-                    return;
-                }
-            } else if let Some(journey) = hand.state.journey
-                && !self.allows_camp_step(journey, at)
+            if let Some(march) = &self.march
+                && !march.allows(&hand.state, &hand.path, at, self.clearance_scale())
             {
+                return;
+            }
+        }
+        if !self.priority.is_empty() {
+            let n = self.address(at).up();
+            if !self.priority.iter().all(|&id| self.route_clear(id, n)) {
                 return;
             }
         }
@@ -846,6 +876,112 @@ mod tests {
 #[cfg(test)]
 mod crew_tests {
     use super::*;
+
+    #[test]
+    fn later_traveller_yields_then_crosses_the_same_point() {
+        let b = Body::new(0, 2048.).unwrap();
+        let mut g = Logging::new(District::new(b, 42, 0).unwrap());
+        let origin = g.district.centre;
+        let goal = |x, z| Some(crate::globe::settlement::offset(origin, x, z).up());
+        assert!(finish(g.travel_sliced(b, 5, goal(-10., 42.))));
+        assert!(finish(g.travel_sliced(b, 2, goal(0., 32.))));
+        for _ in 0..400 {
+            g.tick()
+        }
+        assert!(finish(g.travel_sliced(b, 5, goal(10., 42.))));
+        assert!(finish(g.travel_sliced(b, 2, goal(0., 52.))));
+        let mut waited = false;
+        for _ in 0..100 {
+            let previous = g.actor(2).location;
+            g.tick();
+            let later = g.actor(2);
+            let earlier = g.actor(5);
+            assert!(later.location.distance(earlier.location).unwrap() >= 0.7 - 1e-8);
+            if later.phase == Phase::Travelling && previous == later.location {
+                assert_eq!(earlier.phase, Phase::Travelling);
+                waited = true;
+            }
+        }
+        assert!(waited);
+        assert_eq!(g.actor(2).phase, Phase::Stationed);
+        assert_eq!(g.actor(5).phase, Phase::Stationed);
+    }
+
+    #[test]
+    fn four_crossing_trips_build_retarget_and_return_independently() {
+        let b = Body::new(0, 2048.).unwrap();
+        let mut g = Logging::new(District::new(b, 42, 0).unwrap());
+        let target = |x| crate::globe::settlement::offset(g.district.centre, x, 55.).up();
+        let goals = [target(15.), target(5.), target(-5.), target(-15.)];
+        let revised = target(25.);
+        let tick = |g: &mut Logging| {
+            g.tick();
+            for (i, u) in g.workers().iter().enumerate() {
+                for v in &g.workers()[..i] {
+                    assert!(u.location.distance(v.location).unwrap() >= 0.7 - 1e-8);
+                }
+            }
+        };
+        for i in [3, 1, 2, 0] {
+            let mut job = Planning::travel_for(g.clone(), b, i as u32 + 2, Some(goals[i]));
+            commit(&mut job, &mut g).unwrap();
+        }
+        for _ in 0..20 {
+            tick(&mut g)
+        }
+        let before = g.workers().map(Clone::clone);
+        let mut duplicate = Planning::travel_for(g.clone(), b, 3, Some(goals[0]));
+        assert!(commit(&mut duplicate, &mut g).is_err());
+        assert_eq!(before, g.workers().map(Clone::clone));
+        let mut build = Planning::place(
+            g.clone(),
+            b,
+            Plot {
+                at: [13., 12.],
+                yaw: 0.,
+                airfield: false,
+            },
+        );
+        commit(&mut build, &mut g).unwrap();
+        let mut change = Planning::travel_for(g.clone(), b, 3, Some(revised));
+        commit(&mut change, &mut g).unwrap();
+        for _ in 0..500 {
+            tick(&mut g)
+        }
+        for (i, w) in g.workers().iter().enumerate() {
+            assert_eq!(w.phase, Phase::Stationed);
+            let goal = if i == 1 { revised } else { goals[i] };
+            assert!(
+                w.location
+                    .up()
+                    .iter()
+                    .zip(goal)
+                    .all(|(a, b)| (a - b).abs() < 1e-8)
+            );
+        }
+        for i in [4, 2, 5, 3] {
+            let mut recall = Planning::travel_for(g.clone(), b, i, None);
+            commit(&mut recall, &mut g).unwrap();
+            assert_eq!(g.actor(i as usize).phase, Phase::Recalling);
+            if i == 4 {
+                for _ in 0..250 {
+                    tick(&mut g)
+                }
+                assert_eq!(g.actor(4).phase, Phase::Idle);
+                assert_eq!(g.priority.len(), 3);
+            }
+        }
+        for _ in 0..500 {
+            tick(&mut g)
+        }
+        assert!(g.priority.is_empty());
+        assert!(
+            g.workers()
+                .iter()
+                .all(|w| w.phase == Phase::Idle && w.journey.is_none())
+        );
+    }
+
     fn commit(job: &mut Planning, g: &mut Logging) -> Result<(), Failure> {
         loop {
             if let Poll::Ready(status) = job.advance_live(g) {
@@ -1187,7 +1323,7 @@ mod crew_tests {
                     assert!(g.assign(body, id, None));
                     assert!(g.assign(body, id, Some([11, 10, 8, 6][id as usize - 2])));
                     assert_eq!(&before, g.workers()[i]);
-                    assert_eq!(g.slot, scout as usize);
+                    assert_eq!(g.slot, if patrol { scout as usize } else { 2 });
                 }
                 let mut stopped = [false; 4];
                 for _ in 0..300 {

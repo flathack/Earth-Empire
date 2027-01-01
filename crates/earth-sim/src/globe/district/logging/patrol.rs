@@ -46,7 +46,7 @@ impl Logging {
         self.patrol_for(body, 2, goal)
     }
     pub fn patrol_for(&mut self, body: Body, worker: u32, goal: Point) -> bool {
-        if self.state.journey.is_some() || !self.select_scout(worker) {
+        if !self.priority.is_empty() || !self.select_scout(worker) {
             return false;
         }
         let accepted = self.begin_patrol(body, goal);

@@ -177,7 +177,17 @@ Mit gesetzter `EARTH_URL` startet `GPU=1 node tests/district-patrol.mjs` die Nor
 
 ### Auswahl während der Reise
 
-Pro Siedlung kann zurzeit ein Bürger auf Erkundung oder Fernreise sein. Mit der Bürgerliste kannst du jederzeit zwischen Lager und Reisendem wechseln. Wähle im Lager einen anderen Bürger für **Holz sammeln**, **Arbeit stoppen**, **Abliefern und stoppen** oder einen Laufauftrag. Wähle den Reisenden wieder aus, um sein **Fernziel** zu ändern oder ihn zurückzurufen. Bis zur Rückkehr bleiben weitere Fernreisen und Erkundungen gesperrt.
+Seit [#519](https://github.com/flathack/Earth-Empire/issues/519) können alle vier Bürger gleichzeitig auf Fernreise gehen. Wähle nach der Wegprüfung den nächsten freien Bürger und gib ihm ein eigenes **Fernziel**. **Zurückrufen** und Zielwechsel gelten jeweils für den ausgewählten Bürger. Wer im Lager bleibt, kann weiter laufen und Holz sammeln. Die kurze Erkundung mit automatischer Rückkehr bleibt ein Einzelauftrag und ist während einer Fernreise gesperrt.
+
+Bei einer Kreuzung wartet der später aufgebrochene Bürger, bis der ältere Weg frei ist. Ein geändertes Ziel oder ein Rückruf kommt in der Reihenfolge nach hinten. Der Server reserviert die Zielpunkte und prüft nach Bau oder Zielwechsel die betroffenen Wege erneut. Scheitert die Prüfung, bleiben die bisherigen Aufträge erhalten. Während einer Wegsuche warten die Fernreisenden gemeinsam. Im Lager laufen bestehende Arbeiten weiter.
+
+Mit gesetzter `EARTH_URL` prüft `node tests/district-multi.mjs` vier getrennte Ziele, die Auswahl in zwei Browserprofilen und die Rückkehr. Mit `GPU=1` wechseln beide Kameras zusätzlich zwischen den Bürgern im Fernbereich.
+
+| Besitzer folgt Bürger 4 | Zuschauer folgt Bürger 1 |
+| --- | --- |
+| [![Bürger 4 mit einem zweiten Reisenden am Hang](bilder/multi-519-owner.jpg)](bilder/multi-519-owner.jpg) | [![Bürger 1 im Wald](bilder/multi-519-watch.jpg)](bilder/multi-519-watch.jpg) |
+
+Der Auswahlring verschwindet am Hang teilweise im Boden ([#520](https://github.com/flathack/Earth-Empire/issues/520)).
 
 Die Kamera des Zuschauers folgt dem Aufbruch automatisch, bis er selbst einen Bürger wählt. Die Auswahl bleibt dann unabhängig vom Besitzer, auch beim Rückruf. Der Zuschauer kann weiterhin keine Aufträge erteilen. Beide sehen denselben Holzbestand.
 

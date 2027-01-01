@@ -243,7 +243,8 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
     if(watch||!ready||planning||marching()||worker.journey||ws.readyState!==WebSocket.OPEN)return
     if(Math.hypot(x,z)>=19){
       if(workers.some(away)){
-        notice.textContent=t('Es ist bereits ein Bürger unterwegs.','A citizen is already scouting.')
+        notice.textContent=workers.some(patrolling)?t('Es ist bereits ein Bürger unterwegs.','A citizen is already scouting.'):
+          t('Für weitere Reisen „Fernziel“ wählen.','Choose Destination to send another citizen.')
         return
       }
       if(worker.phase!=='Idle'||worker.load){
@@ -307,7 +308,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
       if(picker.options[i].text!==title)picker.options[i].text=title
     })
     picker.selectedIndex=selected
-    travel.disabled=busy&&!worker.journey||worker.load>0||worker.phase!=='Idle'&&!worker.journey
+    travel.disabled=workers.some(patrolling)||worker.load>0||worker.phase!=='Idle'&&!worker.journey
     recall.hidden=!!watch||!worker.journey
     recall.disabled=worker.phase==='Recalling'
     $('north').disabled=$('south').disabled=planning||busy||worker.load>0||worker.phase!=='Idle'
@@ -356,7 +357,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
       const next=packet.workers??[packet.worker]
       // A new observer follows the departure until they choose their own view.
       const scout=next.findIndex(away)
-      if(scout>=0&&watch&&!manual)selected=scout
+      if(scout>=0&&watch&&!manual&&!away(next[selected]))selected=scout
       if(worker&&!watch){
         if(packet.worker.wood>worker.wood||packet.plots.length>placed.length)sound.effect('complete')
         if(next.some((w,i)=>w.phase==='Cutting'&&workers[i]?.phase!=='Cutting'))sound.effect('wood')

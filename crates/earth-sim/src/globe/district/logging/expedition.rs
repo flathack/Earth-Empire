@@ -187,12 +187,17 @@ impl Field {
     }
 }
 impl Logging {
-    pub(super) fn allows_camp_step(&self, j: Journey, at: Point) -> bool {
+    pub(super) fn route_clear(&self, slot: usize, n: Vector) -> bool {
+        let Some(j) = self.actor(slot).journey else {
+            return true;
+        };
         let body = self.district.centre.body();
         let limit = libm::cos(2. * PERSON / body.radius());
-        let n = self.district.position(at).unwrap().up();
+        if dot(n, j.up) >= limit {
+            return false;
+        }
         let mut start = body.pose(j.up, j.forward).unwrap();
-        for &end in self.route.iter().rev() {
+        for &end in self.routes[slot - 2].iter().rev() {
             if !arc_clear(facing(start, end), start.distance(end).unwrap(), n, limit) {
                 return false;
             }
@@ -204,11 +209,22 @@ impl Logging {
     fn field(&self) -> Field {
         let centre = self.district.centre;
         let r = centre.body().radius();
-        let obstacles = self
+        let mut obstacles: Vec<_> = self
             .blockers(self.district.half, 1.)
             .into_iter()
             .map(|[x, z, size]| (offset(centre, x, z).up(), libm::cos((size + PERSON) / r)))
             .collect();
+        // Remote positions lie outside the local obstacle window. Reserve
+        // their exact spherical positions and the ends of earlier routes.
+        let limit = libm::cos(2. * PERSON / r);
+        for &id in &self.priority {
+            if id == self.slot {
+                continue;
+            }
+            let j = self.actor(id).journey.unwrap();
+            obstacles.push((j.up, limit));
+            obstacles.push((j.target.up(), limit));
+        }
         Field {
             surface: self.district.surface,
             obstacles,
@@ -231,12 +247,41 @@ impl Logging {
         worker: u32,
         goal: Option<Vector>,
     ) -> bool {
-        if !self.select_scout(worker) {
+        let mut candidate = self.clone();
+        if !candidate.select_scout(worker) {
             return false;
         }
-        let accepted = self.plan_trip(body, goal).await;
-        self.release_scout();
-        accepted
+        let changed = candidate.state.journey.is_some();
+        let id = worker as usize;
+        if !candidate.plan_trip(body, goal).await {
+            return false;
+        }
+        candidate.release_scout();
+        candidate.priority.retain(|&s| s != id);
+        candidate.priority.push(id);
+        // Changing priority can put the new last traveller inside a
+        // previously lower-priority path. Re-certify before publishing.
+        if changed && candidate.priority.len() > 1 && !candidate.replan_all().await {
+            return false;
+        }
+        *self = candidate;
+        true
+    }
+    pub(super) async fn replan_all(&mut self) -> bool {
+        for i in 0..self.priority.len() {
+            let slot = self.priority[i];
+            if slot != 2 {
+                self.swap_hand(slot)
+            }
+            let ok = self.replan().await;
+            if slot != 2 {
+                self.swap_hand(slot)
+            }
+            if !ok {
+                return false;
+            }
+        }
+        true
     }
     async fn plan_trip(&mut self, body: Body, goal: Option<Vector>) -> bool {
         if self.district.centre.body() != body
@@ -294,7 +339,7 @@ impl Logging {
         };
         self.state.patrol = None;
         self.state.source = None;
-        self.route = route;
+        self.routes[self.slot - 2] = route;
         true
     }
     pub(super) async fn replan(&mut self) -> bool {
@@ -303,18 +348,29 @@ impl Logging {
         if self.state.phase == Phase::Stationed {
             return field.open(start, 0.);
         }
-        let Some(route) = field.route(start, *self.route.first().unwrap()).await else {
+        let Some(route) = field
+            .route(start, *self.routes[self.slot - 2].first().unwrap())
+            .await
+        else {
             return false;
         };
         self.state.journey.as_mut().unwrap().remaining = length(start, &route);
-        self.route = route;
+        self.routes[self.slot - 2] = route;
         true
     }
     pub(super) fn travel_tick(&mut self) {
         let start = self.here();
-        let end = *self.route.last().unwrap();
+        let end = *self.routes[self.slot - 2].last().unwrap();
         let speed = land_citizen_speed(false, 0, 0).min(f64::from(vision_radius(false, false, 0)));
         let next = start.approach(end, speed).unwrap();
+        for &id in &self.priority {
+            if id == self.slot {
+                break;
+            }
+            if !self.route_clear(id, next.up()) {
+                return;
+            }
+        }
         let moved = start.distance(next).unwrap();
         let j = self.state.journey.as_mut().unwrap();
         j.travelled += moved;
@@ -328,9 +384,9 @@ impl Logging {
             .local(self.district.centre)
             .unwrap_or([0., std::f64::consts::PI * next.body().radius()]);
         if next.up() == end.up() || next.distance(end).unwrap() < 1e-8 {
-            self.route.pop();
+            self.routes[self.slot - 2].pop();
         }
-        if self.route.is_empty() {
+        if self.routes[self.slot - 2].is_empty() {
             j.remaining = 0.;
             if j.recall {
                 self.state.journey = None;
@@ -455,13 +511,13 @@ mod tests {
         for _ in 0..10 {
             g.tick()
         }
-        let saved = g.route.clone();
+        let saved = g.routes.clone();
         let blocked = Plot {
             at: [0., 26.],
             ..plot
         };
         g.place(b, blocked).unwrap();
-        assert_ne!(saved, g.route);
+        assert_ne!(saved, g.routes);
         for _ in 0..400 {
             g.tick();
             assert!(!plot.hits(g.state.at, PERSON, true));
