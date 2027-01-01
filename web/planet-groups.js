@@ -1,3 +1,5 @@
+export const groupKeys='1234567890'
+
 // The server supplies only contacts on the viewed body. Never prune another
 // body's groups while the player is away.
 export function groupSlots(room,seat){
@@ -16,7 +18,7 @@ export function groupSlots(room,seat){
   function visit(body,units,limit){
     const live=new Set(units)
     const raw=memory.get(body)
-    const slots=Array.from({length:5},(_,i)=>{
+    const slots=Array.from({length:groupKeys.length},(_,i)=>{
       const slot=raw?.[i]
       const ids=Array.isArray(slot?.ids)?[...new Set(slot.ids.filter(id=>live.has(id)))].slice(0,limit):[]
       if(!ids.length)return null

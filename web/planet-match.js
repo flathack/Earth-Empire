@@ -8,7 +8,7 @@ import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
 import {planetRadii,readSession,writeSession,clearSession} from './planet-sessions.js'
 import {constructionSites} from './globe-sites.js'
-import {groupSlots} from './planet-groups.js'
+import {groupKeys,groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
 import {kernel} from './kernel.js'
 
@@ -158,13 +158,13 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
     let formation='Line'
     const groups=$('groups'),assign=document.createElement('button')
     let bank,slots=[],assigning=false
-    const buttons=Array.from({length:5},(_,i)=>{
+    const buttons=Array.from(groupKeys,(_,i)=>{
       const button=document.createElement('button')
       button.onclick=event=>useSlot(i,assigning||event.shiftKey||!slots[i])
       return button
     })
     assign.textContent=t('Belegen','Assign')
-    assign.title=t('Umschalt + 1–5 zum Speichern','Shift + 1–5 to save')
+    assign.title=t('Umschalt + 1–9, 0 zum Speichern','Shift + 1–9, 0 to save')
     assign.onclick=()=>{assigning=!assigning;paintSlots()}
     groups.ariaLabel=t('Einheitengruppen','Unit groups')
     groups.replaceChildren(...buttons,assign)
@@ -174,7 +174,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       assign.disabled=!canSave
       assign.ariaPressed=String(assigning)
       buttons.forEach((button,i)=>{
-        const ids=slots[i]?.ids,n=i+1
+        const ids=slots[i]?.ids,n=groupKeys[i]
         button.textContent=ids?n+'·'+ids.length:String(n)
         button.disabled=assigning?!canSave:!ids&&!canSave
         button.ariaPressed=String(!!ids&&ids[0]===selected&&ids.length===extra.size+1&&ids.slice(1).every(id=>extra.has(id)))
@@ -191,7 +191,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         bank.persist()
         assigning=false
         paintSlots()
-        $('notice').textContent=t('Gruppe '+(i+1)+' gespeichert.','Group '+(i+1)+' saved.')
+        $('notice').textContent=t('Gruppe '+groupKeys[i]+' gespeichert.','Group '+groupKeys[i]+' saved.')
       }else if(slot){
         const align=buttons[i].ariaPressed==='true'
         watching=null
@@ -431,9 +431,9 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         event.preventDefault()
         return selectIdle(event.shiftKey)
       }
-      if(config.formationLimit&&/^(Digit|Numpad)[1-5]$/.test(event.code)){
+      if(config.formationLimit&&/^(Digit|Numpad)[0-9]$/.test(event.code)){
         event.preventDefault()
-        return useSlot(Number(event.code.at(-1))-1,event.shiftKey||assigning)
+        return useSlot(groupKeys.indexOf(event.code.at(-1)),event.shiftKey||assigning)
       }
       if(event.key!=='Escape')return
       if(assigning){assigning=false;paintSlots();return}

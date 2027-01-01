@@ -10,6 +10,7 @@
 body{margin:0;color:#e9e9dc;background:#061016;font:15px/1.5 system-ui;color-scheme:dark}
 main{width:min(1440px,96%);margin:auto;min-height:100svh;display:grid;grid-template-columns:310px minmax(0,1fr);align-items:center}
 aside{padding:24px 12px 24px 24px}
+@media(min-width:801px){aside:has(#match:not([hidden])){max-height:100svh;overflow-y:auto;scrollbar-gutter:stable}}
 header,.pair,nav,dl{display:flex;justify-content:space-between;align-items:center;gap:12px}
 a{color:#ecd19b;text-underline-offset:4px}header{font-size:.77rem;letter-spacing:.14em;color:#dabb83}
 h1{font:2.55rem Georgia,serif;margin:1.5rem 0 .45rem}
@@ -90,6 +91,8 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #match #idle:disabled{color:#98adae;cursor:default}
 #groups{display:grid;grid-template-columns:repeat(5,1fr) auto;gap:4px}
 #groups button{padding:.32rem;background:#21373b;color:#ffe1a3;font-size:.86rem}
+#match #groups button{margin:0;padding:.4rem .1rem;font-variant-numeric:tabular-nums}
+#match #groups button:last-child{grid-area:1/6/3/7;padding-inline:.35rem}
 #groups button:disabled{color:#98adae;cursor:default}
 #groups button[aria-pressed=true],#groups button:enabled:hover{background:#e6c58d;color:#182223}
 #squad{width:100%;font-size:.87rem;color:#ffe1a3;background:#21373b;border-color:#587070}#squad:hover{background:#324e52}

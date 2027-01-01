@@ -490,6 +490,8 @@ window.addEventListener('keydown',e=>{
 },true)
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(.001*e.deltaY))}
 canvas.onkeydown=e=>{
+  // With Num Lock off, group keys also report ArrowLeft etc. Let the match handle them.
+  if(!$('match').hidden&&/^Numpad[0-9]$/.test(e.code))return
   const step=Math.min(.12,(camera.position.z-1)*.12)
   const moves={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}
   if(e.defaultPrevented)return
