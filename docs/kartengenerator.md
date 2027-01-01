@@ -67,7 +67,7 @@ Das mitgelieferte Grundspielhandbuch, gedruckte Seite 28, beschreibt unter „Ma
 | 5 | Kleine Inseln | Schmalere Inseln und eine freie Insel in der Mitte |
 | 6 | Turnierinseln | Wasser am Rand ab Small, Randkontakt bei Tiny |
 
-Für die Größen Tiny bis Gigantic verwenden wir vorläufig 128, 160, 208, 272, 352 und 448 Meter Seitenlänge. Die [Großkarten](grosskarten.md) ergänzen 768 und 1024 Meter. Die Klimakennungen 0, 1 und 2 stehen für gemäßigt, Winter und Wüste. Die acht möglichen Startrichtungen sind eine eigene Entscheidung.
+Für die Größen Tiny bis Gigantic verwenden wir vorläufig 128, 160, 208, 272, 352 und 448 Meter Seitenlänge. Die [Großkarten](grosskarten.md) ergänzen 768, 1024 und 2048 Meter. Die Klimakennungen 0, 1 und 2 stehen für gemäßigt, Winter und Wüste. Die acht möglichen Startrichtungen sind eine eigene Entscheidung.
 
 ## Klima und Bauflächen
 

@@ -15,6 +15,17 @@ Die drei Großkarten sind eigene Erweiterungen. Die bisherigen Indizes 0 bis 5, 
 
 Der Faktor 20,90 vergleicht zwei Größen in Earth Empire. Die 448 m für Gigantisch sind [vorläufig angesetzt](kartengenerator.md). Die [Kartenskripte beider Originalprofile](recherche/kartenskripte.md) liefern sechs Größenstufen. Für einen direkten Vergleich fehlen Messungen zur bebaubaren Fläche im Original.
 
+### Wie lange läuft ein Bürger über die Karte?
+
+Nach dem Kernel-Build misst `node tools/bench-map-crossing.mjs` die Spielzeit für einen Marsch von West nach Ost auf der Ebene im Grundprofil. Zwei Plätze, Startwert 42, ein Bürger ohne Boni. Start und Ziel liegen auf der Mittellinie jeweils zehn Meter vom Rand entfernt. Die Zeit umfasst Wegsuche und Umwege. Die Entfernung ist die Luftlinie.
+
+| Größe | Strecke | Takte | Spielzeit |
+| --- | ---: | ---: | ---: |
+| Gigantisch | 428 m | 1.270 | 2 min 7 s |
+| Kontinental | 2.028 m | 6.222 | 10 min 22,2 s |
+
+Das sind Messwerte der eigenen Simulation. Für den [Vergleich mit der Gold Edition](https://github.com/flathack/Earth-Empire/issues/334) muss auch dort die relative Strecke von rund 99 % der Kartenbreite auf einer ebenen Karte ohne Geschwindigkeitsboni gemessen werden. Startabstände und tatsächlich nutzbare Baufläche sind getrennt zu vergleichen.
+
 Der [Geländetest](bench/terrain66.json) prüfte für Kontinental je drei Karten pro Landschaft. In den sieben Gruppen mit `firstSize=8` waren 2.995 von 5.376 Hauspositionen frei. Auf Ebene waren es 739 von 768, auf kleinen Inseln 80 von 768. Die Stichprobe enthält auch Wasserflächen. Sie beschreibt die Chance auf einen freien Bauplatz an den Messpunkten. Wie viele zusammenhängende Städte Platz finden, hängt zusätzlich von Gebäudegrundrissen, Wegen und der Küstenlinie ab.
 
 ## Sicht, Bau und Bewegung
