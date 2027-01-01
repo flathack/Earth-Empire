@@ -290,6 +290,13 @@ try{
   await a.waitForFunction(id=>frameData.player.viewed_body===1&&frameData.entities.some(e=>e.id===id),villager)
   assert.ok(await a.evaluate(()=>frameData.entities.every(e=>e.owner===null||e.owner===0)))
 
+  assert.match(await a.innerText('#legend'),/Nahrungskisten/)
+  assert.match(await a.innerText('#legend'),/Holzpalette/)
+  await a.selectOption('#action','gather-Berries')
+  await a.click('#execute')
+  await a.waitForFunction(id=>frameData.entities.find(e=>e.id===id)?.carry===10,villager)
+  assert.ok(await a.evaluate(()=>frameData.entities.some(e=>e.kind==='Berries'&&e.hp===e.max_hp-10)))
+
   // Conclude match and verify final victory is persisted and replayed.
   b.once('dialog',dialog=>dialog.accept())
   await b.click('#resign')

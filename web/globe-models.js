@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {launchEffects} from './launch-effects.js'
 import {globeArrivals} from './globe-arrivals.js'
+import {lunarSupply,supplyModel} from './lunar-supplies.js'
 import {models,colors} from './models.js'
 import {pose,detail} from './people.js'
 import {treeDetail} from './tree-model.js'
@@ -42,10 +43,11 @@ export function surfaceModels(renderer,scene,camera,sphere){
     if(!loading&&frame.entities.length){
       loading=models().then(make=>{factory=make;refresh()}).catch(error=>console.warn('Globe models',error))
     }
+    const typeOf=kind=>lunarSupply(body,kind)??types[kind]
     const rows=new Map(frame.entities.map(row=>[row.id,row]))
     for(const entry of entries.values()){
       const row=rows.get(entry.e.id)
-      if(!row||radius!==body.radius||entry.epoch!==epoch(row)||types[row.kind]!==entry.e.type)remove(entry)
+      if(!row||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
     }
     function epoch(row){return row.owner===frame.player.seat?frame.player.epoch:3}
     if(radius!==body.radius){
@@ -68,7 +70,7 @@ export function surfaceModels(renderer,scene,camera,sphere){
       launches.set(id,Math.min(flight.elapsed,launches.get(id)??Infinity))
     }
     for(const row of rows.values()){
-      const type=types[row.kind]
+      const type=typeOf(row.kind)
       if(!type)continue
       let entry=entries.get(row.id)
       if(!entry){
@@ -91,8 +93,8 @@ export function surfaceModels(renderer,scene,camera,sphere){
       }
       const {order}=row
       entry.e.order={type:order?.Gather?'gather':order?.FoundBuilding?'build':order?.Attack?'attack':order?.MoveTo?'move':'idle'}
-      const resource=rows.get(order?.Gather?.resource_id)?.kind
-      entry.e.resource=resource==='Tree'?'wood':types[resource]
+      const resource=typeOf(rows.get(order?.Gather?.resource_id)?.kind)
+      entry.e.resource=resource==='tree'?'wood':resource
     }
   }
   const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere()
@@ -114,7 +116,7 @@ export function surfaceModels(renderer,scene,camera,sphere){
       const {root,e}=entry
       if(!show){root.visible=false;continue}
       if(!entry.node){
-        entry.node=factory(e,undefined,entry.epoch)
+        entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):factory(e,undefined,entry.epoch)
         root.add(entry.node)
         if(e.type==='launchpad')entry.effects=launchEffects(entry.node)
       }

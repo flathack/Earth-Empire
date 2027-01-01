@@ -23,6 +23,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     TownCentre:t('Siedlung','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
   }
+  const lunarKinds={...kinds,Tree:t('Holzpalette','Lumber pallet'),Berries:t('Nahrungskisten','Ration cases')}
+  const lunarOrders={Tree:t('Holz abholen','Collect lumber'),Berries:t('Nahrung abholen','Collect rations')}
+  const lunarDeposits={...deposits,Tree:'#edb765',Berries:'#86bc85',Mineral:'#beaf9c'}
   $('duel').textContent=t('Kugelpartie · 2 Spieler','Globe match · 2 players')
   $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value,epoch:+$('startAge').value})}
   if(hosting&&validAge)$('duel').click()
@@ -90,6 +93,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     socket.onopen=()=>send({v:1,...open})
     const canvas=$('localMap'),ctx=canvas.getContext('2d')
     let config,frame,body,centre,right,north,selected,signature,ground,finished
+    let labels=kinds,resources=deposits
     const remember=exploration(),shade=tacticalMask()
     const scale=7.5 // pixels per metre across an 80 m local view
     const project=up=>{
@@ -178,10 +182,12 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       if(mobile(e)){
         add('move',t('Gehen','Move'))
         if(e.kind==='Villager'){
-          if(frame.player.start_epoch){
-            add('Barracks',kinds.Barracks+t(' · 225 Holz',' · 225 wood'))
-            for(const kind of Object.keys(deposits)){
-              if(frame.entities.some(row=>row.kind===kind))add('gather-'+kind,t('Sammeln · ','Gather · ')+kinds[kind])
+          if(frame.player.start_epoch)add('Barracks',kinds.Barracks+t(' · 225 Holz',' · 225 wood'))
+          if(frame.player.start_epoch||body.kind==='Moon'){
+            for(const kind of Object.keys(resources)){
+              if(!frame.entities.some(row=>row.kind===kind))continue
+              const pickup=body.kind==='Moon'&&lunarOrders[kind]
+              add('gather-'+kind,pickup||t('Sammeln · ','Gather · ')+labels[kind])
             }
           }
           if(frame.player.space_flight)add('Launchpad',kinds.Launchpad)
@@ -247,13 +253,16 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       const next=nextFlight()
       watch.hidden=!next
       if(next)watch.textContent=t('Anflug ansehen · ','Watch approach · ')+names[next.to]
-      const sources=p.start_epoch?Object.keys(deposits).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
+      const lunar=body.kind==='Moon'
+      labels=lunar?lunarKinds:kinds
+      resources=lunar?lunarDeposits:deposits
+      const sources=p.start_epoch||lunar?Object.keys(resources).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
       const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id).join(',')+':'+sources.join(',')
       if(key!==signature){
         $('legend').replaceChildren(...sources.map(kind=>{
           const label=document.createElement('span')
-          label.style.color=deposits[kind]
-          label.textContent='● '+kinds[kind]
+          label.style.color=resources[kind]
+          label.textContent='● '+labels[kind]
           return label
         }))
         signature=key
@@ -278,7 +287,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
       const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
-      contacts.sync(frame,body,selected,kinds,deposits,globePick)
+      contacts.sync(frame,body,selected,labels,resources,globePick)
       ctx.putImageData(ground,0,0)
       shade(ctx,vision,centre,project,scale)
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
@@ -296,7 +305,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         const [x,y]=project(row.up)
         if(vec(row.up).dot(centre)<0)continue
         const mine=row.owner===p.seat
-        ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':deposits[row.kind]??'#beaf9c'
+        ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':resources[row.kind]??'#beaf9c'
         ctx.beginPath()
         if(row.kind==='Barracks')ctx.rect(x-31,y-21,62,42)
         else if(row.kind==='TownCentre'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
