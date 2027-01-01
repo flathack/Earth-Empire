@@ -989,9 +989,18 @@ export function step(game) {
     const dx=kernel.deer_stride(game.tick,-2-animal.id)
     if(!dx)continue
     const next={x:animal.x+dx,z:animal.z}
-    if(Math.abs(next.x-animal.home)<=1.200001&&onMap(next,game.settings)&&
-      !game.entities.some(site=>site!==animal&&site.hp&&!site.planned&&!mobile(site)&&
-        distance(next,site)<radius(site)+radius(animal)))animal.x=next.x
+    if(!(Math.abs(next.x-animal.home)<=1.200001)||!onMap(next,game.settings))continue
+    // Reject distant centres before looking up thousands of footprints.
+    // The arena bounds every circular footprint used by grazing, including
+    // the hangar (the runway itself is not part of this legacy rule).
+    const r=radius(animal),limit=kernel.arena_radius()+r
+    let blocked=false
+    for(const site of game.entities){
+      if(Math.abs(site.x-next.x)>limit||Math.abs(site.z-next.z)>limit||
+        site===animal||!site.hp||site.planned||mobile(site))continue
+      if(distance(next,site)<radius(site)+r){blocked=true;break}
+    }
+    if(!blocked)animal.x=next.x
   }
   // Resolve departures before movement, combat and production. Keep the
   // victory transition on a tick boundary for saves and replay checksums.

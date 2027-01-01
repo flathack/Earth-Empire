@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {buildings,footprint} from '../web/construction.js'
+import {kernel} from '../web/kernel.js'
 import assert from 'node:assert/strict'
 import {command,createGame,step} from '../src/sim.js'
 import {checkSave} from '../src/saves.js'
@@ -98,4 +100,23 @@ test('legacy saves stay wildlife-free and incompatible hunting versions fail clo
   assert.throws(()=>checkSave(data),/Jagdversion/)
   data.replay.initial.game.hunting=game.hunting=2
   assert.throws(()=>checkSave(data),/Jagdversion/)
+})
+
+test('grazing bounds cover every building footprint and reject only distant obstacles',()=>{
+  const largest=kernel.arena_radius()
+  for(const type of [...Object.keys(buildings),'capital','town','boat','tree','deer']){
+    for(const housing of [undefined,1,2])
+      assert.ok(footprint({type,arena:2,housing,owner:-1})<=largest,type)
+  }
+  for(const [offset,blocked] of [[-.001,true],[.001,false]]){
+    const {game,deer}=setup()
+    game.tick=39
+    Object.assign(deer,{x:-20,home:-20,z:-30})
+    const next=deer.x+kernel.deer_stride(40,-2-deer.id)
+    assert.ok(next>deer.x)
+    game.entities.push({type:'colosseum',arena:2,owner:0,id:game.nextId++,hp:3500,maxHp:3500,
+      x:next+largest+footprint(deer)+offset,z:deer.z})
+    step(game)
+    assert.equal(deer.x,blocked?deer.home:next)
+  }
 })
