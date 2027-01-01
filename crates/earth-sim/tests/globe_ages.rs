@@ -125,12 +125,24 @@ fn age_cost_priority_and_replay_survive_a_restart() {
 #[test]
 fn prehistoric_to_moon_with_only_normal_commands() {
     for radius in [2048, 4096, 12000] {
-        play_to_moon(radius);
+        play_to_moon(radius, false);
     }
 }
 
-fn play_to_moon(radius: u32) {
-    let mut s = System::with_radius(42, 2, 0, 1, radius).unwrap();
+#[test]
+fn river_watch_stock_to_moon_without_trade_or_cheats() {
+    play_to_moon(2048, true);
+}
+
+fn play_to_moon(radius: u32, river: bool) {
+    let mut s = System::with_radius(42, 2, 0, 1, radius)
+        .unwrap()
+        .with_setup(river.then_some(earth_sim::globe::system::Setup {
+            deathmatch: false,
+            extra_groves: true,
+            speed: 1.,
+        }))
+        .unwrap();
     let start = s.snapshot();
     let mut log = vec![];
     let town = own(&s, TownCentre);
@@ -140,6 +152,42 @@ fn play_to_moon(radius: u32) {
         .filter(|e| e.owner == Some(0) && e.kind == Villager)
         .map(|e| e.id)
         .collect();
+    if river {
+        // Gather construction wood from the local camp before committing it.
+        for _ in 0..3000 {
+            if s.players()[0].stock.wood >= 6500 {
+                break;
+            }
+            let resource_id = s
+                .entities()
+                .iter()
+                .filter(|e| e.kind == Tree && e.body_id == 0)
+                .min_by(|a, b| {
+                    s.surface_distance(town, a.id)
+                        .unwrap()
+                        .total_cmp(&s.surface_distance(town, b.id).unwrap())
+                })
+                .unwrap()
+                .id;
+            assert!(s.surface_distance(town, resource_id).unwrap() < 24.);
+            for &unit_id in &workers[1..] {
+                if s.entity(unit_id).unwrap().order == EntityOrder::Idle {
+                    order(
+                        &mut s,
+                        &mut log,
+                        Command::Gather {
+                            unit_id,
+                            resource_id,
+                        },
+                    );
+                }
+            }
+            for _ in 0..20 {
+                s.step();
+            }
+        }
+        assert!(s.players()[0].stock.wood >= 6500);
+    }
     for age in 2..=15 {
         while s.advancement(0).unwrap().built < 2 * (age - 1) {
             build(&mut s, &mut log, Barracks);
@@ -173,6 +221,7 @@ fn play_to_moon(radius: u32) {
                 })
                 .unwrap()
                 .id;
+            assert!(s.surface_distance(town, resource_id).unwrap() < 24.);
             for &unit_id in &workers[1..] {
                 if assigned != Some(resource_id)
                     || s.entity(unit_id).unwrap().order == EntityOrder::Idle
@@ -640,6 +689,7 @@ fn shared_harvest_counts_work_not_travel_and_keeps_half_steps_across_reload() {
     for shared in [true, false] {
         let options = Setup {
             deathmatch: false,
+            extra_groves: false,
             speed: 1.,
         };
         let game = System::standard(42, 2, 0, 1)

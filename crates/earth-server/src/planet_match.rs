@@ -850,6 +850,11 @@ pub async fn run(mut host: WebSocket) {
     if !(1..=profile.last()).contains(&epoch) {
         return;
     }
+    // Only the server chooses the resource layout for a new room.
+    let setup = setup.map(|mut options| {
+        options.extra_groves = !options.deathmatch && epoch < 15;
+        options
+    });
     // Reconnect to a live or persisted room using seat token.
     if let (None, None, Some(room_id), Some(tok)) = (seed, &join, room, token) {
         if !valid_room_name(&room_id) || tok.is_empty() || tok.len() > 128 {
@@ -1646,7 +1651,11 @@ mod tests {
         let dir = tempdir().unwrap();
         let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
         for (deathmatch, speed) in [(false, 0.5), (true, 2.), (false, 1.)] {
-            let setup = Setup { deathmatch, speed };
+            let setup = Setup {
+                deathmatch,
+                speed,
+                extra_groves: speed == 0.5,
+            };
             assert_eq!(setup.valid(false), speed == 1.);
             let mut initial = System::standard(42, 2, 2, 1)
                 .unwrap()
