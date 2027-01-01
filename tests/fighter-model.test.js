@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3} from 'three'
-import {fighterModel,fighterLayer} from '../web/fighter-model.js'
+import {fighterModel,fighterLayer,fighterScale} from '../web/fighter-model.js'
 import {airfieldModel,airfieldProgress} from '../web/airfield.js'
 
 const colors=[0x4398cc,0xd85b3f]
@@ -90,4 +90,36 @@ test('extended runway keeps both eras within its surveyed strip and preserves co
     const short=airfieldModel(colors[0],epoch)
     assert.ok(new Box3().setFromObject(short,true).max.x<3)
   }
+})
+
+test('continental airframes scale all six tiers to human proportions while sharing geometries and clearing the tower',()=>{
+  const layer=fighterLayer(()=>0,colors,()=>500)
+  for(let n=0;n<6;n++){
+    const compact=fighterModel(n,colors[0],false)
+    const large=fighterModel(n,colors[0],true)
+    const scale=fighterScale(n,true)
+    assert.ok(scale>=2.9&&scale<=3.5)
+    assert.equal(large.userData.continental,true)
+    const compactMeshes=[],largeMeshes=[]
+    compact.traverse(m=>{if(m.isMesh)compactMeshes.push(m)})
+    large.traverse(m=>{if(m.isMesh)largeMeshes.push(m)})
+    assert.equal(largeMeshes.length,compactMeshes.length)
+    for(const [i,m] of largeMeshes.entries())assert.equal(m.geometry,compactMeshes[i].geometry)
+    const box=new Box3().setFromObject(large,true)
+    const span=box.max.x-box.min.x,length=box.max.z-box.min.z
+    const cockpitWidth=0.224*scale
+    assert.ok(span>=8.7&&span<=11.8,`tier ${n} span ${span}`)
+    assert.ok(length>=5.8&&length<=12.2,`tier ${n} length ${length}`)
+    assert.ok(cockpitWidth>=0.64&&cockpitWidth<=0.82,`tier ${n} cockpit ${cockpitWidth}`)
+    layer.sync([{id:1,owner:0,x:0,z:0,facing:0,hp:500,level:n}],1,false,true)
+    layer.animate(1)
+    const flying=new Box3().setFromObject(layer.root.children[0].children[0],true)
+    assert.ok(flying.min.y>5.8,`tier ${n} clears modern 5.45 m control tower: minY=${flying.min.y}`)
+  }
+  // Switching back to compact aviation rebuilds at 1x scale and 3.6 m altitude.
+  layer.sync([{id:1,owner:0,x:0,z:0,facing:0,hp:500,level:5}],2,false,false)
+  layer.animate(2)
+  const compactBox=new Box3().setFromObject(layer.root.children[0].children[0],true)
+  assert.ok(compactBox.max.x-compactBox.min.x<3.5)
+  assert.ok(compactBox.min.y<4.0)
 })
