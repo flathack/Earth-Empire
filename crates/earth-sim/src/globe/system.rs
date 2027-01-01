@@ -563,6 +563,9 @@ pub struct SystemSnapshot {
     /// Absent in legacy rooms, zero means the default per-seat allowance.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub world_limit: Option<u32>,
+    /// None preserves the profile maximum and the hash of older replays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_epoch: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<Setup>,
     pub seed: u32,
@@ -588,6 +591,7 @@ pub struct System {
     continuous_gather: bool,
     brisk_walk: bool,
     world_limit: Option<u32>,
+    end_epoch: Option<u8>,
     setup: Option<Setup>,
     seed: u32,
     tick: u64,
@@ -751,6 +755,7 @@ impl System {
             continuous_gather: false,
             brisk_walk: false,
             world_limit: None,
+            end_epoch: None,
             setup: None,
             expedition_ai: ai_mask != 0,
             second_planet_ai: ai_mask != 0 && profile.expansion(),
@@ -831,6 +836,7 @@ impl System {
             continuous_gather: self.continuous_gather,
             brisk_walk: self.brisk_walk,
             world_limit: self.world_limit,
+            end_epoch: self.end_epoch,
             setup: self.setup,
             expedition_ai: self.expedition_ai,
             second_planet_ai: self.second_planet_ai,
@@ -844,6 +850,26 @@ impl System {
             transfers: self.transfers.clone(),
             victory: self.victory,
         }
+    }
+
+    pub fn end_epoch(&self) -> u8 {
+        self.end_epoch
+            .unwrap_or_else(|| self.players[0].profile.last())
+    }
+
+    pub fn with_end_epoch(mut self, last: u8) -> Option<Self> {
+        let maximum = self.players[0].profile.last();
+        if self.tick != 0
+            || !(self.players[0].epoch..=maximum).contains(&last)
+            || self
+                .entities
+                .iter()
+                .any(|e| e.queue.iter().any(|j| j.kind == JobKind::Advance))
+        {
+            return None;
+        }
+        self.end_epoch = (last < maximum).then_some(last);
+        Some(self)
     }
 
     pub fn with_world_limit(mut self, world: u32) -> Option<Self> {
@@ -1023,6 +1049,14 @@ impl System {
         {
             return None;
         }
+        if let Some(last) = snapshot.end_epoch
+            && snapshot
+                .players
+                .iter()
+                .any(|p| last < p.epoch || last >= p.profile.last())
+        {
+            return None;
+        }
         ages::validate(&snapshot)?;
         let mut bodies = BTreeSet::new();
         let mut ids = BTreeSet::new();
@@ -1172,6 +1206,7 @@ impl System {
             continuous_gather: snapshot.continuous_gather,
             brisk_walk: snapshot.brisk_walk,
             world_limit: snapshot.world_limit,
+            end_epoch: snapshot.end_epoch,
             setup: snapshot.setup,
             expedition_ai: snapshot.expedition_ai,
             second_planet_ai: snapshot.second_planet_ai,
@@ -2450,6 +2485,10 @@ impl System {
             }
         };
         mix_u64(u64::from(self.version));
+        if let Some(last) = self.end_epoch {
+            mix_u64(0x454e4441);
+            mix_u64(u64::from(last));
+        }
         if let Some(limit) = self.world_limit {
             mix_u64(0x504f5055);
             mix_u64(u64::from(limit));

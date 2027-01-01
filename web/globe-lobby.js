@@ -39,9 +39,9 @@ function preview(canvas,seed,radius){
 
 export function globeLobby(lobby,submit){
   const form=lobby.querySelector('form')
-  const {mapShape,room,count,worldLimit,stock,speed,profile,startEpoch:age}=form.elements
+  const {mapShape,room,count,worldLimit,stock,speed,profile,startEpoch:age,endEpoch}=form.elements
   // Keep the actual inputs (and their values) when switching geometry.
-  const shared=[profile,age,stock,worldLimit,speed].map(input=>{
+  const shared=[profile,age,endEpoch,stock,worldLimit,speed].map(input=>{
     const row=input.closest('label'),anchor=document.createComment(input.name)
     row.before(anchor)
     return {row,anchor}
@@ -82,22 +82,25 @@ export function globeLobby(lobby,submit){
   size.onchange=()=>{number.setCustomValidity('');redraw()}
   panel.querySelector('button').onclick=()=>{number.value=random();changed();redraw();drafts.save()}
   function describe(){
-    const base=profile.value==='EE',multi=lobby.dataset.mode==='multi'
+    const base=endEpoch.value!=='15',multi=lobby.dataset.mode==='multi'
+    const fixed=age.value===endEpoch.value
+    const last=endEpoch.selectedOptions[0].textContent
     rules.querySelector('h3').textContent=(multi?say('Zwei Spieler','Two players'):say('Gegen KI','Against AI'))+
       (base?say(' · Heimatplanet',' · Home planet'):say(' · Drei Welten',' · Three worlds'))
     rules.querySelector('p').textContent=base?
-      say('Der Aufstieg endet im Nanozeitalter. Raumfahrt und Startrampen sind deaktiviert.',
-          'Advancement ends in the Nano Age. Space flight and launchpads are unavailable.'):original
+      say('Raumfahrt und Startrampen sind deaktiviert.','Space flight and launchpads are unavailable.'):original
     rules.querySelectorAll('p')[1].hidden=base
     rules.querySelector('p:last-child').textContent=multi?
       say('Teile den einmaligen Link innerhalb von fünf Minuten. Die Partie beginnt beim Beitritt des zweiten Spielers.',
         'Share the one-use link within five minutes. The match starts when the second player joins.'):
-      base?say('Die KI verteidigt ihre Siedlung und erforscht neue Epochen bis XIV.','The AI defends its settlement and advances through age XIV.'):
+      base?say('Die KI verteidigt ihre Siedlung. Für beide Seiten gilt dieselbe Endepoche.',
+        'The AI defends its settlement. Both sides share the same final epoch.'):
       say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen und erforscht neue Epochen. In XV besiedelt sie zuerst den Mond und dann den zweiten Planeten.',
         'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks and advances through the ages. In XV it settles the Moon first, then the second planet.')
-    note.textContent=base?say('Epochen I–XIV','Ages I–XIV'):age.value==='15'?say('Direktstart mit Raumfahrt','Start with space flight'):
+    note.textContent=base?(fixed?say('Feste Epoche · ','Fixed epoch · '):say('Aufstieg bis ','Advance to '))+last:age.value==='15'?say('Direktstart mit Raumfahrt','Start with space flight'):
       say('Aufstieg bis Epoche XV','Advance through age XV')
   }
+  endEpoch.addEventListener('change',describe)
   age.addEventListener('change',describe)
   profile.addEventListener('change',describe)
   const drafts=mapDrafts(form,number,size)
@@ -125,7 +128,7 @@ export function globeLobby(lobby,submit){
     event.preventDefault()
     redraw()
     if(number.reportValidity()){
-      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&radius='+size.value+'&profile='+profile.value+'&startEpoch='+age.value+'&stock='+stock.value+(worldLimit.value?'&worldLimit='+worldLimit.value:'')+'&speed='+(lobby.dataset.mode==='solo'?speed.value:'1')+(lobby.dataset.mode==='solo'?'#solo':'#host')))
+      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&radius='+size.value+'&profile='+profile.value+'&startEpoch='+age.value+'&endEpoch='+endEpoch.value+'&stock='+stock.value+(worldLimit.value?'&worldLimit='+worldLimit.value:'')+'&speed='+(lobby.dataset.mode==='solo'?speed.value:'1')+(lobby.dataset.mode==='solo'?'#solo':'#host')))
     }
   })
   return (mode,setup)=>{
