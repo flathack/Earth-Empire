@@ -77,7 +77,7 @@ pub(super) fn mounted(object: u32) -> bool {
     STABLE.contains(&object) || SIEGE.contains(&object) || matches!(object, 277 | 12 | 11)
 }
 
-fn combat_object(e: &Entity) -> u32 {
+pub(super) fn combat_object(e: &Entity) -> u32 {
     match e.kind {
         EntityKind::Villager => 32,
         EntityKind::Soldier => e.troop.unwrap_or(20),
@@ -89,6 +89,7 @@ fn combat_object(e: &Entity) -> u32 {
         EntityKind::Stable => 64,
         EntityKind::Hospital => 62,
         EntityKind::Workshop => WORKSHOP,
+        kind if kind.is_wonder() => kind.wonder_object(),
         _ => 34,
     }
 }

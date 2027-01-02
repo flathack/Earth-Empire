@@ -42,7 +42,8 @@ for(const signal of ['SIGKILL','SIGTERM'])test('worker exits when host receives 
       throw Error('Host or worker still holds the process pipes')
     })])
     assert.deepEqual([code,reason],signal==='SIGKILL'?[null,signal]:[0,null])
-    // A subreaper may still be collecting the terminated child.
-    const state=await readFile(proc+'/stat','utf8').catch(e=>{if(e.code!=='ENOENT')throw e})
+    // A subreaper may still be collecting the terminated child. It can also
+    // vanish between opening and reading its status.
+    const state=await readFile(proc+'/stat','utf8').catch(e=>{if(!['ENOENT','ESRCH'].includes(e.code))throw e})
     if(state)assert.match(state,/\) Z /)
   })

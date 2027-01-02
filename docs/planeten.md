@@ -14,7 +14,7 @@ Der Erbauer erntet automatisch, liefert Nahrung zum Speicher und kehrt aufs Feld
 
 **Wirtschaftsforschung (#621).** Neue Kugelpartien erforschen im Stadtzentrum dieselben Verbesserungen für Holz, Stein, Gold, Eisen und Beeren wie die rechteckige Karte. Im Kornspeicher gelten dieselben Feldverbesserungen einschließlich Bewässerung. Kosten, Dauer und Abschläge stammen aus dem gemeinsamen Katalog. Ein Direktstart übernimmt die früheren Stufen. Alte Spielstände ohne diesen Katalog behalten die bisherige Sammelzeit. Jede Technik wird nur einmal bezahlt, auch bei mehreren Kornspeichern. Der Computergegner erforscht Beeren, Gold und Eisen, sobald Nahrung und Holz dafür übrig sind. `cargo test -p earth-sim --test globe_economy` prüft die Handaxt, das Ablehnen in alten Partien und das Replay.
 
-**Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Zivilisationen, weitere Gebäude und die übrigen Siegbedingungen der rechteckigen Karten fehlen noch.
+**Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Zivilisationen, Tempel, Universität, Befestigungen und Diplomatie der rechteckigen Karten fehlen noch.
 
 **Geteilte Kartenlinks.** Links auf `/planet.html` und `/atlas.html` öffnen die normalen Einzelspieler-Einstellungen. Der Startwert und die passende Kartengröße werden übernommen. Erst der Startknopf erstellt eine Partie. Für die Entwicklungswerkzeuge verwende `/planet.html?atlas=1` oder `/atlas.html?atlas=1`. Einladungen und gespeicherte Partien behalten ihre direkten Links.
 
@@ -175,6 +175,22 @@ Die vier Forschungsreihen mit zusammen 18 Stufen stammen aus den [gemeinsamen Ta
 **Belagerungswerkstatt (#621).** Ab Epoche IV bauen Bürger auf der Kugel eine [Belagerungswerkstatt](bilder/kugel-werkstatt-621.jpg) für 275 Holz. Sie benötigt 110 Arbeitsschritte und hat 1.250 Trefferpunkte. Die 19 Rammböcke, Wurfmaschinen und Geschütze kosten, schießen und fahren wie auf den [rechteckigen Karten](belagerung.md). Rammböcke beschädigen nur Gebäude. Sprenggeschosse treffen fremde Nachbarn bis 1,5 m vom Rand ihrer Standfläche mit halbem Schaden. Das gilt in neuen Partien auch für Grenadiere und Mörser. Treffer wirken wie bei allen Fernwaffen der Kugel sofort, ein fliegendes Geschoss gibt es dort noch nicht. Belagerungstürme fehlen, solange die Kugel keine Mauern hat.
 
 Maschinen und Reiter beanspruchen in neuen Partien ihren wirklichen Platz. Nach der Ausbildung, am Sammelpunkt, nach einer Landung und in Formation stehen Maschinen mindestens 3,5 m auseinander. Der Computergegner baut eine Werkstatt und hält drei Geschütze bereit, aber keine Rammböcke. Taste X wählt die nächste Werkstatt aus. [Regeltests](../crates/earth-sim/tests/globe_workshop.rs), der [Katalogvergleich](../tests/globe-infantry.mjs) über alle 29 Starts und der [Browsertest](../tests/globe-workshop.mjs) prüfen das.
+
+**Weltwunder und Siegbedingungen (#621).** In neuen Kugelpartien gilt die Eroberungsregel der rechteckigen Karten. Wohnhaus, Feld, Kornspeicher und Hospital halten eine Seite nicht mehr am Leben. Einheiten zwischen zwei Welten zählen weiterhin.
+
+Ab der zweiten spielbaren Epoche, frühestens ab III, bauen Bürger [Weltwunder](bilder/kugel-wunder-621.jpg). Jedes kostet 500 Holz, 500 Stein und 500 Gold oder Eisen, braucht 1.800 Arbeitsschritte und hat 3.500 Trefferpunkte. Es belegt auf der Kugel einen Kreis von 12 m Radius, damit es neben Kaserne und Bürgern als Großbau wirkt.
+
+| Wunder | Wirkung auf der Kugel |
+| --- | --- |
+| Zeustempel | Alle eigenen Einheiten erhalten alle zehn Takte 1 TP, auch im Flug |
+| Bibliothek von Alexandria | Zeigt dem Besitzer alle gegnerischen Gebäude auf jeder Welt |
+| Leuchtturm von Pharos | Sichtweite 48 m. Auf den rechteckigen Karten deckt er nur Gewässer auf |
+| Kolosseum | Verschiebt 5 % des Bevölkerungslimits vom Gegner zum Besitzer |
+| Turm zu Babel, Ischtar-Tor | Noch ohne Wirkung, bis es Priester und Mauern gibt |
+
+In der Partieauswahl legst du **Wunder zum Sieg** und **Haltezeit** fest. Die Uhr beider Seiten ist öffentlich, der Standort nicht. Fällt die Zahl der Wunder unter die Vorgabe, beginnt die Zeit von vorn. Eroberung entscheidet vor der Wundersuhr. Eine Minute Haltezeit entspricht wie auf den rechteckigen Karten 600 Takten. Beim langsamen Referenztempo dauert sie deshalb fünf Minuten. Die Anzeige im Spiel nennt die tatsächliche Restzeit. Taste Y schaltet durch die eigenen Wunder. Computergegner bauen wie auf den rechteckigen Karten keine Wunder.
+
+Ältere Spielstände behalten ihre bisherige Siegregel und kennen keine Wunder. [Regeltests](../crates/earth-sim/tests/globe_wonders.rs) und [Browsertest](../tests/globe-wonders.mjs) prüfen das.
 
 Alte Partien der Version 3 behalten die Ausbildung ausschließlich im Stadtzentrum. Direkte Atlasstarts vor XV verwenden Deathmatch-Vorräte. Mit Flusswacht-Vorräten vor Epoche XV gibt es je Startplatz zwölf Beerenstellen und 18 Bäume. Die zwei zusätzlichen Gruppen am Rand liegen in Sichtweite der Siedlung. Die Erntemenge je Quelle bleibt unverändert. Der [Verlaufstest](../crates/earth-sim/tests/globe_ages.rs) prüft bei Startwert 42 alle Aufstiege, den Flug, die Landung und die Wiedergabe ohne zusätzliche Rohstoffe. Der Direktstart in XV behält Version 2 und die kleineren Startvorräte. Weitere Truppengattungen, Flugziele für Stinger-Schützen, Geschosse, Rüstung und die übrigen Technologien der rechteckigen Karte fehlen noch.
 

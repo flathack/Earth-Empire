@@ -23,6 +23,10 @@ main:has(#controls:not([hidden])) #globeTools{top:calc(var(--bar,48px) + 10px)}
 #controls #solo-cheats button{margin:4px;white-space:normal}
 #flight,#notice{position:absolute;top:14%;left:50%;transform:translateX(-50%);padding:6px 12px;color:#ffe5ac;background:#141e1bf0;border:1px solid #ab9468}
 #flight{top:7%;pointer-events:auto}
+#wonderClock{position:absolute;top:calc(48px * var(--hud,1) + 10px);left:50%;transform:translateX(-50%);display:grid;gap:4px;justify-items:center}
+#wonderClock[hidden]{display:none}
+#wonderClock span{padding:5px 14px;color:#ffe9b8;background:#141e1bf0;border:1px solid #c9a552;font-variant-numeric:tabular-nums}
+#wonderClock .foe{color:#ffd0bf;border-color:#c8543a}
 #flight:has(button[hidden]):has(span:empty),#notice:empty{display:none}
 #flight span{margin-left:6px}
 #selection,#actions{overflow:auto;scrollbar-width:thin}
@@ -77,7 +81,7 @@ main:has(#controls:not([hidden])) #globeTools{top:calc(var(--bar,48px) + 10px)}
 }
 #controls #selection{width:100%;margin:0;order:0}
 #health{width:100%;height:6px;display:block;margin-top:5px;accent-color:#83bd79}
-#buildShortcuts{display:flex;gap:4px}
+#buildShortcuts{display:flex;flex-wrap:wrap;gap:4px}
 #buildShortcuts:empty{display:none}
 #controls #buildShortcuts button{padding:3px}
 #buildShortcuts button[aria-pressed=true]{outline:2px solid #f5cc78}

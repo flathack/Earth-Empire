@@ -1,7 +1,8 @@
 import {Vector3} from 'three'
 import {portrait} from './portraits.js'
+import {sitePortraits} from './globe-kinds.js'
 
-const images={TownCentre:'town',Villager:'villager',Soldier:'spearman',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Workshop:'siege'}
+const images={Villager:'villager',Soldier:'spearman',...sitePortraits}
 
 // Project only the current seat's filtered frame. Keep the same screen-space
 // positions for picking and drawing, including while dragging around a pole.

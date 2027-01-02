@@ -8,7 +8,8 @@ use axum::extract::ws::{Message, WebSocket};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earth_sim::globe::system::{
     BOARDING_RANGE, Command, EntityKind, EntityOrder, EpochProfile, LAUNCH_COST, MAX_PASSENGERS,
-    MoraleMode, RecordedCommand, Setup, System, SystemSnapshot, VictoryState, replay_observed,
+    MoraleMode, RecordedCommand, Setup, System, SystemSnapshot, VictoryState, WONDERS, WonderRule,
+    replay_observed,
 };
 use exploration::{Cursor, Exploration};
 use serde::{Deserialize, Serialize};
@@ -57,6 +58,7 @@ struct Open {
     world_limit: Option<u32>,
     end_epoch: Option<u8>,
     morale_mode: Option<MoraleMode>,
+    wonders: Option<WonderRule>,
     #[serde(default)]
     solo: bool,
     join: Option<String>,
@@ -255,6 +257,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     .and_then(|system| system.with_economy(game.players()[0].economy.is_some()))
     .and_then(|system| system.with_medicine(game.medicine()))
     .and_then(|system| system.with_workshop(game.workshop()))
+    .and_then(|system| system.with_wonders(game.wonder_rule()))
     .and_then(|system| system.with_setup(p.snapshot.setup))
     .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
     .snapshot();
@@ -357,14 +360,16 @@ fn config_packet(
         "tickMs":tick_ms(game),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "plotReach":earth_sim::workforce::plot_reach(true,true),
-        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm,EntityKind::Archery,EntityKind::Stable,EntityKind::Hospital,EntityKind::Workshop].into_iter().filter(|&kind|game.workshop()||kind!=EntityKind::Workshop).filter(|&kind|game.medicine()||kind!=EntityKind::Hospital).filter(|kind|game.arsenal()||!matches!(kind,EntityKind::Archery|EntityKind::Stable)).filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
+        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm,EntityKind::Archery,EntityKind::Stable,EntityKind::Hospital,EntityKind::Workshop].into_iter().chain(WONDERS).filter(|&kind|!kind.is_wonder()||game.wonder_age(seat as u8).is_some()).filter(|&kind|game.workshop()||kind!=EntityKind::Workshop).filter(|&kind|game.medicine()||kind!=EntityKind::Hospital).filter(|kind|game.arsenal()||!matches!(kind,EntityKind::Archery|EntityKind::Stable)).filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
             .filter(|&kind|kind!=EntityKind::Barracks||game.can_build_barracks()).map(|kind|{
                 let (cost,ticks)=game.site_quote(kind);
-                let (from,to)=earth_sim::globe::system::site_ages(kind);
+                let (mut from,to)=earth_sim::globe::system::site_ages(kind);
+                if kind.is_wonder() && let Some(age)=game.wonder_age(seat as u8){from=age;}
                 json!({"kind":kind,"cost":cost,"ticks":ticks,"from":from,"to":to})
             }).collect::<Vec<_>>()),
         "training":training(game,seat),
         "techs":earth_sim::globe::system::economy_catalogue().into_iter().filter(|tech|game.medicine()||tech.site!=EntityKind::Hospital).collect::<Vec<_>>(),
+        "wonders":game.wonder_rule(),
         "seat": seat,
         "solo":game.players()[1].ai,
     });
@@ -406,7 +411,7 @@ fn view(game: &System, seat: u8) -> Value {
             }
             // Only already visible buildings disclose their broad visual era.
             // Never send another player's epoch, research or training queue.
-            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm | EntityKind::Archery | EntityKind::Stable | EntityKind::Hospital | EntityKind::Workshop)
+            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm | EntityKind::Archery | EntityKind::Stable | EntityKind::Hospital | EntityKind::Workshop | EntityKind::Babel | EntityKind::Ishtar | EntityKind::Zeus | EntityKind::Alexandria | EntityKind::Pharos | EntityKind::Colosseum)
                 && let Some(owner) = e.owner
                 && owner != seat
             {
@@ -497,7 +502,7 @@ fn view(game: &System, seat: u8) -> Value {
             "passenger":f.passengers[0].id,"count":f.passengers.len(), "up":f.landing_up,"forward":f.landing_forward})
         })
         .collect();
-    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"techs":game.research_offers(seat).iter().map(|tech|json!({"id":tech.id,"key":tech.key,"de":tech.de,"en":tech.en,"site":tech.site,"cost":tech.cost(),"ticks":tech.ticks,"percent":tech.percent,"resource":tech.resource})).collect::<Vec<_>>(),"care":player.care(),"entities":objects,"flights":flights,"victory":game.victory()})
+    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"techs":game.research_offers(seat).iter().map(|tech|json!({"id":tech.id,"key":tech.key,"de":tech.de,"en":tech.en,"site":tech.site,"cost":tech.cost(),"ticks":tech.ticks,"percent":tech.percent,"resource":tech.resource})).collect::<Vec<_>>(),"care":player.care(),"countdowns":game.countdowns(),"entities":objects,"flights":flights,"victory":game.victory()})
 }
 
 // Frames are sent before stepping. A completion changes the length checked
@@ -988,6 +993,7 @@ pub async fn run(mut host: WebSocket) {
         world_limit,
         end_epoch,
         morale_mode,
+        wonders,
         solo,
         join,
         room,
@@ -1017,7 +1023,10 @@ pub async fn run(mut host: WebSocket) {
     }
     let profile = profile.unwrap_or_default();
     let epoch = epoch.unwrap_or(profile.last());
-    if (end_epoch.is_some() || morale_mode.is_some()) && seed.is_none() {
+    if (end_epoch.is_some() || morale_mode.is_some() || wonders.is_some()) && seed.is_none() {
+        return;
+    }
+    if wonders.is_some_and(|rule| !rule.valid()) {
         return;
     }
     let last = end_epoch.unwrap_or(profile.last());
@@ -1187,6 +1196,7 @@ pub async fn run(mut host: WebSocket) {
         .and_then(|s| s.with_economy(true))
         .and_then(|s| s.with_medicine(true))
         .and_then(|s| s.with_workshop(true))
+        .and_then(|s| s.with_wonders(Some(wonders.unwrap_or_default())))
     })
     .await
     else {
@@ -2049,6 +2059,87 @@ mod tests {
         save_match(dir.path(), "infantry", &keys, &game, &log).unwrap();
         let loaded = load_match(dir.path(), "infantry").unwrap().game;
         assert_eq!(loaded.snapshot(), game.snapshot());
+    }
+
+    #[test]
+    fn wonder_clock_survives_disk_replay() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"guest")];
+        for rule in [
+            None,
+            Some(WonderRule {
+                required: 1,
+                seconds: 180,
+            }),
+        ] {
+            let mut game = System::standard(42, 2, 0, 15)
+                .and_then(|s| s.with_shared_sites(true))
+                .and_then(|s| s.with_infantry(true))
+                .and_then(|s| s.with_arsenal(true))
+                .and_then(|s| {
+                    s.with_setup(Some(Setup {
+                        deathmatch: true,
+                        extra_groves: false,
+                        speed: 1.,
+                    }))
+                })
+                .and_then(|s| s.with_economy(true))
+                .and_then(|s| s.with_wonders(rule))
+                .unwrap();
+            let config = config_packet(&game, "hold", 0, None, false);
+            assert_eq!(
+                config["buildings"].to_string().contains("Pharos"),
+                rule.is_some()
+            );
+            let builder = game
+                .entities()
+                .iter()
+                .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+                .unwrap();
+            let (builder_id, home) = (builder.id, builder.pose(game.body(0).unwrap()).unwrap());
+            let mut log = Vec::new();
+            for i in 0..96 {
+                let site = home
+                    .turn(f64::from(i % 16) * 0.39)
+                    .and_then(|p| p.advance(20. + f64::from(i / 16) * 5.))
+                    .unwrap();
+                let command = Command::FoundBuilding {
+                    builder_id,
+                    kind: EntityKind::Pharos,
+                    body_id: 0,
+                    target_up: site.up(),
+                    target_forward: site.forward(),
+                };
+                if game.command(0, command.clone()).is_ok() {
+                    log.push(RecordedCommand {
+                        tick: 0,
+                        player: 0,
+                        command,
+                    });
+                    break;
+                }
+            }
+            assert_eq!(!log.is_empty(), rule.is_some());
+            for _ in 0..2100 {
+                game.step();
+            }
+            // Both seats read the clock, only the owner sees the lighthouse.
+            for seat in [0, 1] {
+                let frame = view(&game, seat);
+                assert_eq!(
+                    frame["countdowns"].as_array().unwrap().len(),
+                    usize::from(rule.is_some())
+                );
+                assert_eq!(
+                    frame["entities"].to_string().contains("Pharos"),
+                    rule.is_some() && seat == 0
+                );
+            }
+            save_match(dir.path(), "hold", &keys, &game, &log).unwrap();
+            let loaded = load_match(dir.path(), "hold").unwrap().game;
+            assert_eq!(loaded.wonder_rule(), rule);
+            assert_eq!(loaded.snapshot(), game.snapshot());
+        }
     }
 
     #[test]

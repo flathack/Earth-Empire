@@ -35,6 +35,8 @@ use crate::construction::house_stat;
 pub use morale::MoraleMode;
 mod pursuit;
 mod scenario;
+mod wonders;
+pub use wonders::{Countdown, WONDERS, WonderRule, Wonders};
 mod woods;
 mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
@@ -116,6 +118,12 @@ pub enum EntityKind {
     Stable,
     Hospital,
     Workshop,
+    Babel,
+    Ishtar,
+    Zeus,
+    Alexandria,
+    Pharos,
+    Colosseum,
 }
 
 impl EntityKind {
@@ -136,7 +144,7 @@ impl EntityKind {
                 | Self::Stable
                 | Self::Hospital
                 | Self::Workshop
-        )
+        ) || self.is_wonder()
     }
 
     pub fn is_resource(self) -> bool {
@@ -155,6 +163,12 @@ impl EntityKind {
                 crate::terrain::barracks_radius()
             }
             Self::Launchpad => 4.5,
+            Self::Babel
+            | Self::Ishtar
+            | Self::Zeus
+            | Self::Alexandria
+            | Self::Pharos
+            | Self::Colosseum => crate::terrain::arena_radius(),
             Self::Villager | Self::Soldier => 0.35,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
                 1.0
@@ -169,6 +183,12 @@ impl EntityKind {
             Self::Barracks | Self::Archery | Self::Stable | Self::Workshop | Self::Launchpad => {
                 22.0
             }
+            Self::Babel
+            | Self::Ishtar
+            | Self::Zeus
+            | Self::Alexandria
+            | Self::Pharos
+            | Self::Colosseum => self.wonder_sight(),
             Self::Villager => 14.0,
             Self::Soldier => 18.0,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
@@ -182,6 +202,12 @@ impl EntityKind {
             Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 2) as i32,
             Self::House => house_stat(3) as i32,
             Self::Hospital => 1000,
+            Self::Babel
+            | Self::Ishtar
+            | Self::Zeus
+            | Self::Alexandria
+            | Self::Pharos
+            | Self::Colosseum => 3500,
             Self::Workshop => crate::siege::siege_hp(workshop::WORKSHOP) as i32,
             Self::TownCentre => 900,
             Self::Launchpad => 600,
@@ -204,6 +230,12 @@ impl EntityKind {
             Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 1),
             Self::House => house_stat(2),
             Self::Hospital => 220,
+            Self::Babel
+            | Self::Ishtar
+            | Self::Zeus
+            | Self::Alexandria
+            | Self::Pharos
+            | Self::Colosseum => 1800,
             Self::Workshop => crate::siege::siege_ticks(workshop::WORKSHOP, false),
             Self::TownCentre => 20,
             Self::Barracks => 90,
@@ -225,6 +257,12 @@ impl EntityKind {
                 ..Stock::default()
             },
             Self::Hospital => hospital::building_cost(),
+            Self::Babel
+            | Self::Ishtar
+            | Self::Zeus
+            | Self::Alexandria
+            | Self::Pharos
+            | Self::Colosseum => self.wonder_cost(),
             Self::Workshop => Stock {
                 wood: crate::siege::siege_cost(workshop::WORKSHOP, false),
                 ..Stock::default()
@@ -657,6 +695,9 @@ pub struct SystemSnapshot {
     pub end_epoch: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub morale_mode: Option<MoraleMode>,
+    /// Wonders and the conquest rule of the rectangular maps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wonders: Option<Wonders>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<Setup>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -691,6 +732,7 @@ pub struct System {
     world_limit: Option<u32>,
     end_epoch: Option<u8>,
     morale_mode: Option<MoraleMode>,
+    wonders: Option<Wonders>,
     setup: Option<Setup>,
     scenario: Vec<[i32; 3]>,
     landscape: u8,
@@ -912,6 +954,7 @@ impl System {
             world_limit: None,
             end_epoch: None,
             morale_mode: None,
+            wonders: None,
             setup: None,
             scenario,
             landscape,
@@ -1001,6 +1044,7 @@ impl System {
             world_limit: self.world_limit,
             end_epoch: self.end_epoch,
             morale_mode: self.morale_mode,
+            wonders: self.wonders.clone(),
             setup: self.setup,
             scenario: self.scenario.clone(),
             landscape: self.landscape,
@@ -1050,7 +1094,8 @@ impl System {
         let capacity =
             crate::production::population_limit(self.world_limit?, self.players.len() as u32)
                 as usize;
-        let capacity = capacity + self.players.get(seat as usize)?.medical_room();
+        let capacity = (capacity + self.players.get(seat as usize)?.medical_room())
+            .saturating_add_signed(self.arena_room(seat));
         let mut active = 0;
         let mut reserved = 0;
         for entity in self
@@ -1154,7 +1199,8 @@ impl System {
                 | EntityKind::Stable
                 | EntityKind::Hospital
                 | EntityKind::Workshop
-        ) {
+        ) || kind.is_wonder()
+        {
             return crate::construction::single_work_left(
                 f64::from(kind.max_hp()),
                 kind.build_ticks(),
@@ -1438,6 +1484,7 @@ impl System {
             world_limit: snapshot.world_limit,
             end_epoch: snapshot.end_epoch,
             morale_mode: snapshot.morale_mode,
+            wonders: snapshot.wonders,
             setup: snapshot.setup,
             scenario: snapshot.scenario,
             landscape: snapshot.landscape,
@@ -1597,7 +1644,8 @@ impl System {
             })
             .filter_map(|e| Some((e.pose(body)?, e.kind.sight())))
             .collect();
-        if observers.is_empty() {
+        let library = self.has_library(player);
+        if observers.is_empty() && !library {
             return Vec::new();
         }
         self.entities
@@ -1610,6 +1658,9 @@ impl System {
                     .and_then(|o| self.players.get(usize::from(o)))
                     .is_some_and(|p| p.team == team)
                 {
+                    return true;
+                }
+                if library && e.owner.is_some() && e.kind.is_building() {
                     return true;
                 }
                 let Some(pose) = e.pose(body) else {
@@ -1996,6 +2047,7 @@ impl System {
                     || (matches!(kind, EntityKind::Archery | EntityKind::Stable) && !self.arsenal())
                     || (kind == EntityKind::Hospital && !self.medicine())
                     || (kind == EntityKind::Workshop && !self.workshop())
+                    || (kind.is_wonder() && self.wonders.is_none())
                 {
                     return Err(CommandError::InvalidTarget);
                 }
@@ -2039,6 +2091,13 @@ impl System {
                     if !(from..=to).contains(&self.players[player as usize].epoch) {
                         return Err(CommandError::AgeUnavailable);
                     }
+                }
+                if kind.is_wonder()
+                    && self
+                        .wonder_age(player)
+                        .is_none_or(|age| self.players[player as usize].epoch < age)
+                {
+                    return Err(CommandError::AgeUnavailable);
                 }
                 let granary = if kind == EntityKind::Farm {
                     Some(
@@ -2251,7 +2310,9 @@ impl System {
         }
         self.entities.retain(|e| e.hp > 0);
         self.heal_wounded();
+        self.bless_people();
         self.update_victory();
+        self.run_clocks();
     }
 
     fn step_transfers_v1(&mut self) {
@@ -2799,20 +2860,12 @@ impl System {
     }
 
     fn update_victory(&mut self) {
-        let mut active_teams = 0u32;
-        for p in &self.players {
-            if p.resigned {
-                continue;
-            }
-            let has_surface = self
-                .entities
-                .iter()
-                .any(|e| e.owner == Some(p.seat) && e.hp > 0);
-            let has_transfer = self.transfers.iter().any(|t| t.owner == p.seat);
-            if has_surface || has_transfer {
-                active_teams |= 1 << p.team;
-            }
-        }
+        let alive = self.contenders();
+        let active_teams = self
+            .players
+            .iter()
+            .filter(|p| alive & (1 << p.seat) != 0)
+            .fold(0u32, |teams, p| teams | 1 << p.team);
         self.victory = match active_teams.count_ones() {
             0 => VictoryState::Draw,
             1 => VictoryState::TeamWon(active_teams.trailing_zeros() as u8),
@@ -2900,6 +2953,14 @@ impl System {
         // Preserve checks for legacy standard matches.
         if self.bodies[0].radius != 2048.0 {
             mix_u64(f64_bits(self.bodies[0].radius));
+        }
+        if let Some(wonders) = &self.wonders {
+            mix_u64(0x574f4e44);
+            mix_u64(wonders.rule.required.into());
+            mix_u64(wonders.rule.seconds.into());
+            for &(members, held) in &wonders.clocks {
+                mix_u64(u64::from(members) << 32 | u64::from(held));
+            }
         }
         mix_u64(u64::from(self.seed));
         mix_u64(self.tick);

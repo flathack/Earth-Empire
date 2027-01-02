@@ -1,6 +1,5 @@
 import * as T from 'three'
-
-const types={TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Workshop:'siege',Launchpad:'launchpad'}
+import {siteTypes} from './globe-kinds.js'
 
 // The preview and the command use the same local tangent. Rotating around
 // global Y would skew buildings near the equator and fail at the poles.
@@ -63,7 +62,7 @@ export function blueprint(sphere,models,canvas,project,submit){
   })
   canvas.addEventListener('pointerleave',()=>aim(null))
   function select(kind,body,player,id){
-    const type=types[kind]
+    const type=siteTypes[kind]
     const key=type&&[type,id,body.id,player.seat,player.epoch].join(':')
     if(identity===key){
       if(key&&!node)refresh()

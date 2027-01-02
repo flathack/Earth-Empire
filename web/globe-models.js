@@ -14,8 +14,10 @@ import {sighted} from './globe-land.js'
 import {releaseRig} from './rig.js'
 import {snowy} from './sky-state.js'
 import {yardDetail} from './continental-yard.js'
+import {siteTypes} from './globe-kinds.js'
+import {isWonder,wonderTypes} from './wonders.js'
 
-const types={Launchpad:'launchpad',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Workshop:'siege',Villager:'villager',Soldier:'soldier',
+const types={...siteTypes,Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
 const machine=node=>node.userData.poseRam??node.userData.poseLauncher??node.userData.poseGun
@@ -52,9 +54,17 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   }
   let world,sites=[]
   let assets
+  // The wonders were drawn for the compact maps, where a person passes their
+  // gates with ease. Here they fill the same site as the large arena.
+  function construct(e,epoch,gear,climate=0){
+    if(e.type==='colosseum')e={...e,arena:2}
+    const node=assets?.create(e,colors[e.owner],epoch)??factory(e,gear,epoch,0,climate)
+    if(isWonder(e.type)&&e.type!=='colosseum')node.scale.multiplyScalar(kernel.arena_radius()/4)
+    return node
+  }
   function sync(frame,body,refresh){
     world=body
-    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks','Archery','Stable','Hospital','Workshop','House','Granary','Farm'].includes(e.kind))
+    sites=frame.entities.filter(e=>siteTypes[e.kind])
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
       loading=Promise.all([models(),localBuildings(renderer),actorBase()]).then(([make,library,base])=>{
@@ -140,7 +150,8 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   }
   // The visual root follows the interpolated feet and its Y axis is the
   // surface normal. Shared bands sit just above the local tangent plane.
-  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.8,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),hospital:kernel.barracks_radius(),siege:kernel.barracks_radius(),launchpad:4.8}
+  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.8,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),hospital:kernel.barracks_radius(),siege:kernel.barracks_radius(),launchpad:4.8,
+    ...Object.fromEntries(wonderTypes.map(type=>[type,kernel.arena_radius()]))}
   const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
   const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)
   const bands=new Map()
@@ -180,7 +191,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       const entry=entries.get(row.id)
       // A roof or crown can remain on screen after its base has left it.
       bounds.center.fromArray(row.up)
-      bounds.radius=(entry?.person?3:18)/radius
+      bounds.radius=(entry?.person?3:isWonder(entry?.e.type)?30:18)/radius
       const show=!!(factory&&entry&&metres<125&&
         (!pin.hidden||bounds.center.dot(localEye)>1&&frustum.intersectsSphere(bounds)))
       pin.classList.toggle('modelled',show)
@@ -193,7 +204,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       }
       if(!entry.node){
         entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):
-          assets?.create(e,colors[e.owner],entry.epoch)??factory(e,row.gear,entry.epoch,0,e.type==='tree'?climate(row.up):0)
+          construct(e,entry.epoch,row.gear,e.type==='tree'?climate(row.up):0)
         root.add(entry.node)
         if(foundations[e.type])snowy(entry.node)
         if(e.type==='launchpad'&&!row.builder)entry.effects=launchEffects(entry.node)
@@ -280,5 +291,5 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     for(const entry of entries.values())remove(entry)
     update(new Map(),Infinity)
   }
-  return {lights:{sun,sky},climate(read){climate=read},animated:()=>!!raf,sync,update,pick,clear,highlight,preview:(e,epoch)=>assets?.create(e,colors[e.owner],epoch)??factory?.(e,undefined,epoch)}
+  return {lights:{sun,sky},climate(read){climate=read},animated:()=>!!raf,sync,update,pick,clear,highlight,preview:(e,epoch)=>factory&&construct(e,epoch)}
 }

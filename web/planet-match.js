@@ -18,6 +18,8 @@ import {epochs} from './epochs.js'
 import {planetRadii,readSession,writeSession,clearSession} from './planet-sessions.js'
 import {globeStart,loadGlobe} from './globe-scenario.js'
 import {constructionSites} from './globe-sites.js'
+import {siteTypes,wonderKinds} from './globe-kinds.js'
+import {wonders} from './wonders.js'
 import {groupKeys,groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
 import {kernel,floatView} from './kernel.js'
@@ -54,6 +56,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
   const kinds={
     Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Hospital:'Hospital',Workshop:t('Belagerungswerkstatt','Siege Workshop'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
+    ...Object.fromEntries(Object.entries(wonderKinds).map(([kind,type])=>[kind,t(wonders[type][2],wonders[type][3])])),
     TownCentre:t('Stadtzentrum','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
   }
@@ -71,7 +74,9 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     const last=Number(params.get('endEpoch'))
     const end_epoch=Number.isInteger(last)&&last>=+age.value&&last<=age.length?last:age.length
     const morale_mode=['standard','tournament'].includes(params.get('moraleMode'))?params.get('moraleMode'):'scenario'
-    connect({setup,end_epoch,morale_mode,world_limit:worldLimits.includes(limit)?limit:undefined,seed:+$('seed').value,epoch:+age.value,profile:profile.value,
+    const required=Number(params.get('wonderTarget')),hold=Number(params.get('wonderSeconds'))
+    const rule=required>=1&&required<=6&&Number.isInteger(required)?{required,seconds:[60,180,300,600].includes(hold)?hold:300}:undefined
+    connect({setup,end_epoch,morale_mode,wonders:rule,world_limit:worldLimits.includes(limit)?limit:undefined,seed:+$('seed').value,epoch:+age.value,profile:profile.value,
       radius:planetRadii.includes(radius)?radius:2048,...(solo?{solo:true}:{})})
   }
   $('duel').disabled=false
@@ -447,7 +452,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         if(action.value===job.kind)action.value='move'
         pendingSite=null
       }
-      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&[...halls,'TownCentre','Launchpad','House','Farm','Granary','Hospital'].includes(action.value)
+      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&!!siteTypes[action.value]
       placement.select(placing?action.value:null,body,frame.player,selected)
       const reach=String(config.plotReach)
       const fieldHint=t('Feld bis '+reach.replace('.',',')+' m vom eigenen Kornspeicher platzieren. Ein Bürger je Feld.',
@@ -485,6 +490,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     const facilities=$('facilities')
     facilities.ariaLabel=t('Eigene Gebäude','Own buildings')
     const shortcuts=new Map()
+    // All wonders share one button.
+    const facilityOf=e=>wonderKinds[e?.kind]?'Wonder':e?.kind
     for(const [kind,key,image] of [
       ['TownCentre','H',portrait('town')],
       ['Granary','G',portrait('granary')],
@@ -495,6 +502,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       ['Stable','T',portrait('stable')],
       ['Hospital','O',portrait('hospital')],
       ['Workshop','X',portrait('siege')],
+      ['Wonder','Y',portrait('babel')],
       ['Launchpad','L',"url('/launchpad.svg') center / contain no-repeat"]
     ]){
       const button=document.createElement('button'),badge=document.createElement('span')
@@ -505,7 +513,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       button.hidden=true
       button.onclick=()=>{
         if(finished||button.hidden)return
-        const rows=own().filter(e=>e.kind===kind).sort((a,b)=>a.id-b.id)
+        const rows=own().filter(e=>facilityOf(e)===kind).sort((a,b)=>a.id-b.id)
         if(!rows.length)return
         const index=rows.findIndex(e=>e.id===selected)
         assigning=false
@@ -518,10 +526,10 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     facilities.replaceChildren(...Array.from(shortcuts.values(),item=>item.button))
     function updateFacilities(units){
       for(const {button,badge,kind,key} of shortcuts.values()){
-        const count=units.filter(row=>row.kind===kind).length
+        const count=units.filter(row=>facilityOf(row)===kind).length
         button.hidden=!count
         badge.textContent=count
-        button.title=button.ariaLabel=kinds[kind]+' · '+count+' · '+t('Durchschalten','Cycle')+' ('+key+')'
+        button.title=button.ariaLabel=(kinds[kind]??t('Weltwunder','Wonders'))+' · '+count+' · '+t('Durchschalten','Cycle')+' ('+key+')'
       }
     }
     const escape=event=>{
@@ -581,8 +589,35 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     }
     const fields=e=>t('Felder · ','Fields · ')+e.plots+'/8'
     const points=n=>n+t(' TP',' HP')
+    const power=kind=>{
+      switch(kind){
+        case 'Zeus':return t('Alle eigenen Einheiten erholen sich: +','All your units recover: +')+points(1)+' / '+seconds(10)+' s.'
+        case 'Alexandria':return t('Deckt alle gegnerischen Gebäude auf jeder Welt auf.','Reveals every enemy building on every world.')
+        case 'Pharos':return t('Überblickt das Umland bis 48 m.','Watches over its surroundings up to 48 m.')
+        case 'Colosseum':return t('Verschiebt einen Teil des Bevölkerungslimits zu deinen Gunsten.','Shifts part of the population limit in your favour.')
+      }
+      return t('Auf dem Kugelplaneten noch ohne eigene Wirkung. Zählt für den Wundersieg.',
+        'No power of its own on the globe yet. Counts towards a wonder victory.')
+    }
+    // Goal of the match, if the lobby asked for one.
+    const goal=()=>config.wonders?.required?t(' Zum Sieg ',' Hold ')+config.wonders.required+
+      t(' Wunder halten · ',' wonders to win · ')+clock(config.wonders.seconds*10):''
+    const clock=ticks=>{
+      const left=Math.ceil(seconds(ticks))
+      return Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+    }
+    function wonderClock(p){
+      const box=$('wonderClock'),rows=frame.countdowns??[]
+      box.hidden=!rows.length
+      box.replaceChildren(...rows.map(({team,left})=>{
+        const row=document.createElement('span'),mine=team===p.team
+        row.classList.toggle('foe',!mine)
+        row.textContent=(mine?t('Dein Wundersieg · ','Your wonder victory · '):t('Gegnerischer Wundersieg · ','Enemy wonder victory · '))+clock(left)
+        return row
+      }))
+    }
     // The hint of a building without recruits.
-    const special=e=>e?.kind==='Granary'?fields(e):e?.kind==='Hospital'&&frame.care?
+    const special=e=>wonderKinds[e?.kind]?power(e.kind)+goal():e?.kind==='Granary'?fields(e):e?.kind==='Hospital'&&frame.care?
       t('Heilt eigene Einheiten bis ','Heals your units within ')+frame.care.radius+' m · +'+points(frame.care.rate)+' / '+seconds(10)+' s':null
     const describe=event=>{
       if($('training').hidden)return
@@ -790,7 +825,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           if(config.buildings?.some(row=>row.kind==='House'))building('House')
           if(config.buildings?.some(row=>row.kind==='Barracks')??frame.player.start_epoch)building('Barracks')
           for(const {kind,from,to} of config.buildings??[])
-            if(['Archery','Stable','Hospital','Workshop'].includes(kind)&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
+            if((['Archery','Stable','Hospital','Workshop'].includes(kind)||wonderKinds[kind])&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
           if(frame.player.start_epoch||body.kind==='Moon'){
             for(const kind of Object.keys(resources)){
               if(!frame.entities.some(row=>row.kind===kind))continue
@@ -962,7 +997,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       }else if(change||follow&&e&&vec(e.up).angleTo(centre)*body.radius>span*.425)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
       for(const {button,kind} of shortcuts.values()){
-        const active=String(e?.kind===kind)
+        const active=String(!!e&&facilityOf(e)===kind)
         if(button.ariaPressed!==active)button.ariaPressed=active
       }
       updateBoarding()
@@ -1078,7 +1113,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':resources[row.kind]??'#beaf9c'
         ctx.beginPath()
         if(hall(row))ctx.rect(x-31,y-21,62,42)
-        else if(['TownCentre','House','Farm','Granary','Hospital','Launchpad'].includes(row.kind))ctx.rect(x-21,y-21,42,42)
+        else if(siteTypes[row.kind])ctx.rect(x-21,y-21,42,42)
         else ctx.arc(x,y,mobile(row)?9:6,0,Math.PI*2)
         ctx.fill()
         if(row.id===selected||extra.has(row.id)){
@@ -1104,14 +1139,16 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       if(!extra.size)workshop(e)
       if(!$('training').hidden)training(e,p.stock)
       progression(p)
+      wonderClock(p)
       hud.update(p,current(),$('intro').textContent,frame.flights,names,seconds,frame.population)
       if(frame.victory!=='Ongoing'){
         finished=true
         contacts.clear()
         $('globeTools').hidden=true
         clearSession(activeRoom)
-        $('status').textContent=frame.victory==='Draw'?t('Unentschieden','Draw'):
-          frame.victory.TeamWon===p.team?t('Sieg','Victory'):t('Niederlage','Defeat')
+        const won=frame.victory.TeamWon,held=frame.countdowns?.some(row=>row.team===won&&!row.left)
+        $('status').textContent=won===undefined?t('Unentschieden','Draw'):
+          (won===p.team?t('Sieg','Victory'):t('Niederlage','Defeat'))+(held?t(' · Weltwunder',' · Wonders'):'')
         hud.show(false)
         $('reconnectMatch').hidden=true
       }
@@ -1263,6 +1300,10 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         url.searchParams.set('startEpoch',open.epoch)
         url.searchParams.set('endEpoch',open.end_epoch)
         url.searchParams.set('moraleMode',open.morale_mode)
+        if(open.wonders){
+          url.searchParams.set('wonderTarget',open.wonders.required)
+          url.searchParams.set('wonderSeconds',open.wonders.seconds)
+        }
         url.searchParams.set('profile',open.profile)
         url.hash='join='+msg.invite
         invite.href=url.href

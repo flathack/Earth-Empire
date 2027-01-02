@@ -39,6 +39,14 @@ pub struct Advancement {
 }
 
 pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
+    if snapshot.wonders.is_some() && !snapshot.players.first()?.arsenal {
+        return None;
+    }
+    super::wonders::validate(
+        snapshot.wonders.as_ref(),
+        snapshot.players.len(),
+        &snapshot.entities,
+    )?;
     let mut queued = 0u32;
     let active = snapshot.players.first()?.infantry.is_some();
     if snapshot.morale_mode.is_some() && !snapshot.shared_sites
@@ -103,7 +111,8 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                                 | EntityKind::Stable
                                 | EntityKind::Hospital
                                 | EntityKind::Workshop
-                        ))))
+                        )
+                        || snapshot.shared_sites && e.kind.is_wonder())))
         {
             return None;
         }

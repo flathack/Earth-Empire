@@ -1,5 +1,7 @@
 # Weltwunder bauen und verteidigen
 
+Die Werte für den Kugelplaneten stehen unter [Planeten](planeten.md).
+
 Bei alten Spielständen ohne Partieeinstellungen bleibt der Wundersieg deaktiviert. Das Laden startet keine neue Sieguhr.
 
 Wähle in einer neuen Partie einen oder mehrere Bürger aus. Öffne unten **Weltwunder**, prüfe Kosten und Wirkung und klicke nach der Auswahl auf freien Boden. Die Baustelle folgt dem Klick ohne Raster. Die Freigabe erfolgt ab der Kupferzeit, frühestens eine Epoche nach dem Start. Ab dem Nanozeitalter ist sie sofort möglich.
