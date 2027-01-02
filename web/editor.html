@@ -14,6 +14,10 @@
     <button id="resume" hidden>Fortsetzen</button><button id="play">Spielen</button></nav>
 </header>
 <main>
+  <div id="shape-bar" class="row">
+    <label>Kartenform<select id="shape"><option value="rectangle">Rechteckige Karte</option><option value="globe">Kugelplanet</option></select></label>
+    <p id="status" role="status"></p>
+  </div>
   <section id="map-panel">
     <div class="row"><label>Auf Karte setzen<select id="tool"></select></label>
       <label id="side-label">Spieler<select id="side"></select></label>
@@ -24,10 +28,19 @@
   <section id="form-panel">
     <div class="row"><label class="wide">Kampagnenfolge<select id="chapter"></select></label>
       <button id="new">+ Kapitel</button><button id="remove">Entfernen</button></div>
-    <p id="status" role="status"></p>
     <nav id="tabs"></nav>
     <div id="fields"></div>
   </section>
+  <section id="globe-map" hidden>
+    <div class="row"><label>Auf Karte setzen<select id="globe-tool"></select></label>
+      <label id="globe-side-label">Spieler<select id="globe-side"></select></label>
+      <output id="globe-coords">–</output></div>
+    <canvas id="planet" width="720" height="720" tabindex="0"></canvas>
+    <div class="row" id="globe-view"><button id="globe-in">+</button><button id="globe-out">−</button><button id="globe-whole"></button>
+      <button id="globe-north"></button><button id="globe-own"></button><button id="globe-rival"></button><output id="globe-width"></output></div>
+    <p id="globe-help"></p>
+  </section>
+  <section id="globe-form" hidden><div id="globe-fields"></div></section>
 </main>
 <script type="module" src="/editor.js"></script>
 </body>
