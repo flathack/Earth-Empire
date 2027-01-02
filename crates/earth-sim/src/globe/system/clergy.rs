@@ -1,7 +1,6 @@
 //! Temple, priests and conversion on the globe. Prices, ages, ranges and clocks
 //! come from the tables of the rectangular maps. Universities protect their
-//! surroundings. Matches without the flag know none of this. Prophets and
-//! their wards stay out until disasters exist here.
+//! surroundings. Matches without the flag know none of this.
 use super::{
     CommandError, Entity, EntityKind, EntityOrder, JobKind, PlayerState, Stock, System,
     arsenal::gear,
@@ -22,7 +21,7 @@ use std::sync::LazyLock;
 /// Numbers below belong to economic, medical and civil research.
 const FIRST: u8 = 52;
 /// Computer players keep this many priests at home.
-const AI_PRIESTS: usize = 2;
+pub(super) const AI_PRIESTS: usize = 2;
 
 const WARDS: [(&str, &str, &str); 5] = [
     ("philosophy", "Philosophie", "Philosophy"),
@@ -37,7 +36,7 @@ const WARDS: [(&str, &str, &str); 5] = [
 ];
 
 /// Row in the shared table, key and names.
-const LINES: [(u32, &str, &str, &str, Resource); 5] = [
+const LINES: [(u32, &str, &str, &str, Resource); 9] = [
     (4, "priestHp", "Fasten", "Fasting", Resource::PriestHealth),
     (
         5,
@@ -61,13 +60,43 @@ const LINES: [(u32, &str, &str, &str, Resource); 5] = [
         "Contemplation",
         Resource::Contemplation,
     ),
+    // These four belong to the prophets and came one revision later.
+    (
+        0,
+        "prophetHp",
+        "Standhaftigkeit",
+        "Fortitude",
+        Resource::ProphetHealth,
+    ),
+    (
+        1,
+        "prophetSpeed",
+        "Pilgerwege",
+        "Pilgrim roads",
+        Resource::ProphetSpeed,
+    ),
+    (
+        2,
+        "prophetRange",
+        "Weitsicht",
+        "Foresight",
+        Resource::Foresight,
+    ),
+    (
+        3,
+        "templeWard",
+        "Zuflucht",
+        "Sanctuary",
+        Resource::Sanctuary,
+    ),
 ];
 const PERSUASION: [(&str, &str); 2] = [
     ("Priester bekehren", "Convert priests"),
     ("Gebäude bekehren", "Convert buildings"),
 ];
 
-/// Five wards of the university, then sixteen steps of the temple.
+/// Five wards of the university, sixteen steps for priests, fourteen for
+/// prophets and their temples.
 pub(super) static DEVOTION: LazyLock<Vec<Tech>> = LazyLock::new(|| {
     let blank = MEDICINE[0];
     let mut rows = Vec::new();
@@ -166,7 +195,7 @@ fn category(kind: EntityKind) -> u32 {
 }
 
 impl PlayerState {
-    fn devotion(&self, resource: Resource) -> u32 {
+    pub(super) fn devotion(&self, resource: Resource) -> u32 {
         let Some(done) = self.economy.as_ref().filter(|_| self.clergy) else {
             return 0;
         };
@@ -174,6 +203,19 @@ impl PlayerState {
             .iter()
             .filter(|tech| tech.resource == resource && done.contains(&tech.id))
             .count() as u32
+    }
+
+    /// Prophetic steps of earlier ages.
+    pub(super) fn learn_prophecy(&mut self) {
+        let epoch = self.epoch;
+        if let Some(done) = self.economy.as_mut() {
+            done.extend(
+                DEVOTION
+                    .iter()
+                    .filter(|tech| tech.resource.prophetic() && tech.epoch < epoch)
+                    .map(|tech| tech.id),
+            );
+        }
     }
 
     /// The two permissions do not build on each other.
@@ -223,7 +265,7 @@ impl System {
             p.economy.as_mut()?.extend(
                 DEVOTION
                     .iter()
-                    .filter(|tech| tech.epoch < epoch)
+                    .filter(|tech| !tech.resource.prophetic() && tech.epoch < epoch)
                     .map(|tech| tech.id),
             );
         }

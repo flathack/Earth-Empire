@@ -259,6 +259,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     .and_then(|system| system.with_workshop(game.workshop()))
     .and_then(|system| system.with_university(game.university()))
     .and_then(|system| system.with_clergy(game.clergy()))
+    .and_then(|system| system.with_prophets(game.prophets()))
     .and_then(|system| system.with_wonders(game.wonder_rule()))
     .and_then(|system| system.with_setup(p.snapshot.setup))
     .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
@@ -327,6 +328,16 @@ fn landings(game: &System, seat: usize) -> Vec<Option<Value>> {
         .collect()
 }
 
+/// Recruits of the temple, in the order of the catalogue and of every batch.
+fn clerics(game: &System) -> impl Iterator<Item = EntityKind> {
+    [
+        (game.clergy(), EntityKind::Priest),
+        (game.prophets(), EntityKind::Prophet),
+    ]
+    .into_iter()
+    .filter_map(|(known, kind)| known.then_some(kind))
+}
+
 fn training(game: &System, seat: usize) -> Vec<Value> {
     let player = &game.players()[seat];
     let mut list:Vec<_>=RECRUITS.into_iter().filter(|&kind|kind!=EntityKind::Soldier||player.infantry.is_none()).map(|kind|json!({
@@ -339,8 +350,7 @@ fn training(game: &System, seat: usize) -> Vec<Value> {
         row["sites"] = json!([offer.site]);
         list.push(row);
     }
-    if game.clergy() {
-        let kind = EntityKind::Priest;
+    for kind in clerics(game) {
         list.push(json!({"kind":kind,"cost":kind.cost(),"ticks":game.training_ticks(kind),"sites":[EntityKind::Temple]}));
     }
     list
@@ -409,6 +419,12 @@ fn view(game: &System, seat: u8) -> Value {
                 // Everyone in sight sees the recoil and the slow reload.
                 if e.cooldown>0&&earth_sim::globe::system::troop_home(id)==EntityKind::Workshop{row["reload"]=json!(e.cooldown);}
             }
+            if let Some(illness) = e.affliction {
+                row["affliction"] = json!(illness.spell);
+            }
+            if e.burning.is_some() {
+                row["burning"] = json!(true);
+            }
             if e.owner
                 .and_then(|owner| game.players().get(usize::from(owner)))
                 .is_some_and(|ally| ally.team == player.team)
@@ -450,9 +466,9 @@ fn view(game: &System, seat: u8) -> Value {
                         batch.truncate(1);
                         batch.extend(offers.iter().map(|offer|if e.kind!=offer.site||offer.upgrade{0}else{player.stock.training_purchase(offer.cost,e.queue.len() as u32,true,free/offer.population).0}));
                     }
-                    if game.clergy() {
+                    for kind in clerics(game) {
                         batch.push(if e.kind == EntityKind::Temple {
-                            player.stock.training_purchase(EntityKind::Priest.cost(), e.queue.len() as u32, true, free).0
+                            player.stock.training_purchase(kind.cost(), e.queue.len() as u32, true, free).0
                         } else {
                             0
                         });
@@ -483,8 +499,11 @@ fn view(game: &System, seat: u8) -> Value {
                         row["queue"][i]["object"]=json!(if matches!(job.kind,earth_sim::globe::system::JobKind::Upgrade|earth_sim::globe::system::JobKind::Research){id}else{player.equipped(id)});
                     }
                 }
-                if e.kind == EntityKind::Priest {
+                if matches!(e.kind, EntityKind::Priest | EntityKind::Prophet) {
                     row["cooldown"] = json!(e.cooldown);
+                }
+                if let Some(power) = e.power {
+                    row["power"] = json!(power);
                 }
                 row["carry"] = json!(e.carry);
                 if e.carry > 0 {
@@ -518,7 +537,15 @@ fn view(game: &System, seat: u8) -> Value {
             "passenger":f.passengers[0].id,"count":f.passengers.len(), "up":f.landing_up,"forward":f.landing_forward})
         })
         .collect();
-    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"techs":game.research_offers(seat).iter().map(|tech|json!({"id":tech.id,"key":tech.key,"de":tech.de,"en":tech.en,"site":tech.site,"cost":tech.cost(),"ticks":tech.ticks,"percent":tech.percent,"resource":tech.resource})).collect::<Vec<_>>(),"care":player.care(),"sermon":player.sermon(),"countdowns":game.countdowns(),"entities":objects,"flights":flights,"victory":game.victory()})
+    let calamities: Vec<_> = game
+        .visible_calamities(seat, player.viewed_body)
+        .into_iter()
+        .map(|f| {
+            json!({"spell":f.spell,"up":f.up,"impact":game.impact(f),"radius":f.spell.radius(),
+                "left":f.left,"next":f.next.saturating_sub(game.tick())})
+        })
+        .collect();
+    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"techs":game.research_offers(seat).iter().map(|tech|json!({"id":tech.id,"key":tech.key,"de":tech.de,"en":tech.en,"site":tech.site,"cost":tech.cost(),"ticks":tech.ticks,"percent":tech.percent,"resource":tech.resource})).collect::<Vec<_>>(),"care":player.care(),"sermon":player.sermon(),"prophecy":player.prophecy(),"calamities":calamities,"countdowns":game.countdowns(),"entities":objects,"flights":flights,"victory":game.victory()})
 }
 
 // Frames are sent before stepping. A completion changes the length checked
@@ -614,6 +641,9 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
         Command::Attack { unit_id, target_id } | Command::Convert { unit_id, target_id } => {
             own(unit_id) && ids.contains(target_id)
         }
+        Command::Invoke {
+            unit_id, target_id, ..
+        } => own(unit_id) && target_id.as_ref().is_none_or(|id| ids.contains(id)),
         Command::Gather {
             unit_id,
             resource_id,
@@ -1216,6 +1246,7 @@ pub async fn run(mut host: WebSocket) {
         .and_then(|s| s.with_workshop(true))
         .and_then(|s| s.with_university(true))
         .and_then(|s| s.with_clergy(true))
+        .and_then(|s| s.with_prophets(true))
         .and_then(|s| s.with_wonders(Some(wonders.unwrap_or_default())))
     })
     .await
@@ -2194,6 +2225,7 @@ mod tests {
                     ))
                 })
                 .and_then(|s| s.with_clergy(site == Some(EntityKind::Temple)))
+                .and_then(|s| s.with_prophets(site == Some(EntityKind::Temple)))
                 .unwrap();
             assert_eq!(view(&game, 0)["care"].is_null(), !medicine);
             let kinds = config_packet(&game, "ward", 0, None, false)["buildings"].to_string();
@@ -2270,6 +2302,7 @@ mod tests {
             assert_eq!(loaded.medicine(), medicine);
             assert_eq!(loaded.university(), game.university());
             assert_eq!(loaded.clergy(), game.clergy());
+            assert_eq!(loaded.prophets(), game.prophets());
             assert_eq!(loaded.snapshot(), game.snapshot());
         }
     }

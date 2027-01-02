@@ -26,8 +26,13 @@ impl System {
             if self.entities[u_idx].owner != Some(player) {
                 return Err(CommandError::NotOwned);
             }
-            // Priests stay behind when a mixed group charges.
-            if ids.len() > 1 && self.entities[u_idx].kind == super::EntityKind::Priest {
+            // Clergy stays behind when a mixed group charges.
+            if ids.len() > 1
+                && matches!(
+                    self.entities[u_idx].kind,
+                    super::EntityKind::Priest | super::EntityKind::Prophet
+                )
+            {
                 continue;
             }
             if self.entities[u_idx].troop == Some(19) || self.entities[u_idx].attack_power() <= 0 {

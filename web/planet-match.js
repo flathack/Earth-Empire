@@ -18,7 +18,7 @@ import {epochs} from './epochs.js'
 import {planetRadii,readSession,writeSession,clearSession} from './planet-sessions.js'
 import {globeStart,loadGlobe} from './globe-scenario.js'
 import {constructionSites} from './globe-sites.js'
-import {mobile,convertible,siteTypes,wonderKinds} from './globe-kinds.js'
+import {mobile,convertible,siteTypes,wonderKinds,spells} from './globe-kinds.js'
 import {wonders} from './wonders.js'
 import {groupKeys,groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
@@ -54,7 +54,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
   age.value=validAge?first:age.options[age.length-1].value
   const kinds={
     Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Hospital:'Hospital',University:t('Universität','University'),Temple:t('Tempel','Temple'),Workshop:t('Belagerungswerkstatt','Siege Workshop'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
-    Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),Priest:t('Priester','Priest'),
+    Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),Priest:t('Priester','Priest'),Prophet:t('Prophet','Prophet'),
     ...Object.fromEntries(Object.entries(wonderKinds).map(([kind,type])=>[kind,t(wonders[type][2],wonders[type][3])])),
     TownCentre:t('Stadtzentrum','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
@@ -470,6 +470,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     $('action').onchange=()=>{
       if(extra.size)formation=$('action').value
       updateBoarding()
+      if(frame)sermonHint(current())
     }
     const recruits=$('recruits'),jobs=$('jobs'),panel=$('training')
     const rally=$('rally'),clearRally=$('clearRally')
@@ -542,6 +543,12 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         return
       }
       const code=gameKey(event)
+      // Calamities come before the building keys while one prophet is ready.
+      const spell=current()?.kind==='Prophet'&&!extra.size&&code&&Object.keys(spells).find(key=>bindings[spells[key].art]===code)
+      if(spell){
+        event.preventDefault()
+        return $('buildShortcuts').querySelector('[data-build=cast-'+spell+']')?.click()
+      }
       if(code===bindings.town){
         event.preventDefault()
         return shortcuts.get('KeyH').button.click()
@@ -625,6 +632,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     const special=e=>wonderKinds[e?.kind]?power(e.kind)+goal():e?.kind==='Granary'?fields(e):e?.kind==='Hospital'&&frame.care?
       t('Heilt eigene Einheiten bis ','Heals your units within ')+frame.care.radius+' m · +'+points(frame.care.rate)+' / '+seconds(10)+' s':
       e?.kind==='University'&&frame.sermon?shelter(frame.sermon.ward):null
+    const sanctuary=radius=>t('Tempel: kein Unheil im Umkreis von ','Temples: no calamity within ')+radius+' m'
     const describe=event=>{
       if($('training').hidden)return
       const focus=panel.querySelector('button:focus-visible')
@@ -684,7 +692,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     // What a step does. Healing repeats on the shared clock of ten ticks.
     function gain(row){
       if(sources[row.resource])return sources[row.resource]+t(': −'+row.percent+' % Arbeitszeit',': −'+row.percent+'% work time')
-      const rank=+row.key.match(/\d+$/)?.[0],people=t('Bürger: ','Villagers: '),clergy=t('Priester: ','Priests: ')
+      const rank=+row.key.match(/\d+$/)?.[0],people=t('Bürger: ','Villagers: '),clergy=t('Priester: ','Priests: '),seers=t('Propheten: ','Prophets: ')
       switch(row.resource){
         case 'Resilience':return people+points(kernel.medical_hp(65,rank))+t(', Angriff ',', attack ')+kernel.medical_attack(rank)
         case 'Healing':return '+'+points(kernel.medical_rate(rank))+' / '+seconds(10)+t(' s bis ',' s within ')+kernel.care_radius(rank,true)+' m'
@@ -694,6 +702,13 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         case 'PriestHealth':return clergy+points(kernel.faith_hp(false,rank))
         case 'PriestSpeed':return clergy+'+'+Math.round(100*(kernel.faith_speed(false,rank)/kernel.faith_speed(false,0)-1))+t(' % Tempo','% speed')
         case 'Oratory':return clergy+kernel.faith_range(false,rank)+t(' m Reichweite',' m range')
+        case 'ProphetHealth':{
+          const power=kernel.faith_regenerate(0,rank)
+          return seers+points(kernel.faith_hp(true,rank))+(power>kernel.faith_regenerate(0,rank-1)?t(' · Energie +',' · energy +')+power+' / '+seconds(10)+' s':'')
+        }
+        case 'ProphetSpeed':return seers+'+'+Math.round(100*(kernel.faith_speed(true,rank)/kernel.faith_speed(true,0)-1))+t(' % Tempo','% speed')
+        case 'Foresight':return seers+kernel.faith_range(true,rank)+t(' m Reichweite',' m range')
+        case 'Sanctuary':return sanctuary(kernel.temple_radius(rank))
         case 'Persuasion':return t('Dauerhafte Erlaubnis','Lasting permission')
         case 'Contemplation':return clergy+t('Erholung ','recovery ')+seconds(kernel.faith_recovery(false,true))+' s'
         case 'Masonry':return t('Gebäude: +','Buildings: +')+row.percent+t(' % der Grund-TP','% base HP')
@@ -850,6 +865,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           if(frame.player.space_flight)building('Launchpad')
           building('TownCentre')
         }
+        if(e.kind==='Prophet'&&frame.prophecy)for(const [key,spell] of Object.entries(spells))
+          add('cast-'+key,t(spell.de,spell.en)+' · '+kernel.disaster_stat(spell.index,0)+t(' Energie',' energy'))
         if(frame.player.space_flight)names.forEach((name,i)=>{if(i!==body.id)add('fly'+i,'↗ '+name)})
       }
       hud.buildings()
@@ -1040,8 +1057,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       const point=e?.order?.Rally?.target_up
       clearRally.hidden=!point
       const attack=e?.order?.Attack
-      const targetId=attack?.target_id??e?.order?.Convert?.target_id??e?.order?.Gather?.resource_id??e?.order?.ReturnResource?.depot_id
-      const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
+      const targetId=attack?.target_id??e?.order?.Convert?.target_id??e?.order?.Invoke?.target_id??e?.order?.Gather?.resource_id??e?.order?.ReturnResource?.depot_id
+      const target=e?.order?.FoundBuilding?.target_up??(e?.order?.Invoke?.target_id==null?e?.order?.Invoke?.target_up:null)??e?.order?.MoveTo?.target_up
         ??(targetId!=null?frame.entities.find(row=>row.id===targetId)?.up:null)
       const routeInfo=$('routeInfo')
       routeInfo.hidden=!target||!e?.via?.length
@@ -1058,7 +1075,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       if(target)paths.push([e,target])
       for(const row of units){
         if(!extra.has(row.id))continue
-        const goalId=row.order?.Attack?.target_id??row.order?.Convert?.target_id??row.order?.Gather?.resource_id??row.order?.ReturnResource?.depot_id
+        const goalId=row.order?.Attack?.target_id??row.order?.Convert?.target_id??row.order?.Invoke?.target_id??row.order?.Gather?.resource_id??row.order?.ReturnResource?.depot_id
         const destination=row.order?.MoveTo?.target_up??(goalId!=null&&frame.entities.find(other=>other.id===goalId)?.up)
         if(destination)paths.push([row,destination])
       }
@@ -1091,16 +1108,21 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         ctx.restore()
       }
       const ward=frame.entities.find(row=>row.id===selected&&row.owner===p.seat)
-      const reach=ward?.kind==='Hospital'?frame.care?.radius:ward?.kind==='University'?frame.sermon?.ward:ward?.kind==='Priest'?frame.sermon?.range:null
-      if(reach&&!extra.size){
+      const reach=ward?.kind==='Hospital'?frame.care?.radius:ward?.kind==='University'?frame.sermon?.ward:ward?.kind==='Priest'?frame.sermon?.range:
+        ward?.kind==='Temple'?frame.prophecy?.shelter:ward?.kind==='Prophet'?frame.prophecy?.range:null
+      const circle=(up,metres,color)=>{
         ctx.save()
         ctx.beginPath()
-        ctx.arc(...project(ward.up),reach*scale,0,Math.PI*2)
-        ctx.strokeStyle=ward.kind==='Priest'?'#ffda88':'#a6e6c5'
+        ctx.arc(...project(up),metres*scale,0,Math.PI*2)
+        ctx.strokeStyle=color
         ctx.lineWidth=2
         ctx.stroke()
         ctx.restore()
       }
+      if(reach&&!extra.size)circle(ward.up,reach,mobile(ward)?'#ffda88':'#a6e6c5')
+      if(casting())for(const row of frame.entities)if(row.kind==='Temple')circle(row.up,shelterOf(row),'#69cfaa')
+      for(const row of frame.calamities??[])
+        if(rim<850||vec(row.up).dot(centre)>0)circle(row.up,row.radius,'#'+spells[row.spell].color.toString(16).padStart(6,'0'))
       for(const site of sites){
         if(rim>=850&&vec(site.up).dot(centre)<=0)continue
         const [x,y]=project(site.up)
@@ -1233,11 +1255,70 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       if(distance>range)return say(t('Zu weit weg · ','Too far away · ')+Math.ceil(distance)+t(' m von ',' m of ')+range+' m')
       send({Convert:{unit_id:e.id,target_id:target.id}})
     }
+    const casting=()=>$('action').value.startsWith('cast-')&&!extra.size?$('action').value.slice(5):null
+    // Strange temples only show their basic ward. Research stays private.
+    const shelterOf=row=>row.owner===config.seat?frame.prophecy.shelter:kernel.temple_radius(0)
+    // Seconds until the prophet has the energy and is rested.
+    const spellWait=(e,key)=>seconds(kernel.invocation_wait(e.power,prophetRank(),e.cooldown,frame.tick%10,spells[key].index))
+    const prophetRank=()=>{
+      for(let rank=4;rank;rank--)if(kernel.faith_regenerate(0,rank)===frame.prophecy.renewal)return rank
+      return 0
+    }
+    // Same conditions as in the simulation, with the reason for the player.
+    function invoke(e,key,up,hit){
+      const say=text=>{$('notice').textContent=text},spell=spells[key],metres=point=>vec(point).angleTo(vec(up))*body.radius
+      const targeted=key==='Firestorm'||key==='Plague'
+      const fits=row=>row.owner!=null&&!row.builder&&(key==='Plague'?mobile(row)&&row.affliction!=='Plague':siteTypes[row.kind]&&row.kind!=='Temple'&&!row.burning)
+      let target
+      if(targeted){
+        target=hit&&fits(hit)?hit:frame.entities.filter(row=>fits(row)&&metres(row.up)<(mobile(row)?1.6:5))
+          .sort((a,b)=>metres(a.up)-metres(b.up))[0]
+        if(!target)return say(key==='Plague'?t('Eine sichtbare Einheit anklicken.','Click a unit in sight.'):
+          t('Ein sichtbares Gebäude anklicken, das noch nicht brennt. Tempel sind geschützt.','Click a visible building that is not on fire yet. Temples are protected.'))
+        up=target.up
+      }else if(hit&&!hit.builder)up=hit.up
+      if(spellWait(e,key))return say((kernel.disaster_stat(spell.index,0)>e.power?t('Zu wenig Energie · ','Not enough energy · '):t('Erholung läuft · ','Still recovering · '))+spellWait(e,key).toFixed(1)+' s')
+      const distance=metres(e.up)
+      if(distance>frame.prophecy.range)return say(t('Zu weit weg · ','Too far away · ')+Math.ceil(distance)+t(' m von ',' m of ')+frame.prophecy.range+' m')
+      if(frame.entities.some(row=>row.kind==='Temple'&&metres(row.up)<=shelterOf(row)))return say(t('Ein Tempel schützt diesen Ort.','A temple protects this place.'))
+      send({Invoke:{unit_id:e.id,spell:key,target_id:target?.id??null,target_up:target?null:up}})
+      $('action').value='move'
+      updateBoarding()
+    }
+    function prophetHint(e){
+      if(extra.size||!frame.prophecy)return
+      const active=casting(),order=e.order?.Invoke
+      for(const button of $('buildShortcuts').querySelectorAll('[data-build^=cast-]')){
+        const key=button.dataset.build.slice(5),spell=spells[key],wait=spellWait(e,key)
+        const [cost,radius]=[0,1].map(i=>kernel.disaster_stat(spell.index,i))
+        const label=[t(spell.de,spell.en),cost+t(' Energie',' energy'),radius+t(' m Radius',' m radius'),effect(key),
+          wait?t('bereit in ','ready in ')+wait.toFixed(1)+' s':'',bindings[spell.art].replace(/^Key/,'')].filter(Boolean).join(' · ')
+        if(button.ariaLabel!==label)button.title=button.ariaLabel=label
+        button.classList.toggle('waiting',!!wait)
+      }
+      const energy=t('Energie ','Energy ')+e.power+'/100'
+      $('tip').textContent=order?t(spells[order.spell].de,spells[order.spell].en)+' · '+seconds(order.ticks_left).toFixed(1)+' s · '+energy:
+        active?t(spells[active].de,spells[active].en)+' · '+(active==='Firestorm'?t('Gebäude anklicken','Click a building'):active==='Plague'?t('Einheit anklicken','Click a unit'):t('Ort anklicken','Click a place'))+
+          t(' · Reichweite ',' · range ')+frame.prophecy.range+' m · '+energy:
+        energy+' · +'+frame.prophecy.renewal+' / '+seconds(10)+' s · '+(e.cooldown?t('Erholung ','Recovering ')+seconds(e.cooldown).toFixed(1)+' s':t('Unheil wählen. Es trifft auch eigene Ziele.','Choose a calamity. It also hits your own.'))
+    }
+    function effect(key){
+      const [pulses,damage]=[2,3].map(i=>kernel.disaster_stat(spells[key].index,i))
+      const each=pulses+' × '+damage
+      switch(key){
+        case 'Firestorm':return each+t(' Schaden, springt auf Nachbarn über',' damage, spreads to neighbours')
+        case 'Earthquake':return each+t(' Schaden an Gebäuden',' damage to buildings')
+        case 'Volcano':return each+t(' Schaden, Einschläge bis ',' damage, impacts of ')+kernel.disaster_stat(3,4)+' m'
+        case 'Malaria':return each+t(' Schaden an Einheiten, nie tödlich',' damage to units, never fatal')
+        case 'Plague':return each+t(' % der TP, ansteckend','% of HP, contagious')
+      }
+    }
     // Live state of a single priest. Everyone else keeps the general hint.
     function sermonHint(e){
+      if(e?.kind==='Prophet')return prophetHint(e)
       if(e?.kind!=='Priest'||extra.size||!frame.sermon)return
-      const casting=e.order?.Convert?.ticks_left
-      $('tip').textContent=casting?t('Bekehrt · ','Converting · ')+seconds(casting).toFixed(1)+' s':
+      const left=e.order?.Convert?.ticks_left
+      $('tip').textContent=left?t('Bekehrt · ','Converting · ')+seconds(left).toFixed(1)+' s':
         e.cooldown?t('Erholung · ','Recovering · ')+seconds(e.cooldown).toFixed(1)+' s':
         t('Gegnerischen Soldaten rechts anklicken · Reichweite ','Right-click an enemy soldier · range ')+frame.sermon.range+' m'
     }
@@ -1260,6 +1341,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         return
       }
       if(!target_up){$('notice').textContent=t('Ziel auf der Karte oder dem Globus anklicken.','Click a target on the map or globe.');return}
+      if(casting())return invoke(e,casting(),target_up,hit)
       if(!extra.size&&action!=='move'){
         pendingSite={builder_id:e.id,kind:action,body_id:body.id,target_up,
           target_forward:placement.heading(target_up,target_forward)}
@@ -1281,6 +1363,10 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       }
       if(target?.owner===null)return send({Gather:{unit_id:e.id,resource_id:target.id}})
       if(target&&e.kind==='Priest')return preach(e,target)
+      if(target&&e.kind==='Prophet'){
+        $('notice').textContent=t('Propheten tragen keine Waffen. Wähle unten ein Unheil.','Prophets carry no weapons. Choose a calamity below.')
+        return
+      }
       if(target)return send({Attack:{unit_id:e.id,target_id:target.id}})
       send({Move:{unit_id:e.id,body_id:body.id,target_up}})
     }

@@ -96,13 +96,16 @@ impl PlayerState {
             EntityKind::Hospital => self.medicine,
             EntityKind::University => self.university,
             EntityKind::Temple | EntityKind::Priest => self.clergy,
+            EntityKind::Prophet => self.prophets,
             _ => true,
         }
     }
 
     /// Wards arrived together with the priests they keep out.
     pub fn teaches(&self, tech: &Tech) -> bool {
-        self.knows(tech.site) && (self.clergy || tech.resource != Resource::Ward)
+        self.knows(tech.site)
+            && (self.clergy || tech.resource != Resource::Ward)
+            && (self.prophets || !tech.resource.prophetic())
     }
 }
 

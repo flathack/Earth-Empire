@@ -35,6 +35,8 @@ pub use infantry::Offer;
 mod morale;
 use crate::construction::house_stat;
 pub use morale::MoraleMode;
+mod prophets;
+pub use prophets::{Affliction, Calamity, Prophecy, Spell};
 mod pursuit;
 mod scenario;
 mod university;
@@ -130,11 +132,15 @@ pub enum EntityKind {
     University,
     Temple,
     Priest,
+    Prophet,
 }
 
 impl EntityKind {
     pub fn is_mobile(self) -> bool {
-        matches!(self, Self::Villager | Self::Soldier | Self::Priest)
+        matches!(
+            self,
+            Self::Villager | Self::Soldier | Self::Priest | Self::Prophet
+        )
     }
 
     pub fn is_building(self) -> bool {
@@ -179,7 +185,7 @@ impl EntityKind {
             | Self::Alexandria
             | Self::Pharos
             | Self::Colosseum => crate::terrain::arena_radius(),
-            Self::Villager | Self::Soldier | Self::Priest => 0.35,
+            Self::Villager | Self::Soldier | Self::Priest | Self::Prophet => 0.35,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
                 1.0
             }
@@ -205,6 +211,8 @@ impl EntityKind {
             | Self::Pharos
             | Self::Colosseum => self.wonder_sight(),
             Self::Villager | Self::Priest => 14.0,
+            // Far enough to see what the longest range can reach.
+            Self::Prophet => 22.0,
             Self::Soldier => 18.0,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
                 0.0
@@ -218,6 +226,7 @@ impl EntityKind {
             Self::House => house_stat(3) as i32,
             Self::Hospital | Self::University | Self::Temple => 1000,
             Self::Priest => crate::faith::faith_hp(false, 0) as i32,
+            Self::Prophet => crate::faith::faith_hp(true, 0) as i32,
             Self::Babel
             | Self::Ishtar
             | Self::Zeus
@@ -249,6 +258,7 @@ impl EntityKind {
             Self::University => 110,
             Self::Temple => 200,
             Self::Priest => 90,
+            Self::Prophet => 100,
             Self::Babel
             | Self::Ishtar
             | Self::Zeus
@@ -279,6 +289,7 @@ impl EntityKind {
             Self::University => university::building_cost(),
             Self::Temple => clergy::building_cost(),
             Self::Priest => clergy::priest_cost(),
+            Self::Prophet => prophets::prophet_cost(),
             Self::Babel
             | Self::Ishtar
             | Self::Zeus
@@ -452,6 +463,12 @@ pub enum EntityOrder {
         target_id: u32,
         ticks_left: u32,
     },
+    Invoke {
+        spell: Spell,
+        target_id: Option<u32>,
+        target_up: Vector,
+        ticks_left: u32,
+    },
     FoundBuilding {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         granary: Option<u32>,
@@ -485,6 +502,14 @@ pub struct Entity {
     pub waypoints: Vec<Vector>,
     pub queue: Vec<ProductionJob>,
     pub order: EntityOrder,
+    /// Energy of a prophet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affliction: Option<Affliction>,
+    /// Steps that a building keeps burning.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub burning: Option<u32>,
 }
 
 impl Entity {
@@ -518,6 +543,7 @@ impl Entity {
             EntityKind::Villager => VILLAGER_SPEED,
             EntityKind::Soldier => SOLDIER_SPEED,
             EntityKind::Priest => crate::faith::faith_speed(false, 0),
+            EntityKind::Prophet => crate::faith::faith_speed(true, 0),
             _ => 0.0,
         }
     }
@@ -542,6 +568,9 @@ pub struct PlayerState {
     /// Temple, priests, conversion and the wards of the university.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub clergy: bool,
+    /// Prophets, calamities and the wards of the temple.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prophets: bool,
     pub seat: u8,
     pub team: u8,
     pub ai: bool,
@@ -639,6 +668,12 @@ pub enum Command {
     Convert {
         unit_id: u32,
         target_id: u32,
+    },
+    Invoke {
+        unit_id: u32,
+        spell: Spell,
+        target_id: Option<u32>,
+        target_up: Option<Vector>,
     },
     CancelBuilding {
         builder_id: u32,
@@ -754,6 +789,8 @@ pub struct SystemSnapshot {
     pub players: Vec<PlayerState>,
     pub entities: Vec<Entity>,
     pub transfers: Vec<Transfer>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calamities: Vec<Calamity>,
     pub victory: VictoryState,
 }
 
@@ -785,6 +822,7 @@ pub struct System {
     players: Vec<PlayerState>,
     entities: Vec<Entity>,
     transfers: Vec<Transfer>,
+    calamities: Vec<Calamity>,
     // Presentation only. Verified replay rebuilds this even for pre-animation saves.
     launch_sites: BTreeMap<u32, BTreeSet<u32>>,
     victory: VictoryState,
@@ -842,7 +880,7 @@ fn training_allowed(version: u32, shared_sites: bool, site: EntityKind, unit: En
         return matches!(
             (site, unit),
             (EntityKind::TownCentre, EntityKind::Villager)
-                | (EntityKind::Temple, EntityKind::Priest)
+                | (EntityKind::Temple, EntityKind::Priest | EntityKind::Prophet)
                 | (
                     EntityKind::Barracks
                         | EntityKind::Archery
@@ -852,7 +890,7 @@ fn training_allowed(version: u32, shared_sites: bool, site: EntityKind, unit: En
                 )
         );
     }
-    (site == EntityKind::TownCentre && unit.is_mobile() && unit != EntityKind::Priest)
+    (site == EntityKind::TownCentre && matches!(unit, EntityKind::Villager | EntityKind::Soldier))
         || (version >= 4 && site == EntityKind::Barracks && unit == EntityKind::Soldier)
 }
 
@@ -955,6 +993,7 @@ impl System {
                 medicine: false,
                 university: false,
                 clergy: false,
+                prophets: false,
                 workshop: false,
                 seat,
                 team: seat,
@@ -1022,6 +1061,7 @@ impl System {
             players,
             entities: Vec::new(),
             transfers: Vec::new(),
+            calamities: Vec::new(),
             launch_sites: BTreeMap::new(),
             victory: VictoryState::Ongoing,
         };
@@ -1103,6 +1143,7 @@ impl System {
             players: self.players.clone(),
             entities: self.entities.clone(),
             transfers: self.transfers.clone(),
+            calamities: self.calamities.clone(),
             victory: self.victory,
         }
     }
@@ -1377,6 +1418,7 @@ impl System {
         }
         ages::validate(&snapshot)?;
         farming::validate(&snapshot)?;
+        prophets::validate(&snapshot)?;
         let mut bodies = BTreeSet::new();
         let mut ids = BTreeSet::new();
         let mut transfers = BTreeSet::new();
@@ -1546,6 +1588,7 @@ impl System {
             players: snapshot.players,
             entities: snapshot.entities,
             transfers: snapshot.transfers,
+            calamities: snapshot.calamities,
             launch_sites: BTreeMap::new(),
             victory: snapshot.victory,
         })
@@ -1671,6 +1714,20 @@ impl System {
         ea.pose(body)?.distance(eb.pose(body)?)
     }
 
+    fn observers(&self, team: u8, body: Body) -> Vec<(Pose, f64)> {
+        self.entities
+            .iter()
+            .filter(|e| {
+                e.body_id == body.id()
+                    && e.hp > 0
+                    && e.owner
+                        .and_then(|o| self.players.get(usize::from(o)))
+                        .is_some_and(|p| p.team == team)
+            })
+            .filter_map(|e| Some((e.pose(body)?, self.sight(e))))
+            .collect()
+    }
+
     /// Entities visible to `player` on `body_id`. Strictly isolated by body:
     /// observers on other celestial bodies never reveal `body_id`.
     pub fn visible_entities(&self, player: u8, body_id: u32) -> Vec<u32> {
@@ -1680,18 +1737,7 @@ impl System {
         let Some(body) = self.body(body_id) else {
             return Vec::new();
         };
-        let observers: Vec<(Pose, f64)> = self
-            .entities
-            .iter()
-            .filter(|e| {
-                e.body_id == body_id
-                    && e.hp > 0
-                    && e.owner
-                        .and_then(|o| self.players.get(usize::from(o)))
-                        .is_some_and(|p| p.team == team)
-            })
-            .filter_map(|e| Some((e.pose(body)?, self.sight(e))))
-            .collect();
+        let observers = self.observers(team, body);
         let library = self.has_library(player);
         if observers.is_empty() && !library {
             return Vec::new();
@@ -1752,6 +1798,8 @@ impl System {
                         p.villager_hp()
                     } else if kind == EntityKind::Priest {
                         p.priest_hp()
+                    } else if kind == EntityKind::Prophet {
+                        p.prophet_hp()
                     } else {
                         p.building_hp(kind)
                     }
@@ -1774,6 +1822,9 @@ impl System {
             waypoints: Vec::new(),
             queue: Vec::new(),
             order: EntityOrder::Idle,
+            power: prophets::first_power(kind),
+            affliction: None,
+            burning: None,
         });
         id
     }
@@ -2059,6 +2110,12 @@ impl System {
             Command::Attack { unit_id, target_id } => {
                 self.attack_units(player, &[unit_id], target_id)
             }
+            Command::Invoke {
+                unit_id,
+                spell,
+                target_id,
+                target_up,
+            } => self.order_invocation(player, unit_id, spell, target_id, target_up),
             Command::Convert { unit_id, target_id } => {
                 self.order_conversion(player, unit_id, target_id)
             }
@@ -2223,7 +2280,9 @@ impl System {
                 if self.entities[b_idx].owner != Some(player) {
                     return Err(CommandError::NotOwned);
                 }
-                if !self.can_train(self.entities[b_idx].kind, kind) {
+                if !self.can_train(self.entities[b_idx].kind, kind)
+                    || !self.players[usize::from(player)].knows(kind)
+                {
                     return Err(CommandError::InvalidTarget);
                 }
                 if kind == EntityKind::Soldier && self.players[player as usize].infantry.is_some() {
@@ -2236,6 +2295,7 @@ impl System {
                     kind: match kind {
                         EntityKind::Villager => JobKind::Villager,
                         EntityKind::Priest => JobKind::Priest,
+                        EntityKind::Prophet => JobKind::Prophet,
                         _ => JobKind::Soldier,
                     },
                     troop: None,
@@ -2295,7 +2355,8 @@ impl System {
                     if u.owner != Some(player) {
                         return Err(CommandError::NotOwned);
                     }
-                    if !u.kind.is_mobile() {
+                    // The sick stay on the ground until they recover.
+                    if !u.kind.is_mobile() || u.affliction.is_some() {
                         return Err(CommandError::InvalidPassengers);
                     }
                     if u.body_id != from_body {
@@ -2318,8 +2379,8 @@ impl System {
                     let mut passenger = self.entities.remove(pos);
                     passenger.waypoints.clear();
                     passenger.order = EntityOrder::Idle;
-                    // A flight does not rest a priest.
-                    if passenger.kind != EntityKind::Priest {
+                    // A flight rests neither priests nor prophets.
+                    if !matches!(passenger.kind, EntityKind::Priest | EntityKind::Prophet) {
                         passenger.cooldown = 0;
                     }
                     passengers.push(passenger);
@@ -2350,7 +2411,7 @@ impl System {
 
     /// Observe the victim after each combat hit, including lethal damage,
     /// before removed entities leave the world. No attacker or hidden aim.
-    pub fn step_with_hits(&mut self, hit: impl FnMut(&Entity)) {
+    pub fn step_with_hits(&mut self, mut hit: impl FnMut(&Entity)) {
         if self.victory != VictoryState::Ongoing {
             return;
         }
@@ -2363,7 +2424,7 @@ impl System {
             self.finish_training();
         }
         self.step_ai();
-        self.step_entities(hit);
+        self.step_entities(&mut hit);
         if self.continuous_gather
             && self
                 .entities
@@ -2374,6 +2435,7 @@ impl System {
         }
         self.entities.retain(|e| e.hp > 0);
         self.preach();
+        self.strike_calamities(&mut hit);
         self.heal_wounded();
         self.bless_people();
         self.update_victory();
@@ -2489,6 +2551,7 @@ impl System {
                 self.drill_squads(seat);
                 self.study(seat);
                 self.guide_priests(seat);
+                self.guide_prophet(seat);
             }
             // Count each army once, including recruits already paid for. A
             // late-age camp may have dozens of barracks on the same planet.
@@ -2643,7 +2706,10 @@ impl System {
             };
             let order = self.entities[idx].order;
             match order {
-                EntityOrder::Idle | EntityOrder::Rally { .. } | EntityOrder::Convert { .. } => {}
+                EntityOrder::Idle
+                | EntityOrder::Rally { .. }
+                | EntityOrder::Convert { .. }
+                | EntityOrder::Invoke { .. } => {}
                 EntityOrder::MoveTo { target_up } => {
                     self.follow_route(idx, body, surface, target_up, 0.);
                 }
@@ -3060,6 +3126,9 @@ impl System {
             if p.clergy {
                 mix_u64(0x434c4552);
             }
+            if p.prophets {
+                mix_u64(0x50524f50);
+            }
             if let Some(list) = &p.infantry {
                 mix_u64(0x494e4641);
                 mix_u64(list.len() as u64);
@@ -3112,6 +3181,28 @@ impl System {
                 mix_u64(kind as u64);
                 mix_u64(u64::from(id));
             }
+            if let Some(power) = e.power {
+                mix_u64(0x504f_5745 << 32 | u64::from(power));
+            }
+            if let Some(a) = e.affliction {
+                mix_u64(0x49_4c4c << 32 | u64::from(a.spell.index()) << 16 | u64::from(a.left));
+            }
+            if let Some(left) = e.burning {
+                mix_u64(0x4649_5245 << 32 | u64::from(left));
+            }
+            if let EntityOrder::Invoke {
+                spell,
+                target_id,
+                target_up,
+                ticks_left,
+            } = e.order
+            {
+                mix_u64(0x494e_564f << 32 | u64::from(spell.index()) << 16 | u64::from(ticks_left));
+                mix_u64(target_id.map_or(0, u64::from));
+                for c in target_up {
+                    mix_u64(f64_bits(c));
+                }
+            }
             if let EntityOrder::Convert {
                 target_id,
                 ticks_left,
@@ -3163,6 +3254,16 @@ impl System {
                 mix_u64(u64::from(job.ticks_left));
             }
             for &c in e.up.iter().chain(e.forward.iter()) {
+                mix_u64(f64_bits(c));
+            }
+        }
+        for field in &self.calamities {
+            mix_u64(
+                0x4341_4c41 << 32 | u64::from(field.spell.index()) << 8 | u64::from(field.owner),
+            );
+            mix_u64(u64::from(field.body_id) << 32 | u64::from(field.left));
+            mix_u64(field.next);
+            for c in field.up {
                 mix_u64(f64_bits(c));
             }
         }

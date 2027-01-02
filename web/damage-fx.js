@@ -130,7 +130,8 @@ const vertexShader=`
       height=width*2.1;
     }
     vec4 mvPosition=modelViewMatrix*vec4(anchor,1.);
-    mvPosition.xy+=position.xy*vec2(width,height);
+    // A planet draws its settlement in units of its own radius.
+    mvPosition.xy+=position.xy*vec2(width,height)*length(modelViewMatrix[1].xyz);
     gl_Position=projectionMatrix*mvPosition;
     #include <fog_vertex>
   }
@@ -205,22 +206,62 @@ function turbulence(){
   return map
 }
 
-export function damageEffects(scene,height=()=>0){
+function plume(count){
   const quad=new T.PlaneGeometry(1,1)
   const geometry=new T.InstancedBufferGeometry()
   geometry.setIndex(quad.index)
   geometry.setAttribute('position',quad.attributes.position)
   geometry.setAttribute('uv',quad.attributes.uv)
-  const ventsBuffer=new T.InstancedBufferAttribute(new Float32Array(limit*4),4,false,sprites)
+  const ventsBuffer=new T.InstancedBufferAttribute(new Float32Array(count*4),4,false,sprites)
   ventsBuffer.setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('vent',ventsBuffer)
   geometry.instanceCount=0
+  return {geometry,ventsBuffer}
+}
+function smoulder(){
   const uniforms=T.UniformsUtils.clone(T.UniformsLib.fog)
   uniforms.turbulence={value:turbulence()}
   uniforms.seconds={value:0}
-  const material=new T.ShaderMaterial({
+  return new T.ShaderMaterial({
     uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:false,fog:true
   })
+}
+function ventOf(e,epoch){
+  const style=epochStyle(epoch)
+  const continental=e.type==='house'&&e.housing===1?largeHouseVents:
+    e.type==='farm'&&e.housing===1?largePlotVents:
+    e.housing===2?hallVents.get(e.type):null
+  return e.type==='town'||e.type==='capital'?townSmoke(e.housing===2,epoch):continental?continental[style]:vents.get(e.type)
+}
+
+// Smoke and flames of single buildings in their own frames. All share one
+// material, so one clock drives every plume.
+export function roofFires(){
+  const material=smoulder()
+  return {
+    clock(ms){material.uniforms.seconds.value=ms*.001},
+    create(e,epoch){
+      const vent=ventOf(e,epoch)
+      if(!vent)return null
+      const {geometry,ventsBuffer}=plume(1),mesh=new T.Mesh(geometry,material)
+      mesh.frustumCulled=false
+      mesh.renderOrder=2
+      mesh.raycast=()=>{}
+      geometry.instanceCount=sprites
+      mesh.userData.burn=(health,burning)=>{
+        const strength=burning?-1:1-T.MathUtils.smoothstep(health,.055,.45)
+        mesh.visible=!!strength
+        if(!strength||strength===ventsBuffer.getW(0)&&ventsBuffer.version)return
+        ventsBuffer.setXYZW(0,...vent,strength)
+        ventsBuffer.needsUpdate=true
+      }
+      return mesh
+    }
+  }
+}
+
+export function damageEffects(scene,height=()=>0){
+  const {geometry,ventsBuffer}=plume(limit),material=smoulder(),{uniforms}=material
   const mesh=new T.Mesh(geometry,material)
   mesh.visible=false
   mesh.frustumCulled=false
@@ -242,11 +283,7 @@ export function damageEffects(scene,height=()=>0){
         if(domestic===!!(e.burning||e.hp<e.maxHp*.45))continue
         if(domestic&&!vents.has(e.type))continue
         const epoch=game.players?.[e.owner]?.epoch??e.epoch,style=epochStyle(epoch)
-        const continental=e.type==='house'&&e.housing===1?largeHouseVents:
-          e.type==='farm'&&e.housing===1?largePlotVents:
-          e.housing===2?hallVents.get(e.type):null
-        const vent=domestic?hearth(e,style,nodes?.get(e.id)):e.type==='town'||e.type==='capital'?townSmoke(e.housing===2,epoch):continental?continental[style]:
-          e.burning&&e.type==='boat'?boatVent:vents.get(e.type)
+        const vent=domestic?hearth(e,style,nodes?.get(e.id)):e.burning&&e.type==='boat'?boatVent:ventOf(e,epoch)
         if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue
         const scale=100/worldSize(game.settings)
         const col=T.MathUtils.clamp(Math.floor(e.x*scale+50),0,99)

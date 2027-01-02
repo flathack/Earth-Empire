@@ -2,10 +2,10 @@ import {actionArt} from './action-art.js'
 import {portrait} from './portraits.js'
 import {readControls} from './controls.js'
 import {ageProgress} from './age-progress.js'
-import {sitePortraits} from './globe-kinds.js'
+import {sitePortraits,spells} from './globe-kinds.js'
 
 const $=id=>document.getElementById(id)
-const portraits={Villager:'villager',Soldier:'spearman',Priest:'priest',...sitePortraits}
+const portraits={Villager:'villager',Soldier:'spearman',Priest:'priest',Prophet:'prophet',...sitePortraits}
 
 export function globeHud(t){
   const controls=$('controls'),links=$('matchLinks')
@@ -35,7 +35,7 @@ export function globeHud(t){
   function buildings(){
     const buttons=[]
     for(const option of box.options){
-      const art=sitePortraits[option.value]
+      const art=sitePortraits[option.value]??spells[option.value.slice(5)]?.art
       if(!art)continue
       const button=document.createElement('button')
       button.type='button'

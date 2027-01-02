@@ -101,7 +101,7 @@ fn prices_and_ages_match_the_rectangular_maps() {
     let rows = earth_sim::globe::system::economy_catalogue();
     assert!(rows.windows(2).all(|p| p[0].id + 1 == p[1].id));
     let count = |site| rows.iter().filter(|t| t.site == site).count();
-    assert_eq!((count(Temple), count(University)), (16, 11));
+    assert_eq!((count(Temple), count(University)), (30, 11));
 }
 
 #[test]

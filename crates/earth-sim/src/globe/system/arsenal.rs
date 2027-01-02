@@ -93,6 +93,7 @@ pub(super) fn combat_object(e: &Entity) -> u32 {
         EntityKind::University => 60,
         EntityKind::Temple => 39,
         EntityKind::Priest => 1,
+        EntityKind::Prophet => 216,
         EntityKind::Workshop => WORKSHOP,
         kind if kind.is_wonder() => kind.wonder_object(),
         _ => 34,
@@ -171,6 +172,7 @@ impl System {
                         match e.kind {
                             EntityKind::Villager => player.villager_speed(),
                             EntityKind::Priest => Some(player.priest_speed()),
+                            EntityKind::Prophet => Some(player.prophet_speed()),
                             _ => None,
                         }
                     })

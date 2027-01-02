@@ -18,6 +18,7 @@ pub enum JobKind {
     Upgrade = 5,
     Research = 6,
     Priest = 7,
+    Prophet = 8,
 }
 impl JobKind {
     pub(super) fn unit(self) -> Option<EntityKind> {
@@ -25,6 +26,7 @@ impl JobKind {
             Self::Villager => Some(EntityKind::Villager),
             Self::Soldier => Some(EntityKind::Soldier),
             Self::Priest => Some(EntityKind::Priest),
+            Self::Prophet => Some(EntityKind::Prophet),
             Self::Advance | Self::Upgrade | Self::Research => None,
         }
     }
@@ -119,6 +121,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                                 | EntityKind::University
                                 | EntityKind::Temple
                                 | EntityKind::Priest
+                                | EntityKind::Prophet
                                 | EntityKind::Workshop
                         )
                         || snapshot.shared_sites && e.kind.is_wonder())))

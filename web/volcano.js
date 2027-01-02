@@ -29,7 +29,7 @@ function crater(){
   return new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}))
 }
 
-function eruption(){
+export function eruption(){
   const imported=scenery('volcano')
   const root=new T.Group(),rock=imported?sceneryMesh([...imported.values()][0]):crater()
   rock.castShadow=true
@@ -52,6 +52,21 @@ function eruption(){
   return root
 }
 
+// Embers fly from the crater to the impact, relative to the root.
+export function erupt(root,tick,time,x,y,z){
+  for(let i=0;i<10;i++){
+    const ember=root.children[i+2],u=Math.max(0,time-i*.016)
+    ember.position.set(x*u,2.2*(1-u)+y*u+15*u*(1-u),z*u)
+    ember.scale.setScalar(1-.09*i)
+  }
+  for(let i=0;i<16;i++){
+    const puff=root.children[i+12],t=(tick/23+i/16)%1
+    puff.position.set(.32*Math.sin(i*4)+1.4*t*t,2.28+4*t,.3*Math.cos(i*7)+t*.5)
+    puff.scale.setScalar(.23+.88*t)
+    puff.material.opacity=.29*Math.sin(Math.PI*t)
+  }
+}
+
 // Position depends only on the visible shot and simulation time. Seeking or
 // reconnecting mid-flight never needs previously observed trajectories.
 export function volcanoes(scene,mask,height){
@@ -71,18 +86,7 @@ export function volcanoes(scene,mask,height){
       root.position.set(f.x,origin,f.z)
       const target=volcanoImpact(game.settings,f)
       const time=T.MathUtils.clamp(1-(f.next-tick)/10,0,1)
-      const dy=height(target.x,target.z)-origin
-      for(let i=0;i<10;i++){
-        const ember=root.children[i+2],u=Math.max(0,time-i*.016)
-        ember.position.set((target.x-f.x)*u,2.2*(1-u)+dy*u+15*u*(1-u),(target.z-f.z)*u)
-        ember.scale.setScalar(1-.09*i)
-      }
-      for(let i=0;i<16;i++){
-        const puff=root.children[i+12],t=(tick/23+i/16)%1
-        puff.position.set(.32*Math.sin(i*4)+1.4*t*t,2.28+4*t,.3*Math.cos(i*7)+t*.5)
-        puff.scale.setScalar(.23+.88*t)
-        puff.material.opacity=.29*Math.sin(Math.PI*t)
-      }
+      erupt(root,tick,time,target.x-f.x,height(target.x,target.z)-origin,target.z-f.z)
     }
     for(;used<pool.length;used++)pool[used].visible=false
   }

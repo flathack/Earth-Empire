@@ -41,9 +41,20 @@ pub enum Resource {
     Oratory,
     Persuasion,
     Contemplation,
+    ProphetHealth,
+    ProphetSpeed,
+    Foresight,
+    Sanctuary,
 }
 
 impl Resource {
+    pub(super) fn prophetic(self) -> bool {
+        matches!(
+            self,
+            Self::ProphetHealth | Self::ProphetSpeed | Self::Foresight | Self::Sanctuary
+        )
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             Self::Wood => "wood",
@@ -64,6 +75,10 @@ impl Resource {
             Self::Oratory => "conversionRange",
             Self::Persuasion => "conversionTarget",
             Self::Contemplation => "conversionCooldown",
+            Self::ProphetHealth => "prophetHp",
+            Self::ProphetSpeed => "prophetSpeed",
+            Self::Foresight => "prophetRange",
+            Self::Sanctuary => "templeWard",
         }
     }
 }
@@ -645,6 +660,7 @@ impl System {
             match by_id(tech).map(|t| t.resource) {
                 Some(Resource::Resilience) => self.strengthen(owner),
                 Some(Resource::Masonry) => self.reinforce(owner),
+                Some(Resource::ProphetHealth) => self.bless_prophets(owner),
                 Some(step @ (Resource::PriestHealth | Resource::Contemplation)) => {
                     self.ordain(owner, step)
                 }

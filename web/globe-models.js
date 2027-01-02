@@ -14,7 +14,9 @@ import {sighted} from './globe-land.js'
 import {releaseRig} from './rig.js'
 import {snowy} from './sky-state.js'
 import {yardDetail} from './continental-yard.js'
-import {siteTypes,unitKinds} from './globe-kinds.js'
+import {siteTypes,unitKinds,spells} from './globe-kinds.js'
+import {globeCalamities} from './globe-calamities.js'
+import {roofFires} from './damage-fx.js'
 import {isWonder,wonderTypes} from './wonders.js'
 
 const types={...siteTypes,...unitKinds,
@@ -41,13 +43,14 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   shade.visible=false
   scene.add(shade)
   scene.add(sun,sun.target,sky)
-  const arrivals=globeArrivals(sphere,colors)
+  const arrivals=globeArrivals(sphere,colors),calamities=globeCalamities(sphere),fires=roofFires()
   const entries=new Map(),normal=new T.Vector3(),forward=new T.Vector3(),side=new T.Vector3()
   const basis=new T.Matrix4(),localEye=new T.Vector3()
   let factory,loading,radius,raf,previous=0,climate=()=>0
   function remove(entry){
     entry.stage?.dispose()
     entry.effects?.dispose()
+    entry.fire?.geometry.dispose()
     entry.root.removeFromParent()
     if(entry.person&&entry.node)releaseRig(entry.node)
     entries.delete(entry.row.id)
@@ -66,6 +69,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     world=body
     sites=frame.entities.filter(e=>siteTypes[e.kind])
     arrivals.sync(frame,body,performance.now())
+    calamities.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
       loading=Promise.all([models(),localBuildings(renderer),actorBase()]).then(([make,library,base])=>{
         useFigures(base?figureAssets(renderer,base+'figuren/'):null)
@@ -143,7 +147,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
         }
       }
       const {order}=row
-      entry.e.order={type:order?.Gather?'gather':order?.FoundBuilding?'build':order?.Attack?'attack':order?.Convert?'convert':order?.MoveTo?'move':'idle'}
+      entry.e.order={type:order?.Gather?'gather':order?.FoundBuilding?'build':order?.Attack?'attack':order?.Convert||order?.Invoke?'convert':order?.MoveTo?'move':'idle'}
       const resource=typeOf(rows.get(order?.Gather?.resource_id)?.kind)
       entry.e.resource=resource==='tree'?'wood':resource
     }
@@ -155,6 +159,33 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
   const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)
   const bands=new Map()
+  // Everyone sees who is ill and what burns.
+  const sick=Object.fromEntries(['Malaria','Plague'].map(key=>[key,
+    new T.MeshBasicMaterial({color:spells[key].color,transparent:true,opacity:.75,depthWrite:false,toneMapped:false})]))
+  function afflict(entry){
+    const {row,root}=entry,building=siteTypes[row.kind]&&!row.builder&&row.owner!==null
+    if(row.affliction){
+      if(!entry.ill){
+        entry.ill=new T.Mesh(smallBand,sick.Malaria)
+        entry.ill.position.y=.03
+        entry.ill.raycast=()=>{}
+        root.add(entry.ill)
+      }
+      entry.ill.material=sick[row.affliction]
+      entry.ill.scale.setScalar(1.25*(entry.node.userData.mountRadius??.63))
+    }
+    if(entry.ill)entry.ill.visible=!!row.affliction
+    const health=row.hp/row.max_hp
+    if(building&&!entry.fire&&(row.burning||health<.45)){
+      entry.fire=fires.create(entry.e,entry.epoch)
+      if(entry.fire){
+        // The wonders grew with their arena, and so did their roofs.
+        if(isWonder(entry.e.type)&&entry.e.type!=='colosseum')entry.fire.scale.setScalar(kernel.arena_radius()/4)
+        root.add(entry.fire)
+      }
+    }
+    entry.fire?.userData.burn(health,!!row.burning)
+  }
   function highlight({node,row}){
     const entry=entries.get(row.id)
     if(!entry?.root.visible)return
@@ -221,6 +252,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       root.visible=true
       entry.metres=metres
       highlight(mark)
+      afflict(entry)
       forward.fromArray(row.forward).projectOnPlane(normal).normalize()
       root.quaternion.setFromRotationMatrix(basis.makeBasis(side.crossVectors(normal,forward),normal,forward))
       const distance=normal.distanceTo(localEye)*radius
@@ -235,7 +267,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       if(e.type==='tree')treeDetail(entry.node,distance,software)
       count++
     }
-    count+=arrivals.update(metres,radius,localEye,frustum)
+    count+=arrivals.update(metres,radius,localEye,frustum)+calamities.update(metres,localEye,frustum)
     shade.visible=renderer.shadowMap.enabled=count>0&&!software
     if(count&&!raf)raf=requestAnimationFrame(animate)
     if(!count&&raf){
@@ -252,11 +284,18 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     const blend=1-Math.exp((previous-now)/55),step=(now-previous)/1000
     previous=now
     arrivals.animate(now)
+    calamities.animate(now)
+    fires.clock(now)
     for(const entry of entries.values()){
       const {root,node,person,e,row,effects,elapsed,received}=entry
       if(!root.visible)continue
       if(effects)effects.pose(elapsed===undefined?0:elapsed/10+T.MathUtils.clamp(now-received,0,100)/1000)
-      if(!person)continue
+      if(!person){
+        // Trees and walls tremble as long as the earth does.
+        const tremor=calamities.tremor(root.position)
+        if(tremor||entry.shaken)node.rotation.z=(entry.shaken=tremor)*Math.sin(now*.05+row.up[0]*9e3)
+        continue
+      }
       normal.fromArray(row.up)
       const moving=root.position.distanceTo(normal)*radius>.015
       const before=forward.copy(root.position)
@@ -288,6 +327,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   }
   function clear(){
     arrivals.clear()
+    calamities.clear()
     for(const entry of entries.values())remove(entry)
     update(new Map(),Infinity)
   }
