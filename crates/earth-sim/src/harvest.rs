@@ -32,6 +32,12 @@ pub extern "C" fn forage_ticks() -> u32 {
 pub const CAPACITY: u32 = 10;
 const BASE: u32 = 2000;
 
+/// Only new reference-clock matches use three half-second steps per unit.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn gather_interval(revised: bool) -> u32 {
+    if revised { 3000 } else { BASE }
+}
+
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn harvest_base() -> u32 {
     BASE

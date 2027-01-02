@@ -597,6 +597,8 @@ pub struct SystemSnapshot {
     pub continuous_gather: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub brisk_walk: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub revised_tempo: bool,
     /// Absent in legacy rooms, zero means the default per-seat allowance.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub world_limit: Option<u32>,
@@ -631,6 +633,7 @@ pub struct System {
     limited_workplaces: bool,
     continuous_gather: bool,
     brisk_walk: bool,
+    revised_tempo: bool,
     world_limit: Option<u32>,
     end_epoch: Option<u8>,
     morale_mode: Option<MoraleMode>,
@@ -816,6 +819,7 @@ impl System {
             limited_workplaces: true,
             continuous_gather: false,
             brisk_walk: false,
+            revised_tempo: false,
             world_limit: None,
             end_epoch: None,
             morale_mode: None,
@@ -900,6 +904,7 @@ impl System {
             limited_workplaces: self.limited_workplaces,
             continuous_gather: self.continuous_gather,
             brisk_walk: self.brisk_walk,
+            revised_tempo: self.revised_tempo,
             world_limit: self.world_limit,
             end_epoch: self.end_epoch,
             morale_mode: self.morale_mode,
@@ -975,6 +980,13 @@ impl System {
             capacity,
             free: capacity.saturating_sub(active + reserved),
         })
+    }
+
+    pub fn with_reference_tempo(mut self, enabled: bool) -> Self {
+        if self.tick == 0 {
+            self.revised_tempo = enabled;
+        }
+        self
     }
 
     pub fn with_brisk_walk(mut self, enabled: bool) -> Self {
@@ -1203,7 +1215,7 @@ impl System {
             } = e.order
                 && (!snapshot.shared_economy
                     || effort == 0
-                    || effort >= crate::harvest::harvest_base())
+                    || effort >= crate::harvest::gather_interval(snapshot.revised_tempo))
             {
                 return None;
             }
@@ -1301,6 +1313,7 @@ impl System {
             limited_workplaces: snapshot.limited_workplaces,
             continuous_gather: snapshot.continuous_gather,
             brisk_walk: snapshot.brisk_walk,
+            revised_tempo: snapshot.revised_tempo,
             world_limit: snapshot.world_limit,
             end_epoch: snapshot.end_epoch,
             morale_mode: snapshot.morale_mode,
@@ -2379,7 +2392,7 @@ impl System {
                                 f64::from(effort.unwrap_or_default()),
                                 load,
                                 f64::from(self.entities[r_idx].hp),
-                                crate::harvest::harvest_base(),
+                                crate::harvest::gather_interval(self.revised_tempo),
                                 farm,
                                 false,
                             );
@@ -2578,9 +2591,16 @@ impl System {
         if dist <= stop_margin {
             return Some(current);
         }
-        let step_budget = crate::settings::foot_step(self.entities[idx].speed(), self.brisk_walk)
-            .min(dist - stop_margin)
-            .max(0.0);
+        let step_budget = crate::settings::foot_step(
+            self.entities[idx].speed(),
+            if self.revised_tempo {
+                2
+            } else {
+                u32::from(self.brisk_walk)
+            },
+        )
+        .min(dist - stop_margin)
+        .max(0.0);
         if step_budget <= 0.0 {
             return Some(current);
         }
@@ -2648,6 +2668,9 @@ impl System {
         if let Some(limit) = self.world_limit {
             mix_u64(0x504f5055);
             mix_u64(u64::from(limit));
+        }
+        if self.revised_tempo {
+            mix_u64(0x50414332);
         }
         if self.brisk_walk {
             mix_u64(0x57414c4b)

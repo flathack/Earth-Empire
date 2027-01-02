@@ -262,6 +262,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     initial.end_epoch = p.snapshot.end_epoch;
     initial.world_limit = p.snapshot.world_limit;
     initial.brisk_walk = p.snapshot.brisk_walk;
+    initial.revised_tempo = p.snapshot.revised_tempo;
     initial.expedition_ai = p.snapshot.expedition_ai;
     initial.second_planet_ai = p.snapshot.second_planet_ai;
     let mut exploration = Exploration::default();
@@ -1076,7 +1077,7 @@ pub async fn run(mut host: WebSocket) {
         .and_then(|s| s.with_end_epoch(last))
         .and_then(|s| s.with_world_limit(world_limit.unwrap_or_default()))
         .map(System::continuous_harvest)
-        .map(|s| s.with_brisk_walk(crate::clock_mode() == 2))
+        .map(|s| s.with_reference_tempo(crate::clock_mode() == 2))
     })
     .await
     else {

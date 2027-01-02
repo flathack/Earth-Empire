@@ -19,7 +19,7 @@ export function mineOpen(game,site,ids,owner){
 export function gather(game,worker,target,player){
   const order=worker.order,load=worker.load??0
   worker.resource=yields[target.type]
-  const ptr=kernel.harvest_tick(order.effort??0,load,target.hp,harvestCost(player,target.type),
+  const ptr=kernel.harvest_tick(order.effort??0,load,target.hp,harvestCost(player,target.type,game.footPace),
     target.type==='farm',!player.tech)
   const [effort,next,stock,returning]=new Float64Array(kernel.memory.buffer,ptr,4)
   order.effort=effort

@@ -134,8 +134,8 @@ export function available(player,tech){
   return !!kernel.research_open(player.epoch,tech.epoch,player.tech.includes(tech.id),
     !tech.requires||player.tech.includes(tech.requires))
 }
-export function harvestCost(player,source){
-  let cost=kernel.harvest_base()
+export function harvestCost(player,source,pace){
+  let cost=kernel.gather_interval(pace===2)
   if(!player.tech)return source==='tree'&&player.researched?kernel.harvest_upgrade(cost,15):cost
   const resource=source==='tree'?'wood':source==='berries'||source==='carcass'?'forage':source
   for(const id of player.tech){
