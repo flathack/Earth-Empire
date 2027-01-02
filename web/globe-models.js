@@ -11,6 +11,7 @@ import {actorBase} from './actor-preview.js'
 import {figureAssets} from './figure-assets.js'
 import {treeDetail} from './tree-model.js'
 import {releaseRig} from './rig.js'
+import {snowy} from './sky-state.js'
 
 const types={Launchpad:'launchpad',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
@@ -80,7 +81,6 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       }
       vertices.needsUpdate=true
       cap.computeBoundingSphere()
-      sun.position.set(-45/radius,52/radius,1+70/radius)
       const reach=65/radius
       Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:1/radius,far:220/radius})
       sun.shadow.camera.updateProjectionMatrix()
@@ -188,6 +188,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
         entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):
           assets?.create(e,colors[e.owner],entry.epoch)??factory(e,row.gear,entry.epoch)
         root.add(entry.node)
+        if(foundations[e.type])snowy(entry.node)
         if(e.type==='launchpad'&&!row.builder)entry.effects=launchEffects(entry.node)
       }
       if(row.builder){
@@ -262,5 +263,5 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     for(const entry of entries.values())remove(entry)
     update(new Map(),Infinity)
   }
-  return {sync,update,pick,clear,highlight,preview:(e,epoch)=>assets?.create(e,colors[e.owner],epoch)??factory?.(e,undefined,epoch)}
+  return {lights:{sun,sky},animated:()=>!!raf,sync,update,pick,clear,highlight,preview:(e,epoch)=>assets?.create(e,colors[e.owner],epoch)??factory?.(e,undefined,epoch)}
 }

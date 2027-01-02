@@ -16,7 +16,7 @@ import {globeStart,loadGlobe} from './globe-scenario.js'
 import {constructionSites} from './globe-sites.js'
 import {groupKeys,groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
-import {kernel} from './kernel.js'
+import {kernel,floatView} from './kernel.js'
 
 const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
@@ -29,7 +29,7 @@ function matchUrl(){
 }
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,onPan,view,focus}){
+export function setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,sky,onPan,view,focus}){
   const hud=globeHud(t)
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
@@ -142,6 +142,17 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     socket.onopen=()=>send({v:1,...open})
     const canvas=$('localMap'),ctx=canvas.getContext('2d',{willReadFrequently:software})
     const seconds=ticks=>ticks*(config.tickMs??100)/1000
+    // All players share one sun. The first town starts in the morning.
+    let morning
+    function sunrise(){
+      const seats=2,{id,radius}=config.bodies[0]
+      const ptr=kernel.globe_camps(id,radius,config.seed,seats)
+      if(!ptr)return {}
+      const rows=floatView(ptr,seats*175)
+      let x=0,y=0,z=0
+      for(let i=0;i<seats;i++){x+=rows[i*175]*(i?1:2);y+=rows[i*175+1]*(i?1:2);z+=rows[i*175+2]*(i?1:2)}
+      return {longitude:Math.atan2(z,x),south:y<0}
+    }
     let config,frame,body,centre,north,selected,signature,ground,finished
     let labels=kinds,resources=deposits,sites=[]
     const remember=exploration(),shade=tacticalMask(software)
@@ -1197,6 +1208,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         }
         msg.tickMs=config.tickMs
         frame=msg
+        morning??=sunrise()
+        sky(frame.tick,config.tickMs??100,morning)
         hud.show(true)
         render()
       }

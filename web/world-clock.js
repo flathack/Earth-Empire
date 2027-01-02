@@ -51,11 +51,12 @@ const habits=[{wet:.56,heavy:.8},{wet:.47,heavy:.85},{wet:.86,heavy:.5},{wet:.45
 export function weatherAt(seconds,seed,climate,cold=0,place=0){
   const t=seconds/190+place*.37,lane=40+climate
   const front=.72*drift(t,seed,lane)+.28*drift(t*3.1,seed,lane+10)
-  const {wet,heavy}=habits[climate]
-  // A match starts with fair weather.
-  const settled=smooth(70,240,seconds)
+  return falling(front,{seconds,seed,climate,place,...habits[climate],freezing:climate===1||climate===0&&cold>.72})
+}
+// What a cloud front brings. A match starts with fair weather.
+export function falling(front,{seconds,seed,climate,place=0,wet,heavy,freezing}){
+  const t=seconds/190+place*.37,lane=40+climate,settled=smooth(70,240,seconds)
   const fall=smooth(wet,wet+.2,front)*heavy*settled
-  const freezing=climate===1||climate===0&&cold>.72
   const cloud=Math.max(fall,smooth(wet-.24,wet+.06,front)*.9*settled)
   const wind=.25+.6*drift(t*1.7,seed,lane+20)+.35*fall
   return {cloud,wind,rain:freezing?0:fall,snow:freezing?fall:0,

@@ -1,4 +1,5 @@
 import {kernel} from './kernel.js'
+import {ICE,aridity,moisture,tropics,woodland} from './planet-climate.js'
 
 // Orthographic view of a home planet. right, up and out are unit vectors and
 // zoom is the half width of the picture in planet radii. Heights come from the
@@ -19,9 +20,14 @@ export function paintRelief(canvas,seed,radius,{right,up,out},zoom=1){
       heights[k]=h
       const slope=h>0&&i&&j?(heights[k-1]+(heights[k-size]||0)-2*h)*.033/zoom:0
       const light=.38+.66*Math.max(0,.84*z-.42*x+.34*y)+Math.max(-.25,Math.min(.25,slope))
-      const frost=Math.min(1,Math.max(0,(h+lat**6*80-52)/15))
-      const color=h< -24?[15,50,78]:h<0?[25,126+h*3,135+h*2]:
-        h<2?[208,186,128]:h<24?[70+lat*56,113,70]:[151,130,91]
+      const point=[px,py,pz],land=h>=2,moist=moisture(point,seed),wood=land?woodland(point,seed):.5
+      const arid=aridity(lat,moist),wet=tropics(lat,moist)
+      const frost=Math.min(1,Math.max(0,(lat+(moist-.5)*.12+(wood-.5)*.1-ICE+.06)/.05))
+      let color=h< -24?[15,50,78]:h<0?[25,126+h*3,135+h*2]:[208,186,128]
+      if(land){
+        const high=Math.min(1,Math.max(0,(h-34)/40)),shade=1-.34*wood*(1-arid)
+        color=[96-52*wet,122-14*wet,66-22*wet].map((v,n)=>((v*shade)*(1-arid)+[204,163,104][n]*arid)*(1-high)+[140,122,99][n]*high)
+      }
       const rim=58*(1-z)**3
       for(let n=0;n<3;n++)data[4*k+n]=(color[n]*(1-frost)+236*frost)*light+rim
       data[4*k+3]=255

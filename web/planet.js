@@ -1,7 +1,10 @@
-import {settlementWear,wearShader} from './settlement-wear.js'
+import {settlementWear} from './settlement-wear.js'
 import {terrainBand} from './globe-band.js'
 import {blueprint} from './globe-blueprint.js'
 import {surfaceModels} from "./globe-models.js"
+import {surfaceMaterial,surfaceUniforms} from './globe-surface.js'
+import {globeSky} from './globe-sky.js'
+import {skyButton} from './hud.js'
 import {globeVision} from './globe-vision.js'
 import {globeContacts} from './globe-contacts.js'
 import {gameKey,keyCode,readControls} from './controls.js'
@@ -65,96 +68,21 @@ const relief=new T.DataTexture(data,w,h)
 relief.wrapS=T.RepeatWrapping
 relief.magFilter=relief.minFilter=T.LinearFilter
 const wear=settlementWear()
-const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
-  uniforms:{...wear.uniforms,relief:{value:relief},grass:{value:null},stone:{value:null},metres:{value:0},moon:{value:false}},
-  vertexShader:`
-    varying vec2 coord;
-    varying vec3 local,normalEye,eye;
-    void main(){
-      coord=uv;
-      local=position;
-      normalEye=normalMatrix*normal;
-      vec4 view=modelViewMatrix*vec4(position,1.);
-      eye=-view.xyz;
-      gl_Position=projectionMatrix*view;
-    }`,
-  fragmentShader:wearShader+`
-    uniform sampler2D relief,grass,stone,vision;
-    uniform vec2 viewport;
-    uniform float metres;
-    uniform bool moon;
-    // World-space projections keep ground detail anchored across the poles
-    // and the atlas longitude seam, even when the camera rolls.
-    vec3 surfaceColor(sampler2D scan,vec3 p,vec3 weight){
-      return texture2D(scan,p.yz).rgb*weight.x+texture2D(scan,p.xz).rgb*weight.y+
-        texture2D(scan,p.xy).rgb*weight.z;
-    }
-    varying vec2 coord;
-    varying vec3 local,normalEye,eye;
-    float heightAt(vec2 uv){
-      vec2 rg=texture2D(relief,uv).rg;
-      return dot(rg,vec2(256.,1.))/257.-.5;
-    }
-    void main(){
-      float level=heightAt(coord);
-      vec3 n=normalize(normalEye),v=normalize(eye);
-      vec3 light=normalize(vec3(-.72,.45,.76));
-      float lat=abs(local.y);
-      float depth=max(0.,-level);
-      vec3 ocean=mix(vec3(.045,.43,.42),vec3(.009,.11,.21),smoothstep(.0,.06,depth));
-      ocean=mix(ocean,vec3(.004,.023,.064),smoothstep(.03,.24,depth));
-      float arid=smoothstep(.15,.43,lat)*(1.-smoothstep(.44,.67,lat));
-      vec3 land=mix(vec3(.035,.118,.043),vec3(.32,.23,.095),arid);
-      land=mix(vec3(.62,.49,.25),land,smoothstep(.0,.012,level));
-      land=mix(land,vec3(.22,.22,.115),smoothstep(.035,.13,level));
-      land=mix(land,vec3(.21,.17,.13),smoothstep(.10,.19,level));
-      land=mix(land,vec3(.84,.9,.91),smoothstep(.18,.23,level+pow(lat,6.)*.29));
-      if(metres>0.){
-        vec3 up=normalize(local);
-        vec3 p=up*metres;
-        vec3 weight=pow(abs(up),vec3(6.));
-        weight/=dot(weight,vec3(1.));
-        float nearView=1.-smoothstep(130.,540.,length(eye)*metres);
-        vec3 detail=surfaceColor(grass,p/13.,weight);
-        vec3 gravel=surfaceColor(stone,p/9.,weight);
-        float blend=.5+.24*sin(dot(p,vec3(.11,.04,.16)))+.26*cos(dot(p,vec3(.05,-.21,.07)));
-        vec3 meadow=detail*vec3(.86,1.12,.78);
-        vec3 ground=mix(meadow,gravel,.08+.42*smoothstep(.55,.95,blend));
-        if(moon)ground=gravel*vec3(.79,.82,.96);
-        vec3 wear=settlementMask(p);
-        vec3 chips=surfaceColor(stone,p/3.2,weight);
-        float scuff=dot(detail,vec3(.8,1.3,.7))-.31+.18*sin(dot(p,vec3(2.4,1.1,3.8)));
-        vec3 yard=trodden(ground,wear,chips,gravel,scuff);
-        ground=moon?mix(ground,yard.bgr*.7,.65):yard;
-        land=mix(land,ground,nearView);
-      }
-      vec3 c=mix(ocean,land,smoothstep(-.001,.001,level));
-      vec3 du=dFdx(-eye),dv=dFdy(-eye);
-      vec3 slope=cross(dv,n)*dFdx(level)+cross(n,du)*dFdy(level);
-      vec3 rock=normalize(n-.46*slope/max(.0000001,dot(du,cross(dv,n))));
-      float dry=smoothstep(-.004,.003,level);
-      float shine=pow(max(0.,dot(reflect(-light,n),v)),55.)*(1.-dry);
-      float sun=max(0.,dot(light,mix(n,rock,dry)));
-      float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
-      c*=.23+1.23*sun;
-      c+=vec3(.34,.42,.45)*shine+vec3(.07,.22,.38)*rim;
-      if(metres>0.){
-        vec3 full=c;
-        float sight=texture2D(vision,gl_FragCoord.xy/viewport).r;
-        vec3 hidden=vec3(.002,.006,.010)+vec3(.012,.026,.034)*rim;
-        vec3 memory=mix(vec3(dot(c,vec3(.21,.72,.07))),c,.35)*.38;
-        c=mix(hidden,memory,smoothstep(.0,.35,sight));
-        c=mix(c,full,smoothstep(.35,1.,sight));
-      }
-      gl_FragColor=vec4(c,1.);
-      #include <colorspace_fragment>
-    }`
-}))
+const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),surfaceMaterial({...wear.uniforms,...surfaceUniforms(),
+  relief:{value:relief},grass:{value:null},stone:{value:null},metres:{value:0},moon:{value:false}}))
 scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
 const models=surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
+const sky=globeSky({scene,sphere,camera,uniforms:sphere.material.uniforms,...models.lights,software})
+let cycle=true
+skyButton(on=>{
+  if(on!==cycle){cycle=on;submit()}
+  return $('match').hidden?null:sky.read()
+},t('de','en'))
+// Clouds and the terminator also move while no model is animated.
+setInterval(()=>{if(cycle&&!document.hidden&&!$('match').hidden&&sky.read()&&!models.animated())submit()},software?2000:50)
 const placement=blueprint(sphere,models,canvas,projectCursor,submit)
 const contacts=globeContacts($('contacts'),sphere,camera,models)
 const vision=globeVision(renderer,camera,sphere)
@@ -162,6 +90,7 @@ const vision=globeVision(renderer,camera,sphere)
 // one queue. Retain the newest scene while a software frame is in flight.
 let pending=0,fence,submittedAt,dirtyVision=false
 function renderWorld(){
+  sky.update(cycle,(camera.position.z-1)*radius*2*Math.tan(camera.fov*Math.PI/360))
   renderer.render(scene,camera)
   // Contact labels can switch bodies before the software queue paints.
   if(canvas.dataset.renderedBody!==String(id))canvas.dataset.renderedBody=id
@@ -275,6 +204,7 @@ function apply(){
     }
   }
   relief.needsUpdate=true
+  sky.terrain(id,radius,seed)
   reset()
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();apply()}
@@ -518,6 +448,7 @@ canvas.onkeydown=e=>{
 }
 new ResizeObserver(resize).observe(canvas)
 setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},
+sky(tick,tickMs,home){sky.clock(tick,tickMs,home)},
 onPan(handler){handlePan=handler},
 view(){
   const inverse=sphere.quaternion.clone().invert()

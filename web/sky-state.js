@@ -7,12 +7,17 @@ export const seasonUniforms={
   leafSeason:{value:new T.Vector4(1,1,1,0)},
   groundSeason:{value:new T.Vector4(0,0,0,0)}, // snow, autumn, wetness, cloud shade
   skyWind:{value:new T.Vector2()},
-  roofSnow:{value:0}
+  roofSnow:{value:0},
+  // Turns world space into fixed metres. On a globe up points outwards.
+  snowTurn:{value:new T.Matrix3()},
+  snowGlobe:{value:0}
 }
 export function calmSeason(){
   seasonUniforms.leafSeason.value.set(1,1,1,0)
   seasonUniforms.groundSeason.value.set(0,0,0,0)
   seasonUniforms.roofSnow.value=0
+  seasonUniforms.snowTurn.value.identity()
+  seasonUniforms.snowGlobe.value=0
 }
 
 // Snow settles on the upward faces of a building. Shared materials keep
@@ -27,14 +32,15 @@ export function snowy(root){
       mat.customProgramCacheKey=()=>key+'-snow'
       mat.onBeforeCompile=(shader,renderer)=>{
         compile.call(mat,shader,renderer)
-        shader.uniforms.roofSnow=seasonUniforms.roofSnow
-        shader.fragmentShader='uniform float roofSnow;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        for(const name of ['roofSnow','snowTurn','snowGlobe'])shader.uniforms[name]=seasonUniforms[name]
+        shader.fragmentShader='uniform float roofSnow,snowGlobe; uniform mat3 snowTurn;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
           #include <emissivemap_fragment>
           if(roofSnow>.01){
-            vec3 snowUp=normal*mat3(viewMatrix),snowAt=cameraPosition-vViewPosition*mat3(viewMatrix);
+            vec3 snowSpot=cameraPosition-vViewPosition*mat3(viewMatrix),snowAt=snowTurn*snowSpot;
+            float snowUp=dot(normal*mat3(viewMatrix),snowGlobe>0.?normalize(snowSpot):vec3(0.,1.,0.));
             // Uneven edges open into patches as the cover thaws.
             float drifted=.5+.17*sin(snowAt.x*2.3+1.1*sin(snowAt.z*1.7+snowAt.y))+.16*sin(snowAt.z*2.9+.9*sin(snowAt.x*2.1)+snowAt.y*1.3)+.09*sin(snowAt.x*6.1+snowAt.z*3.3)*sin(snowAt.z*5.3-snowAt.x*2.);
-            float settled=smoothstep(.28,.62,snowUp.y+.1*drifted)*smoothstep(.94-1.12*roofSnow,1.2-1.12*roofSnow,drifted);
+            float settled=smoothstep(.28,.62,snowUp+.1*drifted)*smoothstep(.94-1.12*roofSnow,1.2-1.12*roofSnow,drifted);
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.92)*(.9+.1*drifted),settled*.96);
           }`)
       }
@@ -48,7 +54,8 @@ const noon=C(0xffe6bd),dusk=C(0xff9a55),moon=C(0x9fb9ff),daySky=C(0xf1f6ff),nigh
 const haze=C(0xdce6e6),nightHaze=C(0x24304a),duskHaze=C(0xd9a98a),rainHaze=C(0x9aa6ac),dust=C(0xd8b98a)
 
 // Falling drops or flakes wrap inside a box around the focus.
-function precipitation(clock,amount){
+// `unit` is the length of a metre in the scene.
+export function precipitation(clock,amount,unit=1){
   const n=3200,drops=new Float32Array(6*n),flakes=new Float32Array(3*n),tail=new Float32Array(2*n)
   for(let i=0;i<n;i++){
     const p=[hash(i,1,5)*80,hash(i,2,5)*36,hash(i,3,5)*80]
@@ -57,12 +64,12 @@ function precipitation(clock,amount){
     tail[2*i+1]=1
   }
   const box=`
-      vec3 home=modelMatrix[3].xyz;
+      vec3 home=modelMatrix[3].xyz*${unit===1?'1.':'0.'};
       vec3 fallen=FALL;
       transformed.xz=mod(fallen.xz-home.xz,80.)-40.;
       transformed.y=mod(fallen.y-home.y,36.)-2.;`
   const prepare=(material,key,attribute,fall,tint)=>{
-    material.customProgramCacheKey=()=>key
+    material.customProgramCacheKey=()=>key+unit
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{elapsed:clock,amount,skyWind:seasonUniforms.skyWind})
       shader.vertexShader=attribute+'uniform float elapsed; uniform vec2 skyWind; varying float ticket;\n'+shader.vertexShader
@@ -81,7 +88,7 @@ function precipitation(clock,amount){
   const streaks=new T.LineSegments(rain,prepare(new T.LineBasicMaterial({color:0xc9d8e2,transparent:true,opacity:.34,depthWrite:false}),'rain',
     'attribute float tail;','position+vec3(skyWind.x*elapsed*5.,-elapsed*(21.+6.*fract(position.x*3.)),skyWind.y*elapsed*5.)',
     'transformed+=tail*vec3(skyWind.x*.2,-.85,skyWind.y*.2);'))
-  const flurry=new T.Points(snow,prepare(new T.PointsMaterial({color:0xffffff,size:.13,transparent:true,opacity:.85,depthWrite:false}),'snowfall',
+  const flurry=new T.Points(snow,prepare(new T.PointsMaterial({color:0xffffff,size:.13*unit,transparent:true,opacity:.85,depthWrite:false}),'snowfall',
     '','position+vec3(elapsed*skyWind.x*2.4+.8*sin(elapsed*.9+position.y),-elapsed*(1.5+fract(position.x*3.)),elapsed*skyWind.y*2.4)',''))
   streaks.name='rain';flurry.name='snowfall'
   for(const mesh of [streaks,flurry]){mesh.frustumCulled=false;mesh.renderOrder=6;mesh.visible=false}
