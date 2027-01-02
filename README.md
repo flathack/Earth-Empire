@@ -2,7 +2,7 @@
 
 Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Baue eine Siedlung auf, platziere Gebäude frei und führe dein Volk durch die Epochen. Spiele allein oder mit bis zu acht Spielern.
 
-Das Projekt hieß bis zum 2. Januar 2027 „Earth Empire“. Spielstände und alte Links funktionieren weiter. Wer das Repository unter dem früheren Namen geklont hat, kann den Ordner behalten: Docker leitet daraus den Namen des Volumes mit den lokalen Spielständen ab.
+Das Projekt hieß bis zum 2. Januar 2027 „Earth Empire“. Spielstände funktionieren weiter. GitHub leitet die alte Adresse um, einzelne alte Issue-Links ohne Anmeldung aber nicht. Wer das Repository unter dem früheren Namen geklont hat, kann den Ordner behalten: Docker leitet daraus den Namen des Volumes mit den lokalen Spielständen ab.
 
 [Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Mitarbeiten](AGENTS.md) · [Claude Code](CLAUDE.md) · [Offene Aufgaben](https://github.com/flathack/Dawn-to-Orbit/issues) · [Spielanleitung](docs/spieluebersicht.md)
 
