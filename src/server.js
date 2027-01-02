@@ -67,7 +67,7 @@ export async function createMatchServer({
   if(!native)mkdirSync(saveDir, { recursive: true, mode: 0o700 })
   const directory=native?openDirectory():null
   const clockMode=process.env.EARTH_PACE==='reference'?2:process.env.EARTH_PACE==='relaxed'?1:0
-  const pulseMs=clockMode===1?50:100
+  const pulseMs=clockMode?50:100
   const rooms = new Map()
   function unload(name){
     // A failed final save keeps the simulation alive for the next retry.
@@ -108,7 +108,7 @@ export async function createMatchServer({
       data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings, scenario), solo }
       // Bind the walking rule once, before recording the initial snapshot.
       // Loading an existing room never inherits a different server's pace.
-      if(clockMode===2)data.game.footPace=2
+      if(clockMode===2)data.game.footPace=3
       if (lobby) data.lobby=Array.from({length:count},(_,i)=>i)
       if(lobby&&settings?.civilizations)data.choices=Array(count).fill(null)
       if (solo) {
@@ -183,7 +183,7 @@ export async function createMatchServer({
       const filtered=metrics?performance.now():0
       const out=socket.stateDelta?socket.stateDelta.encode(game):game
       const receipt=!lobby&&window?++window.sent:undefined
-      const packet=JSON.stringify({ type: 'state', game: out, online, lobby:waiting, receipt })
+      const packet=JSON.stringify({ type: 'state', game: out, online, lobby:waiting, receipt, ...(room.pace?{hold:Math.round(room.pace.hold)}:{}) })
       const encoded=metrics?performance.now():0
       socket.send(packet)
       if(metrics){
@@ -347,8 +347,9 @@ export async function createMatchServer({
           for(const peer of room.clients.values())if(peer.readyState===WebSocket.OPEN)peer.send(packet)
         }
       } catch {
-        reject('Ungültiger Befehl')
+        return reject('Ungültiger Befehl')
       }
+      hurry(room)
     })
     socket.on('close', () => {
       playback.stop(socket)
@@ -363,6 +364,53 @@ export async function createMatchServer({
 
   const measure=process.env.EARTH_TICK_METRICS==='1'
   let elapsed = 0
+  // Run the whole fixed steps of one interval, then send the result.
+  function advance(room){
+    const {game}=room.data
+    const start=measure?performance.now():0
+    const phases=measure?{viewMs:0,jsonMs:0,handoffMs:0,checkpointMs:0,encodeMs:0,commitMs:0,storeMs:0}:undefined
+    const before=game.tick
+    // Speed changes the number of whole fixed steps, never the step size.
+    for(let i=0;i<Math.max(1,game.settings?.speed??1)&&game.winner==null;i++){
+      runComputers(room.data,command)
+      step(room.data.game)
+      room.data.fog = updateVision(room.data.game, room.data.fog)
+      const checking=measure?performance.now():0
+      checkpoint(room.data)
+      if(phases)phases.checkpointMs+=performance.now()-checking
+      if(game.tick%interval===0||game.winner!=null)save(room,game.tick%interval===0,room.data,phases)
+    }
+    const computed=measure?performance.now():0
+    broadcast(room,phases)
+    if(measure&&game.tick>before){
+      // Private diagnostics, one sample per scheduled batch. No room,
+      // player or order data. Includes autosaves on their actual step.
+      const done=performance.now()
+      console.error('EARTH_TICK',JSON.stringify({tick:game.tick,steps:game.tick-before,
+        simulationMs:computed-start,broadcastMs:done-computed,totalMs:done-start,...phases}))
+    }
+  }
+  const intervalOf=room=>kernel.clock_interval_ms(clockMode,room.data.game.settings?.speed??1)
+  // The same credit as in planet_match.rs (#643): an accepted order runs the
+  // next step at once, later steps wait longer until the time is paid back.
+  function schedule(room,from,now){
+    const {pace}=room,ms=intervalOf(room),extra=kernel.step_repayment(ms,pace.debt)
+    pace.debt-=extra
+    pace.last=now
+    pace.next=from+ms+extra
+    pace.hold=pace.next-now
+  }
+  function hurry(room){
+    const {pace}=room,now=performance.now()
+    if(!pace||room.data.lobby||room.data.game.winner!=null)return
+    const at=Math.max(now,pace.last+kernel.step_distance()),until=pace.next-at
+    if(!kernel.early_step(until,intervalOf(room),pace.debt))return
+    pace.debt+=until
+    // Just after a step: bring the next one forward instead.
+    if(at>now){pace.next=at;return}
+    schedule(room,now,now)
+    advance(room)
+  }
   const loop = setInterval(() => {
     elapsed+=pulseMs
     // Keep heartbeat, command budgets and lobby updates at their original rates.
@@ -379,31 +427,16 @@ export async function createMatchServer({
           if(elapsed%1000===0)broadcast(room)
           continue
         }
-        // Speed changes the number of whole fixed steps, never the step size.
-        const {game}=room.data
-        const speed=game.settings?.speed??1
-        if(elapsed%kernel.clock_interval_ms(clockMode,speed))continue
-        const start=measure?performance.now():0
-        const phases=measure?{viewMs:0,jsonMs:0,handoffMs:0,checkpointMs:0,encodeMs:0,commitMs:0,storeMs:0}:undefined
-        const before=game.tick
-        for(let i=0;i<Math.max(1,speed)&&game.winner==null;i++){
-          runComputers(room.data,command)
-          step(room.data.game)
-          room.data.fog = updateVision(room.data.game, room.data.fog)
-          const checking=measure?performance.now():0
-          checkpoint(room.data)
-          if(phases)phases.checkpointMs+=performance.now()-checking
-          if(game.tick%interval===0||game.winner!=null)save(room,game.tick%interval===0,room.data,phases)
+        if(clockMode!==2){
+          if(!(elapsed%intervalOf(room)))advance(room)
+          continue
         }
-        const computed=measure?performance.now():0
-        broadcast(room,phases)
-        if(measure&&game.tick>before){
-          // Private diagnostics, one sample per scheduled batch. No room,
-          // player or order data. Includes autosaves on their actual step.
-          const done=performance.now()
-          console.error('EARTH_TICK',JSON.stringify({tick:game.tick,steps:game.tick-before,
-            simulationMs:computed-start,broadcastMs:done-computed,totalMs:done-start,...phases}))
-        }
+        const now=performance.now()
+        room.pace??={last:now,next:now,debt:0,hold:0}
+        // Half a pulse of tolerance keeps the mean interval exact.
+        if(now<room.pace.next-pulseMs/2)continue
+        schedule(room,now-room.pace.next<intervalOf(room)?room.pace.next:now,now)
+        advance(room)
       }
       if (!room.clients.size && elapsed % (100*interval) === 0 && save(room)) unload(room.name)
     }

@@ -6,6 +6,23 @@ import {seasonUniforms,snowy} from './sky-state.js'
 import {cactus,fern,frondMaterial,iceShards} from './palm.js'
 import {VOLCANO} from './landmarks.js'
 
+// Plants grow towards the focus and shrink to nothing at the rim of their
+// layer. Instances are only exchanged beyond it, so nothing pops (#644).
+// `focus` and `swell` are shared uniforms, `reach` belongs to the layer.
+export function rooted(source,reach,{focus,swell}){
+  const material=source.clone(),compile=source.onBeforeCompile,key=source.customProgramCacheKey()
+  material.customProgramCacheKey=()=>key+'-rooted'
+  material.onBeforeCompile=(shader,renderer)=>{
+    compile.call(source,shader,renderer)
+    Object.assign(shader.uniforms,{plantFocus:focus,plantSwell:swell,plantReach:{value:reach}})
+    shader.vertexShader='uniform vec3 plantFocus; uniform float plantReach,plantSwell;\n'+shader.vertexShader.replace('#include <project_vertex>',
+      `transformed*=plantSwell*(1.-smoothstep(.8*plantReach,plantReach,distance(instanceMatrix[3].xyz,plantFocus)));
+      #include <project_vertex>`)
+  }
+  return material
+}
+const REFRESH=12
+
 // Follow the map focus, keeping draw calls and storage independent of map
 // size. Low vegetation only. Full-size trees are gatherable Rust entities.
 export function valleyCover(scene,terrain,ground,seed,land){
@@ -21,8 +38,13 @@ export function valleyCover(scene,terrain,ground,seed,land){
     pose.updateMatrix()
     pose.matrix.premultiply(place(x,z))
   }
-  function layer(geometry,material,limit,shadow){
-    const mesh=new T.InstancedMesh(geometry,material,limit)
+  const focus={value:new T.Vector3()},swell={value:1},paints=new Map()
+  function layer(geometry,source,limit,shadow,reach=124){
+    const id=source.uuid+reach
+    if(!paints.has(id))paints.set(id,rooted(source,reach-REFRESH-1,{focus,swell}))
+    const mesh=new T.InstancedMesh(geometry,paints.get(id),limit)
+    mesh.name='plants'
+    mesh.userData.source=source
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.castShadow=shadow
     mesh.receiveShadow=true
@@ -39,17 +61,19 @@ export function valleyCover(scene,terrain,ground,seed,land){
       mesh.setColorAt(mesh.count++,color.setHex(tint).multiplyScalar(light))
     },{mesh})
   }
-  const rock=layer(land.rockGeo,land.rockMat,1200,true)
-  const grass=layer(land.tuft,land.stalks,9500,false)
+  // Woods reach a little further than the scattered plants.
+  const WOODS=130,FLOOR=78,GRASS=60
+  const rock=layer(land.rockGeo,land.rockMat,3600,true)
+  const grass=layer(land.tuft,land.stalks,22000,false,GRASS)
   // The leaf atlas is green already, the tints were made for a pale map.
   const bush=brightened('shrub',1,climate===1?[11,6.6,13]:[5.4,3.6,5])
-  const shrub=bush?layer(bush,importedFoliage([bush],'shrub').material,vivid?9000:4200,true):
-    layer(...foliage(undefined,false,climate),vivid?9000:4200,true)
+  const shrub=bush?layer(bush,importedFoliage([bush],'shrub').material,vivid?42000:4200,true):
+    layer(...foliage(undefined,false,climate),vivid?42000:4200,true)
   const solid=new T.MeshStandardMaterial({vertexColors:true,roughness:.82})
-  const ferns=vivid&&climate===3?layer(fern(),frondMaterial(),3600,true):null
-  const cacti=vivid&&climate===2?layer(cactus(),solid,420,true):null
-  const shards=vivid&&climate===1?layer(iceShards(),Object.assign(solid,{roughness:.2}),520,true):null
-  const blooms=vivid&&land.flowers&&climate!==1&&climate!==2?layer(land.flowers,land.stalks,2600,false):null
+  const ferns=vivid&&climate===3?layer(fern(),frondMaterial(),30000,true):null
+  const cacti=vivid&&climate===2?layer(cactus(),solid,700,true):null
+  const shards=vivid&&climate===1?layer(iceShards(),Object.assign(solid,{roughness:.2}),1400,true):null
+  const blooms=vivid&&land.flowers&&climate!==1&&climate!==2?layer(land.flowers,land.stalks,2600,false,GRASS):null
   let cx=Infinity,cz=Infinity
   function trail(v,u){
     const d=Math.abs(u),span=region.x
@@ -65,17 +89,17 @@ export function valleyCover(scene,terrain,ground,seed,land){
   }
   // Forest floor: litter, seedlings, brushwood, fallen trunks and stumps.
   let trees=[]
-  const mulch=vivid&&climate!==2?layer(litter(),litterPaint(climate),900,false):null
-  const logs=vivid&&climate!==2?layer(log(),new T.MeshStandardMaterial({vertexColors:true,roughness:.95}),420,true):null
+  const mulch=vivid&&climate!==2?layer(litter(),litterPaint(climate),1600,false):null
+  const logs=vivid&&climate!==2?layer(log(),new T.MeshStandardMaterial({vertexColors:true,roughness:.95}),700,true):null
   const wood=logs?new T.MeshStandardMaterial({vertexColors:true,roughness:.97}):null
-  const roots=logs?layer(rootSpread(),wood,700,false):null
-  const twigs=logs?layer(brushwood(),wood,1500,false):null
-  const sods=logs&&climate!==1?layer(mosses(),wood,700,false):null
-  if(vivid)for(const mesh of groups)if(mesh.material!==land.stalks&&mesh!==mulch?.mesh&&mesh!==shards?.mesh&&!mesh.material.alphaTest)snowy(mesh)
+  const roots=logs?layer(rootSpread(),wood,900,false,FLOOR):null
+  const twigs=logs?layer(brushwood(),wood,3600,false,FLOOR):null
+  const sods=logs&&climate!==1?layer(mosses(),wood,1800,false,FLOOR):null
+  if(vivid)for(const mesh of groups)if(mesh.userData.source!==land.stalks&&mesh!==mulch?.mesh&&mesh!==shards?.mesh&&!mesh.material.alphaTest)snowy(mesh)
   function forestFloor(){
     for(const {position:{x,z},userData} of trees){
       const away=Math.hypot(x-cx,z-cz)
-      if(away>112)continue
+      if(away>WOODS)continue
       const k=userData.id,roll=n=>hash(k,n,seed+91),y=ground(x,z)
       if(mulch){
         const sx=Math.atan2(y-ground(x+2,z),2),sz=Math.atan2(ground(x,z+2)-y,2)
@@ -85,7 +109,7 @@ export function valleyCover(scene,terrain,ground,seed,land){
         pose.scale.setScalar(3.6+2.6*roll(2))
         seat()
         pose.rotation.order='XYZ'
-        if(mulch.mesh.count<900){
+        if(mulch.mesh.count<1600){
           mulch.mesh.setMatrixAt(mulch.mesh.count,pose.matrix)
           mulch.mesh.setColorAt(mulch.mesh.count++,color.setHex(climate===1?0xb9bcbc:climate===3?0x8a7d55:0xb08a5c).multiplyScalar(.75+.4*roll(3)))
         }
@@ -107,21 +131,21 @@ export function valleyCover(scene,terrain,ground,seed,land){
         const [u,h,v]=around(50,1.8,5.6),r=.3+.4*roll(52)
         for(let j=0;j<3;j++)shrub(u,h+r*(.7+1.15*j),v,r*(1-.24*j),r*.95,r*(1-.24*j),0,k+j,climate===1?0x48605a:0x67813a,.75+.12*j)
       }
-      if(ferns&&away<80)for(let i=0;i<3;i++){
+      if(ferns)for(let i=0;i<3;i++){
         const [u,h,v]=around(60+2*i,1,5),r=.7+.8*roll(70+i)
         ferns(u,h-.05,v,r,r,r,0,roll(74+i)*6.28,0x5f8d33,.6+.5*roll(77+i))
       }
       // Roots break the surface around the trunk. Fallen branches, clods of
       // earth and mossy stones cover the ground between the trees.
-      if(roots&&away<70){
+      if(roots&&away<FLOOR+6){
         const r=1.05+.5*roll(7)
         roots(x,y+.01,z,r,.8+.5*roll(8),r,0,roll(1)*6.28,climate===1?0x8d8478:climate===3?0x5d4a34:0x6b5238,.75+.35*roll(9))
       }
-      if(twigs&&away<62)for(let i=0;i<4;i++){
+      if(twigs&&away<FLOOR+6)for(let i=0;i<4;i++){
         const [u,h,v]=around(90+2*i,.8,5.4),r=.45+.7*roll(100+i)
         twigs(u,h+.02,v,r,r,r,0,roll(104+i)*6.28,climate===1?0x9a9083:0x705840,.65+.6*roll(108+i))
       }
-      if(sods&&away<62)for(let i=0;i<2;i++){
+      if(sods&&away<FLOOR+6)for(let i=0;i<2;i++){
         const [u,h,v]=around(112+2*i,1,5.2),r=.18+.3*roll(116+i)
         sods(u,h-.03,v,r*1.5,r*.55,r*1.2,0,roll(118+i)*6.28,roll(120+i)>.45?[0x4b5c27,0x5b4128][i]:0x6c6a5e,.7+.5*roll(122+i))
       }
@@ -132,8 +156,13 @@ export function valleyCover(scene,terrain,ground,seed,land){
       }
     }
   }
+  function aim({x,z}){
+    if(place)focus.value.setFromMatrixPosition(place(x,z))
+    else focus.value.set(x,ground(x,z),z)
+  }
   function refresh(center){
-    if(Math.hypot(center.x-cx,center.z-cz)<12)return
+    aim(center)
+    if(Math.hypot(center.x-cx,center.z-cz)<REFRESH)return
     cx=center.x;cz=center.z
     for(const group of groups)group.count=0
     scatter(cx,cz,2.4,124,seed+21,(x,z,a,b)=>{
@@ -175,7 +204,7 @@ export function valleyCover(scene,terrain,ground,seed,land){
       }
     })
     if(trees.length)forestFloor()
-    scatter(cx,cz,.73,54,seed+39,(x,z,a,b)=>{
+    scatter(cx,cz,.73,GRASS,seed+39,(x,z,a,b)=>{
       if(bare(x,z))return
       const l=level(x,z),y=ground(x,z)
       if(l<(place?.15:-.07)||field(x*.19,z*.19,seed)<.29)return
@@ -196,7 +225,7 @@ export function valleyCover(scene,terrain,ground,seed,land){
       mesh.computeBoundingSphere()
     }
   }
-  return Object.assign(refresh,{groups,woods(list){trees=list;cx=Infinity},replant(){cx=Infinity}})
+  return Object.assign(refresh,{groups,swell,follow:aim,woods(list){trees=list;cx=Infinity},replant(){cx=Infinity}})
 }
 
 // Bent tapering strands. Each row is [x, y, z, radius].

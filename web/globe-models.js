@@ -116,7 +116,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
           entry.from??=new T.Vector3()
           entry.from.copy(entry.root.position)
           entry.started=performance.now()
-          entry.duration=frame.tickMs
+          entry.duration=frame.hold??frame.tickMs
         }
       }
       entry.row=row

@@ -32,6 +32,8 @@ Der Erbauer erntet automatisch, liefert Nahrung zum Speicher und kehrt aufs Feld
 
 **Kompatibilität.** Neue Partien speichern `landscape: 1`. Ältere Spielstände, Replays und Szenarien aus dem Karteneditor haben dieses Feld nicht. Sie behalten ihr Gelände ohne Berge und zusätzliche Haine, zeigen aber Klima, Wetter und Jahreszeiten. Atlas und Bezirksvorschau zeigen keine Berge. Himmel, Wetter und Bewuchs berechnet jeder Browser aus Startwert und Simulationszeit. Sie ändern keine Spielregel. In der [Softwaredarstellung](#kugelpartie-zu-zweit) entfallen Bodenbewuchs und Tiere.
 
+**Bewuchs beim Schwenken (#644).** Büsche, Gras und Farne wachsen zum Rand des bewachsenen Bereichs hin stufenlos auf null. Ausgetauscht wird nur, was dort schon unsichtbar ist. An einer Klimagrenze welkt der alte Bewuchs, während der neue wächst. Vorher endete der Bewuchs hart, und in Dschungeln und an Ufern fiel alles über 9.000 Büsche weg. `node --test tests/valley-cover.test.js` prüft in jedem Klima, dass keine sichtbare Pflanze auftaucht oder verschwindet.
+
 Geprüft wird das mit `cargo test -p earth-sim --test globe_landscape` sowie `node --test tests/planet-climate.test.js tests/globe-land.test.js`.
 
 ## Lebendiges Wasser (#642)
@@ -142,7 +144,9 @@ Der [Grafiktest](../tests/globe-vision-scale.mjs) schwenkt bei 1.920 × 1.080 Pi
 
 Docker Compose und Hermes verwenden `EARTH_PACE=reference`. Der gemeinsame Takt beträgt 500 ms bei 1×. Die Beschleunigung der Solopartie wirkt zusätzlich. Das betrifft auch Laufwege, Kämpfe, Forschung und bestehende Partien. Die gespeicherten Befehle und Schrittzahlen ändern sich dadurch nicht. Direkt gestartete Entwicklungsserver nutzen ohne Umgebungsvariable weiterhin 100 ms.
 
-Neue Partien mit `reference` verwenden seit #630 längere Schritte für Bürger und Fußtruppen auf beiden Kartenformen. Bürger legen bei 1× ohne Boni 1,44 m pro Sekunde zurück, einfache Fußsoldaten 1,80 m. Die Arbeitsdauer je Ladung bleibt gleich. Kürzere Wegezeiten können den Gesamtertrag erhöhen. Gespeicherte Partien behalten ihre bisherige Schrittweite.
+Neue Partien mit `reference` verwenden seit #630 längere Schritte für Bürger und Fußtruppen auf beiden Kartenformen, seit #643 noch einmal ein Fünftel mehr. Bürger legen bei 1× ohne Boni 1,94 m pro Sekunde zurück, einfache Fußsoldaten 2,43 m. Die Arbeitsdauer je Ladung bleibt gleich. Kürzere Wegezeiten können den Gesamtertrag erhöhen. Gespeicherte Partien behalten ihre bisherige Schrittweite.
+
+**Befehle sofort ausführen (#643).** Ein angenommener Befehl löst den nächsten Schritt gleich aus, statt bis zu einer Sekunde zu warten. Die geliehene Zeit holt der Server in den folgenden Schritten wieder herein. Sie dauern dann bis zu einem Viertel länger, bis die Uhr wieder stimmt. Das mittlere Tempo der Partie bleibt dadurch gleich. Der [Browsertest](../tests/order-delay.mjs) misst auf einem Server mit `reference` die Zeit vom Befehl bis zum ersten bewegten Bild und das mittlere Tempo.
 
 | Auftrag ohne Bonus | Zeitfeld in beiden lokalen Tabellen | Schritte | Dauer bei 1× |
 | --- | ---: | ---: | ---: |

@@ -770,6 +770,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       $('age').title=t('Endepoche · ','Final epoch · ')+epochName(config.endEpoch)
       const next=frame.advance
       $('nextAge').hidden=!next
+      hud.progress(next&&next.remaining!==null?{name:epochName(next.target),left:next.remaining,total:next.ticks,seconds:seconds(next.remaining)}:null)
       if(!next)return
       const {price,built,required,target,remaining}=next
       const funds=p.stock.food>=price.food&&p.stock.gold>=price.gold&&p.stock.iron>=price.iron

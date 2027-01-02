@@ -99,6 +99,7 @@ pub extern "C" fn foot_step(base: f64, pace: u32) -> f64 {
     match pace {
         1 => 2. * base,
         2 => 2.25 * base,
+        3 => 2.7 * base,
         _ => base,
     }
 }
@@ -107,6 +108,27 @@ pub extern "C" fn foot_step(base: f64, pace: u32) -> f64 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn live_interval_ms(relaxed: bool, speed: f64) -> u32 {
     clock_interval_ms(if relaxed { 1 } else { 0 }, speed)
+}
+
+/// Whether an accepted order may run the next step at once (#643). The time
+/// still missing until the regular step is borrowed, never more than two
+/// intervals.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn early_step(until_ms: f64, interval_ms: f64, debt_ms: f64) -> bool {
+    interval_ms > 100. && until_ms > 0. && debt_ms + until_ms <= 2. * interval_ms
+}
+
+/// Smallest distance of two steps, so that motion stays smooth.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn step_distance() -> f64 {
+    120.
+}
+
+/// Following steps wait a little longer until the borrowed time is paid back.
+/// The mean pace of a match stays the same.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn step_repayment(interval_ms: f64, debt_ms: f64) -> f64 {
+    debt_ms.clamp(0., interval_ms / 4.)
 }
 
 /// The source tables advance 500 time units per simulation step. Mode 2

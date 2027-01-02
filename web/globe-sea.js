@@ -24,6 +24,15 @@ export function shoreDistance(height,slope){
   return Math.max(-90,Math.min(90,height/Math.max(.012,slope)))
 }
 
+// Distance to the waterline at a single point, independent of any chart.
+export function shoreAt(at,radius,height){
+  const h=height(...at),d=3/radius,i=Math.abs(at[1])>.9?0:1
+  const axis=k=>{const p=[...at];p[k]+=d;const l=Math.hypot(...p);return height(p[0]/l,p[1]/l,p[2]/l)-h}
+  const a=(i+1)%3,b=(i+2)%3
+  // The steepest of three directions is close enough for a strip of sand.
+  return shoreDistance(h,Math.max(Math.abs(axis(a)),Math.abs(axis(b)),Math.abs(axis(i)))/3)
+}
+
 // Sample the surface in small portions, so a pan never drops a frame.
 // `height` takes a unit vector. Call `work` until it returns true.
 export function chartJob(centre,radius,seed,height){

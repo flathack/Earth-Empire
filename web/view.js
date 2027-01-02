@@ -1180,14 +1180,14 @@ export async function view(canvas,map,onRecovered,measure){
     camera.position.set(s*Math.cos(pitch),Math.sin(pitch),c*Math.cos(pitch)).multiplyScalar(distance).add(center)
     camera.lookAt(center)
     if(heavens){
-      const tick=!game?0:recording?world/100:game.tick+T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)*(game.liveRate??1)/100,0,1)
+      const tick=!game?0:recording?world/100:game.tick+T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)*(game.liveRate??1)/100/(game.stretch??1),0,1)
       skyReport=heavens(tick*.1/(game?.liveRate??1),world*.001,center,skyOn)
     }else sun.position.set(-34,46,22).add(center)
     sun.target.position.copy(center)
     if(game){
       measure?.('animation')
       const liveRate=game.liveRate??1
-      const elapsedTicks=(ms-tickAt)*(game.settings.speed??1)*liveRate/100
+      const elapsedTicks=(ms-tickAt)*(game.settings.speed??1)*liveRate/100/(game.stretch??1)
       const fraction=T.MathUtils.clamp(elapsedTicks,0,1)
       const visualTick=recording?world/100:game.tick+fraction
       flights.animate(visualTick,camera,lite)

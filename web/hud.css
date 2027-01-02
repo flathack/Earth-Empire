@@ -19,6 +19,10 @@ header button:hover{background:#465449}
 #game-time:hover,#sky-time:hover{background:#465449}
 #era{text-align:center;line-height:1.15}
 #age{color:var(--type);font:18px Georgia;letter-spacing:1px}
+#age-progress{position:relative;width:clamp(150px,20vw,290px);height:16px;margin:2px auto 0;overflow:hidden;border:1px solid #a98a55;border-radius:2px;background:#0a1314}
+#age-progress[hidden]{display:none}
+#age-progress i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#e2bd72,#9a6f2c);transition:width .6s linear}
+#age-progress span{position:relative;display:block;padding:0 6px;color:#fffaf0;font:11px/14px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 3px #000,0 1px 2px #000}
 #age:before,#age:after{content:"◆";color:#c7a670;font-size:9px;vertical-align:middle;margin:0 14px}
 footer{
   --side:clamp(146px,calc(26.5dvh / var(--hud,1)),212px);

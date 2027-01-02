@@ -1,6 +1,7 @@
 import {chromium} from 'playwright'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import {checkAgeProgress} from './helpers/age-progress.js'
 const dir='build/hud'
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
@@ -55,8 +56,10 @@ async function check(profile,lang,start,expected){
     await page.keyboard.press('n')
     await page.keyboard.press('k')
     await queue.waitFor({state:'detached'})
+    await page.waitForSelector('#age-progress',{state:'hidden'})
     await age.click()
     await queue.waitFor()
+    await checkAgeProgress(page,expected)
     await page.click('#game-time')
     await page.locator('#game-time').getByText(/^\d+(\.\d+)? FPS$/).waitFor()
     await age.hover()
@@ -69,6 +72,7 @@ async function check(profile,lang,start,expected){
     await page.keyboard.press('n')
     await page.keyboard.press('k')
     await page.waitForTimeout(150)
+    assert(await page.isHidden('#age-progress'))
     assert.deepEqual(orders,['build','advance','cancel','advance'])
     assert.deepEqual(errors,[])
     console.log(profile,expected,fps,'construction, cancellation, restart and completion passed')

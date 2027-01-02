@@ -26,7 +26,7 @@ use tempfile::NamedTempFile;
 use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot},
     task,
-    time::{Duration, Instant, MissedTickBehavior, interval, timeout},
+    time::{Duration, Instant, sleep_until, timeout},
 };
 
 const SAVE_VERSION: u32 = 1;
@@ -265,6 +265,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     initial.world_limit = p.snapshot.world_limit;
     initial.brisk_walk = p.snapshot.brisk_walk;
     initial.revised_tempo = p.snapshot.revised_tempo;
+    initial.quick_walk = p.snapshot.quick_walk;
     initial.expedition_ai = p.snapshot.expedition_ai;
     initial.second_planet_ai = p.snapshot.second_planet_ai;
     let mut exploration = Exploration::default();
@@ -608,6 +609,82 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
     allowed && game.command(seat, cmd).is_ok()
 }
 
+/// Regular steps with a little credit for orders (#643). An accepted order
+/// runs the next step at once, later steps make up for the borrowed time.
+struct Pace {
+    last: Instant,
+    next: Instant,
+    interval: f64,
+    debt: f64,
+    hold: f64,
+}
+
+impl Pace {
+    fn new(interval: u64, now: Instant) -> Self {
+        Self {
+            last: now,
+            next: now,
+            interval: interval as f64,
+            debt: 0.,
+            hold: interval as f64,
+        }
+    }
+
+    fn schedule(&mut self, from: Instant, now: Instant) {
+        let extra = earth_sim::settings::step_repayment(self.interval, self.debt);
+        self.debt -= extra;
+        self.last = now;
+        self.next = from + Duration::from_secs_f64((self.interval + extra) / 1000.);
+        self.hold = (self.next - now).as_secs_f64() * 1000.;
+    }
+
+    /// A regular step. Missed steps are skipped, not caught up.
+    fn regular(&mut self, now: Instant) {
+        let late = now.saturating_duration_since(self.next).as_secs_f64() * 1000.;
+        let from = if late < self.interval { self.next } else { now };
+        self.schedule(from, now);
+    }
+
+    fn early(&mut self, now: Instant) -> bool {
+        let gap = Duration::from_secs_f64(earth_sim::settings::step_distance() / 1000.);
+        let at = now.max(self.last + gap);
+        let until = self.next.saturating_duration_since(at).as_secs_f64() * 1000.;
+        if !earth_sim::settings::early_step(until, self.interval, self.debt) {
+            return false;
+        }
+        self.debt += until;
+        if at > now {
+            // Just after a step: bring the next one forward instead.
+            self.next = at;
+            return false;
+        }
+        self.schedule(now, now);
+        true
+    }
+}
+
+/// Send the current state to both seats, with the time until the next step.
+async fn publish(
+    sockets: &mut [Option<WebSocket>; 2],
+    exploration: &Exploration,
+    cursors: &mut [Cursor; 2],
+    game: &System,
+    hold: f64,
+) -> bool {
+    let mut complete = true;
+    for (seat, slot) in sockets.iter_mut().enumerate() {
+        if let Some(ws) = slot {
+            let mut frame = exploration.frame(game, seat as u8, &mut cursors[seat]);
+            frame["hold"] = json!(hold.round());
+            if !send(ws, frame).await {
+                *slot = None;
+                complete = false;
+            }
+        }
+    }
+    complete
+}
+
 async fn recv_seat(slot: &mut Option<WebSocket>) -> Option<Result<Message, axum::Error>> {
     match slot {
         Some(ws) => ws.recv().await,
@@ -630,8 +707,7 @@ async fn run_room(
         mut game,
         mut orders,
     } = state;
-    let mut clock = interval(Duration::from_millis(tick_ms(&game)));
-    clock.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut pace = Pace::new(tick_ms(&game), Instant::now());
     let mut counts = [0u32; 2];
     let mut last_saved_tick = game.tick();
     let mut dirty = false;
@@ -645,7 +721,7 @@ async fn run_room(
             Msg(usize, Option<Result<Message, axum::Error>>),
         }
         let step = tokio::select! {
-            _ = clock.tick() => Step::Tick,
+            _ = sleep_until(pace.next) => Step::Tick,
             ev = events.recv() => Step::Event(ev),
             m = recv_seat(&mut s0[0]) => Step::Msg(0, m),
             m = recv_seat(&mut s1[0]) => Step::Msg(1, m),
@@ -653,17 +729,15 @@ async fn run_room(
         match step {
             Step::Tick => {
                 counts = [0; 2];
-                let mut connected = 0usize;
-                for (seat, slot) in sockets.iter_mut().enumerate() {
-                    if let Some(ws) = slot {
-                        if send(ws, exploration.frame(&game, seat as u8, &mut cursors[seat])).await
-                        {
-                            connected += 1;
-                        } else {
-                            *slot = None;
-                            dirty = true;
-                        }
-                    }
+                pace.regular(Instant::now());
+                // Step first, then send. The other order shows every move
+                // one whole interval late.
+                if sockets.iter().any(Option::is_some) && game.victory() == VictoryState::Ongoing {
+                    exploration.step(&mut game);
+                    dirty = true;
+                }
+                if !publish(&mut sockets, &exploration, &mut cursors, &game, pace.hold).await {
+                    dirty = true;
                 }
                 if game.victory() != VictoryState::Ongoing {
                     let _ = persist_async(
@@ -676,7 +750,7 @@ async fn run_room(
                     .await;
                     break;
                 }
-                if connected == 0 {
+                if sockets.iter().all(Option::is_none) {
                     if dirty
                         && persist_async(
                             dir.clone(),
@@ -698,8 +772,6 @@ async fn run_room(
                     continue;
                 }
                 idle_since = None;
-                exploration.step(&mut game);
-                dirty = true;
                 if game.tick().saturating_sub(last_saved_tick) >= PERIODIC_SAVE_TICKS
                     && persist_async(
                         dir.clone(),
@@ -820,6 +892,20 @@ async fn run_room(
                                         command: cmd,
                                     });
                                     dirty = true;
+                                    if !is_camera
+                                        && game.victory() == VictoryState::Ongoing
+                                        && pace.early(Instant::now())
+                                    {
+                                        exploration.step(&mut game);
+                                        publish(
+                                            &mut sockets,
+                                            &exploration,
+                                            &mut cursors,
+                                            &game,
+                                            pace.hold,
+                                        )
+                                        .await;
+                                    }
                                     if !is_camera
                                         && persist_async(
                                             dir.clone(),
@@ -1085,6 +1171,7 @@ pub async fn run(mut host: WebSocket) {
         .and_then(|s| s.with_world_limit(world_limit.unwrap_or_default()))
         .map(System::continuous_harvest)
         .map(|s| s.with_reference_tempo(crate::clock_mode() == 2))
+        .map(|s| s.with_quick_walk(crate::clock_mode() == 2))
     })
     .await
     else {
@@ -1146,6 +1233,33 @@ mod tests {
     use earth_sim::globe::system::EntityKind;
     use std::os::unix::fs::PermissionsExt;
     use tempfile::tempdir;
+
+    #[test]
+    fn orders_step_at_once_without_speeding_up_the_match() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut pace = Pace::new(500, start);
+        pace.regular(start);
+        let (mut steps, mut early) = (1u32, 0u32);
+        // An order every 90 ms for one minute, then only regular steps.
+        for ms in 1..=80_000u64 {
+            if at(ms) >= pace.next {
+                pace.regular(at(ms));
+                steps += 1;
+            } else if ms < 60_000 && ms % 90 == 0 && pace.early(at(ms)) {
+                steps += 1;
+                early += 1;
+            }
+            assert!(pace.hold <= 1125.5 && pace.debt <= 1000.);
+        }
+        assert!(early > 20);
+        assert!((160..=162).contains(&steps), "{steps}");
+
+        // The quick clock of development servers has no early steps.
+        let mut quick = Pace::new(100, start);
+        quick.regular(start);
+        assert!(!quick.early(at(60)));
+    }
 
     #[test]
     fn stale_cancel_cannot_hit_a_new_foundation() {

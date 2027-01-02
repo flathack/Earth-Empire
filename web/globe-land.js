@@ -6,7 +6,7 @@ import {globeMountains} from './globe-mountains.js'
 import {climateAt,ICE} from './planet-climate.js'
 import {sightline} from './globe-surface.js'
 import {valleyCover} from './valley-cover.js'
-import {coastChart} from './globe-sea.js'
+import {coastChart,shoreAt,shoreKind,weedKind} from './globe-sea.js'
 import {shoreLife} from './shore-life.js'
 
 // Keep an effect inside the area the player currently sees, or let solid
@@ -50,9 +50,10 @@ export function globeLand({sphere,camera,uniforms,wear,software}){
   const coast=coastChart(uniforms)
   const greens=new T.Group(),sky=new T.Group(),waters=new T.Group(),covers=new Map()
   sphere.add(greens,sky,waters)
-  let body,radius=1,seed=0,face=-1,life,trees=[],sites=[],signature='',listed='',active,charted,shores
+  let body,radius=1,seed=0,face=-1,life,trees=[],sites=[],signature='',listed='',active,charted,shores,eased=0
   const eye=new T.Vector3(),centre=new T.Vector3(),point=new T.Vector3(),spot=new T.Vector3()
   const east=new T.Vector3(),south=new T.Vector3(),frame=new T.Matrix4(),anchor=new T.Vector3()
+  const relief=(x,y,z)=>kernel.globe_height(body,radius,seed,x,y,z)
   const level=(x,z)=>kernel.globe_height(body,radius,seed,...chartPoint(face,x/radius,z/radius))
   function place(x,z){
     const up=point.fromArray(chartPoint(face,x/radius,z/radius)),i=face>>1
@@ -64,8 +65,14 @@ export function globeLand({sphere,camera,uniforms,wear,software}){
     const at=point.fromArray(chartPoint(face,x/radius,z/radius))
     if(peaks.closed(at,1))return true
     // Plants stay off the sand. Shingle only keeps its outer edge clear.
-    const shore=!wild&&coast.read(at)
-    if(shore&&shore[1]<(shore[2]>.37?7.5+2.5*shore[3]:2.2))return true
+    // Measured at the spot itself, so a new coast chart never moves a plant.
+    if(!wild&&body!==1){
+      const spot=at.toArray(),high=relief(...spot)
+      if(high>0&&high<8){
+        const k=seed+body
+        if(shoreAt(spot,radius,relief)<(shoreKind(spot,radius,k)>.37?7.5+2.5*weedKind(spot,radius,k):2.2))return true
+      }
+    }
     for(const site of sites)if(site.up.distanceToSquared(at)<site.reach)return true
     return false
   }
@@ -111,34 +118,53 @@ export function globeLand({sphere,camera,uniforms,wear,software}){
     signature=''
   }
   function cover(climate){
-    if(!covers.has(climate)){
+    const key=climate+':'+face
+    if(!covers.has(key)){
       const group=new T.Group()
       const refresh=valleyCover(group,{width:Infinity,climate,region:new T.Vector2(1e6,0),vivid:true,place,closed,level},()=>0,seed, kit)
       for(const mesh of refresh.groups)sighted(mesh.material,uniforms)
       greens.add(group)
-      covers.set(climate,Object.assign(refresh,{group}))
+      refresh.swell.value=0
+      covers.set(key,Object.assign(refresh,{group,face}))
     }
-    return covers.get(climate)
+    return covers.get(key)
   }
   // `metres` is the width of the view on the ground.
   function update(metres){
     if(body===undefined)return
     eye.copy(camera.position).applyQuaternion(sphere.quaternion.clone().invert())
     peaks.update(eye,metres)
-    if(metres<720&&!software)coast.update(centre.set(0,0,1).applyQuaternion(sphere.quaternion.clone().invert()),body,radius,seed,(x,y,z)=>kernel.globe_height(body,radius,seed,x,y,z))
+    if(metres<720&&!software)coast.update(centre.set(0,0,1).applyQuaternion(sphere.quaternion.clone().invert()),body,radius,seed,relief)
     const close=metres<260&&body!==1&&!software
     greens.visible=sky.visible=waters.visible=close
     if(!close)return
     // The camera looks at the point in front of it, not straight down.
     centre.set(0,0,1).applyQuaternion(sphere.quaternion.clone().invert())
     const chart=chartOf(centre.toArray()),climate=climateAt(centre.toArray(),seed+body)
-    if(charted!==coast.version){charted=coast.version;signature='';shores?.replant()}
+    if(charted!==coast.version){charted=coast.version;shores?.replant()}
     if(chart.face!==face){face=chart.face;signature='';shores?.replant()}
+    // A cover belongs to one climate and one face of the cube.
     const next=cover(climate)
     if(active!==next){
-      for(const other of covers.values())other.group.visible=other===next
+      // Another climate: the old plants wither while the new ones grow.
+      if(!active)next.swell.value=1
       active=next
       signature=''
+    }
+    const now=performance.now(),ease=Math.min(.1,(now-eased)/1000),far=1-T.MathUtils.smoothstep(metres,205,258)
+    eased=now
+    for(const [key,other] of covers){
+      const full=other===next?far:0,step=ease*(other===next?1.1:1.8)
+      other.swell.value=T.MathUtils.clamp(full,other.swell.value-step,other.swell.value+step)
+      if(other===next)other.swell.value=Math.min(other.swell.value,far)
+      other.group.visible=other.swell.value>0
+      if(other===next)continue
+      if(other.group.visible)other.follow(spot.set(chart.x*radius,0,chart.z*radius))
+      else if(other.face!==face){
+        for(const mesh of other.groups){mesh.dispose();mesh.material.dispose()}
+        other.group.removeFromParent()
+        covers.delete(key)
+      }
     }
     if(signature!==listed+face){
       signature=listed+face

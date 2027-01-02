@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {rooted} from './valley-cover.js'
 import {hash} from './planet-biome.js'
 import {bird,featherMaterial,swimmer} from './flocks.js'
 
@@ -6,6 +7,7 @@ import {bird,featherMaterial,swimmer} from './flocks.js'
 // leaping fish and gulls, kelp, reeds, driftwood, starfish, seals, turtles
 // and whales. Decoration around the camera, never part of the simulation.
 const {sin,cos,atan2,PI,floor,min,max,abs,hypot}=Math,TAU=2*PI
+const LAYER=86,SHIFT=16
 const SHOAL=46,GROUNDS=4,LEAPERS=3,GULLS=7
 
 function geometry(xyz,rgb,index){
@@ -131,10 +133,12 @@ export function shoreLife(scene,{place,read,climate,frozen=()=>false,seed,clock,
   for(let i=0;i<rhythm.count;i++)rhythm.setXY(i,hash(i,3,seed),1.1+.3*hash(i,4,seed))
   feathers.geometry.setAttribute('rhythm',rhythm)
   const seals=layer('seals',seal(),solid,26,{shadow:true})
-  const logs=layer('driftwood',driftwood(),solid,60,{shadow:true})
-  const stars=layer('starfish',star(),solid,90)
-  const stones=layer('surf-stones',kit.rockGeo,kit.rockMat,420,{shadow:true})
-  const reeds=layer('shore-reeds',kit.tuft,kit.stalks,2600)
+  // Plants and flotsam shrink at the rim of their layer, see valley-cover.js.
+  const rim={focus:{value:new T.Vector3()},swell:{value:1}},root=material=>rooted(material,LAYER-SHIFT-1,rim)
+  const logs=layer('driftwood',driftwood(),root(solid),60,{shadow:true})
+  const stars=layer('starfish',star(),root(solid),90)
+  const stones=layer('surf-stones',kit.rockGeo,root(kit.rockMat),420,{shadow:true})
+  const reeds=layer('shore-reeds',kit.tuft,root(kit.stalks),2600)
   const sway=new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.5,depthWrite:false})
   sway.customProgramCacheKey=()=>'kelp'
   sway.onBeforeCompile=shader=>{
@@ -144,7 +148,7 @@ export function shoreLife(scene,{place,read,climate,frozen=()=>false,seed,clock,
       transformed.x+=.34*away*sin(elapsed*.75+own);
       transformed.z+=.26*away*cos(elapsed*.58+own*1.3);`)
   }
-  const weeds=layer('kelp',kelp(),sway,2200,{glass:true})
+  const weeds=layer('kelp',kelp(),root(sway),2200,{glass:true})
   // Rings spread where a fish feeds or falls back into the water.
   const ripple=new T.MeshBasicMaterial({color:0xe6f5f3,transparent:true,depthWrite:false})
   ripple.customProgramCacheKey=()=>'feeding-rings'
@@ -187,7 +191,7 @@ export function shoreLife(scene,{place,read,climate,frozen=()=>false,seed,clock,
   function gather(){
     const zone=climate()
     for(const mesh of [weeds,reeds,stars,logs,stones,seals])mesh.count=0
-    cells(2.1,86,(x,z,[height,shore,kind,weed],a,b)=>{
+    cells(2.1,LAYER,(x,z,[height,shore,kind,weed],a,b)=>{
       const sand=kind>.37
       if(height<-1.1&&height>-7&&shore<-7&&weed>.54&&a<.85)
         put(weeds,x,z,.02,(1.1+1.3*b)*(spots?1:.72),a*2.2+weed*9,zone===1||weed>.64?[0x6d5426,0x7d6130][+(b>.5)]:[0x4f7a2c,0x3c6a30,0x6c7c33][floor(b*3)])
@@ -300,7 +304,8 @@ export function shoreLife(scene,{place,read,climate,frozen=()=>false,seed,clock,
     meshes,
     replant(){cx=Infinity},
     update(x,z){
-      if(hypot(x-cx,z-cz)>16){
+      rim.focus.value.setFromMatrixPosition(place(x,z))
+      if(hypot(x-cx,z-cz)>SHIFT){
         cx=x;cz=z
         gather()
         for(const mesh of [weeds,reeds,stars,logs,stones,seals])mesh.instanceMatrix.needsUpdate=true

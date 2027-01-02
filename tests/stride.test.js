@@ -82,9 +82,9 @@ test('brisk walking changes travel distance only, preserving work, harvest and t
     const house=game.entities.at(-1),start=walker.x,timeline=[]
     for(let i=1;i<=70;i++){
       step(game)
-      if(i===1)assert.ok(Math.abs(walker.x-start-(rule.footPace===2?.81:rule.footPace?.72:.36))<1e-10)
-      if(i===20)assert.equal(worker.load,rule.footPace===2?6:10)
-      if(i===30&&rule.footPace===2)assert.equal(worker.load,10)
+      if(i===1)assert.ok(Math.abs(walker.x-start-(rule.footPace===3?.972:rule.footPace===2?.81:rule.footPace?.72:.36))<1e-10)
+      if(i===20)assert.equal(worker.load,rule.footPace>=2?6:10)
+      if(i===30&&rule.footPace>=2)assert.equal(worker.load,10)
       if(i===56)assert.equal(town.queue.length,0)
       timeline.push([i<=20?worker.load:undefined,house.buildLeft,town.queue[0]?.left])
     }
@@ -92,5 +92,5 @@ test('brisk walking changes travel distance only, preserving work, harvest and t
     return timeline
   }
   assert.deepEqual(run({footPace:1}),run({}))
-  assert.deepEqual(run({footPace:2}).map(r=>r.slice(1)),run({}).map(r=>r.slice(1)))
+  for(const footPace of [2,3])assert.deepEqual(run({footPace}).map(r=>r.slice(1)),run({}).map(r=>r.slice(1)))
 })

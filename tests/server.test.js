@@ -360,20 +360,20 @@ test('only new reference rooms adopt brisk walking and a restart keeps the recor
       const welcome=await client.receive('welcome')
       const initial=await client.receive('state')
       const brisk=room==='briskwalk'
-      assert.equal(initial.game.footPace,brisk?2:undefined)
+      assert.equal(initial.game.footPace,brisk?3:undefined)
       if(!tokens.has(room)){
         tokens.set(room,welcome.token)
         const soldier=game=>game.entities.find(e=>e.id===8)
         const {x,z}=soldier(initial.game)
         client.send({type:'command',seq:1,cmd:{type:'move',ids:[8],x:47,z}})
         const moved=await client.receive('state',s=>soldier(s.game).x>x)
-        assert.ok(Math.abs(soldier(moved.game).x-x-(brisk?1.0125:.45))<1e-10)
+        assert.ok(Math.abs(soldier(moved.game).x-x-(brisk?1.215:.45))<1e-10)
       }
     }
     await server.stop()
     for(const room of tokens.keys()){
       const data=JSON.parse(await readFile(join(saveDir,room+'.json'),'utf8'))
-      assert.equal(data.format.components.footPace,room==='briskwalk'?2:undefined)
+      assert.equal(data.format.components.footPace,room==='briskwalk'?3:undefined)
       assert.equal(checksum(replay(data.replay,data.game.tick)),checksum(data.game))
     }
   }

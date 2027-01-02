@@ -135,7 +135,9 @@ impl System {
 
     /// Base metres per tick and the pace that applies to this unit.
     pub(super) fn gait(&self, e: &Entity) -> (f64, u32) {
-        let pace = if self.revised_tempo {
+        let pace = if self.quick_walk {
+            3
+        } else if self.revised_tempo {
             2
         } else {
             u32::from(self.brisk_walk)

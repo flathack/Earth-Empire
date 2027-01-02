@@ -611,6 +611,9 @@ pub struct SystemSnapshot {
     pub brisk_walk: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub revised_tempo: bool,
+    /// People on foot of matches since #643 take longer steps.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quick_walk: bool,
     /// Absent in legacy rooms, zero means the default per-seat allowance.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub world_limit: Option<u32>,
@@ -649,6 +652,7 @@ pub struct System {
     continuous_gather: bool,
     brisk_walk: bool,
     revised_tempo: bool,
+    quick_walk: bool,
     world_limit: Option<u32>,
     end_epoch: Option<u8>,
     morale_mode: Option<MoraleMode>,
@@ -863,6 +867,7 @@ impl System {
             continuous_gather: false,
             brisk_walk: false,
             revised_tempo: false,
+            quick_walk: false,
             world_limit: None,
             end_epoch: None,
             morale_mode: None,
@@ -951,6 +956,7 @@ impl System {
             continuous_gather: self.continuous_gather,
             brisk_walk: self.brisk_walk,
             revised_tempo: self.revised_tempo,
+            quick_walk: self.quick_walk,
             world_limit: self.world_limit,
             end_epoch: self.end_epoch,
             morale_mode: self.morale_mode,
@@ -1031,6 +1037,14 @@ impl System {
             capacity,
             free: capacity.saturating_sub(active + reserved),
         })
+    }
+
+    /// Longer steps on foot. Work, harvest and training keep their ticks.
+    pub fn with_quick_walk(mut self, enabled: bool) -> Self {
+        if self.tick == 0 {
+            self.quick_walk = enabled;
+        }
+        self
     }
 
     pub fn with_reference_tempo(mut self, enabled: bool) -> Self {
@@ -1377,6 +1391,7 @@ impl System {
             continuous_gather: snapshot.continuous_gather,
             brisk_walk: snapshot.brisk_walk,
             revised_tempo: snapshot.revised_tempo,
+            quick_walk: snapshot.quick_walk,
             world_limit: snapshot.world_limit,
             end_epoch: snapshot.end_epoch,
             morale_mode: snapshot.morale_mode,
@@ -2774,6 +2789,9 @@ impl System {
         }
         if self.revised_tempo {
             mix_u64(0x50414332);
+        }
+        if self.quick_walk {
+            mix_u64(0x50414333);
         }
         if self.brisk_walk {
             mix_u64(0x57414c4b)

@@ -2,6 +2,7 @@
 // separately from the delay until a server frame reflects the command.
 import assert from 'node:assert/strict'
 import {launch} from '../tools/bench/launch.js'
+import {checkAgeProgress} from './helpers/age-progress.js'
 
 const browser=await launch(process.env.GPU?'hardware':'software')
 const base=process.env.EARTH_URL??'http://127.0.0.1:8080',errors=[]
@@ -86,8 +87,13 @@ try{
       responseMs:accepted-clicked,frames:window.draws,...stats}),{start,returned})
     console.log(JSON.stringify(result))
     assert.ok(result.dispatchMs>=0&&result.responseMs>=0)
+    if(!i){
+      await checkAgeProgress(a,'Weltraumzeitalter')
+      if(process.env.SHOT)await a.screenshot({path:process.env.SHOT})
+    }
     await a.locator('#jobs button').first().click()
     await a.waitForSelector('#advance:enabled')
+    await a.waitForSelector('#age-progress',{state:'hidden'})
   }
   b.once('dialog',d=>d.accept())
   await b.click('#resign')

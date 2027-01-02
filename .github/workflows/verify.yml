@@ -190,6 +190,7 @@ jobs:
         run: |
           EARTH_PACE=reference docker compose up -d --no-build --wait
           node tests/reference-clock.mjs
+          node tests/order-delay.mjs
       - if: always()
         run: docker compose logs && docker compose down -v
       - if: always()

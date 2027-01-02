@@ -1,6 +1,7 @@
 import {actionArt} from './action-art.js'
 import {portrait} from './portraits.js'
 import {readControls} from './controls.js'
+import {ageProgress} from './age-progress.js'
 
 const $=id=>document.getElementById(id)
 const portraits={Villager:'villager',Soldier:'spearman',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Launchpad:'airfield'}
@@ -77,5 +78,5 @@ export function globeHud(t){
     $('relief').style.setProperty('--portrait',portrait(kind)??'')
     $('relief').hidden=!kind
   }
-  return {show,update,buildings,markAction}
+  return {show,update,buildings,markAction,progress:ageProgress(t)}
 }

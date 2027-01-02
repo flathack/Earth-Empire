@@ -1,6 +1,7 @@
 import {soloCheats} from './solo-cheats.js'
 import {home} from './home.js'
 import {reconHint,reconSight,reconReady} from './recon.js'
+import {ageProgress} from './age-progress.js'
 import {matchRate,elapsedSeconds,remainingSeconds} from './hud-time.js'
 import {palisadesAvailable,palisadesReady,palisadesArmor,palisadesAction,palisadesHint,palisadesLabel} from './palisades.js'
 import {siteLimit,miningHint} from './mining.js'
@@ -332,6 +333,7 @@ function centerTown(base,settings){
 }
 let result=null
 // Replays display durations in recorded game time, even while paused.
+const showAge=ageProgress((de,en)=>lang==='de'?de:en)
 const displayRate=()=>result?1:matchRate(game)
 const duration=ticks=>elapsedSeconds(ticks,displayRate()).toLocaleString(lang)
 const remaining=ticks=>remainingSeconds(ticks,displayRate())
@@ -792,6 +794,8 @@ function refresh(){
   const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
   showWonderClocks()
   $('age').textContent=observer()?t('Beobachter'):epochs[p.epoch][lang]
+  const rise=observer()?null:game.entities.find(b=>b.owner===player&&b.queue?.[0]?.kind==='advance')?.queue[0]
+  showAge(rise?{name:epochs[p.epoch+1]?.[lang]??'',left:rise.left,total:rise.total,seconds:elapsedSeconds(rise.left,displayRate())}:null)
   $('age').title=game.settings.profile+' · '+epochs[game.settings.startEpoch][lang]+' – '+epochs[game.settings.endEpoch][lang]
   names.advance=epochs[p.epoch+1]?.[lang]??''
   const {active,reserved,capacity,free}=population(game,player)
@@ -1366,6 +1370,8 @@ function connect(){
     const previousFlight=game?.flight
     game=m.game
     if(liveRate!==1)game.liveRate=liveRate
+    // The next state may follow later than one regular interval.
+    if(m.hold)game.stretch=m.hold/(100/liveRate*(game.settings.speed===.5?2:1))
     teams.sync(m,player)
     if(!m.lobby&&!observer()&&!game.players[player].resigned){
       for(const line of flightMessages(previousFlight,game.flight,player,lang))journal.append(line)
