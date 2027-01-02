@@ -31,7 +31,33 @@ Der Versuch umfasst 24 Einzelläufe mit je einem Bürger in der Kupferzeit, sech
 
 Die Gutschriften sind bei diesen Startbedingungen auf beiden Karten und in beiden Profilen gleich. Die erste Goldlieferung erreicht das Lager nach 75 bzw. 76 Schritten. Die alte Regel liefert nur 500 Holz, weil der Bürger nach dem ersten Baum stehen bleibt. Der Messlauf mit `--legacy` stimmt bytegenau mit der vor dem Port gemessenen Ausgabe aus 73cfae0 überein.
 
-Die Werte stammen aus Earth Empire. Die [Jagd](jagd.md) hat eigene Messreihen. Vergleichsläufe der installierten Gold Edition bleiben unter [#67](https://github.com/flathack/Earth-Empire/issues/67) offen. Die Tests sichern zusätzlich Teilladungen, sechs konkurrierende Bergleute, blockierte Lager, Save/Load und Replay. Alte Spielstände ohne Ernteversion verwenden weiterhin den alten Ablauf. Bei abweichenden Versionen in Spielstand und Replay lehnt der Server das Laden ab.
+Die Werte stammen aus Earth Empire. Die [Jagd](jagd.md) hat eigene Messreihen. Vergleichsläufe der installierten Gold Edition bleiben unter [#67](https://github.com/flathack/Earth-Empire/issues/67) und [#628](https://github.com/flathack/Earth-Empire/issues/628) offen. Die Tests sichern zusätzlich Teilladungen, sechs konkurrierende Bergleute, blockierte Lager, Save/Load und Replay. Alte Spielstände ohne Ernteversion verwenden weiterhin den alten Ablauf. Bei abweichenden Versionen in Spielstand und Replay lehnt der Server das Laden ab.
+
+## Messung ohne Boni auf beiden Kartenformen (#628)
+
+Die Tabelle oben startet in der Kupferzeit. Dort ist die Steinverbesserung **Werkzeugschäfte** bereits enthalten, deshalb liegt Stein über Eisen. Für den Vergleich ohne Boni startet `--plain` in Epoche I. `--reference` setzt zusätzlich den Takt neuer Referenzpartien: drei Arbeitsschritte je Einheit statt zwei, und die längere Schrittweite aus #639.
+
+```sh
+node tools/bench-harvest.mjs build/ernte-plain.json --plain
+node tools/bench-harvest.mjs build/ernte-referenz.json --plain --reference
+cargo run --locked -p earth-sim --example gather
+```
+
+Ein Bürger ohne Forschung und Zivilisationsbonus. 10 Schritte entsprechen einer Spielsekunde. Die Kugelpartie nutzt Startwert 42, Radius 2.048 m und Landschaft 1. Anmarsch, Arbeit, Rückweg und Gutschrift stehen getrennt in der JSON-Ausgabe.
+
+Reine Arbeit für zehn Einheiten: 20 Schritte im bisherigen Takt, 30 Schritte in neuen Referenzpartien. Bei 1× und `EARTH_PACE=reference` sind das 10 s bzw. 15 s. Der schnellere Fußweg kann den Gesamtertrag trotzdem erhöhen.
+
+| Quelle | Rechteck 60 s / 300 s, bisher | Rechteck 60 s / 300 s, Referenz | Kugel 60 s / 300 s, bisher | Kugel 60 s / 300 s, Referenz |
+| --- | ---: | ---: | ---: | ---: |
+| Beeren | 170 / 900 | 170 / 850 | 250 / 1.290 | 180 / 900 |
+| Baum | 100 / 530 | 130 / 650 | 220 / 1.090 | 170 / 900 |
+| Gold | 110 / 580 | 130 / 690 | 80 / 420 | 110 / 580 |
+| Eisen | 130 / 690 | 150 / 760 | 140 / 690 | 150 / 760 |
+| Stein | 130 / 690 | 150 / 760 | 230 / 1.190 | 170 / 900 |
+
+Auf dem Rechteck sind die Gutschriften in EE und AoC sowie auf Fluss- und Ebenenkarte gleich. Die Kugelwerte gelten für denselben Startplatz und dieselben nächsten Vorkommen. Abweichende Wege erklären die unterschiedlichen Summen. `tests/harvest.test.js` und `crates/earth-sim/tests/globe_gather.rs` sichern die Arbeitstakte.
+
+Die acht Arbeitswerte der Bürger in den lokalen Gold-Datenbanken und ihre Zuordnung zu Tätigkeit, Zyklus, Entnahme und Turniertempo sind auf diesem Stand weiter unverifiziert. Ohne die privaten Tabellen unter `local/recherche` und eine laufende Originalpartie bleibt der Regelabgleich offen. Der gemeinsame Rust-Kern ändert die Sammelrate deshalb nicht.
 
 ## Fischfang
 

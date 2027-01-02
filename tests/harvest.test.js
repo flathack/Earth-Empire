@@ -254,6 +254,22 @@ test('depot ties keep world order while source ties use IDs and retry blocked ro
   assert.equal(worker.order.target,other.id)
 })
 
+test('reference tempo needs three work ticks per unboosted resource unit',()=>{
+  const game=createGame(2,{profile:'AoC',startEpoch:1,mapType:'river'})
+  game.footPace=3
+  const worker=game.entities.find(e=>e.owner===0&&e.type==='villager')
+  const tree=game.entities.find(e=>e.type==='tree')
+  Object.assign(worker,{x:tree.x+1,z:tree.z})
+  assert.equal(command(game,0,{type:'gather',target:tree.id,ids:[worker.id]}),null)
+  const loads=[]
+  for(let i=0;i<30;i++){
+    step(game)
+    loads.push(worker.load??0)
+  }
+  assert.equal(loads.indexOf(1),2)
+  assert.equal(loads.indexOf(10),29)
+})
+
 for(const [type,resource] of [['tree','wood'],['berries','food']]){
   test(type+' disappears after the last harvest and delivers exactly the remaining stock',()=>{
     const {game,worker,tree}=field()

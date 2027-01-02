@@ -7,12 +7,18 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {dirname} from 'node:path'
 import {command,createGame,step} from '../src/sim.js'
 
-const goods={berries:'food',farm:'food',tree:'wood',gold:'gold',iron:'iron',stone:'stone'}
-const ticksPerSecond=10,seed=42,startEpoch=3
+const ticksPerSecond=10,seed=42
+const plain=process.argv.includes('--plain')
+const revised=process.argv.includes('--reference')
+const startEpoch=plain?1:3
+const goods=plain
+  ?{berries:'food',tree:'wood',gold:'gold',iron:'iron',stone:'stone'}
+  :{berries:'food',farm:'food',tree:'wood',gold:'gold',iron:'iron',stone:'stone'}
 const point=e=>[e.x,e.z]
 
 function measure(profile,mapType,kind){
   const game=createGame(2,{profile,startEpoch,mapType,seed:mapType==='plains'?seed:undefined})
+  if(revised)game.footPace=3
   if(process.argv.includes('--legacy'))delete game.harvest
   const worker=game.entities.find(e=>e.owner===0&&e.type==='villager')
   const issue=cmd=>assert.equal(command(game,0,{ids:[worker.id],...cmd}),null)
@@ -63,10 +69,11 @@ function measure(profile,mapType,kind){
 const runs=[]
 for(const profile of ['EE','AoC'])for(const mapType of ['river','plains'])
   for(const kind of Object.keys(goods))runs.push(measure(profile,mapType,kind))
-const data={ticksPerSecond,startEpoch,plainsSeed:seed,runs}
+const data={ticksPerSecond,startEpoch,plainsSeed:seed,...(plain||revised?{revised,plain}:{}),runs}
 const sha256=createHash('sha256').update(JSON.stringify(data)).digest('hex')
 const json=JSON.stringify({...data,sha256})+'\n'
-const file=process.argv.slice(2).find(arg=>arg!=='--legacy')
+const flags=new Set(['--legacy','--plain','--reference'])
+const file=process.argv.slice(2).find(arg=>!flags.has(arg))
 if(file){
   await mkdir(dirname(file),{recursive:true})
   await writeFile(file,json)
