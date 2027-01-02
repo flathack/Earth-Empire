@@ -108,7 +108,7 @@ export async function createMatchServer({
       data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings, scenario), solo }
       // Bind the walking rule once, before recording the initial snapshot.
       // Loading an existing room never inherits a different server's pace.
-      if(clockMode===2)data.game.footPace=1
+      if(clockMode===2)data.game.footPace=2
       if (lobby) data.lobby=Array.from({length:count},(_,i)=>i)
       if(lobby&&settings?.civilizations)data.choices=Array(count).fill(null)
       if (solo) {

@@ -51,7 +51,12 @@ impl Component {
             Self::Fishing | Self::ShoreSites => 7,
             Self::Heroes | Self::Siege => 5,
             Self::Faith => 8,
-            Self::Volley | Self::Wonders | Self::Harvest | Self::Attributes | Self::Ballistics => 2,
+            Self::FootPace
+            | Self::Volley
+            | Self::Wonders
+            | Self::Harvest
+            | Self::Attributes
+            | Self::Ballistics => 2,
             _ => 1,
         };
         current == initial && current.is_none_or(|v| (1..=latest).contains(&v))

@@ -1353,8 +1353,11 @@ fn reference_walk_is_faster_without_overshooting_or_altering_old_replays() {
     for kind in [EntityKind::Villager, EntityKind::Soldier] {
         let (slow, id, start, _, _) = coast(kind);
         let target = start.advance(6.).unwrap();
-        for brisk in [false, true] {
-            let mut s = slow.clone().with_brisk_walk(brisk);
+        for pace in 0..=2 {
+            let mut s = slow
+                .clone()
+                .with_brisk_walk(pace == 1)
+                .with_reference_tempo(pace == 2);
             let stock = s.players()[0].stock;
             let initial = s.snapshot();
             let command = go(id, target);
@@ -1365,7 +1368,7 @@ fn reference_walk_is_faster_without_overshooting_or_altering_old_replays() {
             let expected = match kind {
                 EntityKind::Villager => 0.36,
                 _ => 0.45,
-            } * if brisk { 2. } else { 1. };
+            } * [1., 2., 2.25][pace];
             assert!(
                 (distance - expected).abs() < 0.001,
                 "{distance}, {expected}"

@@ -31,7 +31,7 @@ pub(super) fn offset(centre: Pose, x: f64, z: f64) -> Pose {
         .unwrap()
 }
 
-fn dry(surface: Surface, centre: Pose, x: f64, z: f64, half: f64, bound: f64) -> bool {
+pub(super) fn dry(surface: Surface, centre: Pose, x: f64, z: f64, half: f64, bound: f64) -> bool {
     let height = surface.height(offset(centre, x, z).up()).unwrap();
     if height > 1.42 * half * bound {
         return true;

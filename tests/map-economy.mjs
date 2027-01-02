@@ -5,6 +5,9 @@ import {buildPrice,buildTicks} from '../web/construction.js'
 import {createGame,command,step} from '../src/sim.js'
 
 const game=createGame(2,{profile:'AoC',startEpoch:1,stock:'river'})
+const revised=process.env.EARTH_PACE==='reference'
+if(revised)game.footPace=2
+const duration=revised?30:20
 const find=type=>game.entities.find(e=>e.type===type&&(e.owner===0||e.owner===-1))
 const town=find('town'),worker=find('villager'),tree=find('tree')
 const stock=Object.fromEntries(['food','wood','stone','gold','iron'].map(key=>[key,game.players[0][key]]))
@@ -19,7 +22,7 @@ while(town.queue.length&&loads.length<100){
 }
 assert.equal(loads.length,ticks)
 assert.equal(ticks,56)
-assert.equal(loads.indexOf(10),19)
+assert.equal(loads.indexOf(10),duration-1)
 
 const url=new URL('/planet-match',process.env.EARTH_URL||'http://127.0.0.1:8080')
 url.protocol=url.protocol==='https:'?'wss:':'ws:'
@@ -63,12 +66,12 @@ ws.onmessage=({data})=>{
   const load=msg.entities.find(e=>e.id===id).carry
   if(load>0&&!full){
     first??=msg.tick
-    assert.equal(load,loads[msg.tick-first+1])
+    assert.equal(load,loads[msg.tick-first+duration/10-1])
     full=load===10
   }
   if(done&&full){
     clearTimeout(timer)
-    console.log('Both map shapes match on initial stock, 56 recruitment ticks and ten units of wood in 20 work ticks')
+    console.log('Both map shapes match on initial stock, 56 recruitment ticks and ten units of wood in ' + duration + ' work ticks')
     send('Resign')
     ws.close()
   }
