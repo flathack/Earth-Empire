@@ -2,7 +2,7 @@ import {Vector3} from 'three'
 import {portrait} from './portraits.js'
 import {sitePortraits} from './globe-kinds.js'
 
-const images={Villager:'villager',Soldier:'spearman',...sitePortraits}
+const images={Villager:'villager',Soldier:'spearman',Priest:'priest',...sitePortraits}
 
 // Project only the current seat's filtered frame. Keep the same screen-space
 // positions for picking and drawing, including while dragging around a pole.
@@ -62,7 +62,7 @@ export function globeContacts(layer,sphere,camera,models){
     const members=frame.entities.filter(row=>row.id===id||extra?.has(row.id))
     const work=new Set(members.map(row=>row.order?.Gather?.resource_id??row.order?.ReturnResource?.depot_id))
     const targets=new Set(members
-      .map(row=>row.order?.Attack?.target_id).filter(target=>target!=null))
+      .map(row=>row.order?.Attack?.target_id??row.order?.Convert?.target_id).filter(target=>target!=null))
     for(const [key,{node,goal}] of marks)if(!ids.has(key)){
       goal?.remove()
       node.remove()
@@ -70,7 +70,7 @@ export function globeContacts(layer,sphere,camera,models){
     }
     for(const row of frame.entities){
       let entry=marks.get(row.id)
-      if(entry&&(entry.node.dataset.kind!==row.kind||entry.row.troop!==row.troop)){
+      if(entry&&(entry.node.dataset.kind!==row.kind||entry.row.troop!==row.troop||entry.row.owner!==row.owner)){
         entry.goal?.remove()
         entry.node.remove()
         entry=null

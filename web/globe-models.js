@@ -14,10 +14,10 @@ import {sighted} from './globe-land.js'
 import {releaseRig} from './rig.js'
 import {snowy} from './sky-state.js'
 import {yardDetail} from './continental-yard.js'
-import {siteTypes} from './globe-kinds.js'
+import {siteTypes,unitKinds} from './globe-kinds.js'
 import {isWonder,wonderTypes} from './wonders.js'
 
-const types={...siteTypes,Villager:'villager',Soldier:'soldier',
+const types={...siteTypes,...unitKinds,
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
 const machine=node=>node.userData.poseRam??node.userData.poseLauncher??node.userData.poseGun
@@ -116,7 +116,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
         root.position.fromArray(row.up)
         root.visible=false
         sphere.add(root)
-        entry={root,e,person:type==='villager'||type==='soldier',epoch:epoch(row)}
+        entry={root,e,person:!!unitKinds[row.kind],epoch:epoch(row)}
         entries.set(row.id,entry)
       }
       // Spread a walking step over the server interval, even at 0.5x.
@@ -143,14 +143,14 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
         }
       }
       const {order}=row
-      entry.e.order={type:order?.Gather?'gather':order?.FoundBuilding?'build':order?.Attack?'attack':order?.MoveTo?'move':'idle'}
+      entry.e.order={type:order?.Gather?'gather':order?.FoundBuilding?'build':order?.Attack?'attack':order?.Convert?'convert':order?.MoveTo?'move':'idle'}
       const resource=typeOf(rows.get(order?.Gather?.resource_id)?.kind)
       entry.e.resource=resource==='tree'?'wood':resource
     }
   }
   // The visual root follows the interpolated feet and its Y axis is the
   // surface normal. Shared bands sit just above the local tangent plane.
-  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.8,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),hospital:kernel.barracks_radius(),university:kernel.barracks_radius(),siege:kernel.barracks_radius(),launchpad:4.8,
+  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.8,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),hospital:kernel.barracks_radius(),university:kernel.barracks_radius(),temple:kernel.barracks_radius(),siege:kernel.barracks_radius(),launchpad:4.8,
     ...Object.fromEntries(wonderTypes.map(type=>[type,kernel.arena_radius()]))}
   const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
   const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)

@@ -17,7 +17,9 @@ use std::collections::{BTreeMap, BTreeSet};
 mod ages;
 mod arrivals;
 mod arsenal;
+mod clergy;
 pub use arsenal::{home as troop_home, site_ages};
+pub use clergy::Sermon;
 mod economy;
 mod economy_ai;
 pub use economy::{Tech, catalogue as economy_catalogue, gather_cost};
@@ -126,11 +128,13 @@ pub enum EntityKind {
     Pharos,
     Colosseum,
     University,
+    Temple,
+    Priest,
 }
 
 impl EntityKind {
     pub fn is_mobile(self) -> bool {
-        matches!(self, Self::Villager | Self::Soldier)
+        matches!(self, Self::Villager | Self::Soldier | Self::Priest)
     }
 
     pub fn is_building(self) -> bool {
@@ -146,6 +150,7 @@ impl EntityKind {
                 | Self::Stable
                 | Self::Hospital
                 | Self::University
+                | Self::Temple
                 | Self::Workshop
         ) || self.is_wonder()
     }
@@ -160,7 +165,9 @@ impl EntityKind {
     pub fn footprint(self) -> f64 {
         match self {
             Self::House | Self::Farm => crate::terrain::housing_radius(),
-            Self::Granary | Self::Hospital | Self::University => crate::terrain::barracks_radius(),
+            Self::Granary | Self::Hospital | Self::University | Self::Temple => {
+                crate::terrain::barracks_radius()
+            }
             Self::TownCentre => 4.0,
             Self::Barracks | Self::Archery | Self::Stable | Self::Workshop => {
                 crate::terrain::barracks_radius()
@@ -172,7 +179,7 @@ impl EntityKind {
             | Self::Alexandria
             | Self::Pharos
             | Self::Colosseum => crate::terrain::arena_radius(),
-            Self::Villager | Self::Soldier => 0.35,
+            Self::Villager | Self::Soldier | Self::Priest => 0.35,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
                 1.0
             }
@@ -181,7 +188,12 @@ impl EntityKind {
 
     pub fn sight(self) -> f64 {
         match self {
-            Self::House | Self::Granary | Self::Farm | Self::Hospital | Self::University => 10.,
+            Self::House
+            | Self::Granary
+            | Self::Farm
+            | Self::Hospital
+            | Self::University
+            | Self::Temple => 10.,
             Self::TownCentre => 24.0,
             Self::Barracks | Self::Archery | Self::Stable | Self::Workshop | Self::Launchpad => {
                 22.0
@@ -192,7 +204,7 @@ impl EntityKind {
             | Self::Alexandria
             | Self::Pharos
             | Self::Colosseum => self.wonder_sight(),
-            Self::Villager => 14.0,
+            Self::Villager | Self::Priest => 14.0,
             Self::Soldier => 18.0,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
                 0.0
@@ -204,7 +216,8 @@ impl EntityKind {
         match self {
             Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 2) as i32,
             Self::House => house_stat(3) as i32,
-            Self::Hospital | Self::University => 1000,
+            Self::Hospital | Self::University | Self::Temple => 1000,
+            Self::Priest => crate::faith::faith_hp(false, 0) as i32,
             Self::Babel
             | Self::Ishtar
             | Self::Zeus
@@ -234,6 +247,8 @@ impl EntityKind {
             Self::House => house_stat(2),
             Self::Hospital => 220,
             Self::University => 110,
+            Self::Temple => 200,
+            Self::Priest => 90,
             Self::Babel
             | Self::Ishtar
             | Self::Zeus
@@ -262,6 +277,8 @@ impl EntityKind {
             },
             Self::Hospital => hospital::building_cost(),
             Self::University => university::building_cost(),
+            Self::Temple => clergy::building_cost(),
+            Self::Priest => clergy::priest_cost(),
             Self::Babel
             | Self::Ishtar
             | Self::Zeus
@@ -431,6 +448,10 @@ pub enum EntityOrder {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         aim_up: Option<Vector>,
     },
+    Convert {
+        target_id: u32,
+        ticks_left: u32,
+    },
     FoundBuilding {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         granary: Option<u32>,
@@ -496,6 +517,7 @@ impl Entity {
         match self.kind {
             EntityKind::Villager => VILLAGER_SPEED,
             EntityKind::Soldier => SOLDIER_SPEED,
+            EntityKind::Priest => crate::faith::faith_speed(false, 0),
             _ => 0.0,
         }
     }
@@ -517,6 +539,9 @@ pub struct PlayerState {
     /// University with research for the sight and strength of buildings.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub university: bool,
+    /// Temple, priests, conversion and the wards of the university.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clergy: bool,
     pub seat: u8,
     pub team: u8,
     pub ai: bool,
@@ -608,6 +633,10 @@ pub enum Command {
         target_id: u32,
     },
     Attack {
+        unit_id: u32,
+        target_id: u32,
+    },
+    Convert {
         unit_id: u32,
         target_id: u32,
     },
@@ -781,6 +810,7 @@ pub enum CommandError {
     QueueFull,
     PopulationFull,
     AgeUnavailable,
+    Recovering,
 }
 
 fn bare(landscape: &u8) -> bool {
@@ -812,6 +842,7 @@ fn training_allowed(version: u32, shared_sites: bool, site: EntityKind, unit: En
         return matches!(
             (site, unit),
             (EntityKind::TownCentre, EntityKind::Villager)
+                | (EntityKind::Temple, EntityKind::Priest)
                 | (
                     EntityKind::Barracks
                         | EntityKind::Archery
@@ -821,7 +852,7 @@ fn training_allowed(version: u32, shared_sites: bool, site: EntityKind, unit: En
                 )
         );
     }
-    (site == EntityKind::TownCentre && unit.is_mobile())
+    (site == EntityKind::TownCentre && unit.is_mobile() && unit != EntityKind::Priest)
         || (version >= 4 && site == EntityKind::Barracks && unit == EntityKind::Soldier)
 }
 
@@ -923,6 +954,7 @@ impl System {
                 arsenal: false,
                 medicine: false,
                 university: false,
+                clergy: false,
                 workshop: false,
                 seat,
                 team: seat,
@@ -1212,6 +1244,7 @@ impl System {
                 | EntityKind::Stable
                 | EntityKind::Hospital
                 | EntityKind::University
+                | EntityKind::Temple
                 | EntityKind::Workshop
         ) || kind.is_wonder()
         {
@@ -1446,6 +1479,7 @@ impl System {
                         e.kind,
                         EntityKind::Soldier,
                     )
+                    && e.kind != EntityKind::Temple
                     || normalized
                         .iter()
                         .zip(target_up)
@@ -1716,6 +1750,8 @@ impl System {
                 .map_or(kind.max_hp(), |p| {
                     if p.medicine && kind == EntityKind::Villager {
                         p.villager_hp()
+                    } else if kind == EntityKind::Priest {
+                        p.priest_hp()
                     } else {
                         p.building_hp(kind)
                     }
@@ -1944,6 +1980,7 @@ impl System {
                     return Err(CommandError::WrongBody);
                 }
                 if site.kind != EntityKind::TownCentre
+                    && site.kind != EntityKind::Temple
                     && !self.can_train(site.kind, EntityKind::Soldier)
                 {
                     return Err(CommandError::InvalidTarget);
@@ -2021,6 +2058,9 @@ impl System {
             }
             Command::Attack { unit_id, target_id } => {
                 self.attack_units(player, &[unit_id], target_id)
+            }
+            Command::Convert { unit_id, target_id } => {
+                self.order_conversion(player, unit_id, target_id)
             }
             Command::AttackGroup {
                 unit_ids,
@@ -2193,10 +2233,10 @@ impl System {
                     return self.order_infantry(player, building_id, object, false, batch);
                 }
                 let job = ProductionJob {
-                    kind: if kind == EntityKind::Villager {
-                        JobKind::Villager
-                    } else {
-                        JobKind::Soldier
+                    kind: match kind {
+                        EntityKind::Villager => JobKind::Villager,
+                        EntityKind::Priest => JobKind::Priest,
+                        _ => JobKind::Soldier,
                     },
                     troop: None,
                     ticks_left: self.training_ticks(kind),
@@ -2278,7 +2318,10 @@ impl System {
                     let mut passenger = self.entities.remove(pos);
                     passenger.waypoints.clear();
                     passenger.order = EntityOrder::Idle;
-                    passenger.cooldown = 0;
+                    // A flight does not rest a priest.
+                    if passenger.kind != EntityKind::Priest {
+                        passenger.cooldown = 0;
+                    }
                     passengers.push(passenger);
                 }
                 let total_ticks = transit_ticks(from_body, to_body);
@@ -2330,6 +2373,7 @@ impl System {
             self.replace_depleted();
         }
         self.entities.retain(|e| e.hp > 0);
+        self.preach();
         self.heal_wounded();
         self.bless_people();
         self.update_victory();
@@ -2444,6 +2488,7 @@ impl System {
             if self.arsenal() {
                 self.drill_squads(seat);
                 self.study(seat);
+                self.guide_priests(seat);
             }
             // Count each army once, including recruits already paid for. A
             // late-age camp may have dozens of barracks on the same planet.
@@ -2598,7 +2643,7 @@ impl System {
             };
             let order = self.entities[idx].order;
             match order {
-                EntityOrder::Idle | EntityOrder::Rally { .. } => {}
+                EntityOrder::Idle | EntityOrder::Rally { .. } | EntityOrder::Convert { .. } => {}
                 EntityOrder::MoveTo { target_up } => {
                     self.follow_route(idx, body, surface, target_up, 0.);
                 }
@@ -3012,6 +3057,9 @@ impl System {
             if p.university {
                 mix_u64(0x554e4956);
             }
+            if p.clergy {
+                mix_u64(0x434c4552);
+            }
             if let Some(list) = &p.infantry {
                 mix_u64(0x494e4641);
                 mix_u64(list.len() as u64);
@@ -3063,6 +3111,14 @@ impl System {
             if let Some((kind, id)) = e.cargo {
                 mix_u64(kind as u64);
                 mix_u64(u64::from(id));
+            }
+            if let EntityOrder::Convert {
+                target_id,
+                ticks_left,
+            } = e.order
+            {
+                mix_u64(0x434f4e56);
+                mix_u64(u64::from(target_id) << 32 | u64::from(ticks_left));
             }
             if let EntityOrder::Rally { target_up } = e.order {
                 mix_u64(0x52414c4c59);

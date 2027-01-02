@@ -18,7 +18,7 @@ import {epochs} from './epochs.js'
 import {planetRadii,readSession,writeSession,clearSession} from './planet-sessions.js'
 import {globeStart,loadGlobe} from './globe-scenario.js'
 import {constructionSites} from './globe-sites.js'
-import {siteTypes,wonderKinds} from './globe-kinds.js'
+import {mobile,convertible,siteTypes,wonderKinds} from './globe-kinds.js'
 import {wonders} from './wonders.js'
 import {groupKeys,groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
@@ -37,7 +37,6 @@ const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Ber
 // Halls train troops and use the wide symbol on the map.
 const halls=['Barracks','Archery','Stable','Workshop']
 const hall=e=>halls.includes(e?.kind)
-const mobile=e=>['Villager','Soldier'].includes(e?.kind)
 export function setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,sky,land,onPan,view,focus}){
   const hud=globeHud(t)
   const epochName=i=>t(epochs[i].de,epochs[i].en)
@@ -54,8 +53,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
   const validAge=Array.from(age.options).some(option=>option.value===first)
   age.value=validAge?first:age.options[age.length-1].value
   const kinds={
-    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Hospital:'Hospital',University:t('Universität','University'),Workshop:t('Belagerungswerkstatt','Siege Workshop'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
-    Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
+    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Hospital:'Hospital',University:t('Universität','University'),Temple:t('Tempel','Temple'),Workshop:t('Belagerungswerkstatt','Siege Workshop'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
+    Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),Priest:t('Priester','Priest'),
     ...Object.fromEntries(Object.entries(wonderKinds).map(([kind,type])=>[kind,t(wonders[type][2],wonders[type][3])])),
     TownCentre:t('Stadtzentrum','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
@@ -503,6 +502,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       ['Hospital','O',portrait('hospital')],
       ['Workshop','X',portrait('siege')],
       ['University','I',portrait('university')],
+      ['Temple','C',portrait('temple')],
       ['Wonder','Y',portrait('babel')],
       ['Launchpad','L',"url('/launchpad.svg') center / contain no-repeat"]
     ]){
@@ -592,6 +592,9 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     const points=n=>n+t(' TP',' HP')
     const power=kind=>{
       switch(kind){
+        case 'Babel':if(frame.sermon)return t('Jede Bekehrung eines Soldaten gewinnt bis zu zwei Nachbarn im Umkreis von 3 m.',
+          'Each converted soldier brings up to two neighbours within 3 m along.')
+          break
         case 'Zeus':return t('Alle eigenen Einheiten erholen sich: +','All your units recover: +')+points(1)+' / '+seconds(10)+' s.'
         case 'Alexandria':return t('Deckt alle gegnerischen Gebäude auf jeder Welt auf.','Reveals every enemy building on every world.')
         case 'Pharos':return t('Überblickt das Umland bis 48 m.','Watches over its surroundings up to 48 m.')
@@ -617,9 +620,11 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         return row
       }))
     }
+    const shelter=radius=>t('Schützt eigene Gebäude und Einheiten bis ','Keeps your buildings and units within ')+radius+t(' m vor Bekehrung',' m from conversion')
     // The hint of a building without recruits.
     const special=e=>wonderKinds[e?.kind]?power(e.kind)+goal():e?.kind==='Granary'?fields(e):e?.kind==='Hospital'&&frame.care?
-      t('Heilt eigene Einheiten bis ','Heals your units within ')+frame.care.radius+' m · +'+points(frame.care.rate)+' / '+seconds(10)+' s':null
+      t('Heilt eigene Einheiten bis ','Heals your units within ')+frame.care.radius+' m · +'+points(frame.care.rate)+' / '+seconds(10)+' s':
+      e?.kind==='University'&&frame.sermon?shelter(frame.sermon.ward):null
     const describe=event=>{
       if($('training').hidden)return
       const focus=panel.querySelector('button:focus-visible')
@@ -679,12 +684,18 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     // What a step does. Healing repeats on the shared clock of ten ticks.
     function gain(row){
       if(sources[row.resource])return sources[row.resource]+t(': −'+row.percent+' % Arbeitszeit',': −'+row.percent+'% work time')
-      const rank=+row.key.match(/\d+$/)?.[0],people=t('Bürger: ','Villagers: ')
+      const rank=+row.key.match(/\d+$/)?.[0],people=t('Bürger: ','Villagers: '),clergy=t('Priester: ','Priests: ')
       switch(row.resource){
         case 'Resilience':return people+points(kernel.medical_hp(65,rank))+t(', Angriff ',', attack ')+kernel.medical_attack(rank)
         case 'Healing':return '+'+points(kernel.medical_rate(rank))+' / '+seconds(10)+t(' s bis ',' s within ')+kernel.care_radius(rank,true)+' m'
         case 'Endurance':return people+'+'+Math.round(100*(kernel.medical_speed(rank)/kernel.medical_speed(0)-1))+t(' % Tempo','% speed')
         case 'Sight':return t('Gebäude: +1 m Sicht','Buildings: +1 m sight')
+        case 'Ward':return shelter(kernel.ward_radius(1+config.techs.filter(other=>other.resource==='Ward'&&other.id<row.id).length))
+        case 'PriestHealth':return clergy+points(kernel.faith_hp(false,rank))
+        case 'PriestSpeed':return clergy+'+'+Math.round(100*(kernel.faith_speed(false,rank)/kernel.faith_speed(false,0)-1))+t(' % Tempo','% speed')
+        case 'Oratory':return clergy+kernel.faith_range(false,rank)+t(' m Reichweite',' m range')
+        case 'Persuasion':return t('Dauerhafte Erlaubnis','Lasting permission')
+        case 'Contemplation':return clergy+t('Erholung ','recovery ')+seconds(kernel.faith_recovery(false,true))+' s'
         case 'Masonry':return t('Gebäude: +','Buildings: +')+row.percent+t(' % der Grund-TP','% base HP')
         case 'Population':return t('Bevölkerung: +','Population: +')+kernel.medical_population(rank)
       }
@@ -828,7 +839,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           if(config.buildings?.some(row=>row.kind==='House'))building('House')
           if(config.buildings?.some(row=>row.kind==='Barracks')??frame.player.start_epoch)building('Barracks')
           for(const {kind,from,to} of config.buildings??[])
-            if((['Archery','Stable','Hospital','Workshop','University'].includes(kind)||wonderKinds[kind])&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
+            if((['Archery','Stable','Hospital','Workshop','University','Temple'].includes(kind)||wonderKinds[kind])&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
           if(frame.player.start_epoch||body.kind==='Moon'){
             for(const kind of Object.keys(resources)){
               if(!frame.entities.some(row=>row.kind===kind))continue
@@ -1006,6 +1017,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       updateBoarding()
       construction(e)
       showCargo(units)
+      sermonHint(e)
       stop.hidden=!config.canStop||!mobile(e)
       stop.disabled=stop.hidden||!units.some(row=>(row.id===selected||extra.has(row.id))&&row.order!=='Idle')
       const vision=remember(frame.entities,body,frame.explored)
@@ -1028,7 +1040,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       const point=e?.order?.Rally?.target_up
       clearRally.hidden=!point
       const attack=e?.order?.Attack
-      const targetId=attack?.target_id??e?.order?.Gather?.resource_id??e?.order?.ReturnResource?.depot_id
+      const targetId=attack?.target_id??e?.order?.Convert?.target_id??e?.order?.Gather?.resource_id??e?.order?.ReturnResource?.depot_id
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
         ??(targetId!=null?frame.entities.find(row=>row.id===targetId)?.up:null)
       const routeInfo=$('routeInfo')
@@ -1046,7 +1058,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       if(target)paths.push([e,target])
       for(const row of units){
         if(!extra.has(row.id))continue
-        const goalId=row.order?.Attack?.target_id??row.order?.Gather?.resource_id??row.order?.ReturnResource?.depot_id
+        const goalId=row.order?.Attack?.target_id??row.order?.Convert?.target_id??row.order?.Gather?.resource_id??row.order?.ReturnResource?.depot_id
         const destination=row.order?.MoveTo?.target_up??(goalId!=null&&frame.entities.find(other=>other.id===goalId)?.up)
         if(destination)paths.push([row,destination])
       }
@@ -1078,12 +1090,13 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         }
         ctx.restore()
       }
-      const ward=frame.entities.find(row=>row.id===selected&&row.kind==='Hospital'&&row.owner===p.seat)
-      if(ward&&frame.care&&!extra.size){
+      const ward=frame.entities.find(row=>row.id===selected&&row.owner===p.seat)
+      const reach=ward?.kind==='Hospital'?frame.care?.radius:ward?.kind==='University'?frame.sermon?.ward:ward?.kind==='Priest'?frame.sermon?.range:null
+      if(reach&&!extra.size){
         ctx.save()
         ctx.beginPath()
-        ctx.arc(...project(ward.up),frame.care.radius*scale,0,Math.PI*2)
-        ctx.strokeStyle='#a6e6c5'
+        ctx.arc(...project(ward.up),reach*scale,0,Math.PI*2)
+        ctx.strokeStyle=ward.kind==='Priest'?'#ffda88':'#a6e6c5'
         ctx.lineWidth=2
         ctx.stroke()
         ctx.restore()
@@ -1208,6 +1221,26 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       }
       order(up,forward,hit)
     }
+    // Same conditions as in the simulation, with the reason for the player.
+    function preach(e,target){
+      const {range,priests,buildings}=frame.sermon,say=text=>{$('notice').textContent=text}
+      const distance=vec(e.up).angleTo(vec(target.up))*body.radius
+      if(target.kind==='Priest'&&!priests)return say(t('Dafür fehlt die Forschung „Priester bekehren“.','This needs the research “Convert priests”.'))
+      if(convertible.has(target.kind)&&!buildings)return say(t('Dafür fehlt die Forschung „Gebäude bekehren“.','This needs the research “Convert buildings”.'))
+      if(!['Soldier','Priest'].includes(target.kind)&&!convertible.has(target.kind))
+        return say(t('Dieses Ziel lässt sich nicht bekehren.','This target cannot be converted.'))
+      if(e.cooldown)return say(t('Erholung läuft · ','Still recovering · ')+seconds(e.cooldown).toFixed(1)+' s')
+      if(distance>range)return say(t('Zu weit weg · ','Too far away · ')+Math.ceil(distance)+t(' m von ',' m of ')+range+' m')
+      send({Convert:{unit_id:e.id,target_id:target.id}})
+    }
+    // Live state of a single priest. Everyone else keeps the general hint.
+    function sermonHint(e){
+      if(e?.kind!=='Priest'||extra.size||!frame.sermon)return
+      const casting=e.order?.Convert?.ticks_left
+      $('tip').textContent=casting?t('Bekehrt · ','Converting · ')+seconds(casting).toFixed(1)+' s':
+        e.cooldown?t('Erholung · ','Recovering · ')+seconds(e.cooldown).toFixed(1)+' s':
+        t('Gegnerischen Soldaten rechts anklicken · Reichweite ','Right-click an enemy soldier · range ')+frame.sermon.range+' m'
+    }
     function order(target_up,target_forward,hit){
       const e=current(),action=$('action').value
       if(!e||target_up&&(!mobile(e)||action.startsWith('fly')))return
@@ -1247,6 +1280,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         return send({MoveGroup:{unit_ids,body_id:body.id,target_up,target_forward,formation:action}})
       }
       if(target?.owner===null)return send({Gather:{unit_id:e.id,resource_id:target.id}})
+      if(target&&e.kind==='Priest')return preach(e,target)
       if(target)return send({Attack:{unit_id:e.id,target_id:target.id}})
       send({Move:{unit_id:e.id,body_id:body.id,target_up}})
     }

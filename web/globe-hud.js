@@ -5,7 +5,7 @@ import {ageProgress} from './age-progress.js'
 import {sitePortraits} from './globe-kinds.js'
 
 const $=id=>document.getElementById(id)
-const portraits={Villager:'villager',Soldier:'spearman',...sitePortraits}
+const portraits={Villager:'villager',Soldier:'spearman',Priest:'priest',...sitePortraits}
 
 export function globeHud(t){
   const controls=$('controls'),links=$('matchLinks')

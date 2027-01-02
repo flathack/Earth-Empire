@@ -97,7 +97,7 @@ fn prices_and_ages_match_the_rectangular_maps() {
     // Key, age, wood, stone, iron, ticks. Same rows as docs/gebaeudeforschung.md.
     let rows: Vec<_> = earth_sim::globe::system::economy_catalogue()
         .into_iter()
-        .filter(|t| t.site == University)
+        .filter(|t| t.site == University && t.resource.key() != "universityWard")
         .map(|t| {
             assert_eq!((t.food, t.gold), (0, 0));
             (t.key, t.epoch, t.wood, t.stone, t.iron, t.ticks)

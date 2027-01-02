@@ -36,7 +36,7 @@ try{
   const filled=price=>Object.fromEntries(Object.entries(price).filter(([,n])=>n))
   const named=new Map(setup.techs.map(t=>[t.id,t.key]))
   assert.deepEqual(
-    setup.techs.filter(t=>t.site==='University').map(t=>({id:t.key,de:t.de,en:t.en,epoch:t.epoch,ticks:t.ticks,
+    setup.techs.filter(t=>t.site==='University'&&t.resource!=='Ward').map(t=>({id:t.key,de:t.de,en:t.en,epoch:t.epoch,ticks:t.ticks,
       requires:named.get(t.requires),price:filled({wood:t.wood,stone:t.stone,iron:t.iron})})),
     technologies.filter(t=>t.buildingSight||t.buildingHp)
       .map(({id,de,en,epoch,ticks,requires,price})=>({id,de,en,epoch,ticks,requires,price:{...price}})))

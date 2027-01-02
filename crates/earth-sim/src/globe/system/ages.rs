@@ -17,12 +17,14 @@ pub enum JobKind {
     Advance = 4,
     Upgrade = 5,
     Research = 6,
+    Priest = 7,
 }
 impl JobKind {
     pub(super) fn unit(self) -> Option<EntityKind> {
         match self {
             Self::Villager => Some(EntityKind::Villager),
             Self::Soldier => Some(EntityKind::Soldier),
+            Self::Priest => Some(EntityKind::Priest),
             Self::Advance | Self::Upgrade | Self::Research => None,
         }
     }
@@ -63,13 +65,15 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                 || p.medicine && (!p.arsenal || p.economy.is_none())
                 || p.university != snapshot.players[0].university
                 || p.university && (!p.arsenal || p.economy.is_none())
+                || p.clergy != snapshot.players[0].clergy
+                || p.clergy && !(p.medicine && p.university && p.workshop)
                 || !p.valid_unlocks()
                 || p.economy.is_some() != snapshot.players[0].economy.is_some()
                 || p.economy.as_ref().is_some_and(|done| {
                     done.iter().any(|id| {
                         super::economy::by_id(*id).is_none_or(|tech| {
                             tech.epoch > p.epoch
-                                || !p.knows(tech.site)
+                                || !p.teaches(tech)
                                 || tech.requires.is_some_and(|need| !done.contains(&need))
                         })
                     }) || done.windows(2).any(|pair| pair[0] >= pair[1])
@@ -113,6 +117,8 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                                 | EntityKind::Stable
                                 | EntityKind::Hospital
                                 | EntityKind::University
+                                | EntityKind::Temple
+                                | EntityKind::Priest
                                 | EntityKind::Workshop
                         )
                         || snapshot.shared_sites && e.kind.is_wonder())))
@@ -141,6 +147,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             || !snapshot.players[0].workshop && site == EntityKind::Workshop
             || !super::hospital::valid_villager(e, &snapshot.players)
             || !super::university::valid_building(e, &snapshot.players)
+            || !super::clergy::valid_clergy(e, &snapshot.players)
         {
             return None;
         }
@@ -149,7 +156,10 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         }
         if let Some(id) = e.troop {
             let p = snapshot.players.get(e.owner? as usize)?;
-            if !p.valid_troop(id) || e.max_hp != e.weapon()?.hp as i32 || p.equipped(id) != id {
+            if e.max_hp != e.weapon()?.hp as i32
+                || !super::clergy::known_troop(p, id)
+                    && (!p.valid_troop(id) || p.equipped(id) != id)
+            {
                 return None;
             }
         }
@@ -160,7 +170,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                 let id = u8::try_from(job.troop?).ok()?;
                 let tech = super::economy::by_id(id)?;
                 if p.economy.is_none()
-                    || !p.knows(tech.site)
+                    || !p.teaches(tech)
                     || e.kind != tech.site
                     || job.ticks_left == 0
                     || job.ticks_left > tech.ticks

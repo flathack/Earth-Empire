@@ -35,6 +35,12 @@ pub enum Resource {
     Population,
     Sight,
     Masonry,
+    Ward,
+    PriestHealth,
+    PriestSpeed,
+    Oratory,
+    Persuasion,
+    Contemplation,
 }
 
 impl Resource {
@@ -52,6 +58,12 @@ impl Resource {
             Self::Population => "population",
             Self::Sight => "buildingSight",
             Self::Masonry => "buildingHp",
+            Self::Ward => "universityWard",
+            Self::PriestHealth => "priestHp",
+            Self::PriestSpeed => "priestSpeed",
+            Self::Oratory => "conversionRange",
+            Self::Persuasion => "conversionTarget",
+            Self::Contemplation => "conversionCooldown",
         }
     }
 }
@@ -488,6 +500,7 @@ fn all() -> impl Iterator<Item = &'static Tech> {
         .iter()
         .chain(super::hospital::MEDICINE.iter())
         .chain(super::university::CIVIL.iter())
+        .chain(super::clergy::DEVOTION.iter())
 }
 
 pub fn catalogue() -> Vec<Tech> {
@@ -542,7 +555,7 @@ impl super::PlayerState {
         };
         by_id(id).is_some_and(|tech| {
             tech.epoch <= self.epoch
-                && self.knows(tech.site)
+                && self.teaches(tech)
                 && !done.contains(&id)
                 && tech.requires.is_none_or(|need| done.contains(&need))
         })
@@ -632,6 +645,9 @@ impl System {
             match by_id(tech).map(|t| t.resource) {
                 Some(Resource::Resilience) => self.strengthen(owner),
                 Some(Resource::Masonry) => self.reinforce(owner),
+                Some(step @ (Resource::PriestHealth | Resource::Contemplation)) => {
+                    self.ordain(owner, step)
+                }
                 _ => {}
             }
         }

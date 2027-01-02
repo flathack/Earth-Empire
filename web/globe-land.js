@@ -1,3 +1,4 @@
+import {mobile} from './globe-kinds.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
 import {ambientLife} from './flocks.js'
@@ -109,7 +110,7 @@ export function globeLand({sphere,camera,uniforms,wear,software}){
   }
   // Buildings, trees and other contacts on the observed body.
   function sync(rows){
-    const near=rows.filter(row=>row.kind!=='Villager'&&row.kind!=='Soldier')
+    const near=rows.filter(row=>!mobile(row))
     const key=near.map(row=>row.id).join()
     if(key===listed)return
     listed=key

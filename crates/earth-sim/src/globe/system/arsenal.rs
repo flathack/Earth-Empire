@@ -91,6 +91,8 @@ pub(super) fn combat_object(e: &Entity) -> u32 {
         EntityKind::Stable => 64,
         EntityKind::Hospital => 62,
         EntityKind::University => 60,
+        EntityKind::Temple => 39,
+        EntityKind::Priest => 1,
         EntityKind::Workshop => WORKSHOP,
         kind if kind.is_wonder() => kind.wonder_object(),
         _ => 34,
@@ -164,8 +166,14 @@ impl System {
             ),
             None => (
                 e.owner
-                    .filter(|_| e.kind == EntityKind::Villager)
-                    .and_then(|seat| self.players[usize::from(seat)].villager_speed())
+                    .and_then(|seat| {
+                        let player = &self.players[usize::from(seat)];
+                        match e.kind {
+                            EntityKind::Villager => player.villager_speed(),
+                            EntityKind::Priest => Some(player.priest_speed()),
+                            _ => None,
+                        }
+                    })
                     .unwrap_or_else(|| e.speed()),
                 pace,
             ),
@@ -248,12 +256,13 @@ impl System {
             EntityKind::Hospital,
             EntityKind::Workshop,
             EntityKind::University,
+            EntityKind::Temple,
         ]
             .into_iter()
-            // Nobody quarries for these two, so they wait for spare stone.
+            // Nobody quarries for these three, so they wait for spare stone.
             .filter(|kind| {
                 match kind {
-                    EntityKind::Hospital | EntityKind::University => {
+                    EntityKind::Hospital | EntityKind::University | EntityKind::Temple => {
                         player.knows(*kind) && player.stock.stone >= kind.cost().stone
                     }
                     EntityKind::Workshop => player.workshop,

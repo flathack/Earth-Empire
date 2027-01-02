@@ -204,6 +204,7 @@ impl System {
         for (known, site) in [
             (self.medicine(), EntityKind::Hospital),
             (self.university(), EntityKind::University),
+            (self.clergy(), EntityKind::Temple),
         ] {
             if known {
                 self.study_at(seat, site);
