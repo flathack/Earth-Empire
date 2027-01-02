@@ -18,7 +18,9 @@ mod ages;
 mod arrivals;
 mod arsenal;
 pub use arsenal::{home as troop_home, site_ages};
+mod economy;
 mod economy_ai;
+pub use economy::{Tech, catalogue as economy_catalogue, gather_cost};
 mod expedition_ai;
 mod farming;
 mod formations;
@@ -454,6 +456,9 @@ pub struct PlayerState {
     pub viewed_body: u32,
     pub stock: Stock,
     pub resigned: bool,
+    /// Completed economic research. Absent in older globe matches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy: Option<Vec<u8>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -559,6 +564,10 @@ pub enum Command {
         object: u32,
         upgrade: bool,
         batch: bool,
+    },
+    Research {
+        building_id: u32,
+        tech: u8,
     },
     TrainFive {
         building_id: u32,
@@ -856,6 +865,7 @@ impl System {
                     }
                 },
                 resigned: false,
+                economy: None,
             })
             .collect();
 
@@ -2075,6 +2085,9 @@ impl System {
                 upgrade,
                 batch,
             } => self.order_infantry(player, building_id, object, upgrade, batch),
+            Command::Research { building_id, tech } => {
+                self.order_research(player, building_id, tech)
+            }
             Command::LaunchTransfer {
                 passenger_ids,
                 from_body,
@@ -2510,7 +2523,14 @@ impl System {
                                 f64::from(effort.unwrap_or_default()),
                                 load,
                                 f64::from(self.entities[r_idx].hp),
-                                crate::harvest::gather_interval(self.revised_tempo),
+                                crate::globe::system::gather_cost(
+                                    self.players
+                                        [usize::from(self.entities[idx].owner.unwrap_or(0))]
+                                    .economy
+                                    .as_deref(),
+                                    self.entities[r_idx].kind,
+                                    self.revised_tempo,
+                                ),
                                 farm,
                                 false,
                             );
@@ -2863,6 +2883,13 @@ impl System {
                 mix_u64(list.len() as u64);
                 for id in list {
                     mix_u64((*id).into())
+                }
+            }
+            if let Some(list) = &p.economy {
+                mix_u64(0x464f5253);
+                mix_u64(list.len() as u64);
+                for id in list {
+                    mix_u64(u64::from(*id));
                 }
             }
             if let Some(first) = p.start_epoch {

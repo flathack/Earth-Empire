@@ -135,6 +135,9 @@ impl PlayerState {
     }
 
     pub fn job_quote(&self, job: &ProductionJob) -> Option<(Stock, u32)> {
+        if job.kind == JobKind::Research {
+            return super::economy::quote(job.troop? as u8);
+        }
         let u = self.catalogue(job.troop?)?;
         if job.kind == JobKind::Upgrade {
             let (_, cost, ticks) = u.upgrade?;

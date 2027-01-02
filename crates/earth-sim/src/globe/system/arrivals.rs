@@ -177,6 +177,11 @@ impl System {
                 self.complete_upgrade(owner, paid.unwrap());
                 continue;
             }
+            if job.kind == super::JobKind::Research {
+                site.queue.remove(0);
+                self.complete_research(owner, paid.unwrap() as u8);
+                continue;
+            }
             let Some(kind) = job.kind.unit() else {
                 site.queue.remove(0);
                 let player = &mut self.players[usize::from(owner)];
