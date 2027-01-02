@@ -35,6 +35,7 @@ use crate::construction::house_stat;
 pub use morale::MoraleMode;
 mod pursuit;
 mod scenario;
+mod university;
 mod wonders;
 pub use wonders::{Countdown, WONDERS, WonderRule, Wonders};
 mod woods;
@@ -124,6 +125,7 @@ pub enum EntityKind {
     Alexandria,
     Pharos,
     Colosseum,
+    University,
 }
 
 impl EntityKind {
@@ -143,6 +145,7 @@ impl EntityKind {
                 | Self::Archery
                 | Self::Stable
                 | Self::Hospital
+                | Self::University
                 | Self::Workshop
         ) || self.is_wonder()
     }
@@ -157,7 +160,7 @@ impl EntityKind {
     pub fn footprint(self) -> f64 {
         match self {
             Self::House | Self::Farm => crate::terrain::housing_radius(),
-            Self::Granary | Self::Hospital => crate::terrain::barracks_radius(),
+            Self::Granary | Self::Hospital | Self::University => crate::terrain::barracks_radius(),
             Self::TownCentre => 4.0,
             Self::Barracks | Self::Archery | Self::Stable | Self::Workshop => {
                 crate::terrain::barracks_radius()
@@ -178,7 +181,7 @@ impl EntityKind {
 
     pub fn sight(self) -> f64 {
         match self {
-            Self::House | Self::Granary | Self::Farm | Self::Hospital => 10.,
+            Self::House | Self::Granary | Self::Farm | Self::Hospital | Self::University => 10.,
             Self::TownCentre => 24.0,
             Self::Barracks | Self::Archery | Self::Stable | Self::Workshop | Self::Launchpad => {
                 22.0
@@ -201,7 +204,7 @@ impl EntityKind {
         match self {
             Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 2) as i32,
             Self::House => house_stat(3) as i32,
-            Self::Hospital => 1000,
+            Self::Hospital | Self::University => 1000,
             Self::Babel
             | Self::Ishtar
             | Self::Zeus
@@ -230,6 +233,7 @@ impl EntityKind {
             Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 1),
             Self::House => house_stat(2),
             Self::Hospital => 220,
+            Self::University => 110,
             Self::Babel
             | Self::Ishtar
             | Self::Zeus
@@ -257,6 +261,7 @@ impl EntityKind {
                 ..Stock::default()
             },
             Self::Hospital => hospital::building_cost(),
+            Self::University => university::building_cost(),
             Self::Babel
             | Self::Ishtar
             | Self::Zeus
@@ -345,6 +350,10 @@ pub struct Population {
 }
 
 impl Stock {
+    pub(crate) fn sum(self) -> u32 {
+        self.food + self.wood + self.stone + self.gold + self.iron
+    }
+
     fn credit(&mut self, amount: Self) {
         self.food = self.food.saturating_add(amount.food);
         self.wood = self.wood.saturating_add(amount.wood);
@@ -505,6 +514,9 @@ pub struct PlayerState {
     /// Siege workshop, its machines and bursting shells.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub workshop: bool,
+    /// University with research for the sight and strength of buildings.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub university: bool,
     pub seat: u8,
     pub team: u8,
     pub ai: bool,
@@ -910,6 +922,7 @@ impl System {
                 infantry: None,
                 arsenal: false,
                 medicine: false,
+                university: false,
                 workshop: false,
                 seat,
                 team: seat,
@@ -1198,6 +1211,7 @@ impl System {
                 | EntityKind::Archery
                 | EntityKind::Stable
                 | EntityKind::Hospital
+                | EntityKind::University
                 | EntityKind::Workshop
         ) || kind.is_wonder()
         {
@@ -1642,7 +1656,7 @@ impl System {
                         .and_then(|o| self.players.get(usize::from(o)))
                         .is_some_and(|p| p.team == team)
             })
-            .filter_map(|e| Some((e.pose(body)?, e.kind.sight())))
+            .filter_map(|e| Some((e.pose(body)?, self.sight(e))))
             .collect();
         let library = self.has_library(player);
         if observers.is_empty() && !library {
@@ -1696,10 +1710,16 @@ impl System {
     fn spawn(&mut self, owner: Option<u8>, kind: EntityKind, pose: Pose) -> u32 {
         let id = self.next_entity_id;
         self.next_entity_id += 1;
-        let max_hp = owner
-            .map(|seat| &self.players[usize::from(seat)])
-            .filter(|p| p.medicine && kind == EntityKind::Villager)
-            .map_or(kind.max_hp(), |p| p.villager_hp());
+        let max_hp =
+            owner
+                .map(|seat| &self.players[usize::from(seat)])
+                .map_or(kind.max_hp(), |p| {
+                    if p.medicine && kind == EntityKind::Villager {
+                        p.villager_hp()
+                    } else {
+                        p.building_hp(kind)
+                    }
+                });
         self.entities.push(Entity {
             granary: None,
             troop: None,
@@ -2045,7 +2065,7 @@ impl System {
                     || (kind == EntityKind::House && self.morale_mode.is_none())
                     || (kind == EntityKind::Barracks && !self.can_build_barracks())
                     || (matches!(kind, EntityKind::Archery | EntityKind::Stable) && !self.arsenal())
-                    || (kind == EntityKind::Hospital && !self.medicine())
+                    || !self.players[usize::from(player)].knows(kind)
                     || (kind == EntityKind::Workshop && !self.workshop())
                     || (kind.is_wonder() && self.wonders.is_none())
                 {
@@ -2085,6 +2105,7 @@ impl System {
                     EntityKind::Archery
                         | EntityKind::Stable
                         | EntityKind::Hospital
+                        | EntityKind::University
                         | EntityKind::Workshop
                 ) {
                     let (from, to) = site_ages(kind);
@@ -2422,7 +2443,7 @@ impl System {
             }
             if self.arsenal() {
                 self.drill_squads(seat);
-                self.study_medicine(seat);
+                self.study(seat);
             }
             // Count each army once, including recruits already paid for. A
             // late-age camp may have dozens of barracks on the same planet.
@@ -2987,6 +3008,9 @@ impl System {
             }
             if p.workshop {
                 mix_u64(0x53494547);
+            }
+            if p.university {
+                mix_u64(0x554e4956);
             }
             if let Some(list) = &p.infantry {
                 mix_u64(0x494e4641);

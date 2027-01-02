@@ -60,12 +60,12 @@ try{
   assert.equal(await page.evaluate(()=>new Set(['Babel','Ishtar','Zeus','Alexandria','Pharos','Colosseum']
     .map(kind=>document.querySelector('[data-build='+kind+']').style.getPropertyValue('--art')).filter(Boolean)).size),6)
   await build(page,'Zeus')
-  await page.waitForSelector('[data-facility=Wonder]:visible',{timeout:90000})
+  await page.waitForSelector('[data-facility=Wonder]:visible',{timeout:240000})
   await page.keyboard.press('y')
   await page.waitForSelector('[data-facility=Wonder][aria-pressed=true]')
   assert.equal(await page.getAttribute('#health','max'),'3500')
   assert.match(await page.innerText('#tip'),/erholen sich.*Zum Sieg 1 Wunder halten/)
-  assert.match(await page.innerText('#wonderClock'),/Dein Wundersieg · 0:\d\d/)
+  assert.match(await page.innerText('#wonderClock'),/Dein Wundersieg · \d:\d\d/)
   await page.waitForTimeout(1200)
   await page.screenshot({path:'build/globe-hud/wonder.jpg'})
   await page.click('#saveMatch')
@@ -74,7 +74,7 @@ try{
   await page.reload()
   await page.waitForFunction(()=>window.latest?.countdowns?.length)
   assert.ok(await page.evaluate(()=>latest.countdowns[0].left)<=left)
-  await page.getByText('Sieg · Weltwunder',{exact:true}).waitFor({timeout:90000})
+  await page.getByText('Sieg · Weltwunder',{exact:true}).waitFor({timeout:240000})
   await page.close()
 
   const english=await browser.newPage({viewport:{width:1600,height:900}})

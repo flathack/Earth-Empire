@@ -200,6 +200,7 @@ jobs:
       - run: node tests/globe-hospital.mjs
       - run: node tests/globe-workshop.mjs
       - run: node tests/globe-wonders.mjs
+      - run: node tests/globe-university.mjs
       - run: node tests/globe-vision-scale.mjs
       - run: node --test tests/worker-lifetime.mjs
       - run: node tests/planet-match-reconnect.mjs

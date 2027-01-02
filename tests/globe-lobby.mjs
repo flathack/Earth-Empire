@@ -122,7 +122,9 @@ try{
   assert.equal(new URL(guest.url()).searchParams.get('endEpoch'),'14')
   assert.ok(await guest.isHidden('#nextAge'))
   assert.match(await guest.innerText('#population'),/\/65$/)
-  assert.deepEqual(starts,[[200,56],[200,56]])
+  // Half speed: 200 ms at the standard pace, 1000 ms at the reference pace.
+  assert.ok([200,1000].includes(starts[0]?.[0]),JSON.stringify(starts))
+  assert.deepEqual(starts,[[starts[0][0],56],[starts[0][0],56]])
   assert.equal(stocks[0],1200)
   assert.equal(await guest.inputValue('#radius'),'12000')
   assert.match(await guest.innerText('#title'),/vs AI/)

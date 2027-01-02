@@ -47,6 +47,8 @@ pub(super) static MEDICINE: LazyLock<Vec<Tech>> = LazyLock::new(|| {
                 food: cost(0),
                 wood: cost(1),
                 gold: cost(2),
+                stone: 0,
+                iron: 0,
                 percent: 0,
                 ticks: medicine_ticks(line as u32),
                 resource,
@@ -198,19 +200,22 @@ impl System {
     }
 
     /// Computer players buy the cheapest step while the next age stays affordable.
-    pub(super) fn study_medicine(&mut self, seat: u8) {
-        if !self.medicine() {
-            return;
+    pub(super) fn study(&mut self, seat: u8) {
+        for (known, site) in [
+            (self.medicine(), EntityKind::Hospital),
+            (self.university(), EntityKind::University),
+        ] {
+            if known {
+                self.study_at(seat, site);
+            }
         }
+    }
+
+    fn study_at(&mut self, seat: u8, site: EntityKind) {
         let Some(building_id) = self
             .entities
             .iter()
-            .find(|e| {
-                e.owner == Some(seat)
-                    && e.kind == EntityKind::Hospital
-                    && e.hp > 0
-                    && e.queue.is_empty()
-            })
+            .find(|e| e.owner == Some(seat) && e.kind == site && e.hp > 0 && e.queue.is_empty())
             .map(|e| e.id)
         else {
             return;
@@ -232,8 +237,8 @@ impl System {
         if let Some(tech) = self
             .research_offers(seat)
             .into_iter()
-            .filter(|tech| tech.site == EntityKind::Hospital && spare.can_afford(tech.cost()))
-            .min_by_key(|tech| (tech.food + tech.wood + tech.gold, tech.id))
+            .filter(|tech| tech.site == site && spare.can_afford(tech.cost()))
+            .min_by_key(|tech| (tech.cost().sum(), tech.id))
             .map(|tech| tech.id)
         {
             let _ = self.command(seat, Command::Research { building_id, tech });

@@ -108,7 +108,7 @@ impl System {
                     && observer
                         .pose(body)
                         .and_then(|p| p.distance(goal))
-                        .is_some_and(|d| d <= observer.kind.sight())
+                        .is_some_and(|d| d <= self.sight(observer))
             });
             if !visible {
                 self.entities[index].order = EntityOrder::MoveTo { target_up: aim };

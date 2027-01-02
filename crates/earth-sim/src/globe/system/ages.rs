@@ -61,13 +61,15 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                 || p.workshop && !p.arsenal
                 || p.medicine != snapshot.players[0].medicine
                 || p.medicine && (!p.arsenal || p.economy.is_none())
+                || p.university != snapshot.players[0].university
+                || p.university && (!p.arsenal || p.economy.is_none())
                 || !p.valid_unlocks()
                 || p.economy.is_some() != snapshot.players[0].economy.is_some()
                 || p.economy.as_ref().is_some_and(|done| {
                     done.iter().any(|id| {
                         super::economy::by_id(*id).is_none_or(|tech| {
                             tech.epoch > p.epoch
-                                || tech.site == EntityKind::Hospital && !p.medicine
+                                || !p.knows(tech.site)
                                 || tech.requires.is_some_and(|need| !done.contains(&need))
                         })
                     }) || done.windows(2).any(|pair| pair[0] >= pair[1])
@@ -110,6 +112,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                                 | EntityKind::Archery
                                 | EntityKind::Stable
                                 | EntityKind::Hospital
+                                | EntityKind::University
                                 | EntityKind::Workshop
                         )
                         || snapshot.shared_sites && e.kind.is_wonder())))
@@ -134,9 +137,10 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         {
             return None;
         }
-        if !snapshot.players[0].medicine && site == EntityKind::Hospital
+        if !snapshot.players[0].knows(site)
             || !snapshot.players[0].workshop && site == EntityKind::Workshop
             || !super::hospital::valid_villager(e, &snapshot.players)
+            || !super::university::valid_building(e, &snapshot.players)
         {
             return None;
         }
@@ -156,7 +160,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                 let id = u8::try_from(job.troop?).ok()?;
                 let tech = super::economy::by_id(id)?;
                 if p.economy.is_none()
-                    || tech.site == EntityKind::Hospital && !p.medicine
+                    || !p.knows(tech.site)
                     || e.kind != tech.site
                     || job.ticks_left == 0
                     || job.ticks_left > tech.ticks

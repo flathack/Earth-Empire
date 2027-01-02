@@ -49,7 +49,7 @@ impl System {
             matches!(
                 e.order,
                 EntityOrder::FoundBuilding {
-                    kind: Barracks | Archery | Stable | Hospital | Workshop,
+                    kind: Barracks | Archery | Stable | Hospital | Workshop | University,
                     ..
                 }
             )

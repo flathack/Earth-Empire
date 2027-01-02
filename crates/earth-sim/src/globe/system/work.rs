@@ -53,7 +53,7 @@ impl System {
                             && allied(o.owner)
                             && o.pose(body)
                                 .and_then(|p| p.distance(centre))
-                                .is_some_and(|d| d <= o.kind.sight())
+                                .is_some_and(|d| d <= self.sight(o))
                     })
                 {
                     continue;

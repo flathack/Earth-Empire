@@ -67,7 +67,9 @@ pub fn site_ages(kind: EntityKind) -> (u8, u8) {
         EntityKind::Archery => (2, 6),
         EntityKind::Stable => (stable_field(64, 0) as u8, stable_field(64, 1) as u8),
         EntityKind::Workshop => (4, 15),
-        EntityKind::Granary | EntityKind::Farm | EntityKind::Hospital => (3, 15),
+        EntityKind::Granary | EntityKind::Farm | EntityKind::Hospital | EntityKind::University => {
+            (3, 15)
+        }
         _ => (1, 15),
     }
 }
@@ -88,6 +90,7 @@ pub(super) fn combat_object(e: &Entity) -> u32 {
         EntityKind::Archery => 54,
         EntityKind::Stable => 64,
         EntityKind::Hospital => 62,
+        EntityKind::University => 60,
         EntityKind::Workshop => WORKSHOP,
         kind if kind.is_wonder() => kind.wonder_object(),
         _ => 34,
@@ -244,13 +247,14 @@ impl System {
             EntityKind::Stable,
             EntityKind::Hospital,
             EntityKind::Workshop,
+            EntityKind::University,
         ]
             .into_iter()
-            // Nobody quarries for a hospital, so it waits for spare stone.
+            // Nobody quarries for these two, so they wait for spare stone.
             .filter(|kind| {
                 match kind {
-                    EntityKind::Hospital => {
-                        player.medicine && player.stock.stone >= kind.cost().stone
+                    EntityKind::Hospital | EntityKind::University => {
+                        player.knows(*kind) && player.stock.stone >= kind.cost().stone
                     }
                     EntityKind::Workshop => player.workshop,
                     _ => true,

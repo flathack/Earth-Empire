@@ -44,7 +44,7 @@ try{
   await page.waitForSelector('[data-facility=Workshop]:visible',{timeout:40000})
   await page.keyboard.press('x')
   await page.waitForSelector('[data-facility=Workshop][aria-pressed=true]')
-  assert.equal(await page.getAttribute('#health','max'),'1250')
+  assert.equal(await page.getAttribute('#health','max'),'1875')
   const button=unit=>page.locator('[data-unit='+unit+']:visible')
   assert.match(await button('trebuchet').getAttribute('aria-label'),/Tribok · 150 Gold \+ 150 Holz/)
   assert.match(await button('ballista').getAttribute('aria-label'),/Balliste · 160 Gold \+ 160 Holz/)

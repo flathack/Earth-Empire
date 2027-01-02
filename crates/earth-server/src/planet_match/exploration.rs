@@ -47,8 +47,9 @@ impl Map {
         }
         let bucket = cell.map(|n| n.div_euclid(16));
         if building {
-            // The greatest sight difference is ten metres. Index the source
-            // in adjacent buckets to keep each mobile lookup local.
+            // Most sources reach ten metres further than a unit at the most.
+            // Index them in adjacent buckets to keep each lookup local. A
+            // lighthouse merely skips fewer redundant samples at its rim.
             for x in -1..=1 {
                 for y in -1..=1 {
                     for z in -1..=1 {
@@ -111,7 +112,7 @@ impl Exploration {
     pub(super) fn observe(&mut self, game: &System) {
         for e in game.entities() {
             let Some(owner) = e.owner else { continue };
-            if e.hp <= 0 || e.kind.sight() <= 0.0 {
+            if e.hp <= 0 || game.sight(e) <= 0.0 {
                 continue;
             }
             let team = game.players()[usize::from(owner)].team;
@@ -121,7 +122,7 @@ impl Exploration {
             let radius = body.radius();
             let map = self.maps.entry((team, e.body_id)).or_default();
             let cell = e.up.map(|n| (n * radius).round() as i32);
-            let sight = (e.kind.sight() * 100.0).round() as i32;
+            let sight = (game.sight(e) * 100.0).round() as i32;
             let [x, y, z] = e.up.map(|n| (n * radius * 100.0).round() as i32);
             map.record(cell, [x, y, z, sight], e.kind.is_building(), radius);
         }

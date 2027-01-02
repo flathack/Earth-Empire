@@ -58,7 +58,8 @@ try{
   await page.waitForSelector('[data-facility=Hospital]:visible',{timeout:40000})
   await page.keyboard.press('o')
   await page.waitForSelector('[data-facility=Hospital][aria-pressed=true]')
-  assert.equal(await page.getAttribute('#health','max'),'1000')
+  // The pulley of age four already strengthened every wall.
+  assert.equal(await page.getAttribute('#health','max'),'1500')
   // Age five starts with the first step of Resilience and Patient care.
   await page.mouse.move(5,450)
   await page.waitForFunction(()=>/bis 9 m · \+3 TP/.test(document.querySelector('#tip').textContent))

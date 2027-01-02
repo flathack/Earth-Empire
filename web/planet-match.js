@@ -54,7 +54,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
   const validAge=Array.from(age.options).some(option=>option.value===first)
   age.value=validAge?first:age.options[age.length-1].value
   const kinds={
-    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Hospital:'Hospital',Workshop:t('Belagerungswerkstatt','Siege Workshop'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
+    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Hospital:'Hospital',University:t('Universität','University'),Workshop:t('Belagerungswerkstatt','Siege Workshop'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
     ...Object.fromEntries(Object.entries(wonderKinds).map(([kind,type])=>[kind,t(wonders[type][2],wonders[type][3])])),
     TownCentre:t('Stadtzentrum','Town centre'),Launchpad:t('Startrampe','Launchpad'),
@@ -502,6 +502,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       ['Stable','T',portrait('stable')],
       ['Hospital','O',portrait('hospital')],
       ['Workshop','X',portrait('siege')],
+      ['University','I',portrait('university')],
       ['Wonder','Y',portrait('babel')],
       ['Launchpad','L',"url('/launchpad.svg') center / contain no-repeat"]
     ]){
@@ -683,6 +684,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         case 'Resilience':return people+points(kernel.medical_hp(65,rank))+t(', Angriff ',', attack ')+kernel.medical_attack(rank)
         case 'Healing':return '+'+points(kernel.medical_rate(rank))+' / '+seconds(10)+t(' s bis ',' s within ')+kernel.care_radius(rank,true)+' m'
         case 'Endurance':return people+'+'+Math.round(100*(kernel.medical_speed(rank)/kernel.medical_speed(0)-1))+t(' % Tempo','% speed')
+        case 'Sight':return t('Gebäude: +1 m Sicht','Buildings: +1 m sight')
+        case 'Masonry':return t('Gebäude: +','Buildings: +')+row.percent+t(' % der Grund-TP','% base HP')
         case 'Population':return t('Bevölkerung: +','Population: +')+kernel.medical_population(rank)
       }
     }
@@ -825,7 +828,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           if(config.buildings?.some(row=>row.kind==='House'))building('House')
           if(config.buildings?.some(row=>row.kind==='Barracks')??frame.player.start_epoch)building('Barracks')
           for(const {kind,from,to} of config.buildings??[])
-            if((['Archery','Stable','Hospital','Workshop'].includes(kind)||wonderKinds[kind])&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
+            if((['Archery','Stable','Hospital','Workshop','University'].includes(kind)||wonderKinds[kind])&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
           if(frame.player.start_epoch||body.kind==='Moon'){
             for(const kind of Object.keys(resources)){
               if(!frame.entities.some(row=>row.kind===kind))continue

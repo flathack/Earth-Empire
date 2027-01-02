@@ -257,6 +257,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     .and_then(|system| system.with_economy(game.players()[0].economy.is_some()))
     .and_then(|system| system.with_medicine(game.medicine()))
     .and_then(|system| system.with_workshop(game.workshop()))
+    .and_then(|system| system.with_university(game.university()))
     .and_then(|system| system.with_wonders(game.wonder_rule()))
     .and_then(|system| system.with_setup(p.snapshot.setup))
     .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
@@ -360,7 +361,7 @@ fn config_packet(
         "tickMs":tick_ms(game),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "plotReach":earth_sim::workforce::plot_reach(true,true),
-        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm,EntityKind::Archery,EntityKind::Stable,EntityKind::Hospital,EntityKind::Workshop].into_iter().chain(WONDERS).filter(|&kind|!kind.is_wonder()||game.wonder_age(seat as u8).is_some()).filter(|&kind|game.workshop()||kind!=EntityKind::Workshop).filter(|&kind|game.medicine()||kind!=EntityKind::Hospital).filter(|kind|game.arsenal()||!matches!(kind,EntityKind::Archery|EntityKind::Stable)).filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
+        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm,EntityKind::Archery,EntityKind::Stable,EntityKind::Hospital,EntityKind::Workshop,EntityKind::University].into_iter().filter(|&kind|game.university()||kind!=EntityKind::University).chain(WONDERS).filter(|&kind|!kind.is_wonder()||game.wonder_age(seat as u8).is_some()).filter(|&kind|game.workshop()||kind!=EntityKind::Workshop).filter(|&kind|game.medicine()||kind!=EntityKind::Hospital).filter(|kind|game.arsenal()||!matches!(kind,EntityKind::Archery|EntityKind::Stable)).filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
             .filter(|&kind|kind!=EntityKind::Barracks||game.can_build_barracks()).map(|kind|{
                 let (cost,ticks)=game.site_quote(kind);
                 let (mut from,to)=earth_sim::globe::system::site_ages(kind);
@@ -368,7 +369,7 @@ fn config_packet(
                 json!({"kind":kind,"cost":cost,"ticks":ticks,"from":from,"to":to})
             }).collect::<Vec<_>>()),
         "training":training(game,seat),
-        "techs":earth_sim::globe::system::economy_catalogue().into_iter().filter(|tech|game.medicine()||tech.site!=EntityKind::Hospital).collect::<Vec<_>>(),
+        "techs":earth_sim::globe::system::economy_catalogue().into_iter().filter(|tech|game.medicine()||tech.site!=EntityKind::Hospital).filter(|tech|game.university()||tech.site!=EntityKind::University).collect::<Vec<_>>(),
         "wonders":game.wonder_rule(),
         "seat": seat,
         "solo":game.players()[1].ai,
@@ -407,11 +408,11 @@ fn view(game: &System, seat: u8) -> Value {
                 .and_then(|owner| game.players().get(usize::from(owner)))
                 .is_some_and(|ally| ally.team == player.team)
             {
-                row["sight"] = json!(e.kind.sight());
+                row["sight"] = json!(game.sight(e));
             }
             // Only already visible buildings disclose their broad visual era.
             // Never send another player's epoch, research or training queue.
-            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm | EntityKind::Archery | EntityKind::Stable | EntityKind::Hospital | EntityKind::Workshop | EntityKind::Babel | EntityKind::Ishtar | EntityKind::Zeus | EntityKind::Alexandria | EntityKind::Pharos | EntityKind::Colosseum)
+            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm | EntityKind::Archery | EntityKind::Stable | EntityKind::Hospital | EntityKind::University | EntityKind::Workshop | EntityKind::Babel | EntityKind::Ishtar | EntityKind::Zeus | EntityKind::Alexandria | EntityKind::Pharos | EntityKind::Colosseum)
                 && let Some(owner) = e.owner
                 && owner != seat
             {
@@ -1196,6 +1197,7 @@ pub async fn run(mut host: WebSocket) {
         .and_then(|s| s.with_economy(true))
         .and_then(|s| s.with_medicine(true))
         .and_then(|s| s.with_workshop(true))
+        .and_then(|s| s.with_university(true))
         .and_then(|s| s.with_wonders(Some(wonders.unwrap_or_default())))
     })
     .await
@@ -2143,21 +2145,38 @@ mod tests {
     }
 
     #[test]
-    fn hospital_research_survives_disk_replay() {
+    fn hospital_and_university_research_survive_disk_replay() {
         let dir = tempdir().unwrap();
         let keys = [sha256_hex(b"host"), sha256_hex(b"guest")];
-        for medicine in [false, true] {
-            let mut game = System::standard(42, 2, 0, 5)
+        for site in [
+            None,
+            Some(EntityKind::Hospital),
+            Some(EntityKind::University),
+        ] {
+            let medicine = site.is_some();
+            let wanted = site.unwrap_or(EntityKind::Hospital);
+            // Both have something left to study in the age they start in.
+            let age = if wanted == EntityKind::University {
+                4
+            } else {
+                5
+            };
+            let mut game = System::standard(42, 2, 0, age)
                 .and_then(|s| s.with_shared_sites(true))
                 .and_then(|s| s.with_infantry(true))
                 .and_then(|s| s.with_arsenal(true))
                 .and_then(|s| s.with_economy(true))
                 .and_then(|s| s.with_medicine(medicine))
                 .and_then(|s| s.with_workshop(medicine))
+                .and_then(|s| s.with_university(site == Some(EntityKind::University)))
                 .unwrap();
             assert_eq!(view(&game, 0)["care"].is_null(), !medicine);
             let kinds = config_packet(&game, "ward", 0, None, false)["buildings"].to_string();
             assert_eq!(kinds.contains("Hospital"), medicine);
+            assert_eq!(
+                kinds.contains("University"),
+                wanted == EntityKind::University
+            );
             let builder_id = game
                 .entities()
                 .iter()
@@ -2172,17 +2191,17 @@ mod tests {
                 .unwrap();
             let mut log = Vec::new();
             for i in 0..16 {
-                let site = town
+                let place = town
                     .turn(f64::from(i) * 0.39)
                     .unwrap()
                     .advance(20.)
                     .unwrap();
                 let command = Command::FoundBuilding {
                     builder_id,
-                    kind: EntityKind::Hospital,
+                    kind: wanted,
                     body_id: 0,
-                    target_up: site.up(),
-                    target_forward: site.forward(),
+                    target_up: place.up(),
+                    target_forward: place.forward(),
                 };
                 if game.command(0, command.clone()).is_ok() {
                     log.push(RecordedCommand {
@@ -2200,14 +2219,14 @@ mod tests {
             let ward = game
                 .entities()
                 .iter()
-                .find(|e| e.kind == EntityKind::Hospital)
+                .find(|e| e.kind == wanted)
                 .map(|e| e.id);
             assert_eq!(ward.is_some(), medicine);
             if let Some(building_id) = ward {
                 let tech = game
                     .research_offers(0)
                     .into_iter()
-                    .find(|t| t.site == EntityKind::Hospital)
+                    .find(|t| t.site == wanted)
                     .unwrap()
                     .id;
                 let command = Command::Research { building_id, tech };
@@ -2224,6 +2243,7 @@ mod tests {
             save_match(dir.path(), "ward", &keys, &game, &log).unwrap();
             let loaded = load_match(dir.path(), "ward").unwrap().game;
             assert_eq!(loaded.medicine(), medicine);
+            assert_eq!(loaded.university(), game.university());
             assert_eq!(loaded.snapshot(), game.snapshot());
         }
     }

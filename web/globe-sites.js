@@ -20,7 +20,7 @@ export function constructionSites(frame){
 export function buildStage(root,node,type){
   // Every wonder rises behind the wide frame of the large arena.
   const frame=isWonder(type)?scaffold('colosseum',2):scaffold(type,undefined,type==='house'||type==='farm'?1:2)
-  const scale=['farm','granary','barracks','archery','stable','hospital','siege','house'].includes(type)||isWonder(type)?1:type==='launchpad'?.75:2/3
+  const scale=['farm','granary','barracks','archery','stable','hospital','university','siege','house'].includes(type)||isWonder(type)?1:type==='launchpad'?.75:2/3
   frame.scale.set(scale,1,scale)
   root.add(frame)
   const plane=new T.Plane(),materials=new Map()

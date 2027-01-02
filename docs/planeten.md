@@ -14,7 +14,7 @@ Der Erbauer erntet automatisch, liefert Nahrung zum Speicher und kehrt aufs Feld
 
 **Wirtschaftsforschung (#621).** Neue Kugelpartien erforschen im Stadtzentrum dieselben Verbesserungen für Holz, Stein, Gold, Eisen und Beeren wie die rechteckige Karte. Im Kornspeicher gelten dieselben Feldverbesserungen einschließlich Bewässerung. Kosten, Dauer und Abschläge stammen aus dem gemeinsamen Katalog. Ein Direktstart übernimmt die früheren Stufen. Alte Spielstände ohne diesen Katalog behalten die bisherige Sammelzeit. Jede Technik wird nur einmal bezahlt, auch bei mehreren Kornspeichern. Der Computergegner erforscht Beeren, Gold und Eisen, sobald Nahrung und Holz dafür übrig sind. `cargo test -p earth-sim --test globe_economy` prüft die Handaxt, das Ablehnen in alten Partien und das Replay.
 
-**Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Zivilisationen, Tempel, Universität, Befestigungen und Diplomatie der rechteckigen Karten fehlen noch.
+**Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Zivilisationen, Tempel, Befestigungen und Diplomatie der rechteckigen Karten fehlen noch.
 
 **Geteilte Kartenlinks.** Links auf `/planet.html` und `/atlas.html` öffnen die normalen Einzelspieler-Einstellungen. Der Startwert und die passende Kartengröße werden übernommen. Erst der Startknopf erstellt eine Partie. Für die Entwicklungswerkzeuge verwende `/planet.html?atlas=1` oder `/atlas.html?atlas=1`. Einladungen und gespeicherte Partien behalten ihre direkten Links.
 
@@ -176,7 +176,11 @@ Die vier Forschungsreihen mit zusammen 18 Stufen stammen aus den [gemeinsamen Ta
 
 Maschinen und Reiter beanspruchen in neuen Partien ihren wirklichen Platz. Nach der Ausbildung, am Sammelpunkt, nach einer Landung und in Formation stehen Maschinen mindestens 3,5 m auseinander. Der Computergegner baut eine Werkstatt und hält drei Geschütze bereit, aber keine Rammböcke. Taste X wählt die nächste Werkstatt aus. [Regeltests](../crates/earth-sim/tests/globe_workshop.rs), der [Katalogvergleich](../tests/globe-infantry.mjs) über alle 29 Starts und der [Browsertest](../tests/globe-workshop.mjs) prüfen das.
 
-**Weltwunder und Siegbedingungen (#621).** In neuen Kugelpartien gilt die Eroberungsregel der rechteckigen Karten. Wohnhaus, Feld, Kornspeicher und Hospital halten eine Seite nicht mehr am Leben. Einheiten zwischen zwei Welten zählen weiterhin.
+**Universität (#621).** Ab Epoche III bauen Bürger in neuen Kugelpartien eine [Universität](bilder/kugel-universitaet-621.jpg) für 175 Holz und 50 Stein (110 Arbeitsschritte, 1.000 Trefferpunkte). Öllampe, Blendlaterne und Gaslampe geben allen Gebäuden je 1 m Sicht. Flaschenzug, Beton und Bauvorschriften erhöhen die Trefferpunkte aller Gebäude um je 50 % des Grundwerts. Beschädigte Gebäude behalten ihren Anteil. Weltwunder bleiben von beidem ausgenommen. Kosten, Epochen und Zeiten stehen unter [Gebäudeforschung](gebaeudeforschung.md). Stufen vor der Startepoche sind schon erforscht.
+
+Der Computergegner baut eine Universität und forscht, sobald Rohstoffe übrig sind. Taste I wählt die nächste Universität. Handelsrecht, Werftforschung und Bekehrungsschutz fehlen, solange es auf der Kugel keinen Tribut, keine Häfen und keine Priester gibt. [Regeltests](../crates/earth-sim/tests/globe_university.rs) und [Browsertest](../tests/globe-university.mjs) prüfen das.
+
+**Weltwunder und Siegbedingungen (#621).** In neuen Kugelpartien gilt die Eroberungsregel der rechteckigen Karten. Wohnhaus, Feld, Kornspeicher, Hospital und Universität halten eine Seite nicht mehr am Leben. Einheiten zwischen zwei Welten zählen weiterhin.
 
 Ab der zweiten spielbaren Epoche, frühestens ab III, bauen Bürger [Weltwunder](bilder/kugel-wunder-621.jpg). Jedes kostet 500 Holz, 500 Stein und 500 Gold oder Eisen, braucht 1.800 Arbeitsschritte und hat 3.500 Trefferpunkte. Es belegt auf der Kugel einen Kreis von 12 m Radius, damit es neben Kaserne und Bürgern als Großbau wirkt.
 

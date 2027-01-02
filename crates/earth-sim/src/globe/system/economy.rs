@@ -12,6 +12,8 @@ pub struct Tech {
     pub food: u32,
     pub wood: u32,
     pub gold: u32,
+    pub stone: u32,
+    pub iron: u32,
     pub percent: u32,
     pub ticks: u32,
     pub resource: Resource,
@@ -31,6 +33,8 @@ pub enum Resource {
     Healing,
     Endurance,
     Population,
+    Sight,
+    Masonry,
 }
 
 impl Resource {
@@ -46,6 +50,8 @@ impl Resource {
             Self::Healing => "healing",
             Self::Endurance => "citizenSpeed",
             Self::Population => "population",
+            Self::Sight => "buildingSight",
+            Self::Masonry => "buildingHp",
         }
     }
 }
@@ -74,6 +80,8 @@ const fn tech(
         food,
         wood,
         gold: 0,
+        stone: 0,
+        iron: 0,
         percent,
         ticks,
         resource,
@@ -469,13 +477,17 @@ impl Tech {
             food: self.food,
             wood: self.wood,
             gold: self.gold,
-            ..Stock::default()
+            stone: self.stone,
+            iron: self.iron,
         }
     }
 }
 
 fn all() -> impl Iterator<Item = &'static Tech> {
-    TECHS.iter().chain(super::hospital::MEDICINE.iter())
+    TECHS
+        .iter()
+        .chain(super::hospital::MEDICINE.iter())
+        .chain(super::university::CIVIL.iter())
 }
 
 pub fn catalogue() -> Vec<Tech> {
@@ -530,7 +542,7 @@ impl super::PlayerState {
         };
         by_id(id).is_some_and(|tech| {
             tech.epoch <= self.epoch
-                && (tech.site != EntityKind::Hospital || self.medicine)
+                && self.knows(tech.site)
                 && !done.contains(&id)
                 && tech.requires.is_none_or(|need| done.contains(&need))
         })
@@ -617,8 +629,10 @@ impl System {
         {
             done.push(tech);
             done.sort_unstable();
-            if by_id(tech).is_some_and(|t| t.resource == Resource::Resilience) {
-                self.strengthen(owner);
+            match by_id(tech).map(|t| t.resource) {
+                Some(Resource::Resilience) => self.strengthen(owner),
+                Some(Resource::Masonry) => self.reinforce(owner),
+                _ => {}
             }
         }
     }
