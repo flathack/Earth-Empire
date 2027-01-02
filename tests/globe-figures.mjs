@@ -57,7 +57,8 @@ async function client(url,empty=false){
   return page
 }
 try{
-  for(const epoch of [3,7,15]){
+  // The starting soldier changes with the age.
+  for(const [epoch,soldier] of [[3,'spearman'],[7,'arquebus'],[15,'watchman']]){
     const a=await client(origin+'/planet.html?seed=42&startEpoch='+epoch+'#host')
     await a.waitForSelector('#invite[href]')
     const invite=new URL(await a.getAttribute('#invite','href'),origin)
@@ -65,8 +66,8 @@ try{
     const b=await client(invite.href,epoch===15)
     await b.waitForSelector('#controls')
     await b.waitForFunction(()=>skins().length>0)
-    await a.waitForFunction(()=>skins().some(s=>s.id?.startsWith('villager-'))&&
-      skins().some(s=>s.id?.startsWith('spearman-'))&&skins().every(s=>s.id),null,{timeout:45000})
+    await a.waitForFunction(soldier=>skins().some(s=>s.id?.startsWith('villager-'))&&
+      skins().some(s=>s.id?.startsWith(soldier))&&skins().every(s=>s.id),soldier,{timeout:45000})
     const rows=await a.evaluate(()=>inspectSkins())
     console.log(epoch,rows.map(r=>[r.id,r.height.toFixed(2),r.ground.toFixed(2)]))
     assert.ok(rows.some(r=>r.id.startsWith(epoch===3?'villager-s0':epoch===7?'villager-s1':'villager-s3')))
@@ -87,7 +88,7 @@ try{
     await a.screenshot({path:out+'/near-'+epoch+'.jpg',quality:94})
     await a.click('#centreUnit')
     const field=await a.locator('#localMap').boundingBox()
-    await a.mouse.click(field.x+field.width*.25,field.y+field.height*.5)
+    await a.mouse.click(field.x+field.width*.25,field.y+field.height*.5,{button:'right'})
     await a.waitForFunction(before=>skins().some(({id,base,mesh})=>id?.startsWith('villager-')&&
       before.some(r=>r.id===id&&Math.abs(r.pose-mesh.skeleton.bones[0].rotation.x)>.05)&&
       before.every(r=>base.position.distanceTo({x:r.position[0],y:r.position[1],z:r.position[2]})*2048>.3)),rows)
