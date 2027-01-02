@@ -2,7 +2,8 @@
 // Run tools/assets/install-figures.mjs first and set EARTH_URL. EPOCH picks the
 // style, UNITS a comma separated list of unit ids.
 import {chromium} from 'playwright'
-import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {actorIndex} from './helpers/actor-index.js'
+import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {createGame} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
@@ -11,7 +12,7 @@ import {epochStyle} from '../web/epoch-style.js'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081',dir=process.env.OUT||'build/figure-assets'
 await mkdir(dir,{recursive:true})
 const epoch=+(process.env.EPOCH||3),style=epochStyle(epoch),smoke=!!process.env.SMOKE
-const installed=Object.keys(JSON.parse(await readFile('web/modelle/figuren/figuren.json','utf8')))
+const installed=Object.keys(await actorIndex(origin,'figuren'))
 const defaults={3:'clubman,spearman,maceman,phalanx,shortsword,bowman,slinger,horseman,gilgamesh,sargon',7:'longsword,pikeman,halberdier,viking,longbow,crossbow,knight,cataphract,lionheart,isabella',
   10:'musketeer,grenadier,doughboy,machine-gun,sniper,sharpshooter,dragoon,carabineer,napoleon,brandt',13:'marine,bazooka,stinger,sentinel,guardian,watchman,flamethrower,okafor,arai,nasir'}
 const units=(process.env.UNITS||defaults[epoch]).split(',')
@@ -40,7 +41,7 @@ try{
       <style>body{margin:0}#world{width:100vw;height:100vh}#map{display:none}</style>
       <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
       <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
-    await page.goto(origin+'/scale?frameProbe=1'+(mode==='nachher'?'&modelle=1':''))
+    await page.goto(origin+'/scale?frameProbe=1'+(mode==='nachher'?'&modelle=1':'&modelle=0'))
     const settled=await page.evaluate(async ({state,external})=>{
       const {view}=await import('/view.js'),{Scene}=await import('three'),{moraleZones}=await import('/morale.js')
       const canvas=document.querySelector('#world'),client=await view(canvas,document.querySelector('#map'))

@@ -1,6 +1,7 @@
 import {townStyle} from './modern-town.js'
 import {reconSight} from './recon.js'
-import {buildingAssets} from './building-assets.js'
+import {localBuildings} from './building-assets.js'
+import {actorBase} from './actor-preview.js'
 import {figureAssets} from './figure-assets.js'
 import {unitAssets} from './unit-assets.js'
 import {yardDetail} from './continental-yard.js'
@@ -134,8 +135,10 @@ export async function view(canvas,map,onRecovered,measure){
   sun.shadow.bias=-.0002
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
   const external=new URLSearchParams(location.search).get('modelle')==='1'
-  const [buildTerrain,procedural]=await Promise.all([prepareLandscape(lite),models(),external&&prepareScenery(renderer)]),assets=external?buildingAssets(renderer):null
-  useFigures(external?figureAssets(renderer):null)
+  const [buildTerrain,procedural,assets,base]=await Promise.all([
+    prepareLandscape(lite),models(),localBuildings(renderer),actorBase(),external&&prepareScenery(renderer)
+  ])
+  useFigures(base?figureAssets(renderer,base+'figuren/'):null)
   const model=(e,rules,gear,epoch,heritage,climate)=>{
     const team=colors[e.owner]
     const node=assets?.create(e,team,epoch,rules)??specialModel(e,team,epoch,rules.aviation,rules.submarines)??procedural(e,gear,epoch,heritage,climate)
@@ -143,11 +146,11 @@ export async function view(canvas,map,onRecovered,measure){
     return node
   }
   const mask=fog()
-  const units=external?unitAssets(renderer,part=>{
+  let yards=[],wearCell
+  const units=base?unitAssets(renderer,part=>{
     part.traverse(mesh=>mesh.layers.enable(1))
     mask.apply(part)
-  }):null
-  let yards=[],wearCell
+  },base+'einheiten/'):null
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100,climate=0
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0

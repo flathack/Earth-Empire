@@ -21,7 +21,10 @@ const at=compact?{house:[[-38,2],[-33,2],[-28,2]],farm:[[-22,2]],granary:[[-16,2
 const epoch=+(process.env.EPOCH||3),style=epochStyle(epoch),ids=compact?Object.entries(at).flatMap(([type,spots])=>spots.map((_,id)=>assetId({type,id},epoch,{aviation:3}))):rest?[...styleIds(style).filter(id=>/^(archery|stable|siege)/.test(id)),...soloIds(style).filter(id=>!/^(naval|air)/.test(id)),...soloIds(Math.max(2,style)).filter(id=>/^(naval|air)/.test(id))]:styleIds(style).filter(id=>!/^(archery|stable|siege)/.test(id)),otherEpoch=epochStyle(epoch)?3:7
 const game=createGame(2,{profile:'AoC',startEpoch:epoch,mapType:'generated',mapSize:8,terrainKind:3,seed:42})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
-;[[-24.9,20.6],compact?[-37.1,26]:[-37.1,20.4],[-9.3,21],[-16,35.4]].forEach((p,i)=>{[citizens[i].x,citizens[i].z]=p})
+// The compact village has buildings where the continental comparison places
+// its citizens. Keep sight lines to the test targets free for picking.
+const positions=compact?[[-24,16],[-36,16],[-9,16],[-15,16]]:[[-24.9,20.6],[-37.1,20.4],[-9.3,21],[-16,35.4]]
+positions.forEach((p,i)=>{[citizens[i].x,citizens[i].z]=p})
 game.entities=[...citizens]
 let id=300
 for(const [type,spots] of Object.entries(at))for(const [x,z] of spots)
@@ -45,7 +48,7 @@ try{
       <style>body{margin:0}#world{width:100vw;height:100vh}#map{display:none}</style>
       <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
       <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
-    await page.goto(origin+'/scale?frameProbe=1'+(mode==='nachher'?'&modelle=1':''))
+    await page.goto(origin+'/scale?frameProbe=1'+(mode==='nachher'?'&modelle=1':'&modelle=0'))
     const load=await page.evaluate(async ({state,external})=>{
       const start=performance.now()
       const {view}=await import('/view.js')
@@ -88,7 +91,14 @@ try{
               if(m.parent?.name==='ground-support'||m.name==='ground-support'||m.isInstancedMesh)return
               box.expandByObject(m,true);triangles+=(m.geometry.index?.count??m.geometry.attributes.position.count)/3
             })
-            return {type:e.type,id:e.id,asset:!!node.userData.external,level:node.userData.assetLevel??0,triangles,
+            // Runway and apron include a buried slab. Check the three actual
+            // construction groups independently of the overall bounding box.
+            const airfield=e.type==='airfield'&&node.userData.external?node.children.slice(0,3).map(group=>{
+              const bounds=new Box3()
+              group.traverseVisible(m=>{if(m.isMesh)bounds.expandByObject(m,true)})
+              return [bounds.min.y-node.position.y,bounds.max.y-node.position.y]
+            }):undefined
+            return {airfield,type:e.type,id:e.id,asset:!!node.userData.external,level:node.userData.assetLevel??0,triangles,
               away:+eye.position.distanceTo(node.position).toFixed(1),size:box.getSize(new Vector3()).toArray().map(v=>+v.toFixed(2)),bottom:+(box.min.y-node.position.y).toFixed(3)}
           })}
       }
@@ -158,7 +168,13 @@ try{
   if(after.aged)assert.deepEqual([...new Set(after.aged)].sort(),ids.map(id=>id.replace(/-s\d/,'-s'+(rest&&/^(naval|air)/.test(id)?Math.max(2,epochStyle(otherEpoch)):epochStyle(otherEpoch)))).sort())
   for(const v of Object.values(after.views)){
     assert.equal(v.glError,0)
-    for(const b of v.buildings)assert.ok(b.bottom>(rest?-1.2:b.type==='airfield'?-.3:-.06)&&b.bottom<.06,JSON.stringify(b))
+    for(const b of v.buildings){
+      if(b.airfield){
+        const [[base,top],[terminal],[signals]]=b.airfield
+        assert.ok(Math.abs(base+.25)<.01&&top>0&&top<.25,JSON.stringify(b))
+        assert.ok(Math.abs(terminal)<.06&&Math.abs(signals)<.06,JSON.stringify(b))
+      }else assert.ok(b.bottom>(rest?-1.2:-.06)&&b.bottom<.06,JSON.stringify(b))
+    }
   }
   if(!rest)assert.deepEqual(after.picks,state.entities.filter(built).map(e=>e.id))
   for(const b of after.start.filter(b=>compact?!['colosseum','airfield'].includes(b.type):!rest||['archery','stable','siege'].includes(b.type)))assert.ok(b.top<=.02,'Dach vor Baubeginn sichtbar: '+JSON.stringify(b))

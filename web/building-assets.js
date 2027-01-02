@@ -9,7 +9,7 @@ import {kernel} from './kernel.js'
 // Trial import of external buildings (#366). The GLB files are local and never
 // committed: tools/assets/pack-buildings.py compresses them, and
 // node tools/assets/install-buildings.mjs copies them to web/modelle.
-// Without ?modelle=1, or for a missing file, the procedural model stays in use.
+// Local previews load published IDs on demand. Missing files retain the procedural model.
 const halls=['town','capital','settlement','granary','barracks','temple','hospital','university','archery','stable','siege']
 const forts=['wall','gate','tower'],wonders=['babel','ishtar','zeus','alexandria','pharos']
 // Epochs I to V, VI to VIII, IX to XI and XII to XV.
@@ -33,6 +33,11 @@ export const compactIds=[
   ...[2,3].flatMap(style=>[`airfield-s${style}`,`airfield-s${style}-legacy`])
 ]
 export const assetIds=[...Array.from({length:assetStyles},(_,style)=>[...styleIds(style),...soloIds(style)]).flat(),...compactIds]
+// These exports have no matching entity in the browser simulation yet.
+export const conceptIds=['market','garrison','palisade','palisade-ecke','palisade-tor','palisade-zerstoert',
+  'tank-works','fixed-flak','radar-flak','missile-base','robot-lab','robot-works','automated-farm',
+  'space-dock','orbital-station','orbital-cannon','orbital-flak']
+export const previewIds=[...conceptIds,...assetIds]
 // Parts that the game moves or reveals separately. The jetty hangs from the
 // deck, because dockPose stretches the last child of the deck.
 const assemblies={
@@ -82,7 +87,22 @@ function sharedTextures(renderer,pool){
   }
 }
 
-export function buildingAssets(renderer,base='/modelle/'){
+export async function localBuildings(renderer){
+  const mode=new URLSearchParams(location.search).get('modelle')
+  if(mode==='0')return null
+  try{
+    const response=await fetch('/model-preview/index.json',{cache:'no-store'})
+    if(response.ok){
+      const {version,ids}=await response.json()
+      if(/^[0-9a-f]{64}$/.test(version)&&Array.isArray(ids)){
+        return buildingAssets(renderer,'/model-preview/'+version+'/',new Set(ids))
+      }
+    }
+  }catch(error){console.warn('Building preview unavailable',error)}
+  return mode==='1'?buildingAssets(renderer):null
+}
+
+export function buildingAssets(renderer,base='/modelle/',available=null){
   const pool=new Map(),library=new Map(),loading=new Map()
   let textures,pending=0
   // A player needs one style at a time. Load each one when its epoch comes up
@@ -157,7 +177,8 @@ export function buildingAssets(renderer,base='/modelle/'){
   function create(e,team,epoch,rules={}){
     const id=assetId(e,epoch,rules),levels=library.get(id)
     if(!levels){
-      const style=epochStyle(epoch),batch=styleIds(style).includes(id)?style:id
+      if(!id||available&&!available.has(id))return null
+      const style=epochStyle(epoch),batch=!available&&styleIds(style).includes(id)?style:id
       if(id&&!loading.has(batch))loading.set(batch,load(batch===id?[id]:styleIds(style)))
       return null
     }

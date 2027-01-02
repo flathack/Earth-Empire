@@ -47,6 +47,49 @@ Der [Handelsmarkt](../../assets/models/market/README.md) misst im Export rund 0,
 
 ## Gebäude im Spiel ausprobieren
 
+### Laufende Exporte automatisch packen
+
+Nur für vertrauenswürdige lokale Exporte. Auf dem Host Python mit Pillow und NumPy, KTX-Software 4.4 und die Node-Abhängigkeiten installieren. Den [Beobachter](../../tools/assets/watch-buildings.mjs) im Projektordner laufen lassen. Der dritte Parameter ist optional, wenn `ktx` im Suchpfad liegt.
+
+```sh
+node tools/assets/watch-buildings.mjs local/modelle local/modelle/_vorschau local/werkzeuge/ktx-4.4.2/bin/ktx
+```
+
+In einem zweiten Terminal nach dem ersten Packlauf starten.
+
+```sh
+EARTH_MODEL_DIR=./local/modelle/_vorschau EARTH_PORT=32944 docker compose -f compose.yaml -f compose.models.yaml up -d --build --wait
+```
+
+Der Beobachter prüft alle fünf Sekunden die 188 bekannten [Varianten](../../web/building-assets.js). Unter `local/modelle/<id>/export/` müssen `<id>.glb`, `lod1.glb`, `lod2.glb` und `lod3.glb` bei zwei Prüfungen unverändert vorliegen. Neue Gebäudetypen benötigen eine Zuordnung im Renderer. Nur aktualisierte Sätze werden neu gepackt. Bei fehlerhaften oder entfernten Quellen bleibt die bisherige Kopie bestehen. Nach Behebung eines Werkzeugfehlers den Beobachter neu starten. Für eine vollständige Neuerstellung den Beobachter stoppen und ein frisches Ausgabeverzeichnis wählen. Die automatische Ausgabe getrennt von manuellen Paketen halten.
+
+Die Testszene `EARTH_URL=http://127.0.0.1:32944 node tests/preview-extensions.mjs` prüft die zusätzlichen 52 Varianten in vier Epochen mit Bauphasen und schreibt Ansichten nach `build/extensions/`. Die Gebäude stehen dafür frei auf Testgelände, auch Häfen. Die Prüfung deckt keine spielbare Küstenplatzierung ab.
+
+### Gebäudewerkstatt
+
+Die [lokale Werkstatt](http://127.0.0.1:32944/modelle.html?id=market) zeigt alle erfolgreich importierten Varianten. Mit der Maus drehen und zoomen, die vier Detailstufen bei unveränderter Kamera vergleichen. Die Maße stammen von den transformierten Eckpunkten in Metern. Das Raster hat einen Meter Abstand. Nach einem neuen Export die Seite neu laden. Die Adresse mit `?id=space-dock` öffnet direkt den Raumhafen.
+
+104 Varianten haben Zuordnungen zu Spielobjekten. 17 weitere Einträge aus `conceptIds` sind als Entwurf gekennzeichnet. Die Werkstatt macht diese Modelle für die Prüfung zugänglich, ohne ihnen fremde Baukosten, Kollisionen oder Fähigkeiten zuzuweisen. Die Abnahme erfordert zusätzlich den Test der jeweiligen Spielfunktion auf der Karte. Neue Entwürfe mit vollständigem Export in `conceptIds` aufnehmen, Beobachter und Docker-Image aktualisieren. Bei Übernahme ins Spiel die ID aus dieser Liste entfernen und die Zuordnung in `assetId` testen.
+
+`GPU=1 EARTH_URL=http://127.0.0.1:32944 node tests/model-workshop.mjs` prüft alle 17 Entwürfe und ein Wohnhaus in vier Detailstufen sowie eine schmale Ansicht. Die Screenshots liegen in `build/workshop/`.
+
+### Automatische Docker-Vorschau
+
+Mit dem optionalen [Compose-Zusatz](../../compose.models.yaml) lädt das Spiel lokal gepackte Gebäude auf Kontinental- und Kugelkarten (#572). Nur mit eigenen, vertrauenswürdigen Exporten auf einem lokalen Testserver verwenden. Wer Zugriff auf den Server hat, kann die bereitgestellten Modelle herunterladen.
+
+```sh
+python3 tools/assets/pack-buildings.py local/modelle local/modelle/_spiel
+EARTH_PORT=32944 docker compose -f compose.yaml -f compose.models.yaml up -d --build --wait
+```
+
+Der erste Befehl entfällt, wenn der Export bereits gepackt vorliegt. Der Container liest `local/modelle/_spiel` schreibgeschützt. Die [Vorschau](../../tools/assets/preview-buildings.mjs) prüft alle fünf Sekunden auf Änderungen und übernimmt nur bekannte IDs mit vier GLB-Stufen und den zugehörigen KTX2-Dateien. Die Strukturprüfung ersetzt keine visuelle oder rechtliche Abnahme. Eine neue Versionsadresse verhindert veraltete Texturen. Das öffentliche Image enthält nur einen leeren Index.
+
+Nach einem Export die Seite neu laden. [Verfügbare IDs prüfen](http://127.0.0.1:32944/model-preview/index.json). Auf der Rechteckkarte eine Kontinentalkarte mit Epoche I bis XV starten. Auf der Kugel stehen Stadtzentrum und Kaserne dieser Stile zur Verfügung. Beim Laden und bei fehlenden Modellen bleiben die bisherigen Gebäude sichtbar. Mit `modelle=0` in der Spieladresse kann jeder Client die Vorschau ausschalten. Ohne Compose-Zusatz startet der Server wieder ohne den lokalen Import.
+
+Für die Browserprüfung `export EARTH_URL=http://127.0.0.1:32944` setzen. `GPU=1 node tests/globe-buildings.mjs` prüft auf vier Kugelkarten die Epochen III, VII, X und XV, die Detailstufen und die getrennte Anzeige pro Client. Für die rechteckige Karte die beiden unten genannten Tests ausführen.
+
+### Manueller Import ohne Docker
+
 Zum Vergleich lassen sich lokale GLB-Gebäude im Spielrenderer anzeigen (#366). Packe sie zuerst und kopiere sie dann nach `web/modelle/`. Git und Docker-Builds schließen diesen Ordner aus. Der lokale Webserver liefert diese Dateien auch an andere Clients mit Zugriff auf den Server aus. Verwende nur freigegebene Modelle.
 
 ```sh
@@ -142,3 +185,41 @@ Die horizontale Fläche bei etwa −0,183 liegt unter der Standfläche der Händ
 | 3 | 8.000 | 256 | 473.076 | 8,620 |
 
 Der [Browsertest](../../tests/prepared-market.mjs) prüft die tatsächlichen Exporte mit Chromium. Alle Unterkanten liegen weniger als einen Millimeter von Y=0 entfernt. Bei 2.000 Dreiecken verzogen sich Dach und Verkaufsstände und die Unterkante lag 30 cm über Grund. Diese Stufe wurde verworfen. Auch bei 8.000 Dreiecken gehen Details an den Ständen verloren. Diese Variante ist nur für große Entfernung vorgesehen. Die AO-Zuordnung und die Klärung der kommerziellen Nutzung bleiben offen. Keine der Ableitungen wird automatisch ins Spiel oder Repository übernommen.
+
+### Figuren und Einheiten in der lokalen Docker-Vorschau (#596)
+
+Die Vorschau verwendet die Python-Packer und die Client-Loader aus #366. Vor dem Start der Beobachter einmal `npm ci` und `npm run build:kernel` ausführen. Im normalen Image sind keine privaten Modelle enthalten.
+
+1. Vertrauenswürdige Exporte in `local/modelle/<id>/export/` ablegen. Figuren benötigen `figur.json` und `<id>.glb` mit drei Detailstufen und Gelenken. Einheiten benötigen `einheit.json`, `<id>.glb`, `lod1.glb` und `lod2.glb`. Kennungen mit `probe-` bleiben privat außerhalb der Vorschau.
+2. Auf dem Host Python mit Pillow und NumPy sowie KTX bereitstellen. Einen Beobachter je Ausgabe starten und laufen lassen. Der zweite Parameter ist das Verzeichnis mit `pack-figures.py` und `pack-units.py`.
+
+```sh
+node tools/assets/watch-actors.mjs local/modelle tools/assets /pfad/zu/ktx
+```
+
+3. Nach der ersten Ausgabe unter `local/modelle/_actors/public/index.json` den schreibgeschützten Zusatz einbinden. Für Gebäude wie oben auch `compose.models.yaml` verwenden.
+
+```sh
+EARTH_MODEL_DIR=./local/modelle/_vorschau EARTH_PORT=32944 docker compose -f compose.yaml -f compose.models.yaml -f compose.actors.yaml up -d --build --wait
+```
+
+Die Prüfung läuft alle fünf Sekunden. Erst nach zwei unveränderten Messungen gehen vollständige Sätze an die Packer. Vorhandene Ergebnisse in `_spiel` beschleunigen den ersten Lauf. Geänderte Quellen während des Packens, fehlerhafte Ausgaben und entfernte Dateien lassen den letzten gültigen Stand bestehen. Nach einem Werkzeugfehler den Beobachter neu starten. Für eine vollständige Neuaufbereitung nach Änderungen der Packer ein frisches Ausgabeverzeichnis verwenden.
+
+Die Vorschau veröffentlicht gemeinsam geprüfte Stände per atomarem Indexwechsel. Unveränderte Dateien teilen sich den Speicher über Hardlinks. Der vorherige Stand bleibt erhalten. Ältere Stände werden frühestens nach 24 Stunden bei einer weiteren Veröffentlichung aufgeräumt. Nach einem Export die Seite neu laden. Mit `?modelle=0` lässt sich die Vorschau ausschalten. Der kombinierte Client verwendet auf Kontinentalkarten `actorBase()` aus `web/actor-preview.js` einmal beim Start und übergibt den Pfad mit `figuren/` bzw. `einheiten/` an die beiden Loader. Die Kugelansicht lädt Stadtzentrum, Kaserne, Bürger und Speerträger. Der generische Nahkämpfer verwendet auch in späten Epochen das nächstliegende vorhandene Speermodell. Fremde Figuren behalten den frühen Standardstil, weil der Server ihre Epoche nicht überträgt. Die Veröffentlichung eines Modells allein erzeugt keine neue spielbare Einheit.
+
+#### Prüfung im Browser
+
+Mit dem lokalen Vorschaucontainer und frisch gebauten WASM-Dateien ausführen. Die Szenen verwenden eigene Testpartien.
+
+```sh
+export EARTH_URL=http://127.0.0.1:32944 GPU=1
+node tests/globe-figures.mjs
+node tests/globe-buildings.mjs
+SMOKE=1 node tests/figure-assets.mjs
+for szene in land wasser luft
+do
+  SCENE="$szene" OUT="build/$szene" SMOKE=1 node tests/unit-assets.mjs
+done
+```
+
+Der [Kugeltest](../../tests/globe-figures.mjs) misst in III, VII und XV die animierten Eckpunkte in Metern, prüft Bodenkontakt, Normalmaps, Detailwechsel und Bewegung und speichert Nahansichten in `build/globe-figures/`. Ein zweiter Client prüft in III die deaktivierte Vorschau, in VII die Teamfarben im Farbkanal der gerenderten Figuren und in XV den Rückfall bei leerer Figurenliste. Die Höhe der Speerträger umfasst die Waffe. Die Prüfungen der Kontinentalkarte lesen die Modellliste aus dem Vorschaucontainer oder der manuellen Installation.

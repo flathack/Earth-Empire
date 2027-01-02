@@ -15,3 +15,8 @@ playwright-report/
 /web/earth_sim.wasm
 /web/modelle/
 /web/near-worker.bundle.js
+/web/model-preview/*
+!/web/model-preview/index.json
+
+/web/actor-preview/*
+!/web/actor-preview/index.json

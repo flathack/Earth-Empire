@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gebäudewerkstatt · Earth Empire</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#152328;color:#eee8d7;font:15px system-ui;display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
+header,footer{display:flex;align-items:center;gap:12px;padding:14px 3vw;flex-wrap:wrap}
+strong{font:small-caps bold 21px Georgia;color:#e5c38b;margin-right:auto}
+select,button,a{color:inherit;background:#22353c;border:1px solid #536364;border-radius:4px;padding:8px;font:inherit;max-width:90vw;text-decoration:none}
+button,select{cursor:pointer}
+canvas{display:block;width:100%;height:100%;min-height:0;min-width:0}
+output{margin-right:auto;font-variant-numeric:tabular-nums}
+small{color:#c6cfc9}
+</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<header><strong>Gebäudewerkstatt</strong>
+<select id="model" aria-label="Gebäude" disabled></select>
+<select id="level" aria-label="Detailstufe" disabled><option>LOD 0</option><option>LOD 1</option><option>LOD 2</option><option>LOD 3</option></select>
+<button disabled>Ansicht zurücksetzen</button><a href="/">Zum Spiel</a></header>
+<canvas aria-label="Drehbare Gebäudeansicht"></canvas>
+<footer><output>Lade lokalen Katalog …</output><small>Raster 1 m · Ziehen zum Drehen · Mausrad zum Zoomen</small></footer>
+<script type="module" src="/modellansicht.js"></script>
+</html>

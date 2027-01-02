@@ -287,7 +287,7 @@ export function fitWall(node,point,nearby,owner,preview=[]){
   }
   for(const other of preview)join(other,'wall')
   for(const mesh of node.children){
-    if(mesh.name!=='fort-masonry'&&mesh.name!=='fort-accents')continue
+    if(mesh.name!=='fort-masonry'&&mesh.name!=='fort-accents'&&mesh.name!=='building-asset')continue
     mesh.scale.x=(left+right+.014)/1.81
     mesh.position.x=(right-left)/2
   }
