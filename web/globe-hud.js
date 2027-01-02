@@ -4,7 +4,7 @@ import {readControls} from './controls.js'
 import {ageProgress} from './age-progress.js'
 
 const $=id=>document.getElementById(id)
-const portraits={Villager:'villager',Soldier:'spearman',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Launchpad:'airfield'}
+const portraits={Villager:'villager',Soldier:'spearman',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Workshop:'siege',Launchpad:'airfield'}
 
 export function globeHud(t){
   const controls=$('controls'),links=$('matchLinks')
@@ -34,7 +34,7 @@ export function globeHud(t){
   function buildings(){
     const buttons=[]
     for(const option of box.options){
-      const art={TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Launchpad:'airfield'}[option.value]
+      const art={TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Workshop:'siege',Launchpad:'airfield'}[option.value]
       if(!art)continue
       const button=document.createElement('button')
       button.type='button'

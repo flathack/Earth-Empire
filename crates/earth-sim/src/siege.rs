@@ -202,6 +202,43 @@ pub extern "C" fn ram_incoming(class: u32) -> u32 {
         _ => 100,
     }
 }
+/// First and last age in free play and the machine it replaces, zero for none.
+/// The culverin line stays open through IX until the original is measured.
+pub fn siege_line(object: u32) -> Option<(u32, u32, u32)> {
+    Some(match object {
+        102 => (4, 6, 0),
+        287 => (6, 6, 102),
+        104 => (4, 6, 0),
+        105 => (6, 6, 104),
+        14 => (4, 6, 0),
+        144 => (6, 6, 14),
+        141 => (7, 15, 0),
+        107 => (9, 15, 141),
+        602 => (10, 15, 107),
+        603 => (13, 15, 602),
+        106 => (7, 9, 0),
+        142 => (9, 9, 106),
+        187 => (8, 15, 0),
+        143 => (10, 15, 187),
+        101 => (13, 15, 143),
+        91 => (10, 15, 0),
+        18 => (12, 15, 91),
+        248 => (13, 15, 18),
+        174 => (14, 15, 248),
+        _ => return None,
+    })
+}
+
+/// Food, wood, gold and iron for a machine or its improvement.
+pub fn siege_price(object: u32, upgrade: bool) -> [u32; 4] {
+    let price = std::array::from_fn(|i| gun_cost(object, upgrade, i as u32));
+    if price != [0; 4] {
+        return price;
+    }
+    let equal = siege_cost(object, upgrade);
+    [0, equal, equal, 0]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

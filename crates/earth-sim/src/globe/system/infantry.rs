@@ -1,6 +1,7 @@
 //! Barracks use the same object catalogue and unlock predicate as rectangular
 //! free play. Queued recruits retain the paid object for time and refunds.
 use super::arsenal::{ARCHERY, STABLE, gear, home};
+use super::workshop::SIEGE;
 use super::{CommandError, Entity, EntityKind, JobKind, PlayerState, ProductionJob, Stock, System};
 use crate::troops::{Price, Troop};
 use serde::Serialize;
@@ -20,6 +21,10 @@ fn price(p: Price) -> Stock {
         }
         Price::FoodIron(food, iron) => {
             stock.food = food;
+            stock.iron = iron
+        }
+        Price::WoodIron(wood, iron) => {
+            stock.wood = wood;
             stock.iron = iron
         }
         Price::WoodGold(wood, gold) => {
@@ -49,12 +54,22 @@ impl PlayerState {
             .into_iter()
             .chain(ARCHERY.into_iter().take(more))
             .chain(STABLE.into_iter().take(more))
+            .chain(
+                SIEGE
+                    .into_iter()
+                    .take(if self.workshop { SIEGE.len() } else { 0 }),
+            )
     }
 
     fn catalogue(&self, id: u32) -> Option<Troop> {
-        (ROSTER.contains(&id) || self.arsenal && home(id) != EntityKind::Barracks)
-            .then(|| gear(id, self.profile.expansion()))
-            .flatten()
+        (ROSTER.contains(&id)
+            || match home(id) {
+                EntityKind::Barracks => false,
+                EntityKind::Workshop => self.workshop,
+                _ => self.arsenal,
+            })
+        .then(|| gear(id, self.profile.expansion()))
+        .flatten()
     }
 
     /// Every step of a line that an earlier age has already opened.

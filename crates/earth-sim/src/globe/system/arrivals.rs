@@ -12,8 +12,9 @@ impl System {
                 e.hp > 0
                     && e.body_id == body.id()
                     && e.kind.is_mobile()
-                    && e.pose(body)
-                        .is_some_and(|p| discs_collide(pose, radius, p, e.kind.footprint()))
+                    && e.pose(body).is_some_and(|p| {
+                        discs_collide(pose, radius, p, self.girth(e.kind, e.troop))
+                    })
             })
     }
 
@@ -25,7 +26,7 @@ impl System {
         let mut sites: Vec<Pose> = Vec::with_capacity(flight.passengers.len());
         // Concentric rings on the local tangent plane. Each point is mapped
         // back along a great circle, including at the poles and sector seams.
-        for ring in 0..=5 {
+        for ring in 0..=if self.workshop() { 12 } else { 5 } {
             let count = (8 * ring).max(1);
             let distance = 1.4 * f64::from(ring);
             for slot in 0..count {
@@ -35,10 +36,11 @@ impl System {
                     distance * libm::cos(angle),
                     distance * libm::sin(angle),
                 );
-                let radius = flight.passengers[sites.len()].kind.footprint();
+                let unit = &flight.passengers[sites.len()];
+                let radius = self.girth(unit.kind, unit.troop);
                 if self.open_for_unit(pose, radius)
                     && sites.iter().zip(&flight.passengers).all(|(&other, unit)| {
-                        !discs_collide(pose, radius, other, unit.kind.footprint())
+                        !discs_collide(pose, radius, other, self.girth(unit.kind, unit.troop))
                     })
                 {
                     sites.push(pose);
@@ -79,8 +81,9 @@ impl System {
         }
     }
 
-    fn exit(&self, centre: Pose, site: EntityKind, kind: EntityKind) -> Option<Pose> {
-        let distance = site.footprint() + 1.2;
+    fn exit(&self, centre: Pose, site: EntityKind, radius: f64) -> Option<Pose> {
+        // The extra term is exactly zero for people, as older replays expect.
+        let distance = site.footprint() + 1.2 + (radius - EntityKind::Soldier.footprint());
         // Prefer the original doorway, then alternate left and right.
         (0..32)
             .map(|i| {
@@ -92,7 +95,7 @@ impl System {
                     -distance * libm::cos(angle),
                 )
             })
-            .find(|&p| self.open_for_unit(p, kind.footprint()))
+            .find(|&p| self.open_for_unit(p, radius))
     }
 
     pub(super) fn spawn_recruit(
@@ -101,9 +104,11 @@ impl System {
         kind: EntityKind,
         pose: Pose,
         order: EntityOrder,
+        girth: f64,
     ) {
         let body = pose.body();
         let mut next = EntityOrder::Idle;
+        let wider = girth - kind.footprint();
         if let EntityOrder::Rally { target_up } = order
             && let Some(centre) = body.pose(target_up, super::default_tangent(target_up))
         {
@@ -118,26 +123,31 @@ impl System {
                         && e.hp > 0
                         && e.kind.is_mobile()
                 })
-                .filter_map(|e| match e.order {
-                    EntityOrder::MoveTo { target_up } => {
-                        body.pose(target_up, super::default_tangent(target_up))
-                    }
-                    _ => e.pose(body),
+                .filter_map(|e| {
+                    let at = match e.order {
+                        EntityOrder::MoveTo { target_up } => {
+                            body.pose(target_up, super::default_tangent(target_up))
+                        }
+                        _ => e.pose(body),
+                    };
+                    Some((at?, self.girth(e.kind, e.troop).max(0.5)))
                 })
-                .filter(|p| p.distance(centre).is_some_and(|d| d < 7.))
+                .filter(|(p, _)| p.distance(centre).is_some_and(|d| d < 7. + 4. * wider))
                 .collect();
             'rings: for ring in 0..=4 {
                 let slots = (ring * 8).max(1);
                 for i in 0..slots {
                     let angle = std::f64::consts::TAU * f64::from(i) / f64::from(slots);
-                    let radius = f64::from(ring) * 1.4;
+                    let radius = f64::from(ring) * (1.4 + wider);
                     let dest = settlement::offset(
                         centre,
                         radius * libm::cos(angle),
                         radius * libm::sin(angle),
                     );
-                    if !occupied.iter().any(|p| discs_collide(*p, 0.5, dest, 0.5))
-                        && self.is_dry_site(body.id(), dest.up(), kind.footprint())
+                    if !occupied
+                        .iter()
+                        .any(|(p, other)| discs_collide(*p, *other, dest, girth.max(0.5)))
+                        && self.is_dry_site(body.id(), dest.up(), girth)
                     {
                         next = EntityOrder::MoveTo {
                             target_up: dest.up(),
@@ -193,15 +203,14 @@ impl System {
             let Some(centre) = self.body(site.body_id).and_then(|b| site.pose(b)) else {
                 continue;
             };
-            if let Some(pose) = self.exit(centre, site.kind, kind) {
+            let troop = paid.map(|object| self.players[owner as usize].equipped(object));
+            let radius = self.girth(kind, troop);
+            if let Some(pose) = self.exit(centre, site.kind, radius) {
                 let order = site.order;
                 self.entities[i].queue.remove(0);
-                self.spawn_recruit(owner, kind, pose, order);
-                if let Some(object) = paid {
-                    self.entities
-                        .last_mut()
-                        .unwrap()
-                        .equip(self.players[owner as usize].equipped(object));
+                self.spawn_recruit(owner, kind, pose, order, radius);
+                if let Some(object) = troop {
+                    self.entities.last_mut().unwrap().equip(object);
                 }
             }
         }

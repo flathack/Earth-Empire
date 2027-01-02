@@ -74,16 +74,19 @@ impl System {
             return Err(CommandError::InvalidUnit);
         }
         let body = dest.body().id();
-        let slots =
-            formation_slots(dest, formation, ids.len(), 1.8).ok_or(CommandError::InvalidTarget)?;
+        let members = self.mobile_indices(player, ids, body)?;
+        // Machines and riders keep a wider rank.
+        let spacing = members
+            .iter()
+            .map(|&i| &self.entities[i])
+            .map(|e| 2. * self.girth(e.kind, e.troop) + 0.2)
+            .fold(1.8, f64::max);
+        let slots = formation_slots(dest, formation, ids.len(), spacing)
+            .ok_or(CommandError::InvalidTarget)?;
         let mut plans = Vec::with_capacity(ids.len());
-        for (idx, slot) in self
-            .mobile_indices(player, ids, body)?
-            .into_iter()
-            .zip(slots)
-        {
+        for (idx, slot) in members.into_iter().zip(slots) {
             let e = &self.entities[idx];
-            if !self.is_dry_site(body, slot.up(), e.kind.footprint()) {
+            if !self.is_dry_site(body, slot.up(), self.girth(e.kind, e.troop)) {
                 return Err(CommandError::NotDryLand);
             }
             plans.push((idx, slot.up(), Vec::new()));

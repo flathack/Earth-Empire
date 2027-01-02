@@ -5,6 +5,7 @@ pub enum Price {
     FoodGold(u32, u32),
     FoodIron(u32, u32),
     WoodGold(u32, u32),
+    WoodIron(u32, u32),
 }
 use Price::*;
 
@@ -102,6 +103,7 @@ pub extern "C" fn troop_field(object: u32, expansion: bool, field: u32) -> f64 {
                 FoodGold(f, g) => [f, 0, g, 0],
                 FoodIron(f, i) => [f, 0, 0, i],
                 WoodGold(w, g) => [0, w, g, 0],
+                WoodIron(w, i) => [0, w, 0, i],
             };
             amounts[(field as usize - 10) % 4]
         }

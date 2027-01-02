@@ -72,7 +72,7 @@ export function chassis(template,team,shift=0,wheelRadius=radius){
   body.position.z=shift
   root.add(body)
   root.userData.mount=body
-  let level=0,roll=0,lastX,lastZ
+  let level=0,roll=0,lastX,lastZ,lastMetres
   const at=new T.Vector3()
   function poseChassis(distance,lite,ground){
     const next=kernel.mount_detail(distance,level,lite)
@@ -93,6 +93,14 @@ export function chassis(template,team,shift=0,wheelRadius=radius){
     }
     lastX=x
     lastZ=z
+    // On a globe the root above this node moves. It reports its own metres.
+    const metres=root.userData.odometer
+    if(metres!==undefined){
+      const step=metres-(lastMetres??metres)
+      if(step<2)travel=step
+      roll=(roll+travel/wheelRadius)%(2*Math.PI)
+      lastMetres=metres
+    }
     for(const wheel of wheels)wheel.rotation.x=roll
     if(ground){
       const c=Math.cos(root.rotation.y),s=Math.sin(root.rotation.y)

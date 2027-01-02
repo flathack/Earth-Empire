@@ -15,8 +15,10 @@ import {releaseRig} from './rig.js'
 import {snowy} from './sky-state.js'
 import {yardDetail} from './continental-yard.js'
 
-const types={Launchpad:'launchpad',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Villager:'villager',Soldier:'soldier',
+const types={Launchpad:'launchpad',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Workshop:'siege',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
+
+const machine=node=>node.userData.poseRam??node.userData.poseLauncher??node.userData.poseGun
 
 export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear){
   renderer.localClippingEnabled=true
@@ -52,7 +54,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   let assets
   function sync(frame,body,refresh){
     world=body
-    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks','Archery','Stable','Hospital','House','Granary','Farm'].includes(e.kind))
+    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks','Archery','Stable','Hospital','Workshop','House','Granary','Farm'].includes(e.kind))
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
       loading=Promise.all([models(),localBuildings(renderer),actorBase()]).then(([make,library,base])=>{
@@ -119,6 +121,9 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
           entry.duration=frame.hold??frame.tickMs
         }
       }
+      // Reload in ticks. The stroke of a machine starts at a confirmed shot.
+      if(row.reload!==entry.row?.reload)entry.fired=performance.now()
+      entry.tick=frame.tickMs||100
       entry.row=row
       if(type==='launchpad'&&!row.builder){
         const elapsed=launches.get(row.id)
@@ -135,7 +140,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   }
   // The visual root follows the interpolated feet and its Y axis is the
   // surface normal. Shared bands sit just above the local tangent plane.
-  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.8,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),hospital:kernel.barracks_radius(),launchpad:4.8}
+  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.8,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),hospital:kernel.barracks_radius(),siege:kernel.barracks_radius(),launchpad:4.8}
   const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
   const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)
   const bands=new Map()
@@ -212,8 +217,10 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
         assets.detail(entry.node,distance,software)
         pin.dataset.asset=entry.node.userData.assetId
       }else delete pin.dataset.asset
-      if(e.type==='stable'&&!entry.node.userData.external)yardDetail(entry.node,distance,software)
-      if(entry.person)detail(entry.node,distance,software)
+      if((e.type==='stable'||e.type==='siege')&&!entry.node.userData.external)yardDetail(entry.node,distance,software)
+      // Guns and rams choose their own detail while they roll.
+      entry.distance=distance
+      if(entry.person&&!machine(entry.node))detail(entry.node,distance,software)
       if(e.type==='tree')treeDetail(entry.node,distance,software)
       count++
     }
@@ -231,7 +238,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       raf=requestAnimationFrame(animate)
       return
     }
-    const blend=1-Math.exp((previous-now)/55)
+    const blend=1-Math.exp((previous-now)/55),step=(now-previous)/1000
     previous=now
     arrivals.animate(now)
     for(const entry of entries.values()){
@@ -249,7 +256,11 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       }else root.position.lerp(normal,blend).normalize()
       // Hooves and wheels follow the ground that was really covered.
       if(node.userData.mount)node.userData.odometer=(node.userData.odometer??0)+before.distanceTo(root.position)*radius
-      pose(node,e,now,moving)
+      const run=machine(node)
+      if(run){
+        const age=row.reload?kernel.reload_ticks(row.interval)-row.reload+(now-entry.fired)/entry.tick:Infinity
+        run(entry.distance,software,age,undefined,Math.min(.1,step))
+      }else pose(node,e,now,moving)
     }
     submit()
     raf=requestAnimationFrame(animate)

@@ -10,7 +10,7 @@ async function compare(profile,epoch){
     return {object:u.object,upgrade,ticks,population:u.population??1,price}
   }
   const expected=site=>{
-    const {train,upgrade}=productionOptions({profile,startEpoch:epoch},p,site)
+    const {train,upgrade}=productionOptions({profile,startEpoch:epoch},p,site,site==='siege'?4:undefined)
     return [...train.map(u=>quote(u)),...upgrade.map(u=>quote(u,true))]
   }
   const ws=new WebSocket(url)
@@ -24,7 +24,7 @@ async function compare(profile,epoch){
         const msg=JSON.parse(data)
         assert.ok(!msg.rejected,JSON.stringify(msg.rejected))
         if(msg.training){
-          for(const [kind,site] of [['Barracks','barracks'],['Archery','archery'],['Stable','stable']]){
+          for(const [kind,site] of [['Barracks','barracks'],['Archery','archery'],['Stable','stable'],['Workshop','siege']]){
             const actual=msg.training.filter(o=>o.sites.includes(kind)).map(({object,upgrade,ticks,cost,population})=>({
               object,upgrade,ticks,population,price:Object.fromEntries(Object.entries(cost).filter(([,n])=>n))
             }))
@@ -33,6 +33,7 @@ async function compare(profile,epoch){
           const open=msg.buildings.filter(b=>epoch>=b.from&&epoch<=b.to).map(b=>b.kind)
           assert.equal(open.includes('Archery'),canBuildRange(p),'archery '+epoch)
           assert.equal(open.includes('Stable'),canBuildStable(p),'stable '+epoch)
+          assert.equal(open.includes('Workshop'),epoch>=4,'workshop '+epoch)
           checked=true
         }
         if(msg.player&&checked){
@@ -45,4 +46,4 @@ async function compare(profile,epoch){
   }finally{ws.close()}
 }
 for(const profile of ['EE','AoC'])for(let epoch=1;epoch<=(profile==='EE'?14:15);epoch++)await compare(profile,epoch)
-console.log('Barracks, archery range, stable and initial troops match all 29 rectangular starts')
+console.log('Barracks, archery range, stable, siege workshop and initial troops match all 29 rectangular starts')

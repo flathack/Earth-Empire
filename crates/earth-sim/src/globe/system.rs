@@ -26,6 +26,7 @@ mod expedition_ai;
 mod farming;
 mod formations;
 mod hospital;
+mod workshop;
 use crate::construction::crop_stat;
 mod infantry;
 pub use infantry::Offer;
@@ -114,6 +115,7 @@ pub enum EntityKind {
     Archery,
     Stable,
     Hospital,
+    Workshop,
 }
 
 impl EntityKind {
@@ -133,6 +135,7 @@ impl EntityKind {
                 | Self::Archery
                 | Self::Stable
                 | Self::Hospital
+                | Self::Workshop
         )
     }
 
@@ -148,7 +151,9 @@ impl EntityKind {
             Self::House | Self::Farm => crate::terrain::housing_radius(),
             Self::Granary | Self::Hospital => crate::terrain::barracks_radius(),
             Self::TownCentre => 4.0,
-            Self::Barracks | Self::Archery | Self::Stable => crate::terrain::barracks_radius(),
+            Self::Barracks | Self::Archery | Self::Stable | Self::Workshop => {
+                crate::terrain::barracks_radius()
+            }
             Self::Launchpad => 4.5,
             Self::Villager | Self::Soldier => 0.35,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
@@ -161,7 +166,9 @@ impl EntityKind {
         match self {
             Self::House | Self::Granary | Self::Farm | Self::Hospital => 10.,
             Self::TownCentre => 24.0,
-            Self::Barracks | Self::Archery | Self::Stable | Self::Launchpad => 22.0,
+            Self::Barracks | Self::Archery | Self::Stable | Self::Workshop | Self::Launchpad => {
+                22.0
+            }
             Self::Villager => 14.0,
             Self::Soldier => 18.0,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
@@ -175,6 +182,7 @@ impl EntityKind {
             Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 2) as i32,
             Self::House => house_stat(3) as i32,
             Self::Hospital => 1000,
+            Self::Workshop => crate::siege::siege_hp(workshop::WORKSHOP) as i32,
             Self::TownCentre => 900,
             Self::Launchpad => 600,
             Self::Villager => 65,
@@ -196,6 +204,7 @@ impl EntityKind {
             Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 1),
             Self::House => house_stat(2),
             Self::Hospital => 220,
+            Self::Workshop => crate::siege::siege_ticks(workshop::WORKSHOP, false),
             Self::TownCentre => 20,
             Self::Barracks => 90,
             Self::Archery | Self::Stable => crate::stable::stable_field(64, 4) as u32,
@@ -216,6 +225,10 @@ impl EntityKind {
                 ..Stock::default()
             },
             Self::Hospital => hospital::building_cost(),
+            Self::Workshop => Stock {
+                wood: crate::siege::siege_cost(workshop::WORKSHOP, false),
+                ..Stock::default()
+            },
             Self::House => Stock {
                 wood: house_stat(0),
                 stone: house_stat(1),
@@ -451,6 +464,9 @@ pub struct PlayerState {
     /// Hospital, medical research and the shared villager strength.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub medicine: bool,
+    /// Siege workshop, its machines and bursting shells.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub workshop: bool,
     pub seat: u8,
     pub team: u8,
     pub ai: bool,
@@ -743,7 +759,10 @@ fn training_allowed(version: u32, shared_sites: bool, site: EntityKind, unit: En
             (site, unit),
             (EntityKind::TownCentre, EntityKind::Villager)
                 | (
-                    EntityKind::Barracks | EntityKind::Archery | EntityKind::Stable,
+                    EntityKind::Barracks
+                        | EntityKind::Archery
+                        | EntityKind::Stable
+                        | EntityKind::Workshop,
                     EntityKind::Soldier
                 )
         );
@@ -849,6 +868,7 @@ impl System {
                 infantry: None,
                 arsenal: false,
                 medicine: false,
+                workshop: false,
                 seat,
                 team: seat,
                 fast_build: None,
@@ -1133,6 +1153,7 @@ impl System {
                 | EntityKind::Archery
                 | EntityKind::Stable
                 | EntityKind::Hospital
+                | EntityKind::Workshop
         ) {
             return crate::construction::single_work_left(
                 f64::from(kind.max_hp()),
@@ -1974,6 +1995,7 @@ impl System {
                     || (kind == EntityKind::Barracks && !self.can_build_barracks())
                     || (matches!(kind, EntityKind::Archery | EntityKind::Stable) && !self.arsenal())
                     || (kind == EntityKind::Hospital && !self.medicine())
+                    || (kind == EntityKind::Workshop && !self.workshop())
                 {
                     return Err(CommandError::InvalidTarget);
                 }
@@ -2008,7 +2030,10 @@ impl System {
                 }
                 if matches!(
                     kind,
-                    EntityKind::Archery | EntityKind::Stable | EntityKind::Hospital
+                    EntityKind::Archery
+                        | EntityKind::Stable
+                        | EntityKind::Hospital
+                        | EntityKind::Workshop
                 ) {
                     let (from, to) = site_ages(kind);
                     if !(from..=to).contains(&self.players[player as usize].epoch) {
@@ -2309,7 +2334,7 @@ impl System {
             }
         }
         for (owner, kind, pose, order) in spawned {
-            self.spawn_recruit(owner, kind, pose, order);
+            self.spawn_recruit(owner, kind, pose, order, kind.footprint());
         }
     }
 
@@ -2349,10 +2374,12 @@ impl System {
             {
                 // Archers and riders have squads of their own.
                 let squad = self.arsenal()
-                    && (matches!(entity.kind, EntityKind::Archery | EntityKind::Stable)
-                        || entity
-                            .troop
-                            .is_some_and(|id| troop_home(id) != EntityKind::Barracks));
+                    && (matches!(
+                        entity.kind,
+                        EntityKind::Archery | EntityKind::Stable | EntityKind::Workshop
+                    ) || entity
+                        .troop
+                        .is_some_and(|id| troop_home(id) != EntityKind::Barracks));
                 if squad {
                     continue;
                 }
@@ -2667,12 +2694,7 @@ impl System {
                             continue;
                         }
                         // The neighbours come first, as on the rectangular maps.
-                        for other in self.trampled(e, target_id) {
-                            if let Some(victim) = self.entity(other) {
-                                damage_events
-                                    .push((other, self.strike_points(e, victim, level(other))));
-                            }
-                        }
+                        damage_events.extend(self.collateral(e, &self.entities[t_idx], level));
                         damage_events.push((target_id, points));
                         self.entities[idx].cooldown = self.entities[idx]
                             .weapon()
@@ -2901,6 +2923,9 @@ impl System {
             }
             if p.medicine {
                 mix_u64(0x4d454449);
+            }
+            if p.workshop {
+                mix_u64(0x53494547);
             }
             if let Some(list) = &p.infantry {
                 mix_u64(0x494e4641);

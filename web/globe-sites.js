@@ -18,7 +18,7 @@ export function constructionSites(frame){
 // site owns only its clipping plane and one copy per distinct material.
 export function buildStage(root,node,type){
   const frame=scaffold(type,undefined,type==='house'||type==='farm'?1:2)
-  const scale=['farm','granary','barracks','archery','stable','hospital','house'].includes(type)?1:type==='launchpad'?.75:2/3
+  const scale=['farm','granary','barracks','archery','stable','hospital','siege','house'].includes(type)?1:type==='launchpad'?.75:2/3
   frame.scale.set(scale,1,scale)
   root.add(frame)
   const plane=new T.Plane(),materials=new Map()

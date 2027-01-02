@@ -254,6 +254,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     .and_then(|system| system.with_arsenal(game.arsenal()))
     .and_then(|system| system.with_economy(game.players()[0].economy.is_some()))
     .and_then(|system| system.with_medicine(game.medicine()))
+    .and_then(|system| system.with_workshop(game.workshop()))
     .and_then(|system| system.with_setup(p.snapshot.setup))
     .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
     .snapshot();
@@ -356,7 +357,7 @@ fn config_packet(
         "tickMs":tick_ms(game),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "plotReach":earth_sim::workforce::plot_reach(true,true),
-        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm,EntityKind::Archery,EntityKind::Stable,EntityKind::Hospital].into_iter().filter(|&kind|game.medicine()||kind!=EntityKind::Hospital).filter(|kind|game.arsenal()||!matches!(kind,EntityKind::Archery|EntityKind::Stable)).filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
+        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm,EntityKind::Archery,EntityKind::Stable,EntityKind::Hospital,EntityKind::Workshop].into_iter().filter(|&kind|game.workshop()||kind!=EntityKind::Workshop).filter(|&kind|game.medicine()||kind!=EntityKind::Hospital).filter(|kind|game.arsenal()||!matches!(kind,EntityKind::Archery|EntityKind::Stable)).filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
             .filter(|&kind|kind!=EntityKind::Barracks||game.can_build_barracks()).map(|kind|{
                 let (cost,ticks)=game.site_quote(kind);
                 let (from,to)=earth_sim::globe::system::site_ages(kind);
@@ -392,7 +393,11 @@ fn view(game: &System, seat: u8) -> Value {
                 "id": e.id, "owner": e.owner, "kind": e.kind, "up": e.up,
                 "forward": e.forward, "hp": e.hp, "max_hp": e.max_hp
             });
-            if let Some(id)=e.troop {row["troop"]=json!(id);}
+            if let Some(id)=e.troop {
+                row["troop"]=json!(id);
+                // Everyone in sight sees the recoil and the slow reload.
+                if e.cooldown>0&&earth_sim::globe::system::troop_home(id)==EntityKind::Workshop{row["reload"]=json!(e.cooldown);}
+            }
             if e.owner
                 .and_then(|owner| game.players().get(usize::from(owner)))
                 .is_some_and(|ally| ally.team == player.team)
@@ -401,7 +406,7 @@ fn view(game: &System, seat: u8) -> Value {
             }
             // Only already visible buildings disclose their broad visual era.
             // Never send another player's epoch, research or training queue.
-            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm | EntityKind::Archery | EntityKind::Stable | EntityKind::Hospital)
+            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm | EntityKind::Archery | EntityKind::Stable | EntityKind::Hospital | EntityKind::Workshop)
                 && let Some(owner) = e.owner
                 && owner != seat
             {
@@ -419,7 +424,7 @@ fn view(game: &System, seat: u8) -> Value {
                 if let Some(pad) = boarding.get(&e.id) {
                     row["pad"] = json!(pad);
                 }
-                if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::Archery | EntityKind::Stable) {
+                if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::Archery | EntityKind::Stable | EntityKind::Workshop) {
                     // Same order as the training catalogue in the private configuration.
                     let mut batch = RECRUITS.map(|kind| {
                         if !game.can_train(e.kind, kind) {
@@ -1181,6 +1186,7 @@ pub async fn run(mut host: WebSocket) {
         .map(|s| s.with_quick_walk(crate::clock_mode() == 2))
         .and_then(|s| s.with_economy(true))
         .and_then(|s| s.with_medicine(true))
+        .and_then(|s| s.with_workshop(true))
     })
     .await
     else {
@@ -2056,6 +2062,7 @@ mod tests {
                 .and_then(|s| s.with_arsenal(true))
                 .and_then(|s| s.with_economy(true))
                 .and_then(|s| s.with_medicine(medicine))
+                .and_then(|s| s.with_workshop(medicine))
                 .unwrap();
             assert_eq!(view(&game, 0)["care"].is_null(), !medicine);
             let kinds = config_packet(&game, "ward", 0, None, false)["buildings"].to_string();

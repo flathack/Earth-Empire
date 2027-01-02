@@ -49,6 +49,8 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             p.infantry.is_some() != active
                 || p.arsenal != snapshot.players[0].arsenal
                 || p.arsenal && !active
+                || p.workshop != snapshot.players[0].workshop
+                || p.workshop && !p.arsenal
                 || p.medicine != snapshot.players[0].medicine
                 || p.medicine && (!p.arsenal || p.economy.is_none())
                 || !p.valid_unlocks()
@@ -100,6 +102,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                                 | EntityKind::Archery
                                 | EntityKind::Stable
                                 | EntityKind::Hospital
+                                | EntityKind::Workshop
                         ))))
         {
             return None;
@@ -123,6 +126,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             return None;
         }
         if !snapshot.players[0].medicine && site == EntityKind::Hospital
+            || !snapshot.players[0].workshop && site == EntityKind::Workshop
             || !super::hospital::valid_villager(e, &snapshot.players)
         {
             return None;

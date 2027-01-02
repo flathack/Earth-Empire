@@ -1,6 +1,7 @@
 //! Archery range and stable on the globe (#641). Rosters, prices, speeds and
 //! damage come from the tables that the rectangular maps use. Matches from
 //! before this revision keep barracks, raw attack values and one seat each.
+use super::workshop::{SIEGE, WORKSHOP, machine};
 use super::{
     Command, Entity, EntityKind, EntityOrder, EpochProfile, JobKind, PlayerState, Stock, System,
 };
@@ -17,13 +18,16 @@ use crate::{
 pub(super) const ARCHERY: [u32; 10] = [207, 10, 296, 277, 12, 15, 96, 16, 17, 11];
 pub(super) const STABLE: [u32; 10] = [136, 137, 13, 138, 139, 236, 312, 513, 311, 2];
 /// The war elephant also hits everyone close to its feet.
-const ELEPHANT: u32 = 13;
+pub(super) const ELEPHANT: u32 = 13;
 const TRAMPLE: u32 = 3;
 /// Computer players keep this many riders and archers ready on each body.
 const AI_SQUAD: usize = 3;
 
 /// Cavalry lives in its own table. Present it like every other troop.
 pub(super) fn gear(object: u32, expansion: bool) -> Option<Troop> {
+    if SIEGE.contains(&object) {
+        return machine(object);
+    }
     if !STABLE.contains(&object) {
         return troop(object, expansion);
     }
@@ -50,6 +54,8 @@ pub fn home(object: u32) -> EntityKind {
         EntityKind::Archery
     } else if STABLE.contains(&object) {
         EntityKind::Stable
+    } else if SIEGE.contains(&object) {
+        EntityKind::Workshop
     } else {
         EntityKind::Barracks
     }
@@ -60,14 +66,15 @@ pub fn site_ages(kind: EntityKind) -> (u8, u8) {
     match kind {
         EntityKind::Archery => (2, 6),
         EntityKind::Stable => (stable_field(64, 0) as u8, stable_field(64, 1) as u8),
+        EntityKind::Workshop => (4, 15),
         EntityKind::Granary | EntityKind::Farm | EntityKind::Hospital => (3, 15),
         _ => (1, 15),
     }
 }
 
 /// Animals and wheels do not use the quicker pace of people on foot.
-fn mounted(object: u32) -> bool {
-    STABLE.contains(&object) || matches!(object, 277 | 12 | 11)
+pub(super) fn mounted(object: u32) -> bool {
+    STABLE.contains(&object) || SIEGE.contains(&object) || matches!(object, 277 | 12 | 11)
 }
 
 fn combat_object(e: &Entity) -> u32 {
@@ -81,6 +88,7 @@ fn combat_object(e: &Entity) -> u32 {
         EntityKind::Archery => 54,
         EntityKind::Stable => 64,
         EntityKind::Hospital => 62,
+        EntityKind::Workshop => WORKSHOP,
         _ => 34,
     }
 }
@@ -104,12 +112,14 @@ impl PlayerState {
             .into_iter()
             .filter(|o| !o.upgrade && home(o.object) == site)
             .map(|o| o.object)
+            // Rams cannot defend a camp. They only harm buildings.
+            .filter(|o| !matches!(o, 102 | 287))
             .max_by(|&a, &b| worth(a).total_cmp(&worth(b)).then(b.cmp(&a)))
     }
 
     pub(super) fn default_recruit(&self, site: EntityKind) -> Option<u32> {
         match site {
-            EntityKind::Archery | EntityKind::Stable => self.finest(site),
+            EntityKind::Archery | EntityKind::Stable | EntityKind::Workshop => self.finest(site),
             _ => self.main_unit(),
         }
     }
@@ -145,7 +155,7 @@ impl System {
         };
         match e.troop.filter(|_| self.arsenal()) {
             Some(id) => (
-                troop_speed(id, 0, None, 0, [0; 4]),
+                troop_speed(id, 5, None, 0, [0; 4]),
                 if mounted(id) { 0 } else { pace },
             ),
             None => (
@@ -232,12 +242,18 @@ impl System {
             EntityKind::Archery,
             EntityKind::Stable,
             EntityKind::Hospital,
+            EntityKind::Workshop,
         ]
             .into_iter()
             // Nobody quarries for a hospital, so it waits for spare stone.
             .filter(|kind| {
-                *kind != EntityKind::Hospital
-                    || player.medicine && player.stock.stone >= kind.cost().stone
+                match kind {
+                    EntityKind::Hospital => {
+                        player.medicine && player.stock.stone >= kind.cost().stone
+                    }
+                    EntityKind::Workshop => player.workshop,
+                    _ => true,
+                }
             })
             .find(|&kind| {
                 let (from, to) = site_ages(kind);
@@ -261,7 +277,10 @@ impl System {
                 e.owner == Some(seat)
                     && e.hp > 0
                     && e.queue.is_empty()
-                    && matches!(e.kind, EntityKind::Archery | EntityKind::Stable)
+                    && matches!(
+                        e.kind,
+                        EntityKind::Archery | EntityKind::Stable | EntityKind::Workshop
+                    )
             })
             .map(|e| (e.id, e.kind, e.body_id))
             .collect();

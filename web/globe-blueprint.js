@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-const types={TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Launchpad:'launchpad'}
+const types={TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Workshop:'siege',Launchpad:'launchpad'}
 
 // The preview and the command use the same local tangent. Rotating around
 // global Y would skew buildings near the equator and fail at the poles.

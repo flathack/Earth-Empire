@@ -10,6 +10,7 @@ import {boardingPanel} from './boarding.js'
 import {roster} from './infantry.js'
 import {archery} from './archery.js'
 import {cavalry} from './stable.js'
+import {siege} from './siege.js'
 import {commandArt} from './action-art.js'
 import {researchArt} from './research-art.js'
 import {productionOrder} from './production.js'
@@ -32,7 +33,7 @@ function matchUrl(){
 }
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 // Halls train troops and use the wide symbol on the map.
-const halls=['Barracks','Archery','Stable']
+const halls=['Barracks','Archery','Stable','Workshop']
 const hall=e=>halls.includes(e?.kind)
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
 export function setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,sky,land,onPan,view,focus}){
@@ -51,7 +52,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
   const validAge=Array.from(age.options).some(option=>option.value===first)
   age.value=validAge?first:age.options[age.length-1].value
   const kinds={
-    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Hospital:'Hospital',Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
+    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Hospital:'Hospital',Workshop:t('Belagerungswerkstatt','Siege Workshop'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
     TownCentre:t('Stadtzentrum','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
@@ -493,6 +494,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       ['Archery','R',portrait('archery')],
       ['Stable','T',portrait('stable')],
       ['Hospital','O',portrait('hospital')],
+      ['Workshop','X',portrait('siege')],
       ['Launchpad','L',"url('/launchpad.svg') center / contain no-repeat"]
     ]){
       const button=document.createElement('button'),badge=document.createElement('span')
@@ -588,7 +590,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       const button=event?.type==='focus'?event.target:panel.querySelector('button:hover')??focus
       $('tip').textContent=picking?prompt:button?.ariaLabel??(special(current())??trainingHint)
     }
-    const troops=new Map([...roster('AoC'),...archery,...cavalry].map(u=>[u.object,u]))
+    const troops=new Map([...roster('AoC'),...archery,...cavalry,...siege].map(u=>[u.object,u]))
     const troopName=u=>t(u.de,u.en)
     const techOf=id=>(config.techs??[]).find(row=>row.id===id)
     function jobName({object,kind}){
@@ -788,7 +790,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           if(config.buildings?.some(row=>row.kind==='House'))building('House')
           if(config.buildings?.some(row=>row.kind==='Barracks')??frame.player.start_epoch)building('Barracks')
           for(const {kind,from,to} of config.buildings??[])
-            if(['Archery','Stable','Hospital'].includes(kind)&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
+            if(['Archery','Stable','Hospital','Workshop'].includes(kind)&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
           if(frame.player.start_epoch||body.kind==='Moon'){
             for(const kind of Object.keys(resources)){
               if(!frame.entities.some(row=>row.kind===kind))continue
@@ -1307,7 +1309,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         }
         for(const e of msg.entities){
           const u=troops.get(e.troop)
-          if(u)Object.assign(e,{unit:u.id,gear:u.gear,unitLabel:troopName(u)})
+          if(u)Object.assign(e,{unit:u.id,gear:u.gear,unitLabel:troopName(u),interval:u.interval})
         }
         msg.tickMs=config.tickMs
         frame=msg
