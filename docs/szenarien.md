@@ -12,6 +12,14 @@ Im Raumdialog führt „Szenarioeditor und Kampagnen“ zu [/editor.html](http:/
 4. Über „+ Kapitel“ einen Nachfolger anfügen. Alle Kapitel sind bearbeitbar. Ein Sieg öffnet das jeweils nächste zum Spielen. „Neustart“ beginnt mit einem neuen Raum und leeren Zählern. „Fortsetzen“ führt in den zuletzt gestarteten Raum zurück.
 5. „Speichern“ behält eine Kampagne in diesem Browser. Änderungen am Inhalt setzen die Freischaltung auf Kapitel 1 zurück. Vor einem Wechsel über „Exportieren“ eine JSON-Datei sichern. Der Import prüft alle Kapitel, bevor er den geöffneten Entwurf ersetzt. Raumzugang und Fortschritt gehören nicht zur Exportdatei.
 
+## Kugelplanet
+
+Unter **Kartenform** „Kugelplanet“ wählen. Der Planet lässt sich mit der Maus drehen und mit dem Mausrad bis auf 40 m Bildbreite vergrößern. Radius (2.048, 4.096 oder 12.000 m), Startwert, Profil, Epochen und Vorräte stehen im Formular. Ein anderer Radius oder Startwert ergibt einen neuen Planeten und entfernt nach Rückfrage die gesetzten Objekte.
+
+Ein Klick setzt das gewählte Objekt an die genaue Stelle, ohne Raster. Der Kreis zeigt den belegten Platz in Spielgröße. Startplätze brauchen 27 m trockenes Land im Umkreis. Bis zu 64 Wohnhäuser, Kasernen, Kornspeicher, Siedlungen und Vorkommen sind möglich. Länge und Breite lassen sich je Objekt in Grad eingeben, auch am Pol und über der Datumsgrenze.
+
+Editor und Server prüfen die Positionen mit demselben [Rust-Modul](../crates/earth-sim/src/globe/system/scenario.rs). „Spielen“ speichert den Entwurf und startet eine Einzelpartie gegen die KI. Der Kugelentwurf liegt getrennt von der Kampagne im Browser und hat ein eigenes Exportformat (`"shape":"globe"`). Ziele, Gebiete und Regeln gibt es bisher nur auf rechteckigen Karten.
+
 ## Aufgebot am Fluss
 
 [Den Entwurf herunterladen](szenarien/aufgebot.json) und in `/editor.html` über **Importieren** öffnen. **Spielen** startet eine eigene kurze Einzelspielermission. Fünf Soldaten sichern den Sieg. Wähle Cäsar am Fluss und nutze zweimal [Einberufen](faehigkeiten.md#einberufung-in-aoc) mit unterschiedlichen Bürgern.

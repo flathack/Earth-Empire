@@ -6,6 +6,8 @@ import {campaign,launch,saveCampaign,resume} from './campaign.js'
 import {landscapes,mapSizes} from './map-labels.js'
 import {epochs} from './epochs.js'
 import {mapView} from './scenario-map.js'
+import {globeEditor} from './globe-editor.js'
+import {checkGlobe} from './globe-scenario.js'
 
 const $=id=>document.getElementById(id)
 const map=mapView($('terrain'))
@@ -15,9 +17,23 @@ const conditions={time:'Zeit erreicht',enter:'Eigene Einheiten im Gebiet',clear:
 const effects={message:'Nachricht',camera:'Kamerafahrt',reinforce:'Verstärkung',raid:'Gegnerischer Soldat',
   wood:'Holz gutschreiben',food:'Nahrung gutschreiben',victory:'Sieg',defeat:'Niederlage'}
 const indexed=labels=>Object.fromEntries(labels.map((label,i)=>[i,label]))
-let pack,index=0,tab=0,open=1,dirty=false,samples=[]
+let pack,index=0,tab=0,open=1,dirty=false,samples=[],resumable=false
 const shown=i=>chapterText({pack,samples},i)
-let presentation
+let presentation,shape='rectangle'
+const globe=globeEditor(note)
+function setShape(next){
+  shape=next
+  $('shape').value=next
+  const round=next==='globe'
+  $('map-panel').hidden=$('form-panel').hidden=round
+  $('globe-map').hidden=$('globe-form').hidden=!round
+  $('resume').hidden=round||!resumable
+  $('play').disabled=!round&&index>=open
+  const url=new URL(location.href)
+  if(round)url.searchParams.set('shape','globe')
+  else url.searchParams.delete('shape')
+  history.replaceState(null,'',url)
+}
 function shownValue(record,key){
   const scene=pack.chapters[index]
   if(record===scene)return presentation[key]
@@ -37,6 +53,7 @@ function guard(fn){
 function edit(){
   dirty=true
   open=1
+  resumable=false
   $('resume').hidden=true
   note('Ungespeichert · Geänderte Kampagnen beginnen in Kapitel 1.')
   guard(()=>{map.redraw(shown(index));checkCampaign(pack)})
@@ -89,7 +106,7 @@ function navigation(){
   const s=pack.chapters[index]
   presentation=shown(index)
   options($('chapter'),indexed(pack.chapters.map((c,i)=>(i+1)+' · '+shown(i).title+(i>=open?say(' · gesperrt',' · locked'):''))),index)
-  $('play').disabled=index>=open
+  $('play').disabled=shape!=='globe'&&index>=open
   $('remove').disabled=pack.chapters.length<2
   $('new').disabled=pack.chapters.length>=12
   options($('side'),indexed(presentation.players.map(p=>p.name)),$('side').value||0)
@@ -100,7 +117,8 @@ function load(state){
   samples=state.samples?.slice()??pack.chapters.map(()=>null)
   index=state.index??0
   tab=0
-  $('resume').hidden=!state.room
+  resumable=!!state.room
+  $('resume').hidden=!resumable||shape==='globe'
   $('resume').onclick=()=>resume(state)
   render()
   readyNote()
@@ -200,10 +218,17 @@ function tools(){
 setupPage(()=>{
   tools()
   render()
-  if(dirty)edit()
+  if(shape==='globe'){globe.render();globe.open()}
+  else if(dirty)edit()
   else readyNote()
 })
 tools()
+$('shape').onchange=()=>{
+  setShape($('shape').value)
+  if(shape==='globe')globe.open()
+  else if(dirty)note('Ungespeichert · Geänderte Kampagnen beginnen in Kapitel 1.')
+  else readyNote()
+}
 $('tool').onchange=navigation
 $('terrain').onpointermove=e=>{
   const {x,z}=map.point(e)
@@ -224,6 +249,10 @@ $('terrain').onclick=e=>{
 }
 $('chapter').onchange=()=>{index=Number($('chapter').value);tab=0;render()}
 $('fresh').onclick=()=>{
+  if(shape==='globe'){
+    if(!globe.dirty||confirm(ui('Ungespeicherte Änderungen ersetzen?')))globe.fresh()
+    return
+  }
   if(dirty&&!confirm(ui('Ungespeicherte Änderungen ersetzen?')))return
   const scene=template()
   scene.title=say('Meine Karte','My map')
@@ -251,18 +280,22 @@ $('remove').onclick=()=>{
   pack.chapters.splice(index,1);index=Math.max(0,index-1);tab=0;edit();render()
 }
 $('save').onclick=()=>guard(()=>{
+  if(shape==='globe'){
+    globe.save()
+    return note('Im Browser gespeichert.')
+  }
   const saved=saveCampaign(pack,samples)
   dirty=false
   open=saved.open
   navigation()
   note('Im Browser gespeichert.')
 })
-$('play').onclick=()=>guard(()=>{checkCampaign(pack);launch(pack,index,null,samples);dirty=false})
+$('play').onclick=()=>guard(()=>{if(shape==='globe')return globe.play();checkCampaign(pack);launch(pack,index,null,samples);dirty=false})
 $('export').onclick=()=>guard(()=>{
-  checkCampaign(pack)
+  const data=shape==='globe'?globe.data():checkCampaign(pack)
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(pack,null,2)],{type:'application/json'}))
-  a.download='earth-empire.json';a.click()
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+  a.download=shape==='globe'?'earth-empire-planet.json':'earth-empire.json';a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 })
 $('import').onclick=()=>$('file').click()
@@ -272,14 +305,24 @@ $('file').onchange=async()=>{
   $('file').value=''
   try{
     if(file.size>300000)throw Error('Datei zu groß')
-    const data=checkCampaign(JSON.parse(await file.text()))
-    if(dirty&&!confirm(ui('Ungespeicherte Änderungen ersetzen?')))return
+    const raw=JSON.parse(await file.text()),round=raw?.shape==='globe'
+    const data=round?checkGlobe(raw):checkCampaign(raw)
+    if((round?globe.dirty:dirty)&&!confirm(ui('Ungespeicherte Änderungen ersetzen?')))return
+    setShape(round?'globe':'rectangle')
+    if(round){
+      globe.load(data,true)
+      return note('Import geprüft · Zum Übernehmen speichern.')
+    }
     load({pack:data,open:1})
     edit()
     note('Import geprüft · Zum Übernehmen speichern.')
   }catch(error){note(error instanceof SyntaxError?say('Ungültige JSON-Datei','Invalid JSON file'):error.message,true)}
 }
 window.addEventListener('beforeunload',event=>{
-  if(dirty){event.preventDefault();event.returnValue=true}
+  if(dirty||globe.dirty){event.preventDefault();event.returnValue=true}
 })
 try{load(campaign())}catch{load({pack:example(),open:1,samples:[0,1]});note('Lokaler Entwurf ungültig. Beispiel geöffnet.',true)}
+if(new URLSearchParams(location.search).get('shape')==='globe'){
+  setShape('globe')
+  globe.open()
+}

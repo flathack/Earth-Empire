@@ -10,6 +10,7 @@ const labels={
   'Kapitel starten':'Start chapter','Fortsetzen':'Resume','Gesperrt':'Locked','Erledigt':'Completed','Offen':'Open',
   'Karte mit Startplätzen und Zielgebieten':'Map with starting positions and objectives',
   'Importieren':'Import','Exportieren':'Export','Speichern':'Save','Spielen':'Play',
+  'Kartenform':'Map shape','Rechteckige Karte':'Rectangular map','Kugelplanet':'Spherical planet',
   'Auf Karte setzen':'Place on map','Spieler':'Player','Eigener Platz':'Your seat','Rohstoff':'Resource',
   'Kampagnenfolge':'Chapter order','+ Kapitel':'+ Chapter','Entfernen':'Remove',
   'Gelände mit Startplätzen, Gebieten und Objekten':'Terrain with starting positions, areas and objects',

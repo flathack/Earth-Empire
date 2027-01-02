@@ -12,6 +12,7 @@ import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
 import {planetRadii,readSession,writeSession,clearSession} from './planet-sessions.js'
+import {globeStart,loadGlobe} from './globe-scenario.js'
 import {constructionSites} from './globe-sites.js'
 import {groupKeys,groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
@@ -67,7 +68,15 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       radius:planetRadii.includes(radius)?radius:2048,...(solo?{solo:true}:{})})
   }
   $('duel').disabled=false
-  if(hosting&&validAge)$('duel').click()
+  // The map editor keeps its layout in this browser. The server checks it again.
+  const layout=params.has('scenario')
+  const editor='/editor.html?shape=globe&lang='+document.documentElement.lang
+  if(layout&&solo){
+    let draft
+    try{draft=loadGlobe()}catch{}
+    if(draft)connect(globeStart(draft))
+    else location.replace(editor)
+  }else if(hosting&&validAge)$('duel').click()
   else if(joinKey)connect({join:joinKey})
   else if(matchRoom){
     const saved=readSession(matchRoom)
@@ -104,8 +113,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     }
     $('matchHome').textContent=t('Hauptmenü','Main menu')
     $('matchHome').href='/?lang='+document.documentElement.lang
-    $('exitMatch').textContent=t('Partie verlassen','Leave match')
-    $('exitMatch').href=location.pathname+location.search
+    $('exitMatch').textContent=layout?t('Zum Karteneditor','Map editor'):t('Partie verlassen','Leave match')
+    $('exitMatch').href=layout?editor:location.pathname+location.search
     $('status').textContent=t('Verbinden …','Connecting …')
     $('execute').textContent=t('Befehl','Order')
     $('saveMatch').textContent=t('Speichern','Save')

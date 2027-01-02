@@ -2,38 +2,14 @@ import {mapDrafts} from './map-drafts.js'
 import {planetRadii} from './planet-sessions.js'
 import {kernel,floatView} from './kernel.js'
 import {say,localized} from './locale.js'
+import {paintRelief} from './globe-relief.js'
 
-// Orthographic relief centred on the first camp. Use the same positions and
-// height function as the Rust server at the selected radius.
+// Centred on the first camp of the Rust server at the selected radius.
 function preview(canvas,seed,radius){
   const ptr=kernel.globe_camps(0,radius,seed,2)
   if(!ptr)return false
-  const pose=floatView(ptr,6).slice()
-  const [a,b,c,u,v,w]=pose
-  const rx=v*c-w*b,ry=w*a-u*c,rz=u*b-v*a
-  const size=canvas.width,ctx=canvas.getContext('2d')
-  const image=ctx.createImageData(size,size),data=image.data
-  const heights=new Float32Array(size*size)
-  for(let j=0;j<size;j++){
-    const y=1-(2*j+1)/size
-    for(let i=0;i<size;i++){
-      const x=(2*i+1)/size-1,d=1-x*x-y*y
-      if(d<0)continue
-      const z=Math.sqrt(d),k=j*size+i
-      const lat=Math.abs(ry*x+v*y+b*z)
-      const h=kernel.globe_height(0,radius,seed,rx*x+u*y+a*z,ry*x+v*y+b*z,rz*x+w*y+c*z)
-      heights[k]=h
-      const slope=h>0?(heights[k-1]+(heights[k-size]||0)-2*h)*.033:0
-      const light=.38+.66*Math.max(0,.84*z-.42*x+.34*y)+Math.max(-.25,Math.min(.25,slope))
-      const frost=Math.min(1,Math.max(0,(h+lat**6*80-52)/15))
-      const color=h< -24?[15,50,78]:h<0?[25,126+h*3,135+h*2]:
-        h<2?[208,186,128]:h<24?[70+lat*56,113,70]:[151,130,91]
-      const rim=58*(1-z)**3
-      for(let n=0;n<3;n++)data[4*k+n]=(color[n]*(1-frost)+236*frost)*light+rim
-      data[4*k+3]=255
-    }
-  }
-  ctx.putImageData(image,0,0)
+  const [a,b,c,u,v,w]=floatView(ptr,6).slice()
+  paintRelief(canvas,seed,radius,{right:[v*c-w*b,w*a-u*c,u*b-v*a],up:[u,v,w],out:[a,b,c]})
   return true
 }
 
