@@ -9,6 +9,8 @@ import {skiff} from './skiff.js'
 import {river,waterVisibility} from './river.js'
 import {prepareGround} from './ground.js'
 import {riparian} from './riparian.js'
+import {barkMaterial,brightened,plant,scenery,sceneryNode} from './scenery.js'
+import {importedFoliage} from './crown.js'
 import * as THREE from 'three'
 
 const { abs, sin, cos, floor, max, min, PI } = Math
@@ -241,9 +243,15 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
       colors.push(new THREE.Color(color))
     }
   }
-  if(!dry&&!width)bridge(grain,batch,range)
+  const planks=!dry&&!width&&scenery('river-bridge')
+  if(planks){
+    const deck=sceneryNode(planks)
+    deck.name='river-bridge'
+    scene.add(deck)
+  }else if(!dry&&!width)bridge(grain,batch,range)
   // Pebbles use one weathered base mesh with per-instance transforms.
-  const rockGeo=new THREE.IcosahedronGeometry(1,1)
+  const pebble=scenery('pebble')?.values().next().value.levels[1]
+  let rockGeo=new THREE.IcosahedronGeometry(1,1)
   const p=rockGeo.attributes.position
   for(let i=0;i<p.count;i++) {
     const v=new THREE.Vector3().fromBufferAttribute(p,i)
@@ -251,7 +259,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     p.setXYZ(i,v.x,v.y,v.z)
   }
   rockGeo.computeVertexNormals()
-  const rockMat=new THREE.MeshStandardMaterial({roughness:.89})
+  let rockMat=new THREE.MeshStandardMaterial({roughness:.89})
   rockMat.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:grain}
     shader.vertexShader='varying vec3 stone;\n'+shader.vertexShader.replace(
@@ -260,6 +268,15 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
       vec3 speckle=texture2D(grain,stone.xz*.54+stone.y*.32).rgb;
       diffuseColor.rgb*=max(.22,1.+dot(speckle-.5,vec3(.72,.63,.54)))*smoothstep(-.8,.65,stone.y);
     `)
+  }
+  if(pebble){
+    // Round the facets. The instance tints expect a stone of mean grey 1.
+    const shape=pebble.geometry.clone()
+    for(const name of Object.keys(shape.attributes))if(name!=='position'&&name!=='uv')shape.deleteAttribute(name)
+    rockGeo=rounded(shape)
+    rockMat=pebble.material.clone()
+    rockMat.normalMap=null
+    rockMat.color.setRGB(2.4,2.6,3.1)
   }
   const rock=batch(rockGeo,rockMat)
   if(width){
@@ -296,10 +313,11 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     blades.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dz*9,h,z-dx*9)
     tints.push(.34,.34,.24,.46,.5,.31,1.45,1.35,.97)
   }
-  const tuft=new THREE.BufferGeometry()
+  let tuft=new THREE.BufferGeometry()
   tuft.setAttribute('position',new THREE.Float32BufferAttribute(blades,3))
   tuft.setAttribute('color',new THREE.Float32BufferAttribute(tints,3))
   tuft.computeVertexNormals()
+  tuft=brightened('grass',2,[1.6,1.6,1.6])??tuft
   const stalks=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true})
   stalks.name='wind-grass'
   stalks.onBeforeCompile=shader=>{
@@ -326,7 +344,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     stalks.customProgramCacheKey=()=>'planet-grass'
   }
   const grass=batch(tuft,stalks,false)
-  const fieldGrass=dry?batch(seedHeads(),stalks,false):null
+  const fieldGrass=dry?batch(brightened('seed-heads',2,[1.6,1.6,1.6])??seedHeads(),stalks,false):null
   const flowers=terrain.planet?batch(meadowFlowers(),stalks,false):null
   const count=lite?4800:terrain.planet?32000:18000
   for(let i=0;i<count;i++) {
@@ -358,12 +376,20 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     },{groundAt,terrain:mesh,tuft,stalks,rockGeo,rockMat,grain})
   }
   // Wooded foothills beyond the playable area.
-  const trunk=batch(new THREE.CylinderGeometry(.33,1,1,7))
-  const crown=batch(...foliage())
+  const woods=plant('distant-tree')
+  const trunk=woods?batch(woods.holz[2],barkMaterial()):batch(new THREE.CylinderGeometry(.33,1,1,7))
+  const crown=woods?batch(woods.krone[2],importedFoliage(woods.krone,'crown').material):batch(...foliage())
   for(let i=0;i<2150;i++) {
     const x=range(-89,89),z=range(-89,89)
     if(max(abs(x),abs(z))<54||(!dry&&abs(z)<6)||noise(x*.071,z*.071)<.27) continue
     const y=elevation(x,z)-.45,h=range(4.5,12),r=h*range(.14,.28)
+    if(woods){
+      // The model is 6.5 m tall and 5 m wide.
+      const wide=r*.52,turn=range(0,2*PI),shade=range(.5,.85)
+      trunk(x,y,z,wide,h/6.5,wide,0xffffff,0,turn)
+      crown(x,y,z,wide,h/6.5,wide,new THREE.Color(shade*range(.9,1.05),shade,shade*.9),0,turn)
+      continue
+    }
     trunk(x,y+h*.35,z,h*.026,h*.75,h*.026,0x523e2f)
     for(let j=0;j<3;j++) {
       const spin=j*2*PI/3
@@ -497,4 +523,18 @@ export function landscapeProps(dry=false){
   const terrain=dry?plains(seed):{elevation,shore,road,noise,dry}
   buildLandscape(scene,false,grainMap(),new THREE.MeshBasicMaterial(),terrain,seed)
   return scene.children.filter(mesh=>mesh.isInstancedMesh)
+}
+
+// Shared normals across texture seams, by position.
+function rounded(geometry){
+  geometry.computeVertexNormals()
+  const {position:p,normal:n}=geometry.attributes,sums=new Map()
+  const key=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(v=>v.toFixed(3)).join()
+  for(let i=0;i<p.count;i++){
+    const k=key(i)
+    if(!sums.has(k))sums.set(k,new THREE.Vector3())
+    sums.get(k).add(new THREE.Vector3().fromBufferAttribute(n,i))
+  }
+  for(let i=0;i<p.count;i++)n.setXYZ(i,...sums.get(key(i)).clone().normalize().toArray())
+  return geometry
 }

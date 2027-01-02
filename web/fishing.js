@@ -8,6 +8,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
 import {hull} from './skiff.js'
 import {epochStyle} from './epoch-style.js'
+import {scenery,sceneryMesh} from './scenery.js'
 
 const {sin,cos,PI}=Math
 const bark=0x5d3925,oak=0x96623e,ash=0xbe925e,rope=0xc3a77a,linen=0xe7d8b0
@@ -448,7 +449,8 @@ function shoal(){
     w.add(new T.SphereGeometry(.011,6,5).translate(.037*s,.018,.158),0x151f26,stripe)
     w.add(new T.SphereGeometry(1,8,5).scale(.01,.033,.091).rotateX(s*.46).translate(0,s*.035,-.252),0x526962,stripe)
   }
-  body.add(w.finishBatch())
+  const imported=scenery('fish')
+  body.add(imported?sceneryMesh([...imported.values()][0],1):w.finishBatch())
   const ripple=new T.Mesh(new T.RingGeometry(.425,.45,32,1,0,PI*1.78).rotateX(-PI/2),glints)
   ripple.raycast=()=>{}
   for(let i=0;i<6;i++)root.add(body.clone(),ripple.clone())

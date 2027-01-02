@@ -93,7 +93,7 @@ main:has(#controls:not([hidden])) #globeTools{top:calc(var(--bar,48px) + 10px)}
   #controls #actions #agePrice{font-size:10px;max-width:none}
   #controls #actions #advance:before{width:16px}
   #controls #actions #stopUnits{width:28px;height:28px}
-  #controls #actions #squad{white-space:normal}
+  #controls #actions #squad{flex:1 1 120px;white-space:normal;line-height:1.2}
   #controls #actions #buildShortcuts button:before{width:18px}
   #controls #groups button{padding:0;font-size:10px}
   #controls #navigation{height:auto}

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {field,scatter} from './planet-biome.js'
-import {foliage} from './crown.js'
+import {foliage,importedFoliage} from './crown.js'
+import {brightened} from './scenery.js'
 
 // Follow the map focus, keeping draw calls and storage independent of map
 // size. Low vegetation only. Full-size trees are gatherable Rust entities.
@@ -27,7 +28,10 @@ export function valleyCover(scene,terrain,ground,seed,land){
   }
   const rock=layer(land.rockGeo,land.rockMat,1200,true)
   const grass=layer(land.tuft,land.stalks,9500,false)
-  const shrub=layer(...foliage(undefined,false,climate),4200,true)
+  // The leaf atlas is green already, the tints were made for a pale map.
+  const bush=brightened('shrub',1,climate===1?[11,6.6,13]:[5.4,3.6,5])
+  const shrub=bush?layer(bush,importedFoliage([bush],'shrub').material,4200,true):
+    layer(...foliage(undefined,false,climate),4200,true)
   let cx=Infinity,cz=Infinity
   function trail(v,u){
     const d=Math.abs(u),span=region.x

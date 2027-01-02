@@ -85,14 +85,20 @@ function frame(radius,high,home=false){
   return mesh
 }
 import {isWonder,arenaAspect} from './wonders.js'
+import {scenery,sceneryNode} from './scenery.js'
+const names=new Map([[.7,'wall'],[1.25,'tower'],[1.65,'house'],[2,'barracks'],[2.9,'settlement'],[4,'babel'],[6,'hall'],[12,'arena']])
 export function scaffold(type,arena,housing){
   const home=type==='house'&&housing===1
   const continental=type==='colosseum'&&arena===2
   const r=housing===2?6:housing===1?4:continental?12:type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
-  const key=home?'house':r
+  const field=housing===1&&!home
+  const key=home?'house':field?'field':r
   if(!cache.has(key)){
+    const name=home?'home':field?'field':names.get(r)
+    const [low,high]=['low','high'].map(stage=>scenery(`scaffold-${name}-${stage}`))
     const group=new T.Group()
-    group.add(frame(r,false,home),frame(r,true,home))
+    if(low&&high)group.add(sceneryNode(low),sceneryNode(high))
+    else group.add(frame(r,false,home),frame(r,true,home))
     cache.set(key,group)
   }
   return cache.get(key).clone()

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {treeDetail} from './tree-model.js'
+import {hasDetail,treeDetail} from './tree-model.js'
 
 // Identity parent for fixed resources only. Each new resource has already
 // received its final world transform through fixResourcePose. Geometry swaps,
@@ -33,7 +33,7 @@ export function resourceCells(scene){
       sphere.copy(geometry.boundingSphere).applyMatrix4(part.matrixWorld)
       cell.bounds.union(sphere.getBoundingBox(box))
     }
-    if(node.userData.type==='tree'){
+    if(hasDetail(node.userData.type)){
       treeDetail(node,0,false)
       node.traverse(include)
       treeDetail(node,Infinity,false)
@@ -55,7 +55,7 @@ export function resourceCells(scene){
       const close=cell.bounds.distanceToPoint(position)<=64
       if(!close&&!cell.close)continue
       cell.close=close
-      for(const node of cell.children)if(node.userData.type==='tree'){
+      for(const node of cell.children)if(hasDetail(node.userData.type)){
         treeDetail(node,close?position.distanceTo(node.position):Infinity,lite)
       }
     }

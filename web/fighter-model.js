@@ -222,7 +222,7 @@ function plume(){
 
 // Aircraft are contacts, never part of the ground picking/selection tree.
 // Their IDs are local to the owning wing, and can collide with ground IDs.
-export function fighterLayer(height,colors,maxHp){
+export function fighterLayer(height,colors,maxHp,units){
   const root=new T.Group(),contacts=new Map()
   root.name='aircraft'
   const map=plume()
@@ -234,6 +234,7 @@ export function fighterLayer(height,colors,maxHp){
   const line=new T.CylinderGeometry(.012,.021,1,6).rotateX(PI/2).translate(0,0,.5)
   function create(e,continental){
     const group=new T.Group(),model=fighterModel(e.level,colors[e.owner],continental)
+    units?.attachFighter(model,e.level,colors[e.owner])
     const trail=new T.Group(),hit=new T.Sprite(spark),beam=new T.Mesh(line,tracer)
     trail.name='smoke'
     hit.name='impact'
@@ -269,9 +270,9 @@ export function fighterLayer(height,colors,maxHp){
       contacts.delete(key)
     }
   }
-  function animate(visualTick){
+  function animate(visualTick,camera,lite){
     for(const c of contacts.values()){
-      const {e,prev,model,rotor,trail,hit,beam,shot,continental,scale}=c
+      const {e,prev,model,trail,hit,beam,shot,continental,scale}=c
       const t=visualTick*.1,phase=t*2+e.id+e.owner*1.73
       const f=T.MathUtils.clamp(visualTick-c.tick,0,1)
       const x=T.MathUtils.lerp(prev.x,e.x,f),z=T.MathUtils.lerp(prev.z,e.z,f)
@@ -280,6 +281,8 @@ export function fighterLayer(height,colors,maxHp){
       const altitude=continental?7.6:3.6,fx=1+(scale-1)*.45
       model.position.set(x,height(x,z)+altitude+.12*sin(phase),z)
       model.rotation.set(.019*cos(phase),yaw,.043*sin(phase)-.44*Math.tanh(turn*3)*sin(PI*f),'YXZ')
+      if(units&&camera)units.detail(model,camera.position.distanceTo(model.position),lite,e)
+      const rotor=units?.rotor(model)??c.rotor
       if(rotor)rotor.rotation.z=t*47
       if(trail.visible)trail.children.forEach((p,i)=>{
         const age=(i+t*9%1)/smoke.length,d=(1+age*2.7)*scale

@@ -62,6 +62,56 @@ Der Packer verkleinert die Texturen auf die im Spiel sichtbare Auflösung, legt 
 
 `GPU=1 node tests/building-assets.mjs` vergleicht mit gesetzter `EARTH_URL` beide Darstellungen aus denselben Kamerapositionen. `ONLY=nachher` lässt den Vergleichslauf weg, `SMOKE=1` prüft ohne Grafikkarte zwei Ansichten in kleinem Fenster. `GPU=1 node tests/building-assets-live.mjs` prüft Bau, Fertigstellung und Wiederbeitritt mit zwei getrennten Browserprofilen. Beide Tests brauchen die lokalen Modelle und laufen deshalb nicht in der CI.
 
+### Kompakte Gebäude älterer Spielstände
+
+Häuser, Kaserne, Hauptstadt, Flugplatz und weitere Gebäude gibt es mit zwei Grundrissen. Kontinentale Modelle tragen die Endung `-continental`. Ohne Endung gilt der kompakte Grundriss für bestehende Spielstände und kleine Szenarien. Steht das Feld `housing`, `arena` oder `aviation` in einem alten Spielstand nicht, wählt [building-assets.js](../../web/building-assets.js) das kompakte Modell. `COMPACT=1 EPOCH=7 GPU=1 ONLY=nachher node tests/building-assets.mjs` prüft sie. `REST=1` prüft Hafen, Mauern, Wunder und spätere Anlagen.
+
+Im Spiel zeichnet LOD0 eines Gebäudes nur die Vorderseite jeder Fläche. Prüfe Schüsseln, dünne Dächer und Blätter deshalb auch von hinten. Ab LOD1 ist das Material beidseitig.
+
+## Figuren und Einheiten im Spiel ausprobieren
+
+Menschen, Reittiere, Belagerungsgeräte, Geschütze, Schiffe und Flugzeuge nutzen denselben Zusatz `modelle=1`. Der dritte Parameter ist wieder der Pfad zu `ktx`.
+
+```sh
+python3 tools/assets/pack-units.py local/modelle local/modelle/_spiel ktx
+node tools/assets/install-units.mjs local/modelle/_spiel
+python3 tools/assets/pack-figures.py local/modelle local/modelle/_spiel ktx
+node tools/assets/install-figures.mjs local/modelle/_spiel
+```
+
+- Das Spiel behält die Gelenke und Bewegungen des bisherigen Modells. Ersetzt wird nur die Oberfläche, sobald die Datei geladen ist. Ein fehlendes Modell bleibt beim bisherigen Aussehen.
+- [unit-assets.js](../../web/unit-assets.js) nennt alle Einheiten-IDs in `unitIds`. Eine Datei enthält drei Stufen als `lod0_<teil>` bis `lod2_<teil>`. Bewegliche Teile heißen zum Beispiel `bruecke`, `winde` oder `rad` und haben ihren Drehpunkt im Ursprung des Knotens. Materialien mit `team` im Namen nehmen die Spielerfarbe an.
+- [figure-assets.js](../../web/figure-assets.js) sucht Figuren nach Name und Baustil, etwa `arquebus-s1` oder `villager-s2-f1`. Gibt es den Baustil nicht, gilt der nächstliegende. Drei Stufen teilen sich ein Skelett.
+- Schiffe und Flugzeuge behalten die Länge der bisherigen Spielmodelle. Sie sind damit kleiner als ihre Vorbilder. Menschen, Reittiere und Geschütze sind in Metern gebaut.
+
+Mit gesetzter `EARTH_URL` vergleichen diese Tests beide Darstellungen aus denselben Kamerapositionen. Auch sie brauchen die lokalen Modelle.
+
+```sh
+SCENE=land GPU=1 node tests/unit-assets.mjs
+SCENE=wasser GPU=1 node tests/unit-assets.mjs
+SCENE=luft GPU=1 node tests/unit-assets.mjs
+EPOCH=7 HERITAGE=1 GPU=1 node tests/figure-assets.mjs
+```
+
+`GPU=1 node tests/epoch-lineup.mjs` stellt für jede der 15 Epochen alle dort verfügbaren Bürger, Truppen, Helden, Reiter, Geschütze, Schiffe und Jagdflugzeuge auf. Der Test schlägt fehl, sobald eines davon noch das bisherige Modell zeigt. Die Bilder liegen in `build/epoch-lineup/`. `EPOCHS=7,8` prüft einzelne Epochen.
+
+## Natur, Ruinen und Wracks im Spiel ausprobieren
+
+Bäume, Sträucher, Uferpflanzen, Vorkommen, Hirsche, Fische, Vögel, Gerüste, Ruinen, Wracks, Geschosse, Brücke, Kahn und Vulkan nutzen ebenfalls `modelle=1`. Der dritte Parameter ist der Pfad zu `ktx`.
+
+```sh
+python3 tools/assets/pack-plants.py local/modelle local/modelle/_spiel ktx
+python3 tools/assets/pack-units.py local/modelle local/modelle/_spiel ktx
+node tools/assets/install-scenery.mjs local/modelle/_spiel
+```
+
+- `pack-units.py` legt Einheiten unter `einheiten/` und alles Übrige unter `landschaft/` ab. Der Installer kopiert nach `web/modelle/landschaft/` und nennt jede ID, zu der noch ein Modell fehlt. Das Spiel zeigt dafür das bisherige Modell.
+- [scenery.js](../../web/scenery.js) nennt alle IDs und lädt sie. Pflanzen liegen gemeinsam in `pflanzen.glb` und teilen sich einen Blattatlas. Ruinen und Wracks werden erst geladen, wenn sie gebraucht werden.
+- Eine Ruine heißt nach Gebäude und Baustil, zum Beispiel `ruin-temple-s2` oder `ruin-house-s1-continental`. Ein Wrack trägt Gruppe und Ausbaustufe, zum Beispiel `wreck-ferry-3`.
+- Die Testsiedlung im Atlas zeigt weiter die bisherigen Pflanzen.
+
+Mit gesetzter `EARTH_URL` vergleicht `GPU=1 SCENE=wald node tests/scenery-assets.mjs` beide Darstellungen. Weitere Szenen sind `fluss`, `wracks`, `ruinen` und `bau`. `SEED=45` zeigt Winter, `SEED=50` ein trockenes Klima und `EPOCH=10` die Ruinen der zehnten Epoche. `tests/scenery.test.js` prüft die Zuordnung ohne lokale Modelle und läuft in der CI mit.
+
 ## Statische GLB mit Blender vorbereiten
 
 Der [Blender-Helfer](../../tools/assets/prepare-building.py) für [#514](https://github.com/flathack/Earth-Empire/issues/514) verarbeitet vertrauenswürdige lokale GLB mit statischen Gebäuden. Er liest den Modellnamen aus dem Katalog, übernimmt die Welttransformationen und skaliert alle Achsen mit demselben Faktor. Die horizontale Lage zum Baupunkt bleibt erhalten. Der Exportordner `build/prepared/<id>/` wird bei Wiederholung aktualisiert. Quellen und handbearbeitete Modelle getrennt aufbewahren. Die Ableitungen bleiben lokal.

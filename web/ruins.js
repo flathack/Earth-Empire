@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
 import {arenaAspect} from './wonders.js'
 import {footprint} from './construction.js'
+import {ruinId,scenery,sceneryNode} from './scenery.js'
 
 const RUIN_TYPES=new Set([
   'wall','gate','tower','babel','ishtar','zeus','alexandria','pharos','colosseum',
@@ -225,11 +226,22 @@ export function ruinModel(type,arena,housing){
 
 export function ruins(scene,height,limit=48){
   const active=[]
-  function add({id,type,x,z,facing,arena,housing}){
+  function add({id,type,x,z,facing,angle,arena,housing,epoch,aviation}){
     if(!hasRuin(type)||!Number.isFinite(x)||!Number.isFinite(z))return
-    const node=ruinModel(type,arena,housing)
+    const asset=ruinId(type,{arena,housing,epoch,aviation})
+    let node
+    const parts=asset&&scenery(asset,()=>{
+      // The procedural ruin stays until the file is there.
+      if(!active.includes(node))return
+      node.clear()
+      if(Number.isFinite(angle))node.rotation.y=angle
+      node.add(sceneryNode(scenery(asset)))
+    })
+    node=parts?new T.Group().add(sceneryNode(parts)):ruinModel(type,arena,housing)
     node.position.set(x,height(x,z),z)
-    node.rotation.y=type==='colosseum'&&arena===2||housing===2||type==='farm'&&housing===1?0:Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
+    // External ruins and large plots keep the angle of the lost building.
+    const exact=type==='colosseum'&&arena===2||housing===2||type==='farm'&&housing===1
+    node.rotation.y=(exact||parts)&&Number.isFinite(angle)?angle:exact?0:Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
     scene.add(node)
     active.push(node)
     if(active.length>limit){

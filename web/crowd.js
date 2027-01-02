@@ -124,7 +124,9 @@ function batch(skin,capacity){
   const mesh=new T.InstancedMesh(skin.geometry,material,capacity)
   mesh.frustumCulled=false
   mesh.castShadow=mesh.receiveShadow=true
-  mesh.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+  mesh.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,
+    // Hair cards of external figures are cut out by the colour map.
+    ...(skin.material.alphaTest&&{side:skin.material.side,map:skin.material.map,alphaTest:skin.material.alphaTest})})
   for(const mat of [material,mesh.customDepthMaterial]){
     const compile=mat.onBeforeCompile
     mat.defines={...mat.defines,USE_SKINNING:1}

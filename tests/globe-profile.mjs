@@ -50,9 +50,13 @@ try{
   await check(guest)
   await guest.click('#saveMatch')
   await guest.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Saved'))
+  // The resigned match can still be listed too, in any order.
+  const saved=new URL(guest.url()).hash
+  assert.match(saved,/^#match=/)
   await guest.click('#matchHome')
-  assert.match(await guest.innerText('#resume-matches a'),/EE/)
-  await guest.click('#resume-matches a')
+  const resume=guest.locator(`#resume-matches a[href$="${saved}"]`)
+  assert.match(await resume.innerText(),/EE/)
+  await resume.click()
   await check(guest)
   assert.deepEqual(errors,[])
   console.log('Base profile: age cap, menu, invite, reconnect, solo save and resume passed')

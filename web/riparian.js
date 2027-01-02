@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {plant as imported} from './scenery.js'
 
 const {sin,cos,PI}=Math
 const TAU=2*PI
@@ -140,7 +141,9 @@ function windMaterial(elapsed){
 }
 
 export function riparian(scene,{shore,elevation,noise,lite=false}){
-  const forms=specimens(lite),poses={reed:[],cattail:[],sedge:[],flowers:[],roots:[]}
+  const forms=specimens(lite)
+  for(const kind in forms)forms[kind]=imported('river-'+kind)?.pflanze[1]??forms[kind]
+  const poses={reed:[],cattail:[],sedge:[],flowers:[],roots:[]}
   const elapsed={value:0},material=windMaterial(elapsed)
   const rand=source(71114),item=new T.Object3D()
   function plant(kind,x,side,band,yaw,width,hue,height){
