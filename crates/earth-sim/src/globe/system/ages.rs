@@ -16,13 +16,14 @@ pub enum JobKind {
     Soldier = 3,
     Advance = 4,
     Upgrade = 5,
+    Research = 6,
 }
 impl JobKind {
     pub(super) fn unit(self) -> Option<EntityKind> {
         match self {
             Self::Villager => Some(EntityKind::Villager),
             Self::Soldier => Some(EntityKind::Soldier),
-            Self::Advance | Self::Upgrade => None,
+            Self::Advance | Self::Upgrade | Self::Research => None,
         }
     }
 }
@@ -49,6 +50,11 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                 || p.arsenal != snapshot.players[0].arsenal
                 || p.arsenal && !active
                 || !p.valid_unlocks()
+                || p.economy.is_some() != snapshot.players[0].economy.is_some()
+                || p.economy.as_ref().is_some_and(|done| {
+                    done.iter().any(|id| super::economy::by_id(*id).is_none())
+                        || done.windows(2).any(|pair| pair[0] >= pair[1])
+                })
         })
     {
         return None;
@@ -118,6 +124,21 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             }
         }
         for job in &e.queue {
+            if job.kind == JobKind::Research {
+                let owner = e.owner?;
+                let p = snapshot.players.get(owner as usize)?;
+                let id = job.troop? as u8;
+                let tech = super::economy::by_id(id)?;
+                if p.economy.is_none()
+                    || e.kind != tech.site
+                    || job.ticks_left == 0
+                    || job.ticks_left > tech.ticks
+                    || p.economy.as_ref()?.contains(&id)
+                {
+                    return None;
+                }
+                continue;
+            }
             if (active && matches!(job.kind, JobKind::Soldier | JobKind::Upgrade))
                 != job.troop.is_some()
             {

@@ -584,6 +584,11 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     const troops=new Map([...roster('AoC'),...archery,...cavalry].map(u=>[u.object,u]))
     const troopName=u=>t(u.de,u.en)
     function jobName({object,kind}){
+      if(kind==='Research'){
+        const tech=(config.techs??[]).find(row=>row.id===object)
+          ??{de:'Forschung',en:'Research'}
+        return t(tech.de,tech.en)
+      }
       const unit=troops.get(object)
       if(!unit)return kinds[kind]??t('Aufstieg','Advance')
       return (kind==='Upgrade'?t('Aufwertung · ','Upgrade · '):'')+troopName(unit)
@@ -664,7 +669,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
             icon=next
           }
           icon.style.setProperty('--art',jobArt(item))
-          const price=item.cost??(kind==='Advance'?frame.advance.price:config.training.find(row=>row.kind===kind).cost)
+          const price=item.cost??(kind==='Advance'?frame.advance.price:kind==='Research'?(config.techs??[]).find(row=>row.id===item.object)?.cost:config.training.find(row=>row.kind===kind).cost)
           const refund=Object.entries(price).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id]).join(' + ')
           const name=jobName(item)
           icon.ariaLabel=t('Abbrechen','Cancel')+' · '+(index+1)+' · '+name+t(' · Erstattung ',' · Refund ')+refund
@@ -731,7 +736,23 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       for(const [index,{sites=['TownCentre']}] of config.training.entries())
         recruits.children[index].hidden=!sites.includes(e?.kind)
       recruits.classList.toggle('tiers',hall(e)&&config.training.some(row=>row.upgrade&&row.sites.includes(e.kind)))
-      $('training').hidden=!recruits.querySelector('button:not([hidden])')
+      const research=$('research')
+      const offers=(frame.techs??[]).filter(row=>row.site===e?.kind)
+      research.hidden=!offers.length
+      research.replaceChildren(...offers.map(row=>{
+        const button=document.createElement('button')
+        button.type='button'
+        const price=Object.entries(row.cost).filter(([,n])=>n).map(([key,n])=>n+' '+materials[key]).join(' + ')
+        button.textContent=t(row.de,row.en)
+        button.ariaLabel=[t(row.de,row.en),price,seconds(row.ticks)+' s',t('−'+row.percent+' % Arbeitszeit','−'+row.percent+'% work time')].join(' · ')
+        button.onclick=()=>{
+          const site=current()
+          if(site?.kind!==row.site)return
+          send({Research:{building_id:site.id,tech:row.id}})
+        }
+        return button
+      }))
+      $('training').hidden=!recruits.querySelector('button:not([hidden])')&&research.hidden
       $('execute').disabled=!box.length
       if(!e){
         if(selected===null){$('tip').textContent=t('Einheit auswählen.','Select a unit.');return}

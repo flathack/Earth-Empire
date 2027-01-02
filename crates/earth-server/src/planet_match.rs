@@ -252,6 +252,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     .and_then(|system| system.with_shared_sites(p.snapshot.shared_sites))
     .and_then(|system| system.with_infantry(game.players()[0].infantry.is_some()))
     .and_then(|system| system.with_arsenal(game.arsenal()))
+    .and_then(|system| system.with_economy(game.players()[0].economy.is_some()))
     .and_then(|system| system.with_setup(p.snapshot.setup))
     .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
     .snapshot();
@@ -361,6 +362,7 @@ fn config_packet(
                 json!({"kind":kind,"cost":cost,"ticks":ticks,"from":from,"to":to})
             }).collect::<Vec<_>>()),
         "training":training(game,seat),
+        "techs":earth_sim::globe::system::economy_catalogue(),
         "seat": seat,
         "solo":game.players()[1].ai,
     });
@@ -454,7 +456,7 @@ fn view(game: &System, seat: u8) -> Value {
                 for (i,job) in e.queue.iter().enumerate(){
                     if let Some(id)=job.troop && let Some((cost,_))=player.job_quote(job) {
                         row["queue"][i]["cost"]=json!(cost);
-                        row["queue"][i]["object"]=json!(if job.kind==earth_sim::globe::system::JobKind::Upgrade{id}else{player.equipped(id)});
+                        row["queue"][i]["object"]=json!(if matches!(job.kind,earth_sim::globe::system::JobKind::Upgrade|earth_sim::globe::system::JobKind::Research){id}else{player.equipped(id)});
                     }
                 }
                 row["carry"] = json!(e.carry);
@@ -489,7 +491,7 @@ fn view(game: &System, seat: u8) -> Value {
             "passenger":f.passengers[0].id,"count":f.passengers.len(), "up":f.landing_up,"forward":f.landing_forward})
         })
         .collect();
-    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"entities":objects,"flights":flights,"victory":game.victory()})
+    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"techs":game.research_offers(seat).iter().map(|tech|json!({"id":tech.id,"key":tech.key,"de":tech.de,"en":tech.en,"site":tech.site,"cost":{"food":tech.food,"wood":tech.wood},"ticks":tech.ticks,"percent":tech.percent})).collect::<Vec<_>>(),"entities":objects,"flights":flights,"victory":game.victory()})
 }
 
 // Frames are sent before stepping. A completion changes the length checked
@@ -529,6 +531,9 @@ fn current_queue(cmd: &Command, orders: &[RecordedCommand]) -> bool {
                 building_id: id, ..
             }
             | Command::Advance { building_id: id }
+            | Command::Research {
+                building_id: id, ..
+            }
             | Command::CancelJob {
                 building_id: id, ..
             } => id == building_id,
@@ -599,7 +604,8 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
         | Command::Infantry { building_id, .. }
         | Command::Train { building_id, .. }
         | Command::TrainFive { building_id, .. }
-        | Command::CancelJob { building_id, .. } => own(building_id),
+        | Command::CancelJob { building_id, .. }
+        | Command::Research { building_id, .. } => own(building_id),
         Command::LaunchTransfer {
             passenger_ids,
             from_body,
@@ -1172,6 +1178,7 @@ pub async fn run(mut host: WebSocket) {
         .map(System::continuous_harvest)
         .map(|s| s.with_reference_tempo(crate::clock_mode() == 2))
         .map(|s| s.with_quick_walk(crate::clock_mode() == 2))
+        .and_then(|s| s.with_economy(true))
     })
     .await
     else {
