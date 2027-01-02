@@ -99,7 +99,7 @@ export function precipitation(clock,amount,unit=1){
 export function skyState(scene,sun,sky,{climate,seed,lite}){
   const clock={value:0},amount={value:new T.Vector2()},fixed={sun:sun.color.clone(),power:sun.intensity,hemisphere:sky.intensity}
   const parts=lite?[]:precipitation(clock,amount)
-  scene.add(...parts)
+  if(parts.length)scene.add(...parts)
   let checked=-1,cover=0,thaw=0
   const tone=new T.Color(),direction=new T.Vector3(),state={daylight:1,cloud:0,night:0}
   return Object.assign((seconds,frame,center,enabled=true)=>{
