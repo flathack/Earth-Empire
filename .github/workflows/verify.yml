@@ -118,6 +118,20 @@ jobs:
           path: |
             build/load-server.json
             build/load-report.md
+  delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Proxy, TLS, log rotation, restart, upgrade and rollback. The test
+      # builds its own stack from a copy and removes only its own volumes.
+      - run: node tests/compose-rust.mjs
   planets:
     runs-on: ubuntu-latest
     timeout-minutes: 35

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createHash,randomUUID} from 'node:crypto'
 import {once,on} from 'node:events'
-import {appendFile,cp,mkdir,mkdtemp,rm} from 'node:fs/promises'
+import {appendFile,cp,mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {WebSocket} from 'ws'
@@ -13,8 +13,11 @@ const cwd=await mkdtemp(join(tmpdir(),'earth-stack-'))
 const project='earth-test-'+randomUUID()
 const env={...process.env,EARTH_PORT:'0',EARTH_TLS_PORT:'0'}
 const docker=(...args)=>execFileSync('docker',args,{cwd,env,encoding:'utf8',timeout:600000,maxBuffer:40*1024*1024})
-const compose=(...args)=>docker('compose','-f','compose.rust.yaml','--project-name',project,...args)
-const legacy=(...args)=>docker('compose','-f','compose.yaml','--project-name',project,...args)
+// A machine with many projects may have no address pool left for one more.
+const subnet=process.env.EARTH_TEST_SUBNET
+const extra=subnet?['-f','subnet.yaml']:[]
+const compose=(...args)=>docker('compose','-f','compose.rust.yaml',...extra,'--project-name',project,...args)
+const legacy=(...args)=>docker('compose','-f','compose.yaml',...extra,'--project-name',project,...args)
 const start=()=>compose('up','--build','--wait','--wait-timeout','90','-d')
 const endpoint=port=>{
   const address=compose('port','proxy',String(port)).trim()
@@ -88,8 +91,30 @@ async function joinRoom(protocol,address,ca,token){
   const {game}=await read('state')
   return {ws,read,welcome,game}
 }
+// Globe matches use their own endpoint. The proxy has to pass it on as well.
+async function globe(protocol,address,ca,message){
+  const origin=(protocol==='wss'?'https':'http')+'://'+address
+  const ws=new WebSocket(protocol+'://'+address+'/planet-match',{ca,origin,handshakeTimeout:5000})
+  clients.push(ws)
+  await once(ws,'open')
+  const packets=on(ws,'message',{close:['close'],signal:AbortSignal.timeout(20000)})
+  async function read(check){
+    for(;;){
+      const {done,value}=await packets.next()
+      assert.ok(!done)
+      const msg=JSON.parse(value[0])
+      assert.equal(msg.rejected,undefined)
+      if(check(msg))return msg
+    }
+  }
+  ws.send(JSON.stringify({v:1,...message}))
+  const setup=await read(msg=>msg.room)
+  const frame=await read(msg=>msg.entities?.length)
+  return {ws,setup,frame}
+}
 try{
   await mkdir(join(cwd,'deploy'))
+  if(subnet)await writeFile(join(cwd,'subnet.yaml'),JSON.stringify({networks:{default:{ipam:{config:[{subnet}]}}}}))
   for(const name of ['compose.yaml','Dockerfile','.dockerignore','compose.rust.yaml','deploy/Dockerfile','deploy/Dockerfile.dockerignore',
     'deploy/Caddyfile',
     'web','src','package.json','package-lock.json','crates','Cargo.toml','Cargo.lock','rust-toolchain.toml'])
@@ -152,6 +177,10 @@ try{
   ws.send(JSON.stringify({type:'command',player:welcome.player,rules:welcome.rules,tick:game.tick,
     seq:1,cmd:{type:'train',kind:'villager',ids:[town.id]}}))
   const paid=await read('state',s=>s.game.players[0].food===game.players[0].food-50)
+  const planet=await globe('wss',endpoint(8443),ca,{seed:42,profile:'AoC',epoch:3,solo:true})
+  assert.equal(planet.setup.seed,42)
+  planet.ws.close()
+  await once(planet.ws,'close')
   compose('restart','earth')
   compose('up','--wait','--wait-timeout','60','-d')
   const back=await joinRoom('ws',address,undefined,welcome.token)
@@ -184,7 +213,7 @@ try{
   assert.equal(original.welcome.player,welcome.player)
   assert.equal(original.game.players[0].food,paid.game.players[0].food)
   assert.ok(original.game.tick>=upgraded.game.tick)
-  console.log('Compose OK: health, rotation, WASM, cache, WS/WSS, restart, upgrade and rollback')
+  console.log('Compose OK: health, rotation, WASM, cache, WS/WSS, globe match, restart, upgrade and rollback')
 }finally{
   for(const ws of clients)ws.terminate()
   try{compose('down','--volumes','--rmi','local')}finally{await rm(cwd,{recursive:true,force:true})}

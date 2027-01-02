@@ -6,7 +6,7 @@
 }
 
 (game) {
-	@server path /health /ws /district
+	@server path /health /ws /planet-match /district
 	handle @server {
 		reverse_proxy earth:8080
 	}

@@ -1,6 +1,6 @@
 # Compose für die Rust-Migration
 
-Der Compose-Aufbau für [#62](https://github.com/flathack/Dawn-to-Orbit/issues/62) verwendet das Spielserver-Image aus dem [bestehenden Dockerfile](../Dockerfile) als Build-Kontext für das Browserpaket. Damit liefert Caddy genau den Rust-Kern aus, den Node.js für Karten und freie Bauplätze lädt. Caddy bedient die statischen Dateien selbst und leitet `/health`, `/ws` und den temporären Bauplaner `/district` an den Spielserver weiter.
+Der Compose-Aufbau für [#62](https://github.com/flathack/Dawn-to-Orbit/issues/62) verwendet das Spielserver-Image aus dem [bestehenden Dockerfile](../Dockerfile) als Build-Kontext für das Browserpaket. Damit liefert Caddy genau den Rust-Kern aus, den Node.js für Karten und freie Bauplätze lädt. Caddy bedient die statischen Dateien selbst und leitet `/health`, `/ws`, die Kugelpartien unter `/planet-match` und den temporären Bauplaner `/district` an den Spielserver weiter.
 
 Beim Build erhält die HTML-Seite die SHA-256-Prüfsumme von `earth_sim.wasm`. Der Browser gleicht sie mit `X-Kernel-Integrity` aus `/health` ab und prüft beim Laden des Moduls die tatsächlichen Bytes über Subresource Integrity. Bei einer Abweichung öffnet der Browser keine WebSocket-Verbindung. Diese Prüfung erkennt unterschiedliche Stände des Kerns. Sie ersetzt keine Versionierung von Regeln, Nachrichten oder Spielständen.
 
@@ -41,7 +41,7 @@ docker compose up --build --wait -d
 
 ## Reproduzieren
 
-Für den Integrationstest werden Docker mit Compose und BuildKit, [Rust](../docs/rust.md), Node.js 24 und Chromium benötigt. Er verwendet einen zufälligen Projektnamen, freie lokale Ports und eigene Volumes. Beim Aufräumen entfernt er nur sein Testprojekt. Für ein bereits installiertes Chromium kann `CHROMIUM_PATH` gesetzt werden.
+Für den Integrationstest werden Docker mit Compose und BuildKit, [Rust](../docs/rust.md), Node.js 24 und Chromium benötigt. Er verwendet einen zufälligen Projektnamen, freie lokale Ports und eigene Volumes. Beim Aufräumen entfernt er nur sein Testprojekt. Für ein bereits installiertes Chromium kann `CHROMIUM_PATH` gesetzt werden. Meldet Docker `all predefined address pools have been fully subnetted`, legt `EARTH_TEST_SUBNET=10.213.77.0/24` das Testnetz auf einen freien Bereich.
 
 ```sh
 npm ci
@@ -52,7 +52,7 @@ node tests/compose-rust.mjs
 
 Der Test prüft beide Healthchecks, die Logrotation nach 34 MiB Ausgabe, den MIME-Typ `application/wasm` und den Start in Chromium. Sowohl bei einer fremden Serverversion als auch bei einem ausgetauschten WASM-Modul muss der Browser vor dem ersten WebSocket anhalten. Unveränderte Dateien liefern für einen passenden ETag 304. Nach einer Änderung des Browserpakets prüft der Test den neuen ETag und den SHA-256-Wert in `X-Client-Version`.
 
-Über WSS mit Zertifikatsprüfung wird ein Bürger in Auftrag gegeben. Nach Dienstneustart, einem neuen Browserpaket und der Rückkehr zum Prototyp müssen Platz und gezahlte 50 Nahrung erhalten bleiben. Der Test verwendet dabei denselben Platzschlüssel über WS und WSS.
+Über WSS mit Zertifikatsprüfung wird ein Bürger in Auftrag gegeben. Nach Dienstneustart, einem neuen Browserpaket und der Rückkehr zum Prototyp müssen Platz und gezahlte 50 Nahrung erhalten bleiben. Der Test verwendet dabei denselben Platzschlüssel über WS und WSS. Zusätzlich startet er über WSS eine Kugelpartie gegen den Computer.
 
 Für den Vergleich mit nativem Rust den Aufbau wie oben starten und nach `npm test` im Projektstamm ausführen.
 
