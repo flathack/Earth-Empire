@@ -15,7 +15,7 @@ import {releaseRig} from './rig.js'
 import {snowy} from './sky-state.js'
 import {yardDetail} from './continental-yard.js'
 
-const types={Launchpad:'launchpad',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Villager:'villager',Soldier:'soldier',
+const types={Launchpad:'launchpad',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Hospital:'hospital',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
 export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear){
@@ -52,7 +52,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   let assets
   function sync(frame,body,refresh){
     world=body
-    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks','Archery','Stable','House','Granary','Farm'].includes(e.kind))
+    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks','Archery','Stable','Hospital','House','Granary','Farm'].includes(e.kind))
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
       loading=Promise.all([models(),localBuildings(renderer),actorBase()]).then(([make,library,base])=>{
@@ -135,7 +135,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   }
   // The visual root follows the interpolated feet and its Y axis is the
   // surface normal. Shared bands sit just above the local tangent plane.
-  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.8,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),launchpad:4.8}
+  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.8,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),hospital:kernel.barracks_radius(),launchpad:4.8}
   const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
   const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)
   const bands=new Map()

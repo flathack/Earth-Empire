@@ -51,7 +51,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
   const validAge=Array.from(age.options).some(option=>option.value===first)
   age.value=validAge?first:age.options[age.length-1].value
   const kinds={
-    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
+    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Hospital:'Hospital',Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
     TownCentre:t('Stadtzentrum','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
@@ -446,7 +446,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         if(action.value===job.kind)action.value='move'
         pendingSite=null
       }
-      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&[...halls,'TownCentre','Launchpad','House','Farm','Granary'].includes(action.value)
+      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&[...halls,'TownCentre','Launchpad','House','Farm','Granary','Hospital'].includes(action.value)
       placement.select(placing?action.value:null,body,frame.player,selected)
       const reach=String(config.plotReach)
       const fieldHint=t('Feld bis '+reach.replace('.',',')+' m vom eigenen Kornspeicher platzieren. Ein Bürger je Feld.',
@@ -492,6 +492,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       ['Barracks','B',portrait('barracks')],
       ['Archery','R',portrait('archery')],
       ['Stable','T',portrait('stable')],
+      ['Hospital','O',portrait('hospital')],
       ['Launchpad','L',"url('/launchpad.svg') center / contain no-repeat"]
     ]){
       const button=document.createElement('button'),badge=document.createElement('span')
@@ -577,11 +578,15 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       button.onfocus=button.onblur=event=>describe(event)
     }
     const fields=e=>t('Felder · ','Fields · ')+e.plots+'/8'
+    const points=n=>n+t(' TP',' HP')
+    // The hint of a building without recruits.
+    const special=e=>e?.kind==='Granary'?fields(e):e?.kind==='Hospital'&&frame.care?
+      t('Heilt eigene Einheiten bis ','Heals your units within ')+frame.care.radius+' m · +'+points(frame.care.rate)+' / '+seconds(10)+' s':null
     const describe=event=>{
       if($('training').hidden)return
       const focus=panel.querySelector('button:focus-visible')
       const button=event?.type==='focus'?event.target:panel.querySelector('button:hover')??focus
-      $('tip').textContent=picking?prompt:button?.ariaLabel??(current()?.kind==='Granary'?fields(current()):trainingHint)
+      $('tip').textContent=picking?prompt:button?.ariaLabel??(special(current())??trainingHint)
     }
     const troops=new Map([...roster('AoC'),...archery,...cavalry].map(u=>[u.object,u]))
     const troopName=u=>t(u.de,u.en)
@@ -633,6 +638,17 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     }
     const sources={Wood:t('Holz','Wood'),Stone:t('Stein','Stone'),Gold:'Gold',Iron:t('Eisen','Iron'),
       Forage:t('Beeren','Berries'),Farm:t('Felder','Farms')}
+    // What a step does. Healing repeats on the shared clock of ten ticks.
+    function gain(row){
+      if(sources[row.resource])return sources[row.resource]+t(': −'+row.percent+' % Arbeitszeit',': −'+row.percent+'% work time')
+      const rank=+row.key.match(/\d+$/)?.[0],people=t('Bürger: ','Villagers: ')
+      switch(row.resource){
+        case 'Resilience':return people+points(kernel.medical_hp(65,rank))+t(', Angriff ',', attack ')+kernel.medical_attack(rank)
+        case 'Healing':return '+'+points(kernel.medical_rate(rank))+' / '+seconds(10)+t(' s bis ',' s within ')+kernel.care_radius(rank,true)+' m'
+        case 'Endurance':return people+'+'+Math.round(100*(kernel.medical_speed(rank)/kernel.medical_speed(0)-1))+t(' % Tempo','% speed')
+        case 'Population':return t('Bevölkerung: +','Population: +')+kernel.medical_population(rank)
+      }
+    }
     // Buttons stay in place between frames, so clicks and focus survive.
     function studies(site){
       const research=$('research')
@@ -664,7 +680,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         const missing=price.filter(([key,n])=>stock[key]<n)
         const reason=busy?t('Hier wird bereits geforscht','Already researching here'):full?t('Warteschlange voll','Queue full'):missing.length?
           t('Es fehlen ','Missing ')+missing.map(([key,n])=>(n-stock[key])+' '+materials[key]).join(' + '):''
-        const label=[t(row.de,row.en),sources[row.resource]+t(': −'+row.percent+' % Arbeitszeit',': −'+row.percent+'% work time'),
+        const label=[t(row.de,row.en),gain(row),
           price.map(([key,n])=>n+' '+materials[key]).join(' + '),seconds(row.ticks)+' s',reason].filter(Boolean).join(' · ')
         if(button.ariaLabel!==label){
           button.ariaLabel=label
@@ -672,6 +688,15 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           describe()
         }
       })
+    }
+    // Offers change while a building stays selected: finished steps leave, new
+    // ages add others. The queue stays visible until its last job is done.
+    function workshop(e){
+      studies(e)
+      // Some buildings only research, so nobody needs a rally point there.
+      const trains=!!recruits.querySelector('button:not([hidden])')
+      $('rallyTools').hidden=!trains
+      $('training').hidden=!trains&&$('research').hidden&&!e?.queue?.length
     }
     let queueKey
     function training({queue,batch},stock){
@@ -763,7 +788,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           if(config.buildings?.some(row=>row.kind==='House'))building('House')
           if(config.buildings?.some(row=>row.kind==='Barracks')??frame.player.start_epoch)building('Barracks')
           for(const {kind,from,to} of config.buildings??[])
-            if(['Archery','Stable'].includes(kind)&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
+            if(['Archery','Stable','Hospital'].includes(kind)&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
           if(frame.player.start_epoch||body.kind==='Moon'){
             for(const kind of Object.keys(resources)){
               if(!frame.entities.some(row=>row.kind===kind))continue
@@ -781,11 +806,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       for(const [index,{sites=['TownCentre']}] of config.training.entries())
         recruits.children[index].hidden=!sites.includes(e?.kind)
       recruits.classList.toggle('tiers',hall(e)&&config.training.some(row=>row.upgrade&&row.sites.includes(e.kind)))
-      studies(e)
-      // A granary only researches, so nobody needs a rally point there.
-      const trains=!!recruits.querySelector('button:not([hidden])')
-      $('rallyTools').hidden=!trains
-      $('training').hidden=!trains&&$('research').hidden
+      workshop(e)
       $('execute').disabled=!box.length
       if(!e){
         if(selected===null){$('tip').textContent=t('Einheit auswählen.','Select a unit.');return}
@@ -799,11 +820,11 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       }
       if(!$('training').hidden)return describe()
       if(!mobile(e)){
-        $('tip').textContent=e.kind==='Granary'?fields(e):
+        $('tip').textContent=special(e)??(
           e.kind==='Farm'?(e.granary?t('Ein Bürger kann dieses Feld per Rechtsklick bewirtschaften.','Right-click with a villager to work this field.'):
             t('Kornspeicher zerstört. Die Ernte ruht.','Granary destroyed. Harvest halted.')):e.kind==='House'?t('Wohnhäuser im Umkreis des Stadtzentrums schützen Bürger und Soldaten durch Moral.',
           'Houses near a town centre protect villagers and soldiers through morale.'):e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):
-          t('Zum Start eine Einheit in der Nähe auswählen.','Select a nearby unit to launch.')
+          t('Zum Start eine Einheit in der Nähe auswählen.','Select a nearby unit to launch.'))
         return
       }
       if(!frame.player.space_flight){
@@ -1017,6 +1038,16 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         }
         ctx.restore()
       }
+      const ward=frame.entities.find(row=>row.id===selected&&row.kind==='Hospital'&&row.owner===p.seat)
+      if(ward&&frame.care&&!extra.size){
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(...project(ward.up),frame.care.radius*scale,0,Math.PI*2)
+        ctx.strokeStyle='#a6e6c5'
+        ctx.lineWidth=2
+        ctx.stroke()
+        ctx.restore()
+      }
       for(const site of sites){
         if(rim>=850&&vec(site.up).dot(centre)<=0)continue
         const [x,y]=project(site.up)
@@ -1045,7 +1076,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':resources[row.kind]??'#beaf9c'
         ctx.beginPath()
         if(hall(row))ctx.rect(x-31,y-21,62,42)
-        else if(['TownCentre','House','Farm','Granary','Launchpad'].includes(row.kind))ctx.rect(x-21,y-21,42,42)
+        else if(['TownCentre','House','Farm','Granary','Hospital','Launchpad'].includes(row.kind))ctx.rect(x-21,y-21,42,42)
         else ctx.arc(x,y,mobile(row)?9:6,0,Math.PI*2)
         ctx.fill()
         if(row.id===selected||extra.has(row.id)){
@@ -1068,6 +1099,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         ctx.lineTo(x+34,y-24);ctx.lineTo(x,y-24);ctx.fill()
         ctx.restore()
       }
+      if(!extra.size)workshop(e)
       if(!$('training').hidden)training(e,p.stock)
       progression(p)
       hud.update(p,current(),$('intro').textContent,frame.flights,names,seconds,frame.population)

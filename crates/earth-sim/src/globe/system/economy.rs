@@ -11,6 +11,7 @@ pub struct Tech {
     pub epoch: u8,
     pub food: u32,
     pub wood: u32,
+    pub gold: u32,
     pub percent: u32,
     pub ticks: u32,
     pub resource: Resource,
@@ -26,6 +27,10 @@ pub enum Resource {
     Iron,
     Forage,
     Farm,
+    Resilience,
+    Healing,
+    Endurance,
+    Population,
 }
 
 impl Resource {
@@ -37,6 +42,10 @@ impl Resource {
             Self::Iron => "iron",
             Self::Forage => "forage",
             Self::Farm => "farm",
+            Self::Resilience => "citizenCombat",
+            Self::Healing => "healing",
+            Self::Endurance => "citizenSpeed",
+            Self::Population => "population",
         }
     }
 }
@@ -64,6 +73,7 @@ const fn tech(
         epoch,
         food,
         wood,
+        gold: 0,
         percent,
         ticks,
         resource,
@@ -453,12 +463,27 @@ pub const TECHS: [Tech; 27] = [
     ),
 ];
 
+impl Tech {
+    pub fn cost(&self) -> Stock {
+        Stock {
+            food: self.food,
+            wood: self.wood,
+            gold: self.gold,
+            ..Stock::default()
+        }
+    }
+}
+
+fn all() -> impl Iterator<Item = &'static Tech> {
+    TECHS.iter().chain(super::hospital::MEDICINE.iter())
+}
+
 pub fn catalogue() -> Vec<Tech> {
-    TECHS.to_vec()
+    all().copied().collect()
 }
 
 pub fn by_id(id: u8) -> Option<&'static Tech> {
-    TECHS.iter().find(|tech| tech.id == id)
+    all().find(|tech| tech.id == id)
 }
 
 pub fn starting(epoch: u8) -> Vec<u8> {
@@ -471,14 +496,7 @@ pub fn starting(epoch: u8) -> Vec<u8> {
 
 pub fn quote(id: u8) -> Option<(Stock, u32)> {
     let tech = by_id(id)?;
-    Some((
-        Stock {
-            food: tech.food,
-            wood: tech.wood,
-            ..Stock::default()
-        },
-        tech.ticks,
-    ))
+    Some((tech.cost(), tech.ticks))
 }
 
 pub fn gather_cost(done: Option<&[u8]>, kind: EntityKind, revised: bool) -> u32 {
@@ -512,6 +530,7 @@ impl super::PlayerState {
         };
         by_id(id).is_some_and(|tech| {
             tech.epoch <= self.epoch
+                && (tech.site != EntityKind::Hospital || self.medicine)
                 && !done.contains(&id)
                 && tech.requires.is_none_or(|need| done.contains(&need))
         })
@@ -539,8 +558,7 @@ impl System {
         let Some(player) = self.players.get(usize::from(seat)) else {
             return Vec::new();
         };
-        TECHS
-            .iter()
+        all()
             .filter(|tech| player.economy_open(tech.id) && !self.research_pending(seat, tech.id))
             .collect()
     }
@@ -599,6 +617,9 @@ impl System {
         {
             done.push(tech);
             done.sort_unstable();
+            if by_id(tech).is_some_and(|t| t.resource == Resource::Resilience) {
+                self.strengthen(owner);
+            }
         }
     }
 }

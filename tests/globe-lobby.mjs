@@ -109,7 +109,8 @@ try{
   assert.equal(await guest.inputValue('#seed'),'43')
   assert.match(await guest.innerText('#intro'),/Nano Age/)
   assert.equal(await guest.inputValue('#radius'),'12000')
-  assert.match(await guest.innerText('#population'),/\/50$/)
+  // Fifty places plus three completed steps of sanitation.
+  assert.match(await guest.innerText('#population'),/\/65$/)
   const soloRoom=new URL(guest.url()).hash
   assert.match(soloRoom,/^#match=/)
   await guest.click('#saveMatch')
@@ -120,7 +121,7 @@ try{
   assert.equal(new URL(guest.url()).hash,soloRoom)
   assert.equal(new URL(guest.url()).searchParams.get('endEpoch'),'14')
   assert.ok(await guest.isHidden('#nextAge'))
-  assert.match(await guest.innerText('#population'),/\/50$/)
+  assert.match(await guest.innerText('#population'),/\/65$/)
   assert.deepEqual(starts,[[200,56],[200,56]])
   assert.equal(stocks[0],1200)
   assert.equal(await guest.inputValue('#radius'),'12000')

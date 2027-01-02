@@ -21,9 +21,11 @@ pub use arsenal::{home as troop_home, site_ages};
 mod economy;
 mod economy_ai;
 pub use economy::{Tech, catalogue as economy_catalogue, gather_cost};
+pub use hospital::Care;
 mod expedition_ai;
 mod farming;
 mod formations;
+mod hospital;
 use crate::construction::crop_stat;
 mod infantry;
 pub use infantry::Offer;
@@ -111,6 +113,7 @@ pub enum EntityKind {
     Farm,
     Archery,
     Stable,
+    Hospital,
 }
 
 impl EntityKind {
@@ -129,6 +132,7 @@ impl EntityKind {
                 | Self::Farm
                 | Self::Archery
                 | Self::Stable
+                | Self::Hospital
         )
     }
 
@@ -142,7 +146,7 @@ impl EntityKind {
     pub fn footprint(self) -> f64 {
         match self {
             Self::House | Self::Farm => crate::terrain::housing_radius(),
-            Self::Granary => crate::terrain::barracks_radius(),
+            Self::Granary | Self::Hospital => crate::terrain::barracks_radius(),
             Self::TownCentre => 4.0,
             Self::Barracks | Self::Archery | Self::Stable => crate::terrain::barracks_radius(),
             Self::Launchpad => 4.5,
@@ -155,7 +159,7 @@ impl EntityKind {
 
     pub fn sight(self) -> f64 {
         match self {
-            Self::House | Self::Granary | Self::Farm => 10.,
+            Self::House | Self::Granary | Self::Farm | Self::Hospital => 10.,
             Self::TownCentre => 24.0,
             Self::Barracks | Self::Archery | Self::Stable | Self::Launchpad => 22.0,
             Self::Villager => 14.0,
@@ -170,6 +174,7 @@ impl EntityKind {
         match self {
             Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 2) as i32,
             Self::House => house_stat(3) as i32,
+            Self::Hospital => 1000,
             Self::TownCentre => 900,
             Self::Launchpad => 600,
             Self::Villager => 65,
@@ -190,6 +195,7 @@ impl EntityKind {
         match self {
             Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 1),
             Self::House => house_stat(2),
+            Self::Hospital => 220,
             Self::TownCentre => 20,
             Self::Barracks => 90,
             Self::Archery | Self::Stable => crate::stable::stable_field(64, 4) as u32,
@@ -209,6 +215,7 @@ impl EntityKind {
                 wood: crop_stat(self == Self::Granary, 0),
                 ..Stock::default()
             },
+            Self::Hospital => hospital::building_cost(),
             Self::House => Stock {
                 wood: house_stat(0),
                 stone: house_stat(1),
@@ -441,6 +448,9 @@ pub struct PlayerState {
     /// Archery range, stable and the shared damage table. Equal for everyone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub arsenal: bool,
+    /// Hospital, medical research and the shared villager strength.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub medicine: bool,
     pub seat: u8,
     pub team: u8,
     pub ai: bool,
@@ -838,6 +848,7 @@ impl System {
             .map(|seat| PlayerState {
                 infantry: None,
                 arsenal: false,
+                medicine: false,
                 seat,
                 team: seat,
                 fast_build: None,
@@ -1019,7 +1030,7 @@ impl System {
         let capacity =
             crate::production::population_limit(self.world_limit?, self.players.len() as u32)
                 as usize;
-        self.players.get(seat as usize)?;
+        let capacity = capacity + self.players.get(seat as usize)?.medical_room();
         let mut active = 0;
         let mut reserved = 0;
         for entity in self
@@ -1121,6 +1132,7 @@ impl System {
                 | EntityKind::Farm
                 | EntityKind::Archery
                 | EntityKind::Stable
+                | EntityKind::Hospital
         ) {
             return crate::construction::single_work_left(
                 f64::from(kind.max_hp()),
@@ -1612,7 +1624,10 @@ impl System {
     fn spawn(&mut self, owner: Option<u8>, kind: EntityKind, pose: Pose) -> u32 {
         let id = self.next_entity_id;
         self.next_entity_id += 1;
-        let max_hp = kind.max_hp();
+        let max_hp = owner
+            .map(|seat| &self.players[usize::from(seat)])
+            .filter(|p| p.medicine && kind == EntityKind::Villager)
+            .map_or(kind.max_hp(), |p| p.villager_hp());
         self.entities.push(Entity {
             granary: None,
             troop: None,
@@ -1958,6 +1973,7 @@ impl System {
                     || (kind == EntityKind::House && self.morale_mode.is_none())
                     || (kind == EntityKind::Barracks && !self.can_build_barracks())
                     || (matches!(kind, EntityKind::Archery | EntityKind::Stable) && !self.arsenal())
+                    || (kind == EntityKind::Hospital && !self.medicine())
                 {
                     return Err(CommandError::InvalidTarget);
                 }
@@ -1990,7 +2006,10 @@ impl System {
                 {
                     return Err(CommandError::AgeUnavailable);
                 }
-                if matches!(kind, EntityKind::Archery | EntityKind::Stable) {
+                if matches!(
+                    kind,
+                    EntityKind::Archery | EntityKind::Stable | EntityKind::Hospital
+                ) {
                     let (from, to) = site_ages(kind);
                     if !(from..=to).contains(&self.players[player as usize].epoch) {
                         return Err(CommandError::AgeUnavailable);
@@ -2206,6 +2225,7 @@ impl System {
             self.replace_depleted();
         }
         self.entities.retain(|e| e.hp > 0);
+        self.heal_wounded();
         self.update_victory();
     }
 
@@ -2316,6 +2336,7 @@ impl System {
             }
             if self.arsenal() {
                 self.drill_squads(seat);
+                self.study_medicine(seat);
             }
             // Count each army once, including recruits already paid for. A
             // late-age camp may have dozens of barracks on the same planet.
@@ -2877,6 +2898,9 @@ impl System {
             mix_u64(u64::from(p.epoch));
             if p.arsenal {
                 mix_u64(0x41525345);
+            }
+            if p.medicine {
+                mix_u64(0x4d454449);
             }
             if let Some(list) = &p.infantry {
                 mix_u64(0x494e4641);

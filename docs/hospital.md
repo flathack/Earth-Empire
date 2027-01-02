@@ -4,6 +4,8 @@ Ab Epoche III können Bürger in beiden Profilen ein Hospital frei platzieren. D
 
 ![Hospital in Epoche V mit aktiver Heilung und drei verfügbaren Forschungsaufträgen](bilder/hospital.jpg)
 
+Auf der Kugel gelten dieselben Preise und Forschungsreihen, siehe [Planeten](planeten.md).
+
 ## Regeln für neue Partien
 
 Der Abgleich mit den lokalen Tabellen beider Profile bestätigt Objekt 62, Bau ab Epoche III, 250 Holz, 100 Stein und 1.000 Grund-TP. Der Bau benötigt 220 Arbeitstakte. Universitätsboni für Gebäude gelten auch hier. Die [Rust-Regeln](../crates/earth-sim/src/medicine.rs) enthalten die Preise aller 18 gemeinsamen Stufen. Die Zeitumrechnung im Szenario verwendet 500 Rohzeiteinheiten pro Takt.

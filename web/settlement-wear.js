@@ -89,7 +89,7 @@ export function settlementWear(){
     }
     const near=[]
     for(const row of rows){
-      const r={TownCentre:4,House:4,Granary:6,Barracks:6,Archery:6,Stable:6,Launchpad:4.5}[row.kind]
+      const r={TownCentre:4,House:4,Granary:6,Barracks:6,Archery:6,Stable:6,Hospital:6,Launchpad:4.5}[row.kind]
       if(!r||row.builder)continue
       const delta=new T.Vector3(...row.up).multiplyScalar(body.radius).sub(origin)
       if(delta.length()>156)continue

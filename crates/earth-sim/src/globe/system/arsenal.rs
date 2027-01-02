@@ -60,7 +60,7 @@ pub fn site_ages(kind: EntityKind) -> (u8, u8) {
     match kind {
         EntityKind::Archery => (2, 6),
         EntityKind::Stable => (stable_field(64, 0) as u8, stable_field(64, 1) as u8),
-        EntityKind::Granary | EntityKind::Farm => (3, 15),
+        EntityKind::Granary | EntityKind::Farm | EntityKind::Hospital => (3, 15),
         _ => (1, 15),
     }
 }
@@ -80,6 +80,7 @@ fn combat_object(e: &Entity) -> u32 {
         EntityKind::Granary => 52,
         EntityKind::Archery => 54,
         EntityKind::Stable => 64,
+        EntityKind::Hospital => 62,
         _ => 34,
     }
 }
@@ -147,7 +148,13 @@ impl System {
                 troop_speed(id, 0, None, 0, [0; 4]),
                 if mounted(id) { 0 } else { pace },
             ),
-            None => (e.speed(), pace),
+            None => (
+                e.owner
+                    .filter(|_| e.kind == EntityKind::Villager)
+                    .and_then(|seat| self.players[usize::from(seat)].villager_speed())
+                    .unwrap_or_else(|| e.speed()),
+                pace,
+            ),
         }
     }
 
@@ -166,7 +173,10 @@ impl System {
             attacker: side(attacker),
             target: side(target),
             expansion: self.players[0].profile == EpochProfile::Expansion,
-            attack_override: None,
+            attack_override: attacker
+                .owner
+                .filter(|_| attacker.kind == EntityKind::Villager)
+                .and_then(|seat| self.players[usize::from(seat)].villager_attack()),
             armor_override: None,
             extra_armor: 0.,
             morale,
@@ -218,8 +228,17 @@ impl System {
         if !player.arsenal {
             return None;
         }
-        [EntityKind::Archery, EntityKind::Stable]
+        [
+            EntityKind::Archery,
+            EntityKind::Stable,
+            EntityKind::Hospital,
+        ]
             .into_iter()
+            // Nobody quarries for a hospital, so it waits for spare stone.
+            .filter(|kind| {
+                *kind != EntityKind::Hospital
+                    || player.medicine && player.stock.stone >= kind.cost().stone
+            })
             .find(|&kind| {
                 let (from, to) = site_ages(kind);
                 (from..=to).contains(&player.epoch)

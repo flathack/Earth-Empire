@@ -49,7 +49,7 @@ impl System {
             matches!(
                 e.order,
                 EntityOrder::FoundBuilding {
-                    kind: Barracks | Archery | Stable,
+                    kind: Barracks | Archery | Stable | Hospital,
                     ..
                 }
             )
@@ -129,7 +129,7 @@ impl System {
                 continue;
             }
             let mut needs = Vec::new();
-            if stock.wood < Barracks.cost().wood
+            if stock.wood < wish.unwrap_or(Barracks).cost().wood
                 && (next.built < halls || wish.is_some() && slot == 0)
             {
                 needs.push(Tree)

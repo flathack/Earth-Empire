@@ -49,12 +49,15 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             p.infantry.is_some() != active
                 || p.arsenal != snapshot.players[0].arsenal
                 || p.arsenal && !active
+                || p.medicine != snapshot.players[0].medicine
+                || p.medicine && (!p.arsenal || p.economy.is_none())
                 || !p.valid_unlocks()
                 || p.economy.is_some() != snapshot.players[0].economy.is_some()
                 || p.economy.as_ref().is_some_and(|done| {
                     done.iter().any(|id| {
                         super::economy::by_id(*id).is_none_or(|tech| {
                             tech.epoch > p.epoch
+                                || tech.site == EntityKind::Hospital && !p.medicine
                                 || tech.requires.is_some_and(|need| !done.contains(&need))
                         })
                     }) || done.windows(2).any(|pair| pair[0] >= pair[1])
@@ -96,6 +99,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                                 | EntityKind::Farm
                                 | EntityKind::Archery
                                 | EntityKind::Stable
+                                | EntityKind::Hospital
                         ))))
         {
             return None;
@@ -118,6 +122,11 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         {
             return None;
         }
+        if !snapshot.players[0].medicine && site == EntityKind::Hospital
+            || !super::hospital::valid_villager(e, &snapshot.players)
+        {
+            return None;
+        }
         if (active && e.kind == EntityKind::Soldier) != e.troop.is_some() {
             return None;
         }
@@ -134,6 +143,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                 let id = u8::try_from(job.troop?).ok()?;
                 let tech = super::economy::by_id(id)?;
                 if p.economy.is_none()
+                    || tech.site == EntityKind::Hospital && !p.medicine
                     || e.kind != tech.site
                     || job.ticks_left == 0
                     || job.ticks_left > tech.ticks

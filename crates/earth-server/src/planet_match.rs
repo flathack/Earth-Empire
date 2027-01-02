@@ -253,6 +253,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     .and_then(|system| system.with_infantry(game.players()[0].infantry.is_some()))
     .and_then(|system| system.with_arsenal(game.arsenal()))
     .and_then(|system| system.with_economy(game.players()[0].economy.is_some()))
+    .and_then(|system| system.with_medicine(game.medicine()))
     .and_then(|system| system.with_setup(p.snapshot.setup))
     .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
     .snapshot();
@@ -355,14 +356,14 @@ fn config_packet(
         "tickMs":tick_ms(game),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "plotReach":earth_sim::workforce::plot_reach(true,true),
-        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm,EntityKind::Archery,EntityKind::Stable].into_iter().filter(|kind|game.arsenal()||!matches!(kind,EntityKind::Archery|EntityKind::Stable)).filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
+        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm,EntityKind::Archery,EntityKind::Stable,EntityKind::Hospital].into_iter().filter(|&kind|game.medicine()||kind!=EntityKind::Hospital).filter(|kind|game.arsenal()||!matches!(kind,EntityKind::Archery|EntityKind::Stable)).filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
             .filter(|&kind|kind!=EntityKind::Barracks||game.can_build_barracks()).map(|kind|{
                 let (cost,ticks)=game.site_quote(kind);
                 let (from,to)=earth_sim::globe::system::site_ages(kind);
                 json!({"kind":kind,"cost":cost,"ticks":ticks,"from":from,"to":to})
             }).collect::<Vec<_>>()),
         "training":training(game,seat),
-        "techs":earth_sim::globe::system::economy_catalogue(),
+        "techs":earth_sim::globe::system::economy_catalogue().into_iter().filter(|tech|game.medicine()||tech.site!=EntityKind::Hospital).collect::<Vec<_>>(),
         "seat": seat,
         "solo":game.players()[1].ai,
     });
@@ -400,7 +401,7 @@ fn view(game: &System, seat: u8) -> Value {
             }
             // Only already visible buildings disclose their broad visual era.
             // Never send another player's epoch, research or training queue.
-            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm | EntityKind::Archery | EntityKind::Stable)
+            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm | EntityKind::Archery | EntityKind::Stable | EntityKind::Hospital)
                 && let Some(owner) = e.owner
                 && owner != seat
             {
@@ -491,7 +492,7 @@ fn view(game: &System, seat: u8) -> Value {
             "passenger":f.passengers[0].id,"count":f.passengers.len(), "up":f.landing_up,"forward":f.landing_forward})
         })
         .collect();
-    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"techs":game.research_offers(seat).iter().map(|tech|json!({"id":tech.id,"key":tech.key,"de":tech.de,"en":tech.en,"site":tech.site,"cost":{"food":tech.food,"wood":tech.wood},"ticks":tech.ticks,"percent":tech.percent,"resource":tech.resource})).collect::<Vec<_>>(),"entities":objects,"flights":flights,"victory":game.victory()})
+    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"techs":game.research_offers(seat).iter().map(|tech|json!({"id":tech.id,"key":tech.key,"de":tech.de,"en":tech.en,"site":tech.site,"cost":tech.cost(),"ticks":tech.ticks,"percent":tech.percent,"resource":tech.resource})).collect::<Vec<_>>(),"care":player.care(),"entities":objects,"flights":flights,"victory":game.victory()})
 }
 
 // Frames are sent before stepping. A completion changes the length checked
@@ -1179,6 +1180,7 @@ pub async fn run(mut host: WebSocket) {
         .map(|s| s.with_reference_tempo(crate::clock_mode() == 2))
         .map(|s| s.with_quick_walk(crate::clock_mode() == 2))
         .and_then(|s| s.with_economy(true))
+        .and_then(|s| s.with_medicine(true))
     })
     .await
     else {
@@ -2041,6 +2043,91 @@ mod tests {
         save_match(dir.path(), "infantry", &keys, &game, &log).unwrap();
         let loaded = load_match(dir.path(), "infantry").unwrap().game;
         assert_eq!(loaded.snapshot(), game.snapshot());
+    }
+
+    #[test]
+    fn hospital_research_survives_disk_replay() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"guest")];
+        for medicine in [false, true] {
+            let mut game = System::standard(42, 2, 0, 5)
+                .and_then(|s| s.with_shared_sites(true))
+                .and_then(|s| s.with_infantry(true))
+                .and_then(|s| s.with_arsenal(true))
+                .and_then(|s| s.with_economy(true))
+                .and_then(|s| s.with_medicine(medicine))
+                .unwrap();
+            assert_eq!(view(&game, 0)["care"].is_null(), !medicine);
+            let kinds = config_packet(&game, "ward", 0, None, false)["buildings"].to_string();
+            assert_eq!(kinds.contains("Hospital"), medicine);
+            let builder_id = game
+                .entities()
+                .iter()
+                .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+                .unwrap()
+                .id;
+            let town = game
+                .entities()
+                .iter()
+                .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+                .and_then(|e| e.pose(game.body(0)?))
+                .unwrap();
+            let mut log = Vec::new();
+            for i in 0..16 {
+                let site = town
+                    .turn(f64::from(i) * 0.39)
+                    .unwrap()
+                    .advance(20.)
+                    .unwrap();
+                let command = Command::FoundBuilding {
+                    builder_id,
+                    kind: EntityKind::Hospital,
+                    body_id: 0,
+                    target_up: site.up(),
+                    target_forward: site.forward(),
+                };
+                if game.command(0, command.clone()).is_ok() {
+                    log.push(RecordedCommand {
+                        tick: 0,
+                        player: 0,
+                        command,
+                    });
+                    break;
+                }
+            }
+            assert_eq!(!log.is_empty(), medicine);
+            for _ in 0..400 {
+                game.step();
+            }
+            let ward = game
+                .entities()
+                .iter()
+                .find(|e| e.kind == EntityKind::Hospital)
+                .map(|e| e.id);
+            assert_eq!(ward.is_some(), medicine);
+            if let Some(building_id) = ward {
+                let tech = game
+                    .research_offers(0)
+                    .into_iter()
+                    .find(|t| t.site == EntityKind::Hospital)
+                    .unwrap()
+                    .id;
+                let command = Command::Research { building_id, tech };
+                game.command(0, command.clone()).unwrap();
+                log.push(RecordedCommand {
+                    tick: game.tick(),
+                    player: 0,
+                    command,
+                });
+            }
+            for _ in 0..30 {
+                game.step();
+            }
+            save_match(dir.path(), "ward", &keys, &game, &log).unwrap();
+            let loaded = load_match(dir.path(), "ward").unwrap().game;
+            assert_eq!(loaded.medicine(), medicine);
+            assert_eq!(loaded.snapshot(), game.snapshot());
+        }
     }
 
     #[test]

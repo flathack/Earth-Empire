@@ -33,6 +33,8 @@ try{
     if(Date.now()>deadline)throw Error('Hand axe did not finish: '+JSON.stringify(a.frame.player.economy))
     await a.waitForTimeout(250)
   }
+  // A finished step leaves the panel without selecting the town again.
+  await axe.waitFor({state:'detached'})
   await a.screenshot({path:'build/globe-hud/research.jpg'})
   const b=await client(base+'/planet.html?seed=42&profile=AoC&startEpoch=3&endEpoch=3&stock=deathmatch&speed=2&lang=en#solo')
   await b.click('[data-facility=TownCentre]')
