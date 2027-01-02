@@ -1,4 +1,4 @@
-import {townStyle} from './modern-town.js'
+import {townStyle,nextTownPeriod} from './town-centre.js'
 import {reconSight} from './recon.js'
 import {localBuildings} from './building-assets.js'
 import {actorBase} from './actor-preview.js'
@@ -264,7 +264,7 @@ export async function view(canvas,map,onRecovered,measure){
   }
   const preloadSeen=new Set(),preloadQueue=[]
   let preloadHandle=null,preloadDone=0,preloadFailed=0
-  const previewStyle=(type,epoch)=>type==='siege'?kernel.workshop_style(epoch):type==='town'?townStyle(epoch):epochStyle(epoch)
+  const previewStyle=(type,epoch)=>type==='siege'?kernel.workshop_style(epoch):type==='town'||type==='capital'?townStyle(epoch):epochStyle(epoch)
   function nextEpochStyle(epoch){
     if(!Number.isFinite(epoch))return null
     return epoch<6?6:epoch<9?9:epoch<12?12:null
@@ -402,7 +402,7 @@ export async function view(canvas,map,onRecovered,measure){
     for(const e of source){
       if(e.owner!==viewer||e.planned||!(e.hp>0)||!epochModelTypes.has(e.type))continue
       const target=e.type==='siege'?kernel.workshop_next(epoch):
-        e.type==='town'&&epoch>=12?(epoch<14?14:15):standard
+        e.type==='town'||e.type==='capital'?nextTownPeriod(epoch):standard
       if(!target)continue
       const heritage=wardrobe(state.players[viewer]?.civilization)
       const key=[heritage,e.type,e.id,e.unit??'',e.level??0,e.housing??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,e.ferryLevel??0,e.hunter?e.hunterLevel??0:-1,target].join(':')
@@ -541,8 +541,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.unit=e.unit
         node.userData.level=level
         node.userData.housing=e.housing
-        if(node.userData.townStage)node.userData.barHeight=9.4
-        else if(e.housing)node.userData.barHeight=(node.userData.sinkDepth??constructionDepth(type,e.housing))+.4
+        if(e.housing&&node.userData.townPeriod===undefined)node.userData.barHeight=(node.userData.sinkDepth??constructionDepth(type,e.housing))+.4
         if(epoch!==undefined)node.userData.epoch=epoch
         if(type==='boat')Object.assign(node.userData,{transport:!!e.transport,warRaft:!!e.warRaft})
         node.userData.facing=old?.userData.facing??0
@@ -567,7 +566,7 @@ export async function view(canvas,map,onRecovered,measure){
         const mark=ring.clone()
         if(type==='boat'||type==='fish')mark.position.y=-.265
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
-        mark.scale.setScalar(node.userData.mountRadius??(isWonder(type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:type==='boat'?1.43:type==='fish'?1.18:isShoreBuilding(type)?2.15:isDepot(type)?4:largeHall(type)?3:type==='farm'||type==='granary'||type==='house'?2:e.owner<0?1.5:.68))
+        mark.scale.setScalar(node.userData.mountRadius??(isWonder(type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:type==='boat'?1.43:type==='fish'?1.18:isShoreBuilding(type)?2.15:isDepot(type)?4:type==='town'||type==='capital'?3.2:largeHall(type)?3:type==='farm'||type==='granary'||type==='house'?2:e.owner<0?1.5:.68))
         if(e.ocean)mark.scale.set(2,kernel.hunter_bow(level)+.35,1)
         if(e.arena||e.housing||type==='barracks'||type==='archery'||type==='hospital'||type==='temple'||type==='university'||type==='granary'||type==='farm')mark.scale.setScalar(footprint(e))
         if(type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
@@ -680,8 +679,8 @@ export async function view(canvas,map,onRecovered,measure){
         fortProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(isWonder(e.type)){
         wonderProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
-      }else if(node.userData.sinkDepth||node.userData.townStage||e.housing||e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
-        const depth=Math.max(node.userData.sinkDepth??0,node.userData.townStage?9:constructionDepth(e.type,e.housing))
+      }else if(node.userData.sinkDepth||e.housing||e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
+        const depth=Math.max(node.userData.sinkDepth??0,constructionDepth(e.type,e.housing))
         for(const child of node.children){
           if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
           if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y

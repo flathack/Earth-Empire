@@ -35,8 +35,8 @@ try{
         meshes++
         triangles+=(mesh.geometry.index??mesh.geometry.attributes.position).count/3
       })
-      const keep=root.getObjectByName('keep-stone')
-      return {type,triangles,meshes,stone:keep?.geometry.index.count/3||0,
+      const keep=root.getObjectByName(type==='town'?'town-clay':'keep-stone')
+      return {type,triangles,meshes,stone:(keep?.geometry.index??keep?.geometry.attributes.position)?.count/3||0,
         cut:keep?.material.customProgramCacheKey().endsWith('-cutaway'),
         shadows:keep?.castShadow&&keep?.receiveShadow}
     }))
@@ -73,8 +73,9 @@ try{
   const near=await stats()
   console.log(JSON.stringify({far,near}))
   if(process.env.KEEP_RUN!=='old')for(const [i,row] of near.entries()){
-    assert.ok(row.shadows&&row.stone>far[i].stone&&far[i].stone>0)
-    assert.equal(row.meshes,4)
+    // The town centre is light enough to keep one detail level (#646).
+    assert.ok(row.shadows&&far[i].stone>0&&(row.type==='town'?row.triangles<12000:row.stone>far[i].stone))
+    if(row.type!=='town')assert.equal(row.meshes,4)
   }
   const sight=page.locator('#sight-mode')
   for(const mode of ['clear','solid','auto']){

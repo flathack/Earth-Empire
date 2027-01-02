@@ -135,7 +135,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   }
   // The visual root follows the interpolated feet and its Y axis is the
   // surface normal. Shared bands sit just above the local tangent plane.
-  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.4,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),launchpad:4.8}
+  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.8,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),launchpad:4.8}
   const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
   const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)
   const bands=new Map()

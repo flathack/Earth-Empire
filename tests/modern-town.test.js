@@ -50,10 +50,10 @@ for(const large of [false,true])test('modern council footprint, access, team, ro
   assert.equal(roofs.size,3)
 })
 
-test('close camera clears the new roof only for a known late epoch',async()=>{
+test('close camera clears the taller roofs of later town centres',async()=>{
   const {cameraPitch}=await import('../web/camera.js')
   const town={type:'town',owner:0,x:0,z:9}
   const angle=player=>cameraPitch({x:0,z:0},13,0,1,[town],[player])
-  assert.equal(angle(null),angle({epoch:11}))
-  assert.ok(angle({epoch:15})>angle({epoch:11}))
+  assert.equal(angle(null),angle({epoch:3}))
+  for(const epoch of [5,7,9,12,15])assert.ok(angle({epoch})>angle({epoch:3}),epoch)
 })

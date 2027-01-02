@@ -96,7 +96,7 @@ try{
         const town=nodes().find(n=>n.userData.id===ids[0])
         const preview=ghosts()[0]
         if(town.userData.townStage!==stage||preview?.userData.townStage!==stage||
-           preview.userData.previewStyle!==stage||!town.getObjectByName('town-shell'))
+           preview.userData.previewStyle!==(epoch===12?5:epoch-8)||!town.getObjectByName('town-shell'))
           throw Error('stale modern town or preview at '+epoch)
         if(nodes().some(n=>foreign.includes(n.userData.id)&&n.userData.townStage))
           throw Error('foreign town used secret epoch')

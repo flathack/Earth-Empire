@@ -2,6 +2,7 @@ import {launchpad} from './launchpad.js'
 import {yardModel} from './continental-yard.js'
 import {continentalUniversity} from './continental-university.js'
 import {continentalTown} from './continental-town.js'
+import {townCentre} from './town-centre.js'
 import {continentalGranary} from './continental-granary.js'
 import {continentalHospital} from './continental-hospital.js'
 import {continentalTemple} from './continental-temple.js'
@@ -81,13 +82,13 @@ export async function models(benchmark=false){
     if(e.type==='archery'&&e.housing===2)return archeryModel(colors[e.owner],epoch)
     if(e.type==='barracks'&&e.housing===2)return barracksModel(colors[e.owner],epoch)
     if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch,e.housing)
-    if(e.housing===2&&['settlement','town','capital'].includes(e.type))return continentalTown(e.type,colors[e.owner],epoch)
-    if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner],epoch)
+    if(e.type==='town'||e.type==='capital')return townCentre(e.housing===2,colors[e.owner],epoch,e.type==='capital')
+    if(e.housing===2&&e.type==='settlement')return continentalTown(e.type,colors[e.owner],epoch)
+    if(e.type==='settlement')return civicModel(e.type,house,colors[e.owner],epoch)
     if(e.type==='granary'&&e.housing===2)return continentalGranary(colors[e.owner],epoch)
     if(e.type==='farm'&&e.housing===1)return continentalFarm(epoch)
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type,epoch)
-    if(e.type==='town'||e.type==='barracks'||e.type==='archery'){
-      if(e.type==='town'&&epoch>=12)return lodgeModel(e.type,house,colors[e.owner],epoch)
+    if(e.type==='barracks'||e.type==='archery'){
       const key='lodge:'+e.type+':'+e.owner+':'+epochStyle(epoch)
       if(cache.has(key))return cache.get(key).clone()
       const node=lodgeModel(e.type,house,colors[e.owner],epoch)

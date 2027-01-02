@@ -417,7 +417,29 @@ Für die Vergleichsbilder bei gesetztem `EARTH_URL` und `GPU=1` jeweils `HALL=st
 
 `HALL=stable PROFILE=EE node tests/continental-house.mjs` prüft mit Docker und zwei Browsern die Platzierung ohne Raster, die abgelehnte Überschneidung, den Bau, die Ausbildung eines Reiters, den Kriegsnebel und den Wiederbeitritt. Mit `HALL=siege` wird stattdessen ein Rammbock gebaut. Für die Erweiterung jeweils `PROFILE=AoC` verwenden. Im aktiven Fenster lagen die vier Messungen zwischen 60,3 und 60,8 FPS.
 
-## Stadtzentrum ab Epoche XII
+## Dorfzentrum und Hauptstadt in allen Epochen
+
+![Dorfzentrum von der Vorzeit bis zur Weltraumzeit, jeweils neben Wohnhaus und Bürger](bilder/dorfzentrum/epochen.jpg)
+
+Das [Dorfzentrum](../web/town-centre.js) ist auf der Kugel und auf der flachen Karte ein eigener Bautyp und kein größeres Wohnhaus mehr (#646). Es steht auf einem gepflasterten runden Platz und trägt in jeder Zeit ein weithin sichtbares Wahrzeichen:
+
+| Epochen | Gestalt | Höhe groß / klein |
+|---|---|---|
+| I, II | Stammeshalle mit Totem, Mammutstoßzähnen und Feuer | 7,9 / 6,5 m |
+| III, IV | Stufenbau aus Lehmziegeln mit Säulen und Sonnenscheibe | 7,4 / 6,7 m |
+| V, VI | Fachwerkhalle mit Wehrturm, Brunnen und Marktständen | 13,3 / 10,4 m |
+| VII, VIII | Palast mit Kuppel, Loggia und Obelisken | 10,9 / 9,9 m |
+| IX bis XI | Rathaus mit Säulenportal und Uhrturm | 16,4 / 14,1 m |
+| XII, XIII | Glashalle mit Fernsehturm | 14,5 / 12,0 m |
+| XIV, XV | Glashalle mit Energiemast, Radarkuppel oder Satellitenschüssel | 15,5 / 12,2 m |
+
+Die [Hauptstadt](bilder/dorfzentrum/hauptstadt.jpg) behält das Zentrum ihrer Epoche und bekommt Bannermasten, auf großen Bauplätzen dazu einen zweiten Pflasterring. Die Siedlung bleibt als erste, kleine Ausbaustufe beim bisherigen Modell.
+
+Der Platz misst 4,55 m Radius auf dem großen und 2,95 m auf dem kleinen Bauplatz. Türen sind 1,80 × 2,20 m groß, in den Glashallen etwas schmaler. Banner und Fahnen tragen die Spielerfarbe. Ein Zentrum hat 4.500 bis 10.900 Dreiecke, eine große Hauptstadt höchstens 15.000. Im Bau wächst das ganze Gebäude einschließlich Turm aus dem Boden. Rauch, Kamerahöhe, Auswahlring und Bauvorschau folgen der Epoche.
+
+`node --test tests/town-centre.test.js` prüft alle 15 Epochen in beiden Größen: Bauradius, freien Zugang, Spielerfarbe, Rauchpunkt, Dreiecke und sieben unterschiedliche Gestalten. `node tests/lodge-epochs-live.mjs` und `node tests/civic-epochs-live.mjs` prüfen den Wechsel im laufenden Spiel.
+
+## Glashalle ab Epoche XII
 
 [Moderne aus Spielhöhe](bilder/stadtzentrum-moderne.jpg) · [Nanozeit auf kleinem Bauplatz](bilder/stadtzentrum-nano.jpg) · [Weltraumzeit im Nahbereich](bilder/stadtzentrum-weltraum.jpg)
 
@@ -454,6 +476,8 @@ Den großen Speicher gibt es auf 2.048 × 2.048 m ab `housing:4`. Der [Kornspeic
 **Prüfung.** `HALL=granary PROFILE=EE node tests/continental-house.mjs` prüft mit gesetztem `EARTH_URL` zwei Browserplätze, freie Platzierung, zu engen Bau, Kriegsnebel, den Feldzähler und die Zuordnung nach Wiederbeitritt. [Simulationstests](../tests/generated-match.test.js) laden einen Spielstand auf dem Rückweg und vergleichen Ablieferung und Replay für beide Speichergrößen. Die [KI](ki.md#feldwirtschaft) nutzt ihre eigenen Suchabstände. Die acht Full-HD-Vergleichsansichten mit vier Bürgern und Wohnhaus erreichten auf einer RTX 5070 Ti in Chromium 161 mit Vulkan 57 bis 62 FPS. Das ist eine kleine Szene.
 
 ## Stadtzentrum auf Kontinentalkarten
+
+Stadtzentrum und Hauptstadt zeigen seit #646 das [neue Dorfzentrum](#dorfzentrum-und-hauptstadt-in-allen-epochen). Höhen, Innenräume und Bilder dieser beiden Stufen unten beschreiben das frühere Modell; Bauplatz und Spielregeln gelten weiter.
 
 Das große Stadtzentrum gilt auf 2.048 × 2.048 m ab `housing:5`. Der Bauplatz bleibt beim Ausbau am selben Ort. Der Server reserviert schon für die Siedlung 6 m Radius. Gebäude mit dem gleichen Radius brauchen 12,25 m Abstand zwischen den Mittelpunkten. Bürger können weiterhin aus allen Richtungen anliefern.
 

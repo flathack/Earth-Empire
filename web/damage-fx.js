@@ -1,4 +1,5 @@
 import {epochStyle} from './epoch-style.js'
+import {townSmoke} from './town-centre.js'
 import {worldSize} from './terrain-rules.js'
 import * as T from 'three'
 
@@ -26,8 +27,6 @@ const roofVents=heights=>heights.map(y=>[1.5,y+.03,.65])
 const hallVents=new Map([
   ['barracks',largeBarracksVents],
   ['settlement',roofVents([4.169,4.806,4.249,3.275])],
-  ['town',roofVents([7.049,7.686,7.129,6.155])],
-  ['capital',roofVents([7.11,7.782,7.195,6.167])],
   ['granary',roofVents([4.959,5.326,4.970,4.694])],
   ['hospital',roofVents([5.046,5.596,4.581,3.744])],
   ['temple',roofVents([4.985,5.481,6.274,5.48])],
@@ -37,8 +36,8 @@ const largePlotVents=[1.20,1.13,1.06,.98].map(y=>[-1.52,y,1.5])
 const largeHouseVents=[[.25,4.1,.2],[.25,3.98,.2],[.25,3.66,.2],[1.78,3.42,.72]]
 const vents=new Map([
   ['house',      [.25,2.77,.2]],
-  ['town',       [.54,4.25,.64]],
-  ['capital',    [.38,4.39,.38]],
+  ['town',       townSmoke(false,3)],
+  ['capital',    townSmoke(false,3)],
   ['settlement', [.13,2.50,-.14]],
   ['barracks',   [.63,3.10,.44]],
   ['stable',     [.34,3.04,-.32]],
@@ -242,11 +241,11 @@ export function damageEffects(scene,height=()=>0){
         if(e.remembered||e.owner<0||e.buildLeft||e.planned||!(e.hp>0))continue
         if(domestic===!!(e.burning||e.hp<e.maxHp*.45))continue
         if(domestic&&!vents.has(e.type))continue
-        const style=epochStyle(game.players?.[e.owner]?.epoch??e.epoch)
+        const epoch=game.players?.[e.owner]?.epoch??e.epoch,style=epochStyle(epoch)
         const continental=e.type==='house'&&e.housing===1?largeHouseVents:
           e.type==='farm'&&e.housing===1?largePlotVents:
           e.housing===2?hallVents.get(e.type):null
-        const vent=domestic?hearth(e,style,nodes?.get(e.id)):continental?continental[style]:
+        const vent=domestic?hearth(e,style,nodes?.get(e.id)):e.type==='town'||e.type==='capital'?townSmoke(e.housing===2,epoch):continental?continental[style]:
           e.burning&&e.type==='boat'?boatVent:vents.get(e.type)
         if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue
         const scale=100/worldSize(game.settings)
