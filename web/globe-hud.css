@@ -40,7 +40,7 @@ main:has(#controls:not([hidden])) #globeTools{top:calc(var(--bar,48px) + 10px)}
 #actions #advance{width:auto}
 #actions #training{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:none;border:0;padding:0}
 #actions #training #jobs:empty,#remaining:empty{display:none}
-#actions #training :is(#recruits,#rallyTools) button{width:42px}
+#actions #training :is(#recruits,#research,#rallyTools) button{width:42px}
 #actions :is(button,select){font-size:13px}
 #stock{display:flex;flex:1}
 #controls #groups button{padding:0 3px;width:auto;font-size:12px}

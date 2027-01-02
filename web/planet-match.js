@@ -11,6 +11,7 @@ import {roster} from './infantry.js'
 import {archery} from './archery.js'
 import {cavalry} from './stable.js'
 import {commandArt} from './action-art.js'
+import {researchArt} from './research-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
 import {planetRadii,readSession,writeSession,clearSession} from './planet-sessions.js'
@@ -52,7 +53,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
   const kinds={
     Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
-    TownCentre:t('Siedlung','Town centre'),Launchpad:t('Startrampe','Launchpad'),
+    TownCentre:t('Stadtzentrum','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
   }
   const lunarKinds={...kinds,Tree:t('Holzpalette','Lumber pallet'),Berries:t('Nahrungskisten','Ration cases')}
@@ -401,7 +402,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         const previous=depot.value
         depotKey=key
         depot.replaceChildren(new Option(towns.length?t('Nächste erreichbare','Nearest reachable'):
-          t('Keine Siedlung','No town centre'),''),...towns.map(row=>new Option(kinds.TownCentre+' · '+row.id,row.id)))
+          t('Kein Stadtzentrum','No town centre'),''),...towns.map(row=>new Option(kinds.TownCentre+' · '+row.id,row.id)))
         if(towns.some(row=>String(row.id)===previous))depot.value=previous
         depot.disabled=deliver.disabled=!towns.length
       }
@@ -575,25 +576,27 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       button.ariaLabel=label
       button.onfocus=button.onblur=event=>describe(event)
     }
+    const fields=e=>t('Felder · ','Fields · ')+e.plots+'/8'
     const describe=event=>{
       if($('training').hidden)return
       const focus=panel.querySelector('button:focus-visible')
       const button=event?.type==='focus'?event.target:panel.querySelector('button:hover')??focus
-      $('tip').textContent=picking?prompt:button?.ariaLabel??trainingHint
+      $('tip').textContent=picking?prompt:button?.ariaLabel??(current()?.kind==='Granary'?fields(current()):trainingHint)
     }
     const troops=new Map([...roster('AoC'),...archery,...cavalry].map(u=>[u.object,u]))
     const troopName=u=>t(u.de,u.en)
+    const techOf=id=>(config.techs??[]).find(row=>row.id===id)
     function jobName({object,kind}){
       if(kind==='Research'){
-        const tech=(config.techs??[]).find(row=>row.id===object)
-          ??{de:'Forschung',en:'Research'}
+        const tech=techOf(object)??{de:'Forschung',en:'Research'}
         return t(tech.de,tech.en)
       }
       const unit=troops.get(object)
       if(!unit)return kinds[kind]??t('Aufstieg','Advance')
       return (kind==='Upgrade'?t('Aufwertung · ','Upgrade · '):'')+troopName(unit)
     }
-    const jobArt=({kind,object})=>object?commandArt('soldier',troops.get(object)?.id):art(kind)
+    const studyArt=tech=>researchArt(tech?.key)??commandArt('research')
+    const jobArt=({kind,object})=>kind==='Research'?studyArt(techOf(object)):object?commandArt('soldier',troops.get(object)?.id):art(kind)
     function setupTraining(){
       // Every building has its own grid, so its columns start at one.
       const grids=new Map()
@@ -627,6 +630,48 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       }))
       panel.onpointerover=panel.onpointerleave=describe
       jobs.setAttribute('aria-label',t('Warteschlange','Production queue'))
+    }
+    const sources={Wood:t('Holz','Wood'),Stone:t('Stein','Stone'),Gold:'Gold',Iron:t('Eisen','Iron'),
+      Forage:t('Beeren','Berries'),Farm:t('Felder','Farms')}
+    // Buttons stay in place between frames, so clicks and focus survive.
+    function studies(site){
+      const research=$('research')
+      research.setAttribute('aria-label',t('Forschung','Research'))
+      const offers=(frame.techs??[]).filter(row=>row.site===site?.kind)
+      research.hidden=!offers.length
+      const wanted=new Set(offers.map(row=>String(row.id)))
+      const shown=new Map([...research.children].map(button=>[button.dataset.tech,button]))
+      for(const [id,button] of shown)if(!wanted.has(id))button.remove()
+      const busy=site?.queue?.some(job=>job.kind==='Research')
+      const full=site?.queue&&productionOrder(site.queue.length).reason==='queue'
+      offers.forEach((row,index)=>{
+        let button=shown.get(String(row.id))
+        if(!button){
+          button=document.createElement('button')
+          button.type='button'
+          button.dataset.tech=row.id
+          button.style.setProperty('--art',studyArt(row))
+          button.onfocus=button.onblur=describe
+          button.onclick=()=>{
+            const hall=current()
+            if(hall?.kind!==row.site||button.ariaDisabled==='true')return
+            $('notice').textContent=''
+            send({Research:{building_id:hall.id,tech:row.id}})
+          }
+        }
+        if(research.children[index]!==button)research.insertBefore(button,research.children[index]??null)
+        const price=Object.entries(row.cost).filter(([,n])=>n),stock=frame.player.stock
+        const missing=price.filter(([key,n])=>stock[key]<n)
+        const reason=busy?t('Hier wird bereits geforscht','Already researching here'):full?t('Warteschlange voll','Queue full'):missing.length?
+          t('Es fehlen ','Missing ')+missing.map(([key,n])=>(n-stock[key])+' '+materials[key]).join(' + '):''
+        const label=[t(row.de,row.en),sources[row.resource]+t(': −'+row.percent+' % Arbeitszeit',': −'+row.percent+'% work time'),
+          price.map(([key,n])=>n+' '+materials[key]).join(' + '),seconds(row.ticks)+' s',reason].filter(Boolean).join(' · ')
+        if(button.ariaLabel!==label){
+          button.ariaLabel=label
+          button.ariaDisabled=String(!!reason)
+          describe()
+        }
+      })
     }
     let queueKey
     function training({queue,batch},stock){
@@ -669,7 +714,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
             icon=next
           }
           icon.style.setProperty('--art',jobArt(item))
-          const price=item.cost??(kind==='Advance'?frame.advance.price:kind==='Research'?(config.techs??[]).find(row=>row.id===item.object)?.cost:config.training.find(row=>row.kind===kind).cost)
+          const price=item.cost??(kind==='Advance'?frame.advance.price:config.training.find(row=>row.kind===kind).cost)
           const refund=Object.entries(price).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id]).join(' + ')
           const name=jobName(item)
           icon.ariaLabel=t('Abbrechen','Cancel')+' · '+(index+1)+' · '+name+t(' · Erstattung ',' · Refund ')+refund
@@ -736,23 +781,11 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       for(const [index,{sites=['TownCentre']}] of config.training.entries())
         recruits.children[index].hidden=!sites.includes(e?.kind)
       recruits.classList.toggle('tiers',hall(e)&&config.training.some(row=>row.upgrade&&row.sites.includes(e.kind)))
-      const research=$('research')
-      const offers=(frame.techs??[]).filter(row=>row.site===e?.kind)
-      research.hidden=!offers.length
-      research.replaceChildren(...offers.map(row=>{
-        const button=document.createElement('button')
-        button.type='button'
-        const price=Object.entries(row.cost).filter(([,n])=>n).map(([key,n])=>n+' '+materials[key]).join(' + ')
-        button.textContent=t(row.de,row.en)
-        button.ariaLabel=[t(row.de,row.en),price,seconds(row.ticks)+' s',t('−'+row.percent+' % Arbeitszeit','−'+row.percent+'% work time')].join(' · ')
-        button.onclick=()=>{
-          const site=current()
-          if(site?.kind!==row.site)return
-          send({Research:{building_id:site.id,tech:row.id}})
-        }
-        return button
-      }))
-      $('training').hidden=!recruits.querySelector('button:not([hidden])')&&research.hidden
+      studies(e)
+      // A granary only researches, so nobody needs a rally point there.
+      const trains=!!recruits.querySelector('button:not([hidden])')
+      $('rallyTools').hidden=!trains
+      $('training').hidden=!trains&&$('research').hidden
       $('execute').disabled=!box.length
       if(!e){
         if(selected===null){$('tip').textContent=t('Einheit auswählen.','Select a unit.');return}
@@ -766,7 +799,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       }
       if(!$('training').hidden)return describe()
       if(!mobile(e)){
-        $('tip').textContent=e.kind==='Granary'?t('Felder · ','Fields · ')+e.plots+'/8':
+        $('tip').textContent=e.kind==='Granary'?fields(e):
           e.kind==='Farm'?(e.granary?t('Ein Bürger kann dieses Feld per Rechtsklick bewirtschaften.','Right-click with a villager to work this field.'):
             t('Kornspeicher zerstört. Die Ernte ruht.','Granary destroyed. Harvest halted.')):e.kind==='House'?t('Wohnhäuser im Umkreis des Stadtzentrums schützen Bürger und Soldaten durch Moral.',
           'Houses near a town centre protect villagers and soldiers through morale.'):e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):

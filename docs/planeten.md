@@ -4,7 +4,7 @@
 
 **Bevölkerung.** Im Hauptmenü gilt für beide Kartenformen dasselbe Weltbevölkerungslimit. Standard sind 200 Plätze pro Spieler. Ein gewähltes Weltlimit wird beim Start aufgeteilt, bei 100 also 50 je Spieler in einer Zweierpartie. Die Anzeige unten zählt eigene Einheiten auf allen Himmelskörpern und im Flug sowie reservierte Plätze in den Warteschlangen. Ein Abbruch gibt den Platz frei. Aufwertungen und Epochenwechsel brauchen keinen zusätzlichen Platz. Alte Kugelspielstände behalten ihre bisherigen Regeln.
 
-**Wirtschaft.** Neue Partien über das Hauptmenü starten mit Flusswacht-Vorräten oder auf Wunsch mit Deathmatch-Vorräten. Bei normalem [Spieltempo](#spieltempo) ohne Boni dauert die Ausbildung eines Bürgers 28 Sekunden. Zehn Holz brauchen 10 Sekunden reine Arbeit zuzüglich der Wege. An einer Mine oder Beerenstelle arbeiten in neuen Partien bis zu sechs Bürger ohne Bonus. Wer gerade liefert und danach weiterarbeiten soll, behält seinen Platz. Alte Spielstände behalten ihre damaligen Sammel- und Ausbildungsregeln. Direkte Atlasstarts ohne Vorratsauswahl behalten die bisherigen Anfangsbestände.
+**Wirtschaft.** Neue Partien über das Hauptmenü starten mit Flusswacht-Vorräten oder auf Wunsch mit Deathmatch-Vorräten. Bei normalem [Spieltempo](#spieltempo) ohne Boni dauert die Ausbildung eines Bürgers 28 Sekunden. In neuen Referenzpartien brauchen zehn Holz 15 Sekunden reine Arbeit zuzüglich der Wege. An einer Mine oder Beerenstelle arbeiten in neuen Partien bis zu sechs Bürger ohne Bonus. Wer gerade liefert und danach weiterarbeiten soll, behält seinen Platz. Alte Spielstände behalten ihre damaligen Sammel- und Ausbildungsregeln. Direkte Atlasstarts ohne Vorratsauswahl behalten die bisherigen Anfangsbestände.
 
 **[Wohnhäuser und Moral](moral.md#wohnhäuser-auf-kugelkarten).** Fertige Häuser am Stadtzentrum schützen eigene Bürger und Soldaten. Die Moralgrenze lässt sich vor der Partie einstellen.
 
@@ -12,7 +12,7 @@
 
 Der Erbauer erntet automatisch, liefert Nahrung zum Speicher und kehrt aufs Feld zurück. Nach einer Unterbrechung kannst du einen Bürger per Rechtsklick auf das Feld schicken. Pro Feld arbeitet ein Bürger. Wird der Speicher zerstört, ruht die Ernte der zugeordneten Felder. Besetzungsboni und Ackerbau durch die KI fehlen auf der Kugel noch.
 
-**Wirtschaftsforschung (#621).** Neue Kugelpartien erforschen im Stadtzentrum dieselben Verbesserungen für Holz, Stein, Gold, Eisen und Beeren wie die rechteckige Karte. Im Kornspeicher gelten dieselben Feldverbesserungen einschließlich Bewässerung. Kosten, Dauer und Abschläge stammen aus dem gemeinsamen Katalog. Ein Direktstart übernimmt die früheren Stufen. Alte Spielstände ohne diesen Katalog behalten die bisherige Sammelzeit. `cargo test -p earth-sim --test globe_economy` prüft die Handaxt, das Ablehnen in alten Partien und das Replay.
+**Wirtschaftsforschung (#621).** Neue Kugelpartien erforschen im Stadtzentrum dieselben Verbesserungen für Holz, Stein, Gold, Eisen und Beeren wie die rechteckige Karte. Im Kornspeicher gelten dieselben Feldverbesserungen einschließlich Bewässerung. Kosten, Dauer und Abschläge stammen aus dem gemeinsamen Katalog. Ein Direktstart übernimmt die früheren Stufen. Alte Spielstände ohne diesen Katalog behalten die bisherige Sammelzeit. Jede Technik wird nur einmal bezahlt, auch bei mehreren Kornspeichern. Der Computergegner erforscht Beeren, Gold und Eisen, sobald Nahrung und Holz dafür übrig sind. `cargo test -p earth-sim --test globe_economy` prüft die Handaxt, das Ablehnen in alten Partien und das Replay.
 
 **Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Zivilisationen, weitere Gebäude und die übrigen Siegbedingungen der rechteckigen Karten fehlen noch.
 
@@ -146,7 +146,7 @@ Der [Grafiktest](../tests/globe-vision-scale.mjs) schwenkt bei 1.920 × 1.080 Pi
 
 Docker Compose und Hermes verwenden `EARTH_PACE=reference`. Der gemeinsame Takt beträgt 500 ms bei 1×. Die Beschleunigung der Solopartie wirkt zusätzlich. Das betrifft auch Laufwege, Kämpfe, Forschung und bestehende Partien. Die gespeicherten Befehle und Schrittzahlen ändern sich dadurch nicht. Direkt gestartete Entwicklungsserver nutzen ohne Umgebungsvariable weiterhin 100 ms.
 
-Neue Partien mit `reference` verwenden seit #630 längere Schritte für Bürger und Fußtruppen auf beiden Kartenformen, seit #643 noch einmal ein Fünftel mehr. Bürger legen bei 1× ohne Boni 1,94 m pro Sekunde zurück, einfache Fußsoldaten 2,43 m. Die Arbeitsdauer je Ladung bleibt gleich. Kürzere Wegezeiten können den Gesamtertrag erhöhen. Gespeicherte Partien behalten ihre bisherige Schrittweite.
+Neue Partien mit `reference` verwenden seit #630 längere Schritte für Bürger und Fußtruppen auf beiden Kartenformen, seit #643 noch einmal ein Fünftel mehr. Bürger legen bei 1× ohne Boni 1,94 m pro Sekunde zurück, einfache Fußsoldaten 2,43 m. Seit #639 dauert eine Rohstoffeinheit drei statt zwei Arbeitsschritte. Kürzere Wegezeiten können den Gesamtertrag trotzdem erhöhen. Gespeicherte Partien behalten ihre bisherige Schrittweite und Arbeitsdauer.
 
 **Befehle sofort ausführen (#643).** Ein angenommener Befehl löst den nächsten Schritt gleich aus, statt bis zu einer Sekunde zu warten. Die geliehene Zeit holt der Server in den folgenden Schritten wieder herein. Sie dauern dann bis zu einem Viertel länger, bis die Uhr wieder stimmt. Das mittlere Tempo der Partie bleibt dadurch gleich. Der [Browsertest](../tests/order-delay.mjs) misst auf einem Server mit `reference` die Zeit vom Befehl bis zum ersten bewegten Bild und das mittlere Tempo.
 
@@ -156,7 +156,7 @@ Neue Partien mit `reference` verwenden seit #630 längere Schritte für Bürger 
 | Wohnhaus auf dem Rechteck | 35 000 | 70 | 35 s |
 | Bürger | 28 000 | 56 | 28 s |
 
-Die beiden lokalen Gold-Archive enthalten dieselben Zeitwerte im Technologiebaum. Wir interpretieren sie als Millisekunden. Der [Browsertest](../tests/reference-clock.mjs) prüft beide Serveruhren und misst die Bauzeit einer Kaserne ohne Anmarsch. In den Bürgerdatensätzen stehen mehrere Arbeitsintervalle. Die Zuordnung zu jeder Rohstoffart und die Wirkung der Spielgeschwindigkeit sind im Referenzspiel noch nicht gemessen. Die zehn Sekunden für zehn Einheiten sind unser aktueller Grundwert.
+Die beiden lokalen Gold-Archive enthalten dieselben Zeitwerte im Technologiebaum. Wir interpretieren sie als Millisekunden. Der [Browsertest](../tests/reference-clock.mjs) prüft beide Serveruhren und misst die Bauzeit einer Kaserne ohne Anmarsch. In den Bürgerdatensätzen stehen mehrere Arbeitsintervalle. Die Zuordnung zu jeder Rohstoffart und die Wirkung der Spielgeschwindigkeit sind im Referenzspiel noch nicht gemessen. Neue Referenzpartien verwenden 15 Sekunden für zehn Einheiten; ältere Stände behalten 10 Sekunden. Die [Messung ohne Boni](ernte.md#messung-ohne-boni-auf-beiden-kartenformen-628) trennt Anmarsch, Arbeit, Rückweg und Gutschrift.
 
 **Platzieren auf der Kugel (#626).** Nach Auswahl eines Bauwerks folgt das durchscheinende Modell dem Zeiger auf der Welt oder der Minikarte. Komma und Punkt drehen es in 15°-Schritten. Linksklick bestätigt den Auftrag, Esc oder Rechtsklick verwirft die Vorschau. Die endgültige Bauplatzprüfung erfolgt auf dem Server. Auswahlringe liegen unter den Modellen. In der Übersicht bleiben Symbole sichtbar.
 
@@ -293,7 +293,7 @@ Mit **Zuschauerlink** öffnest du dieselbe Sitzung in einem zweiten Browser. Wer
 
 [Arbeit am Baum](bilder/planet-holz.png) · [Rückweg im zweiten Browser](bilder/planet-holz-mobil.png) · [Simulation](../crates/earth-sim/src/globe/district/logging.rs) · [Zweibrowser-Test](../tests/district-logging.mjs)
 
-- Der Server simuliert mit 100 ms pro Schritt, bei `EARTH_PACE=relaxed` mit 250 ms. Die [bestehenden Ernteregeln](ernte.md) gelten ohne Boni. Pro Schritt läuft der Bürger maximal 0,36 m. Ein Baum enthält 500 Holz. Nach zwei Arbeitsschritten erhält der Bürger eine Einheit. Erst die Ablieferung erhöht den Lagerbestand.
+- Der Server simuliert mit 100 ms pro Schritt, bei `EARTH_PACE=relaxed` mit 250 ms. Die [bestehenden Ernteregeln](ernte.md) gelten ohne Boni. Pro Schritt läuft der Bürger maximal 0,36 m. Ein Baum enthält 500 Holz. Nach zwei Arbeitsschritten erhält der Bürger eine Einheit, in neuen Referenzpartien nach drei. Erst die Ablieferung erhöht den Lagerbestand.
 - Die Wegsuche berücksichtigt 35 cm Körperradius, andere Bürger, Gebäude, Rohstoffe und die Piste. Neue Fundamente verwerfen den bisherigen Weg. Bei blockiertem Rückweg bleibt die Ladung erhalten. Nach Erschöpfung sucht der Bürger eine erreichbare sichtbare Ersatzquelle. Leere Baumstellen bleiben derzeit als Hindernisse bestehen.
 - Die Wegsuche ist auf das lokale Startlager bis 32 m je Achse beschränkt. Es gibt noch keine Fahrt zwischen Startgebieten, keine dauerhafte Partie und keinen zweiten steuernden Spieler.
 

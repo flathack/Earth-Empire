@@ -117,7 +117,7 @@ Der [Full-HD-Test](../tests/sight-fullhd.mjs) vergleicht bei 1920 × 1080 die mi
 
 Die [Zuordnung](../web/portraits.js) ist in beiden Sprachen und Regelversionen identisch. Sie folgt den Kennungen der Spielobjekte. Neue Typen brauchen einen eigenen Eintrag. Der Test `node --test tests/portraits.test.js` vergleicht die Liste mit beiden Katalogen.
 
-Nach `npm ci` und dem Start der aktuellen Compose-Version erzeugt `node tools/portraits.mjs` die WebP-Datei. Der Export nutzt Chromium mit SwiftShader und rendert die Gebäude und Boote aus den Projektmodellen. Die 42 fiktiven Personen stammen aus einem eigens mit ImageGen erstellten [Porträtbogen](../tools/art/people.png). Die Quelldatei bleibt außerhalb des Docker-Images. Zur Laufzeit lädt der Browser eine Bilddatei mit 144 × 144 Pixeln pro Motiv. Die Darstellung benötigt keine zusätzliche 3D-Kamera.
+Nach `npm ci` und dem Start der aktuellen Compose-Version erzeugt `node tools/portraits.mjs` die WebP-Datei. `ONLY=town,capital` zeichnet nur einzelne Bilder neu. Der Export nutzt Chromium mit SwiftShader und rendert die Gebäude und Boote aus den Projektmodellen. Die 42 fiktiven Personen stammen aus einem eigens mit ImageGen erstellten [Porträtbogen](../tools/art/people.png). Die Quelldatei bleibt außerhalb des Docker-Images. Zur Laufzeit lädt der Browser eine Bilddatei mit 144 × 144 Pixeln pro Motiv. Die Darstellung benötigt keine zusätzliche 3D-Kamera.
 
 ### Gruppen und Passagiere
 

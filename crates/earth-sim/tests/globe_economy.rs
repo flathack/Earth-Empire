@@ -49,6 +49,57 @@ fn older_matches_reject_research_and_keep_the_base_interval() {
 }
 
 #[test]
+fn one_technology_is_paid_once_across_sites() {
+    let mut saved = start(true).snapshot();
+    let town = saved
+        .entities
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+        .unwrap()
+        .clone();
+    // A second hall on the other side of the world.
+    let id = saved.next_entity_id;
+    saved.next_entity_id += 1;
+    let mut second = town.clone();
+    second.id = id;
+    second.up = second.up.map(|v| -v);
+    saved.entities.push(second);
+    let mut game = System::from_json(&serde_json::to_string(&saved).unwrap()).unwrap();
+    let order = |building_id| Command::Research {
+        building_id,
+        tech: 4,
+    };
+    game.command(0, order(town.id)).unwrap();
+    let stock = game.players()[0].stock;
+    assert!(!game.research_offers(0).iter().any(|tech| tech.id == 4));
+    assert!(game.command(0, order(id)).is_err());
+    assert_eq!(game.players()[0].stock, stock);
+    for _ in 0..80 {
+        game.step();
+    }
+    let copy = System::from_json(&game.to_json().unwrap()).unwrap();
+    assert_eq!(copy.players()[0].economy, Some(vec![1, 4]));
+}
+
+#[test]
+fn computer_players_improve_their_gathering() {
+    let mut game = System::with_landscape(42, 2, 2, 3, 2048, EpochProfile::Expansion, vec![], 1)
+        .and_then(|system| system.with_shared_sites(true))
+        .map(System::continuous_harvest)
+        .and_then(|system| system.with_economy(true))
+        .unwrap();
+    for _ in 0..12000 {
+        game.step();
+    }
+    let done = game.players()[1].economy.as_ref().unwrap();
+    assert!(
+        done.len() > 1,
+        "{done:?} in age {}",
+        game.players()[1].epoch
+    );
+}
+
+#[test]
 fn hand_axe_shortens_wood_work_and_survives_replay() {
     let mut game = start(true);
     let town = own(&game, EntityKind::TownCentre);

@@ -1,5 +1,6 @@
 //! Recompute priorities from the authoritative state, including the paid
 //! research queue. No separate AI clock or RNG.
+use super::economy::Resource;
 use super::{Command, EntityKind, EntityOrder, Pose, Stock, System};
 use crate::progression::{age_food, age_mineral, age_required};
 
@@ -73,6 +74,26 @@ impl System {
                     kind: Villager,
                 },
             );
+        }
+        // Improve the gathering it depends on, without touching the wood reserved
+        // for the next hall. Older matches have no economic research.
+        else if workers.len() >= 4
+            && !researching
+            && self.entity(building_id).is_some_and(|e| e.queue.is_empty())
+            && let Some(tech) = self
+                .research_offers(seat)
+                .into_iter()
+                .filter(|tech| {
+                    matches!(
+                        tech.resource,
+                        Resource::Forage | Resource::Gold | Resource::Iron
+                    ) && stock.food >= tech.food + Villager.cost().food
+                        && stock.wood >= tech.wood + Barracks.cost().wood
+                })
+                .min_by_key(|tech| (tech.food + tech.wood, tech.id))
+                .map(|tech| tech.id)
+        {
+            let _ = self.command(seat, Command::Research { building_id, tech });
         }
         let mut visible = None;
         let mut build = wish.filter(|kind| !building && stock.can_afford(kind.cost()));

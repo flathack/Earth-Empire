@@ -454,21 +454,17 @@ pub const TECHS: [Tech; 27] = [
 ];
 
 pub fn catalogue() -> Vec<Tech> {
-    TECHS
-        .iter()
-        .copied()
-        .filter(|tech| tech.epoch > 0)
-        .collect()
+    TECHS.to_vec()
 }
 
 pub fn by_id(id: u8) -> Option<&'static Tech> {
-    TECHS.iter().find(|tech| tech.id == id && tech.epoch > 0)
+    TECHS.iter().find(|tech| tech.id == id)
 }
 
 pub fn starting(epoch: u8) -> Vec<u8> {
     TECHS
         .iter()
-        .filter(|tech| tech.epoch > 0 && tech.epoch < epoch)
+        .filter(|tech| tech.epoch < epoch)
         .map(|tech| tech.id)
         .collect()
 }
@@ -545,8 +541,18 @@ impl System {
         };
         TECHS
             .iter()
-            .filter(|tech| tech.epoch > 0 && player.economy_open(tech.id))
+            .filter(|tech| player.economy_open(tech.id) && !self.research_pending(seat, tech.id))
             .collect()
+    }
+
+    /// One site at a time works on a technology, even with several granaries.
+    fn research_pending(&self, seat: u8, tech: u8) -> bool {
+        self.entities.iter().any(|e| {
+            e.owner == Some(seat)
+                && e.queue
+                    .iter()
+                    .any(|job| job.kind == JobKind::Research && job.troop == Some(u32::from(tech)))
+        })
     }
 
     pub(super) fn order_research(
@@ -566,6 +572,9 @@ impl System {
         let offer = by_id(tech).ok_or(CommandError::AgeUnavailable)?;
         if site.kind != offer.site || !self.players[seat as usize].economy_open(tech) {
             return Err(CommandError::AgeUnavailable);
+        }
+        if self.research_pending(seat, tech) {
+            return Err(CommandError::InvalidTarget);
         }
         if site.queue.iter().any(|job| job.kind == JobKind::Research) {
             return Err(CommandError::QueueFull);

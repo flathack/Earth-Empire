@@ -1,5 +1,6 @@
 import {launch} from '../tools/bench/launch.js'
 import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
 
 const browser=await launch(process.env.GPU?'hardware':'software')
 const base=process.env.EARTH_URL??'http://127.0.0.1:8080'
@@ -17,6 +18,7 @@ async function client(url){
   return page
 }
 try{
+  await mkdir('build/globe-hud',{recursive:true})
   const a=await client(base+'/planet.html?seed=42&profile=AoC&startEpoch=3&endEpoch=3&stock=deathmatch&speed=2&lang=de#solo')
   await a.click('[data-facility=TownCentre]')
   const axe=a.getByRole('button',{name:/Handaxt/})
@@ -31,6 +33,7 @@ try{
     if(Date.now()>deadline)throw Error('Hand axe did not finish: '+JSON.stringify(a.frame.player.economy))
     await a.waitForTimeout(250)
   }
+  await a.screenshot({path:'build/globe-hud/research.jpg'})
   const b=await client(base+'/planet.html?seed=42&profile=AoC&startEpoch=3&endEpoch=3&stock=deathmatch&speed=2&lang=en#solo')
   await b.click('[data-facility=TownCentre]')
   await b.getByRole('button',{name:/Hand axe/}).waitFor()

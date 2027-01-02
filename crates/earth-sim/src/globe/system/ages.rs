@@ -52,8 +52,12 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                 || !p.valid_unlocks()
                 || p.economy.is_some() != snapshot.players[0].economy.is_some()
                 || p.economy.as_ref().is_some_and(|done| {
-                    done.iter().any(|id| super::economy::by_id(*id).is_none())
-                        || done.windows(2).any(|pair| pair[0] >= pair[1])
+                    done.iter().any(|id| {
+                        super::economy::by_id(*id).is_none_or(|tech| {
+                            tech.epoch > p.epoch
+                                || tech.requires.is_some_and(|need| !done.contains(&need))
+                        })
+                    }) || done.windows(2).any(|pair| pair[0] >= pair[1])
                 })
         })
     {
@@ -127,7 +131,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             if job.kind == JobKind::Research {
                 let owner = e.owner?;
                 let p = snapshot.players.get(owner as usize)?;
-                let id = job.troop? as u8;
+                let id = u8::try_from(job.troop?).ok()?;
                 let tech = super::economy::by_id(id)?;
                 if p.economy.is_none()
                     || e.kind != tech.site

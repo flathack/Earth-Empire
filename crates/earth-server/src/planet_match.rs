@@ -491,7 +491,7 @@ fn view(game: &System, seat: u8) -> Value {
             "passenger":f.passengers[0].id,"count":f.passengers.len(), "up":f.landing_up,"forward":f.landing_forward})
         })
         .collect();
-    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"techs":game.research_offers(seat).iter().map(|tech|json!({"id":tech.id,"key":tech.key,"de":tech.de,"en":tech.en,"site":tech.site,"cost":{"food":tech.food,"wood":tech.wood},"ticks":tech.ticks,"percent":tech.percent})).collect::<Vec<_>>(),"entities":objects,"flights":flights,"victory":game.victory()})
+    json!({"v":1,"tick":game.tick(),"player":player,"population":population,"advance":game.advancement(seat),"techs":game.research_offers(seat).iter().map(|tech|json!({"id":tech.id,"key":tech.key,"de":tech.de,"en":tech.en,"site":tech.site,"cost":{"food":tech.food,"wood":tech.wood},"ticks":tech.ticks,"percent":tech.percent,"resource":tech.resource})).collect::<Vec<_>>(),"entities":objects,"flights":flights,"victory":game.victory()})
 }
 
 // Frames are sent before stepping. A completion changes the length checked

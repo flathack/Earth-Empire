@@ -20,7 +20,7 @@ const deposits={tree:'#86bc85',gold:'#ffd034',iron:'#d98452',stone:'#bec5cb',ber
 const title=name=>({
   start:say('Startplatz','Starting position'),tree:say('Baum','Tree'),berries:say('Beeren','Berries'),
   stone:say('Stein','Stone'),gold:'Gold',iron:say('Eisen','Iron'),house:say('Wohnhaus','House'),
-  barracks:say('Kaserne','Barracks'),granary:say('Kornspeicher','Granary'),town:say('Siedlung','Town centre')
+  barracks:say('Kaserne','Barracks'),granary:say('Kornspeicher','Granary'),town:say('Stadtzentrum','Town centre')
 })[name]
 const sides=()=>[say('Eigener Platz','Your seat'),say('Computer','Computer')]
 

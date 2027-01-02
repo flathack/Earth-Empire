@@ -108,12 +108,12 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #training:not([hidden])~#tip{min-height:4lh;line-height:1.35}
 #remaining{display:block;min-height:1lh}
 #jobs{min-height:28px}
-#recruits,#jobs{display:flex;flex-wrap:wrap;gap:4px}
-#rallyTools{display:flex;gap:4px}
+#recruits,#jobs,#research:not([hidden]){display:flex;flex-wrap:wrap;gap:4px}
+#rallyTools:not([hidden]){display:flex;gap:4px}
 #rallyTools button[aria-pressed=true]{outline:2px solid #ffdc94}
-#training :is(#rallyTools,#recruits,#jobs) button{background:var(--art),#182c31;border:1px solid #ac925f;aspect-ratio:1;width:46px}
-#recruits button:is(:hover,:focus-visible){outline:2px solid #ffdc94;outline-offset:1px}
-#recruits button[aria-disabled=true]{filter:grayscale(1);opacity:.65;cursor:help}
+#training :is(#rallyTools,#recruits,#research,#jobs) button{background:var(--art),#182c31;border:1px solid #ac925f;aspect-ratio:1;width:46px}
+#training :is(#recruits,#research) button:is(:hover,:focus-visible){outline:2px solid #ffdc94;outline-offset:1px}
+:is(#recruits,#research) button[aria-disabled=true]{filter:grayscale(1);opacity:.65;cursor:help}
 #match #jobs button{width:28px;padding:0;margin:0;position:relative;border-color:#526768}
 #match #jobs button:is(:hover,:focus-visible){outline:2px solid #ffc08c}
 #jobs button:is(:hover,:focus-visible)::after{content:"×";position:absolute;inset:0;background:#381912ad;color:#fff4d2;font:bold 22px/1.1 sans-serif}
@@ -227,7 +227,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
         <button id="rally" type="button" aria-pressed="false"></button>
         <button id="clearRally" type="button" hidden></button>
       </div></div>
-      <div id="research" hidden></div>
+      <div id="research" role="group" hidden></div>
       <div id="jobs" role="group"></div>
       <small id="remaining"></small>
     </div>

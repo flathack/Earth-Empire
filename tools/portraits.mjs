@@ -1,4 +1,5 @@
 // Run against a local Compose instance with the current game models.
+// ONLY=town,capital redraws those tiles and keeps the rest of the atlas.
 import {chromium} from 'playwright'
 import {writeFile} from 'node:fs/promises'
 import {portraits as all,portrait,columns} from '../web/portraits.js'
@@ -7,6 +8,8 @@ import {portraits as all,portrait,columns} from '../web/portraits.js'
 // as extra faces at the end of the contact sheet.
 const portraits=all.filter(id=>portrait(id).includes('/portraits.webp'))
 const rows=Math.ceil(portraits.length/columns)
+const only=process.env.ONLY?.split(',')??null
+for(const id of only??[])if(!portraits.includes(id))throw Error('Unknown portrait '+id)
 
 const url=new URL(process.env.EARTH_URL||'http://127.0.0.1:8080')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
@@ -20,7 +23,7 @@ try{
     '<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>'}))
   await page.route('**/people.png',route=>route.fulfill({path:'tools/art/people.png'}))
   await page.goto(new URL('/portrait-studio',url).href)
-  const data=await page.evaluate(async({portraits,columns,rows})=>{
+  const data=await page.evaluate(async({portraits,columns,rows,only})=>{
     const T=await import('three')
     const {models,colors}=await import('/models.js')
     const people=new Image()
@@ -37,6 +40,12 @@ try{
     atlas.height=rows*tile
     const ctx=atlas.getContext('2d')
     ctx.imageSmoothingQuality='high'
+    if(only){
+      const old=new Image()
+      old.src='/portraits.webp'
+      await old.decode()
+      ctx.drawImage(old,0,0)
+    }
     const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
     renderer.setSize(tile*3,tile*3)
     renderer.toneMapping=T.ACESFilmicToneMapping
@@ -55,6 +64,7 @@ try{
     const camera=new T.OrthographicCamera(-1,1,1,-1,.1,60)
     const mounted=new Set(['chariot-archer','cavalry-archer','elephant-archer'])
     for(const [index,id] of portraits.entries()){
+      if(only&&!only.includes(id))continue
       const x=index%columns*tile,y=Math.floor(index/columns)*tile
       const slot=index-portraits.indexOf('villager')
       if(slot>=0&&!mounted.has(id)){
@@ -102,8 +112,8 @@ try{
     }
     renderer.dispose()
     return atlas.toDataURL('image/webp',.94)
-  },{portraits,columns,rows})
+  },{portraits,columns,rows,only})
   if(errors.length||!data.startsWith('data:image/webp;base64,'))throw Error(errors.join('\n')||'WebP export failed')
   await writeFile('web/portraits.webp',Buffer.from(data.split(',')[1],'base64'))
-  console.log(portraits.length,'portraits')
+  console.log(only?.length??portraits.length,'portraits')
 }finally{await browser.close()}

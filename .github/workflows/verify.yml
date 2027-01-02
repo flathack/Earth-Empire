@@ -182,6 +182,7 @@ jobs:
       - run: node tests/globe-arsenal.mjs
       - run: node tests/globe-sea.mjs
       - run: node tests/globe-farm.mjs
+      - run: node tests/globe-research.mjs
       - run: node tests/globe-vision-scale.mjs
       - run: node --test tests/worker-lifetime.mjs
       - run: node tests/planet-match-reconnect.mjs

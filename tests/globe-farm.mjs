@@ -38,6 +38,13 @@ try{
   assert.equal(field.granary,frame.entities.find(e=>e.kind==='Granary').id)
   await page.click('[data-facility=Granary]')
   assert.match(await page.innerText('#tip'),/1\/8/)
+  // The granary researches its own technologies (#621).
+  const study=page.locator('#research [data-tech="8"]')
+  assert.match(await study.getAttribute('aria-label'),/Bewässerung · Felder: −15 % Arbeitszeit · 75 Nahrung \+ 75 Holz/)
+  const shown=await study.elementHandle(),seen=frame.tick
+  while(frame.tick<seen+3)await page.waitForTimeout(50)
+  assert(await shown.evaluate(node=>node.isConnected),'research button replaced between frames')
+  await page.screenshot({path:'build/globe-hud/granary.jpg'})
   const end=Date.now()+65000
   while(frame.player.stock.food<food+20){
     assert.deepEqual(errors,[])
