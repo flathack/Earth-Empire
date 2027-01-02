@@ -2,9 +2,22 @@
 
 Der Rust-Kern in `earth-sim::terrain` erzeugt Höhen, Startflächen und Rohstoffplätze für sieben Landschaften. Alle sieben Landschaften sind über den Kartenatlas und den Spielraum mit zwei bis acht Plätzen spielbar. Die bisherigen Szenarien Fluss und Ebene behalten ihr eigenes Format.
 
+## Lebendige Landschaften
+
+Neue freie Karten **Kontinental** und **Welt** verwenden Geländeversion 7. Ältere Spielstände und Replays behalten ihre Karte. [Bilder je Klima](bilder/landschaften-640.jpg) (Startwerte 40, 43, 42 und 47) und [Jahreszeiten](bilder/jahreszeiten-640.jpg).
+
+- **Wahrzeichen**: Der [Rust-Kern](../crates/earth-sim/src/terrain/features.rs) setzt Berge, Vulkane und Tafelberge mit Klippen. Zwei Rampen führen auf jeden Tafelberg, von manchen stürzt ein Wasserfall in einen Teich. Steile Wände und Krater sind für Einheiten gesperrt. Jedes Wahrzeichen liegt auf trockenem Land und ist ganz umgehbar.
+- **Klima**: gemäßigt, Winter, Wüste mit Dünen und neu Dschungel (Kennung 3). Wälder bilden große zusammenhängende Flächen mit Lichtungen, Hirsche ziehen in Herden.
+- **Stadtviertel**: Von jeder Stadt aus bleibt in Richtung Kartenmitte ein 134 m langer und 60 m breiter Streifen frei von Wald, Erz, Dünen und Wahrzeichen.
+- **Waldboden**: Laub, Erde, Wurzeln, Äste, Moos, Stümpfe, Farn und Gestrüpp liegen unter den Bäumen. Sie sind reine Darstellung. Holz liefern nur die Bäume der Simulation.
+- **Tageszeit, Jahreszeit und Wetter**: [world-clock.js](../web/world-clock.js) berechnet sie aus Startwert und Spielzeit. Ein Tag dauert 16 Minuten, ein Jahr sechs Tage. Alle Spieler und Replays sehen dasselbe. Schnee sammelt sich auf Boden, Bäumen und Dächern und taut bei Wärme fleckenweise ab. Die Spielregeln ändern sich dadurch nicht. Die Schaltfläche mit Jahres- und Uhrzeit schaltet den Wechsel lokal aus.
+- **Tiere ohne Spielwirkung**: Vogelschwärme je Klima sowie Delfine und Wale.
+
+`node --test tests/landmarks.test.js tests/world-clock.test.js` prüft Netz, Rampen, Wasserfälle, Sonnenstand und Schneeschmelze. `cargo test -p earth-sim terrain` prüft Wege und Startplätze.
+
 ## Flusstäler
 
-Neue freie Karten **Kontinental** und **Welt** verwenden Geländeversion 6. Auf Kontinent und Mittelmeer schneiden sich gewundene [Flüsse](bilder/fluss-506.jpg) mit flachen Übergängen in die Landschaft. Die Höhen bestimmen auch Bau und Wegfindung. Die Feldwege sind optisch und gewähren keinen Geschwindigkeitsbonus. Die Kamera lädt niedrige Sträucher, Gräser und Steine in der Umgebung nach. Holz liefern die Bäume aus der Simulation.
+Geländeversion 6 führte auf **Kontinental** und **Welt** Flusstäler ein. Version 7 behält sie. Auf Kontinent und Mittelmeer schneiden sich gewundene [Flüsse](bilder/fluss-506.jpg) mit flachen Übergängen in die Landschaft. Die Höhen bestimmen auch Bau und Wegfindung. Die Feldwege sind optisch und gewähren keinen Geschwindigkeitsbonus. Die Kamera lädt niedrige Sträucher, Gräser und Steine in der Umgebung nach. Holz liefern die Bäume aus der Simulation.
 
 Der Generator plant einen zusätzlichen Standort je 4.600 m². Größere Haine wechseln sich mit Stein, Eisen und Gold ab. Beim Kontinent mit zwei Spielern, 2.048 m und Startwert 42 gibt es einschließlich Startausstattung 461 statt 3.152 Mineralvorkommen und 10.561 statt 8.560 Bäume. Spielstände der Version 5 behalten das bisherige Gelände und alle Vorkommen.
 
@@ -97,7 +110,7 @@ Vorschau und Spiel verwenden Ressourcenfassung 2. Neue freie Kontinentalkarten v
 
 ## Schnittstelle und Prüfung
 
-`terrain_open(kind, size, seats, seed)` liefert die Breite oder 0 bei ungültigen Parametern. `terrain_open_revision(kind, size, seats, seed, revision)` unterstützt Version 3 und 4 sowie Version 5 und 6 für Größe 8 und 9. `terrain_version_for(size)` liefert die Vorgabe für neue freie Karten. Pro WASM-Instanz ist eine Landschaft aktiv. `terrain_start(player, axis)` liefert die Koordinaten x und z über Achse 0 und 1. `terrain_climate()` liefert die Klimakennung. `terrain_height(x, z)` wertet beliebige Weltkoordinaten relativ zur Kartenmitte aus. Negative Höhen liegen unter Wasser. Ungültige Positionen liefern NaN. Das Abtasten für Tests schränkt die freie Gebäudeplatzierung nicht ein.
+`terrain_open(kind, size, seats, seed)` liefert die Breite oder 0 bei ungültigen Parametern. `terrain_open_revision(kind, size, seats, seed, revision)` unterstützt Version 3 und 4 sowie Version 5 bis 7 für Größe 8 und 9. `terrain_version_for(size)` liefert die Vorgabe für neue freie Karten. Pro WASM-Instanz ist eine Landschaft aktiv. `terrain_start(player, axis)` liefert die Koordinaten x und z über Achse 0 und 1. `terrain_climate()` liefert die Klimakennung. `terrain_height(x, z)` wertet beliebige Weltkoordinaten relativ zur Kartenmitte aus. Negative Höhen liegen unter Wasser. Ungültige Positionen liefern NaN. Das Abtasten für Tests schränkt die freie Gebäudeplatzierung nicht ein.
 
 `terrain_rows()` erzeugt die Objektliste und gibt die Länge in 64-Bit-Gleitkommazahlen zurück. `terrain_ptr()` liefert den Zeiger auf Tripel aus Typnummer, x und z. Vor der nächsten Anfrage auslesen. Die ersten 24 Tripel pro Platz folgen der Reihenfolge des bisherigen Szenarios. Danach kommen die zusätzlichen Vorkommen, das Wild und gegebenenfalls Fisch.
 

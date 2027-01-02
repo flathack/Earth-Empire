@@ -1,11 +1,14 @@
 import {wearShader} from './settlement-wear.js'
 import {valleyCover} from './valley-cover.js'
+import {ambientLife} from './flocks.js'
+import {dressLandmarks,landmarks,MESA,refine,VOLCANO} from './landmarks.js'
 import {tint} from './planet-biome.js'
 import {foliage} from './crown.js'
 import {gridHeight} from './mount-ground.js'
 import {terrainHeight,worldSize,isGenerated,terrainSegments} from './terrain-rules.js'
 import {kernel} from './kernel.js'
 import {skiff} from './skiff.js'
+import {seasonUniforms} from './sky-state.js'
 import {river,waterVisibility} from './river.js'
 import {prepareGround} from './ground.js'
 import {riparian} from './riparian.js'
@@ -118,13 +121,14 @@ function generatedLandscape(settings){
   const dry=settings.terrainKind===2||settings.terrainKind===3
   const dx=hash(settings.seed,23)*193,dz=hash(settings.seed,53)*179
   const field=(x,z)=>noise(x+dx,z+dz)
-  const region=settings.terrainVersion===6?new THREE.Vector2(width*.33,dx):null
-  return {elevation,width,climate,dry,region,noise:field,
+  const vivid=settings.terrainVersion>=7
+  const region=settings.terrainVersion>=6?new THREE.Vector2(width*.33,dx):null
+  return {elevation,width,climate,dry,region,vivid,features:vivid?landmarks(settings):[],noise:field,
     shore:(x,z,y=elevation(x,z))=>dry?5:y,
     road:(x,z)=>region?-1:climate===2?1.1:(field(x*.12,z*.12)-.78)*3}
 }
 
-function surface(scene,ground,terrain,lite) {
+function surface(scene,ground,terrain,lite,volcanic) {
   const {elevation,shore,road,noise,dry}=terrain
   const {width,climate}=terrain
   const n=width?terrainSegments(width)+32:288
@@ -145,13 +149,13 @@ function surface(scene,ground,terrain,lite) {
     grass.setHex(0xb7c7c9);straw.setHex(0xe4e6df);shade.setHex(0x899799)
   }else if(climate===2){
     grass.setHex(0xb59664);straw.setHex(0xe4bc78);shade.setHex(0x967446)
+  }else if(climate===3){
+    grass.setHex(0x5f7f34);straw.setHex(0x84993f);shade.setHex(0x2f4a22)
   }
   const edge=width?width/2-2:48
   const c=new THREE.Color()
-  for(let i=0;i<position.count;i++) {
-    const x=axis(i%(n+1)-n/2), z=axis(floor(i/(n+1))-n/2)
-    const y=elevation(x,z), s=shore(x,z,y), pathMask=road(x,z)
-    position.setXYZ(i,x,y,z)
+  function paint(x,z,y,colors,zones){
+    const s=shore(x,z,y), pathMask=road(x,z)
     const moisture=noise(x*.085,z*.085)*.6+noise(x*.26,z*.26)*.4
     c.copy(grass).lerp(straw,smooth(.43,.88,moisture))
       .lerp(shade,1-smooth(.16,.54,moisture))
@@ -166,14 +170,37 @@ function surface(scene,ground,terrain,lite) {
     }else colors.push(c.r,c.g,c.b)
     zones.push(pathMask,s)
   }
+  for(let i=0;i<position.count;i++) {
+    const x=axis(i%(n+1)-n/2), z=axis(floor(i/(n+1))-n/2),y=elevation(x,z)
+    position.setXYZ(i,x,y,z)
+    paint(x,z,y,colors,zones)
+  }
   geo.setAttribute('terrainZone',new THREE.Float32BufferAttribute(zones,2))
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
   geo.computeVertexNormals()
 
-  const land=new THREE.Mesh(geo,ground)
+  const bed=new THREE.BufferGeometry()
+  const coarse=gridHeight(position,n)
+  let groundAt=coarse
+  if(terrain.features?.length){
+    // The water keeps the complete coarse grid.
+    bed.setIndex(geo.index)
+    for(const name of ['position','normal','color','terrainZone'])bed.setAttribute(name,geo.attributes[name])
+    bed.parameters=geo.parameters
+    const fine=refine(bed,n,width/(n-32),terrain.features,lite,elevation,paint)
+    for(const {geometry,feature} of fine.patches){
+      const mesh=new THREE.Mesh(geometry,feature.shape===VOLCANO?volcanic(feature):ground)
+      mesh.name='landmark'
+      mesh.receiveShadow=true
+      mesh.castShadow=feature.shape===MESA
+      scene.add(mesh)
+    }
+    if(fine.groundAt)groundAt=(x,z)=>fine.groundAt(x,z)??coarse(x,z)
+  }
+  const land=new THREE.Mesh(terrain.features?.length?bed:geo,ground)
   land.receiveShadow=true
   scene.add(land)
-  return {groundAt:gridHeight(position,n),bed:geo,mesh:land,
+  return {groundAt,bed:geo,mesh:land,
     waterVisible:width&&!dry&&!lite?waterVisibility(position,n,width):null}
 }
 
@@ -185,8 +212,11 @@ export async function prepareLandscape(lite=false){
   const floodplain={elevation,shore,road,noise,dry:false}
   return (scene,settings={})=>{
     const terrain=isGenerated(settings)?generatedLandscape(settings):settings.mapType==='plains'?plains(settings.seed):floodplain
-    const ground=material(terrain.dry,terrain.climate,terrain.region)
-    const update=buildLandscape(scene,lite,grain,ground,terrain,terrain.dry||terrain.width?settings.seed:18027)
+    const clock={value:0}
+    const ground=material(terrain.dry,terrain.climate,terrain.region,terrain.vivid?{clock}:null)
+    // A volcano needs its own uniforms. Settlement wear stays clear of it.
+    const volcanic=f=>material(terrain.dry,terrain.climate,terrain.region,{clock,wear:ground.userData.wear,volcano:new THREE.Vector3(f.x,f.z,f.radius)})
+    const update=buildLandscape(scene,lite,grain,ground,terrain,terrain.dry||terrain.width?settings.seed:18027,clock,volcanic)
     update.wear=ground.userData.wear
     return update
   }
@@ -214,12 +244,11 @@ export async function landscape(scene,lite=false) {
   return (await prepareLandscape(lite))(scene)
 }
 
-function buildLandscape(scene,lite,grain,ground,terrain,seed){
+function buildLandscape(scene,lite,grain,ground,terrain,seed,clock={value:0},volcanic){
   const {elevation,shore,road,noise,dry}=terrain
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const range=(a,b)=>mix(a,b,random())
-  const clock={value:0}
-  const {groundAt,waterVisible,bed,mesh}=surface(scene,ground,terrain,lite)
+  const {groundAt,waterVisible,bed,mesh}=surface(scene,ground,terrain,lite,volcanic)
   const {width,climate}=terrain
   const reeds=dry||width?null:riparian(scene,{shore,elevation,noise,lite})
   const sway=dry||width?null:skiff(scene)
@@ -322,12 +351,13 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   stalks.name='wind-grass'
   stalks.onBeforeCompile=shader=>{
     shader.uniforms.elapsed=clock
+    shader.uniforms.groundSeason=seasonUniforms.groundSeason
     if(ground.userData.wear){
       Object.assign(shader.uniforms,ground.userData.wear.uniforms)
       shader.vertexShader=wearShader+shader.vertexShader
     }
-    shader.vertexShader='uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      vec3 transformed = vec3(position);
+    shader.vertexShader='uniform float elapsed; uniform vec4 groundSeason;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      vec3 transformed = vec3(position)*(1.-.8*groundSeason.x);
       vec2 root=instanceMatrix[3].xz;
       ${ground.userData.wear?`
         vec3 pressed=settlementMask(vec3(root.x,0.,root.y));
@@ -367,13 +397,16 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
 
   if(width){
     for(const flush of batches)flush()
-    const reflect=dry?null:river(scene,grain,clock,lite,bed,waterVisible)
-    const cover=terrain.region?valleyCover(scene,terrain,groundAt,seed,{tuft,stalks,rockGeo,rockMat}):null
+    const reflect=dry?null:river(scene,grain,clock,lite,bed,waterVisible,terrain.vivid?climate:0)
+    if(terrain.features?.length)dressLandmarks(scene,terrain.features,{climate,height:elevation,grain,clock,lite})
+    const cover=terrain.region?valleyCover(scene,terrain,groundAt,seed,{tuft,stalks,rockGeo,rockMat,flowers:terrain.vivid?meadowFlowers():null}):null
+    const life=terrain.vivid?ambientLife(scene,{climate,seed,height:elevation,width,clock,dry,lite}):null
     return Object.assign((seconds,renderer,camera,center)=>{
       if(center)cover?.(center)
       clock.value=seconds
+      if(center)life?.(center)
       if(renderer)reflect?.(renderer,camera)
-    },{groundAt,terrain:mesh,tuft,stalks,rockGeo,rockMat,grain})
+    },{climate:terrain.vivid?climate:undefined,replant:()=>cover?.replant(),woods(list){cover?.woods(list)},groundAt,terrain:mesh,tuft,stalks,rockGeo,rockMat,grain})
   }
   // Wooded foothills beyond the playable area.
   const woods=plant('distant-tree')

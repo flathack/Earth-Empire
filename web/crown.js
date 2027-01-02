@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {kernel} from './kernel.js'
 import {leafMap,pickLevel,plant} from './scenery.js'
+import {seasonUniforms} from './sky-state.js'
+import {frondMaterial,isPalm,palmCrown} from './palm.js'
 
 const levels=new WeakMap()
 const materials=new Map()
 // One painted atlas covers every species. Its mipmaps keep their coverage.
 function paintedLeaves(){
-  if(!materials.has('painted'))materials.set('painted',leafPaint(leafMap()))
+  if(!materials.has('painted'))materials.set('painted',leafPaint(leafMap(),true))
   return materials.get('painted')
 }
 function leafMaterial(climate){
@@ -17,21 +19,26 @@ function leafMaterial(climate){
   map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter
   map.needsUpdate=true
-  const leaves=leafPaint(map)
+  const leaves=leafPaint(map,climate===0)
   materials.set(climate,leaves)
   return leaves
 }
-function leafPaint(map){
+function leafPaint(map,seasonal=false){
   const leaves=new T.MeshLambertMaterial({map,alphaTest:.32,side:T.DoubleSide,vertexColors:true})
   // Normals describe the volume of a spray. Light both sides of each
   // thin leaf from that same volume, also when the camera is underneath.
+  if(seasonal)leaves.customProgramCacheKey=()=>'seasonal-leaves'
   leaves.onBeforeCompile=shader=>{
+    if(seasonal)shader.uniforms.leafSeason=seasonUniforms.leafSeason
     // Keep distant woods legible against sunlit terrain. Fade gradually
     // across the mesh transition instead of changing colour at the LOD.
     shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\nvColor.rgb *= mix(1.0,0.38,smoothstep(42.0,125.0,-mvPosition.z));')
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal *= faceDirection;')
+    if(seasonal)shader.fragmentShader='uniform vec4 leafSeason;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      diffuseColor.rgb*=leafSeason.rgb;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.84)*(.45+.6*dot(diffuseColor.rgb,vec3(1.3))),leafSeason.a);`)
   }
   return leaves
 }
@@ -84,7 +91,8 @@ export function foliage(shoots=[{tip:new T.Vector3(),size:1,angle:0,color:new T.
   return [geo.setIndex(indices),leafMaterial(climate)]
 }
 
-export const importedTree=(id,climate)=>plant(`tree-${climate}-${Math.abs(id)%7}`)
+// The jungle mixes procedural palms with the broad-leaved models.
+export const importedTree=(id,climate)=>isPalm(id,climate)?undefined:plant(`tree-${climate===3?0:climate}-${Math.abs(id)%7}`)
 // Shrubs share the leaf atlas. All three levels use the same material.
 export function importedFoliage(geometries,name){
   for(const geometry of geometries)levels.set(geometry,{imported:geometries})
@@ -98,6 +106,15 @@ export function treeCrown(id,climate=0){
   const imported=importedTree(id,climate)
   if(imported)return {canopy:importedFoliage(imported.krone,'crown'),tips:[]}
   const variant=id%7
+  if(isPalm(id,climate)){
+    const [near,far]=palmCrown(id),pair={near,far,woodland:far}
+    levels.set(near,pair)
+    levels.set(far,pair)
+    const canopy=new T.Mesh(far,frondMaterial())
+    canopy.name='crown'
+    canopy.castShadow=canopy.receiveShadow=true
+    return {canopy,tips:[]}
+  }
   let seed=(variant+1)*731
   const rand=()=> (seed=seed*16807%2147483647)/2147483647
   const tips=[],shoots=[]
@@ -105,6 +122,7 @@ export function treeCrown(id,climate=0){
   const base=new T.Color([0x728442,0x697f39,0x879746,0x607a41,0x75823c,0x758c40,0x798748][variant])
   if(climate===1)base.setHex([0x274947,0x345550,0x34534a][variant%3])
   if(climate===2)base.setHex([0x888039,0x777239,0x938449,0x707038][variant%4])
+  if(climate===3)base.setHex([0x3f7428,0x356a2a,0x4c7f2b,0x2f6030][variant%4])
   for(let i=0;i<24;i++){
     const a=variant+i*2.4+rand()*.53
     let radius=width*(.28+rand()*.42+1.24*Math.sqrt(1-i/24))
@@ -116,6 +134,10 @@ export function treeCrown(id,climate=0){
     }else if(climate===2){
       radius=width*1.94*Math.sqrt(1-t)
       y=height-.64+.22*t+rand()*.35-.2*Math.cos(a*3)
+    }else if(climate===3){
+      // Emergent trees spread a high, flat crown above the undergrowth.
+      radius*=1.42
+      y=y*1.18+.5
     }
     const tip=new T.Vector3(Math.sin(a)*radius,y,Math.cos(a)*radius)
     tips.push(tip)
@@ -123,6 +145,7 @@ export function treeCrown(id,climate=0){
     let size=.69+rand()*.52
     if(climate===1)size*=1.08-.66*t
     if(climate===2)size*=.65
+    if(climate===3)size*=1.22
     shoots.push({tip,size,angle:a,color})
   }
   const [near,paint]=foliage(shoots,false,climate)

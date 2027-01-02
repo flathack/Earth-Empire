@@ -1605,7 +1605,7 @@ test('continental town evolves twice without moving its foundation, recruits and
 
 test('plateau revision 5 is continental only and switching to a legacy map restores its slope',()=>{
   const game=createGame(2,arenaOptions),s=game.settings
-  assert.equal(s.terrainVersion,6)
+  assert.equal(s.terrainVersion,7)
   assert.equal(createGame(2,{...arenaOptions,mapSize:7}).settings.terrainVersion,4)
   assert.throws(()=>createGame(2,{...arenaOptions,mapSize:7,terrainVersion:5}),RangeError)
   worldSize(s)

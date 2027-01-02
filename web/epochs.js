@@ -62,7 +62,7 @@ export function settingsFor(input={},room,count){
        !Number.isInteger(mapPlayers)||mapPlayers<1||mapPlayers>8||
        count!==undefined&&count!==mapPlayers||
        ![3,kernel.terrain_version(),kernel.terrain_version_for(mapSize)].includes(terrainVersion)&&
-         !(mapSize>=8&&terrainVersion===5)||
+         !(mapSize>=8&&[5,6].includes(terrainVersion))||
        resourceVersion!==kernel.resource_version())throw new RangeError('settings')
     Object.assign(settings,{mapType:'generated',terrainKind,mapSize,mapPlayers,seed,terrainVersion,resourceVersion})
   }else if(input.mapType==='plains'){

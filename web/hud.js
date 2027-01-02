@@ -1,6 +1,7 @@
 import {matchRate} from './hud-time.js'
 import {portrait,portraitId} from './portraits.js'
 import {kernel} from './kernel.js'
+import {skyLabel} from './sky-state.js'
 
 const $=id=>document.getElementById(id)
 const text=(el,value)=>{if(el.textContent!==value)el.textContent=value}
@@ -75,4 +76,26 @@ export function idleCitizen(entities,player,cursor){
   for(const e of entities)if(e.owner===player&&e.type==='villager')
     next=kernel.next_idle_citizen(cursor,next,e.id,!!e.order)
   return next?entities.find(e=>e.id===next):null
+}
+
+// Season, time of day and weather. A click keeps the local view at a fair
+// spring morning, for example on a dim screen. The match is not affected.
+export function skyButton(read,lang){
+  const button=$('sky-time'),key='sky-cycle',en=lang==='en'
+  let on=localStorage.getItem(key)!=='off'
+  button.title=en?'Season, time of day and weather · Click for permanent daylight':
+    'Jahreszeit, Tageszeit und Wetter · Klick für dauerhaftes Tageslicht'
+  function show(){
+    const sky=read(on)
+    button.hidden=!sky
+    button.setAttribute('aria-pressed',String(on))
+    if(sky)text(button,on?skyLabel(sky,lang):en?'Daylight':'Tageslicht')
+  }
+  button.onclick=()=>{
+    on=!on
+    localStorage.setItem(key,on?'on':'off')
+    show()
+  }
+  show()
+  return setInterval(show,500)
 }

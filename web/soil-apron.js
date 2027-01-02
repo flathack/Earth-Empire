@@ -4,7 +4,7 @@ import * as T from 'three'
 // levelling slab on gentle ground and fades into the terrain. On a steep side
 // it drops inside the masonry, so the retaining wall stays visible there.
 const rings=[0,.06,.2,.38,.6,.85,1.15],wall=.42
-const shades={1:[.62,.63,.64],2:[1.22,1.04,.82]}
+const shades={1:[.62,.63,.64],2:[1.22,1.04,.82],3:[.92,.78,.6]}
 const materials=new Map()
 function material(climate){
   if(!materials.has(climate)){

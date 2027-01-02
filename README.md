@@ -38,6 +38,7 @@ docker compose up -d --build --wait
 - **Mehrspieler** öffnet einen Raum für zwei bis acht Plätze. Übernimm den vorgeschlagenen Namen oder gib den eines bestehenden Raums ein. Für eine gemeinsame Vorbereitung aktiviere die Teamwahl.
 - **Karteneditor** öffnet den eigenen Entwurf. Mit **Neues Szenario** beginnst du eine einzelne Karte mit einem veränderbaren Siegziel. Wähle eine Landschaft mit passenden Startplätzen, setze Einheiten, Ressourcen und Gebiete und passe die Regeln an. Exportiere einen bestehenden Entwurf, bevor du ihn durch Speichern oder Spielen ersetzt. Unter **Kartenform** wechselst du zum Kugelplaneten: Radius und Startwert wählen, Startplätze, Rohstoffe und Gebäude frei setzen und direkt gegen den Computer spielen.
 - **Steuerung und Ton** enthält getrennte Regler für Musik, Effekte und Einheitenstimmen. [Flussklang](docs/ton.md) startet mit der ersten Eingabe.
+- **[Lebendige Landschaften](docs/kartengenerator.md#lebendige-landschaften)** mit Bergen, Vulkanen, Wasserfällen, Dschungel, Wetter, Tageszeiten und Jahreszeiten gibt es auf **Zufallskarte → Kontinental**.
 - Für die neuen [Flusstäler](docs/kartengenerator.md#flusstäler) wähle **Zufallskarte → Kontinent → Kontinental** und Startwert **42**.
 
 ## Spiel und Inhalte

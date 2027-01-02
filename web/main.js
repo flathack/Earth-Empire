@@ -19,7 +19,7 @@ import {flightMessages,flightPanel,flightSummary,flightButtons,canDispatch} from
 import {actionArt,actionHelp} from './action-art.js'
 import {sightButton} from './occlusion.js'
 import {teamSignals} from './signals.js'
-import {matchHud,idleCitizen} from './hud.js'
+import {matchHud,idleCitizen,skyButton} from './hud.js'
 import {messageHistory} from './message-history.js'
 import {playMission} from './campaign.js'
 import {gameAudio} from './audio.js'
@@ -1430,6 +1430,7 @@ const updateMembers=memberPanel($('members'),$('member-page'),lang,id=>{
   refresh()
 })
 const updateHud=matchHud(lang,groupAction,selectIdle,scene.onFrameRate)
+skyButton(scene.sky,lang)
 function groupAction(slot,e){
   if(!game||observer()||graphicsLost||$('waiting').open)return
   if(e.shiftKey){

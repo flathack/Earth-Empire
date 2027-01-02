@@ -1,6 +1,6 @@
 // Pick the first visible surface on the near side of a ridge. Terrain and
 // commands use continuous world coordinates independent of mesh resolution.
-export function surfaceHit(ray,point,half,height){
+export function surfaceHit(ray,point,half,height,ceiling=20){
   let near=0,far=Infinity
   for(const axis of ['x','z']){
     const o=ray.origin[axis],d=ray.direction[axis]
@@ -22,10 +22,11 @@ export function surfaceHit(ray,point,half,height){
   const entering=gap(near)
   if(Math.abs(entering)<1e-8)return point
   if(entering<0)return null
-  // Only sample the part of the ray that can intersect the 0–20 m relief.
-  near=Math.max(near,(20-ray.origin.y)/ray.direction.y)
+  // Only sample the part of the ray that can intersect the relief.
+  near=Math.max(near,(ceiling-ray.origin.y)/ray.direction.y)
   while(near<far){
-    let end=Math.min(far,near+.4)
+    // No rock wall rises more than five metres per metre.
+    let end=Math.min(far,near+(ceiling>20?Math.max(.4,.17*gap(near)):.4))
     if(gap(end)<=1e-8){
       for(let i=0;i<16;i++){
         const mid=(near+end)/2
@@ -53,7 +54,7 @@ export function reliefChart(size,width,height,climate){
   const chart=document.createElement('canvas')
   chart.width=chart.height=size
   const ctx=chart.getContext('2d'),image=ctx.createImageData(size,size)
-  const land=[[100,116,69],[186,200,201],[195,160,103]][climate]
+  const land=[[100,116,69],[186,200,201],[195,160,103],[62,104,48]][climate]
   const sea=[51,105,127]
   const step=width/size
   for(let i=0;i<size*size;i++){

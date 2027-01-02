@@ -257,6 +257,10 @@ impl Terrain {
         } else {
             3.25
         };
+        // Cliffs are closed to walkers although they stand above the sea.
+        if !water && self.landmarks.near(x, z, span) {
+            return false;
+        }
         use Kind::*;
         let scale = match self.kind {
             Plains | Highlands => return !water,
@@ -286,6 +290,7 @@ impl Terrain {
         let valid = |a, b| {
             self.height(a, b)
                 .is_some_and(|h| if water { h < 0. } else { h > 0. })
+                && (water || !self.cliff(a, b))
         };
         valid(x, z)
             && (r == 0.
@@ -344,8 +349,10 @@ impl Terrain {
             let x = a[0] + t * dx;
             let z = a[1] + t * dz;
             [-1., 0., 1.].iter().all(|s| {
-                self.height(x + s * ox, z + s * oz)
+                let (x, z) = (x + s * ox, z + s * oz);
+                self.height(x, z)
                     .is_some_and(|h| if water { h < 0. } else { h > 0. })
+                    && (water || !self.cliff(x, z))
             })
         };
         (steps < 64 || passable(steps / 2)) && (1..steps).all(passable)

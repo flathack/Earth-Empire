@@ -181,7 +181,20 @@ function hoof(sweep){
     [.02,-.05,0,0,hooves,s*.017]],8)
 }
 
-export function deer(dead=false){
+// Herds differ by climate: red deer, reindeer, gazelles and dark jungle deer.
+const coats=[null,[[.62,1.5,2.9],1.12],[[1.35,1.95,2.1],.84],[[.66,.62,.66],1.06]]
+const tinted=new Map()
+function dyed(source,climate){
+  const key=source.uuid+climate
+  if(!tinted.has(key)){
+    const material=source.clone()
+    material.color.setRGB(...coats[climate][0]).multiply(source.color)
+    tinted.set(key,material)
+  }
+  return tinted.get(key)
+}
+
+export function deer(dead=false,climate=0){
   const root=new T.Group()
   const body=part(root,'body',trunk,0,0,0,'body')
   const neck=part(body,'mane',mane,0,.966,.433,'hals')
@@ -214,6 +227,14 @@ export function deer(dead=false){
       foot.rotation.x=-.19
     }
   }else deerPose(root,0,false,0)
+  if(coats[climate]){
+    root.scale.setScalar(coats[climate][1])
+    root.traverse(mesh=>{
+      if(!mesh.isMesh)return
+      mesh.userData.coat=source=>dyed(source,climate)
+      mesh.material=dyed(mesh.material,climate)
+    })
+  }
   return root
 }
 

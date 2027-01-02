@@ -20,7 +20,7 @@ $('number').textContent=t('Startwert','Seed')
 const form=document.querySelector('form'),fields=form.elements
 const types=landscapes[document.documentElement.lang]
 const sizes=mapSizes[document.documentElement.lang]
-const climate=t(['Gemäßigt','Winter','Wüste'],['Temperate','Winter','Desert'])
+const climate=t(['Gemäßigt','Winter','Wüste','Dschungel'],['Temperate','Winter','Desert','Jungle'])
 const labels=t('Stein|Eisen|Gold|Bäume|Städte|Kasernen|Bürger|Soldaten|Beeren|Wild|Fisch',
   'Stone|Iron|Gold|Trees|Towns|Barracks|Citizens|Soldiers|Berries|Deer|Fish').split('|')
 const colors=['#dad6c7','#cc8051','#ffcf49','#174129','#fff8de',null,null,null,'#a73742','#68361b','#6ef5ff']

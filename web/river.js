@@ -62,14 +62,14 @@ export function coastalPlane(bed){
   return plane
 }
 
-export function river(scene,grain,clock,lite,bed,waterVisible){
+export function river(scene,grain,clock,lite,bed,waterVisible,climate=0){
   const level=bed?0:-.32
   const mirror=new T.PerspectiveCamera()
   mirror.layers.set(1)
   const matrix=new T.Matrix4(),strength={value:0}
   const target=lite?null:new T.WebGLRenderTarget(640,360)
   const material=new T.MeshStandardMaterial({roughness:.36,transparent:!!bed})
-  material.customProgramCacheKey=()=>(lite?'river-sky':'river-planar')+(bed?'-coast':'')
+  material.customProgramCacheKey=()=>(lite?'river-sky':'river-planar')+(bed?'-coast':'')+(climate||'')
   material.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:grain}
     shader.uniforms.elapsed=clock
@@ -85,6 +85,18 @@ export function river(scene,grain,clock,lite,bed,waterVisible){
       uniform sampler2D grain,reflection;
       uniform float elapsed,mirrorStrength;
       uniform mat4 mirrorVP;
+      ${climate===1?`
+      // Broken plates: distance to the two nearest of the scattered centres.
+      vec2 plates(vec2 p){
+        vec2 cell=floor(p),near=vec2(9.);
+        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+          vec2 q=cell+vec2(i,j);
+          vec2 h=fract(sin(vec2(dot(q,vec2(127.1,311.7)),dot(q,vec2(269.5,183.3))))*43758.5453);
+          float d=length(q+.5+.42*sin(h*6.283+elapsed*.09)-p);
+          near=d<near.x?vec2(d,near.x):vec2(near.x,min(near.y,d));
+        }
+        return near;
+      }`:''}
     `+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
       vec2 p=riverPoint.xz;
       vec2 flow=p*vec2(.052,.15);
@@ -105,7 +117,7 @@ export function river(scene,grain,clock,lite,bed,waterVisible){
       float bubbles=smoothstep(.24,.74,.56*a.g+.44*b.g);
       float foam=shallow*(.53*wash+.39*crest)*bubbles;
       float shade=1.;
-      vec3 riverBed=mix(vec3(.006,.045,.072),vec3(.11,.18,.124),shore);
+      vec3 riverBed=mix(${climate===3?'vec3(.008,.085,.085),vec3(.1,.3,.2)':climate===2?'vec3(.008,.07,.11),vec3(.12,.27,.22)':'vec3(.006,.045,.072),vec3(.11,.18,.124)'},shore);
       `:`
       float shore=smoothstep(2.2,4.2,abs(p.y)+.65*(a.r-.5));
       float shade=.48+.52*smoothstep(4.5,5.45,abs(p.x));
@@ -119,9 +131,22 @@ export function river(scene,grain,clock,lite,bed,waterVisible){
       roughnessFactor=mix(roughnessFactor,.77,foam);
       // Reveal the actual wet gravel between breaking crests.
       diffuseColor.a=mix(smoothstep(0.,.115,max(0.,runup)),1.,min(1.,foam*2.));
+      ${climate===1?`
+      vec2 wander=.22*sin(p.yx*.31+1.7*sin(p*.083))+.12*sin(p.yx*.83);
+      vec2 cells=plates(p*.17+wander);
+      float crack=cells.y-cells.x,open=mix(.015,.62,smoothstep(.2,3.2,waterDepth+2.*wander.x));
+      float floe=smoothstep(open,open+.05,crack)*(1.-smoothstep(2.7,3.3,waterDepth+2.*wander.y))*step(0.,waterDepth);
+      float rim=smoothstep(open+.16,open+.02,crack);
+      vec3 iceTone=mix(vec3(.62,.74,.81),vec3(.3,.56,.68),rim*.55)*(.84+.3*texture2D(grain,p*.09).g);
+      diffuseColor.rgb=mix(diffuseColor.rgb,iceTone,floe);
+      diffuseColor.a=mix(diffuseColor.a,1.,floe);
+      roughnessFactor=mix(roughnessFactor,.6,floe);
+      normal=normalize(mix(normal,mat3(viewMatrix)*vec3(0.,1.,0.),floe));
+      `:''}
       `:''}
       float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
       float reflectance=.075+.69*pow(grazing,3.);
+      ${climate===1&&bed?'reflectance*=1.-.85*floe;':''}
       vec3 reflected=vec3(.34,.51,.63);
       ${lite?'':`
         vec4 projected=mirrorVP*vec4(riverPoint,1.);

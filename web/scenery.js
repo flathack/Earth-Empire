@@ -168,7 +168,7 @@ export function sceneryDetail(node,distance,lite=false){
     const level=part.levels[pickLevel(distance,now,lite?[0,20]:[16,48])]
     if(mesh.geometry===level.geometry)return
     mesh.geometry=level.geometry
-    mesh.material=level.material
+    mesh.material=mesh.userData.coat?.(level.material)??level.material
   })
 }
 // Move to a finer level at the limit and to a coarser one 8 % beyond it.

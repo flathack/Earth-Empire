@@ -61,6 +61,7 @@ import {fishingModel,dockPose,fishingPose} from './fishing.js'
 import {deer,deerSample,animateDeer,beginDeerFall,animateDeerFall} from './deer.js'
 import {wildlife} from './wildlife.js'
 import {fog} from './fog.js'
+import {calmSeason,skyState,snowy} from './sky-state.js'
 import * as T from 'three'
 import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
@@ -133,7 +134,10 @@ export async function view(canvas,map,onRecovered,measure){
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias=.035
   sun.shadow.bias=-.0002
-  scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
+  const dome=new T.HemisphereLight(0xf1f6ff,0xa69578,1.45)
+  scene.add(sun,sun.target,dome)
+  // Older maps keep their permanent afternoon light.
+  let heavens,skyOn=true,skyReport
   const external=new URLSearchParams(location.search).get('modelle')==='1'
   const [buildTerrain,procedural,assets,base]=await Promise.all([
     prepareLandscape(lite),models(),localBuildings(renderer),actorBase(),external&&prepareScenery(renderer)
@@ -176,6 +180,8 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const first=scene.children.length
     terrain=buildTerrain(scene,settings)
+    calmSeason()
+    if(terrain.climate!==undefined)heavens=skyState(scene,sun,dome,{climate:terrain.climate,seed,lite})
     if(!plains&&!generated){
       animals=wildlife(scene)
       moored=[scene.getObjectByName('fishing-skiff'),scene.getObjectByName('mooring')]
@@ -387,7 +393,7 @@ export async function view(canvas,map,onRecovered,measure){
     for(const f of state.disasters??[])show(f,patterns[f.kind].radius,f.kind==='volcano'?0xff7834:f.kind==='hurricane'?0x92eef8:f.kind==='storm'?(state.faith>=3?0xff532e:0x9bd5ff):0xf6965a)
     for(;count<circles.length;count++)circles[count].visible=false
   }
-  let tickAt=0,crowded=false,chartDirty=true,resourceChartDirty=true
+  let woodsDirty=false,tickAt=0,crowded=false,chartDirty=true,resourceChartDirty=true
   // Only the local player receives their preset. Never infer hidden enemy bonuses.
   function schedulePreload(state,viewer,byId,source=animated){
     if(recording||viewer<0)return
@@ -525,7 +531,7 @@ export async function view(canvas,map,onRecovered,measure){
       const heritage=(type==='villager'||type==='soldier'||specialist(type))?wardrobe(state.players?.[e.owner]?.civilization):0
       if(rebuild||type==='navalYard'&&!!old?.userData.oceanYard!==(state.submarines===4)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)||old&&assets?.arrived(old,e,epoch,state)){
         const animal=type==='deer'||type==='carcass'
-        const node=animal?deer(type==='carcass'):
+        const node=animal?deer(type==='carcass',generated?.terrainVersion>=7?climate:0):
           model(e,state,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
         if(type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??id*2.4
@@ -566,6 +572,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(e.arena||e.housing||type==='barracks'||type==='archery'||type==='hospital'||type==='temple'||type==='university'||type==='granary'||type==='farm')mark.scale.setScalar(footprint(e))
         if(type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
         node.userData.ring=mark
+        if(heavens&&isBuilding(type))snowy(node)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(id,node)
         if(resource){
           fixResourcePose(node)
@@ -688,6 +695,8 @@ export async function view(canvas,map,onRecovered,measure){
       }
     }
     if(resourcesChanged||resources.length!==resourceCount){
+      resources.length=resourceCount
+      woodsDirty=true
       forest.invalidate()
       resourceChartDirty=true
     }
@@ -868,7 +877,7 @@ export async function view(canvas,map,onRecovered,measure){
   canvas.addEventListener('pointerleave',()=>{overMap=false})
   const sitePoint=new T.Vector3()
   function terrainHit(point){
-    if(generated)return surfaceHit(ray.ray,point,width/2,height)
+    if(generated)return surfaceHit(ray.ray,point,width/2,height,generated.terrainVersion>=7?130:20)
     plane.constant=0
     if(!ray.ray.intersectPlane(plane,point))return null
     if(plains)for(let i=0;i<3;i++){
@@ -1165,11 +1174,16 @@ export async function view(canvas,map,onRecovered,measure){
     const base=cameraPitch(center,distance,s,c,game?.entities??[],game?.players)
     const desired=generated?hillPitch(center,distance,s,c,base,height):base
     if(generated)scene.fog.density=Math.min(.009,.63/distance)
+    if(heavens)scene.fog.density=Math.min(.006,.34/distance)
     lift=Math.max(desired,desired+(lift-desired)*Math.exp(-dt*7))
     const pitch=lift
     camera.position.set(s*Math.cos(pitch),Math.sin(pitch),c*Math.cos(pitch)).multiplyScalar(distance).add(center)
     camera.lookAt(center)
-    sun.position.set(-34,46,22).add(center);sun.target.position.copy(center)
+    if(heavens){
+      const tick=!game?0:recording?world/100:game.tick+T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)*(game.liveRate??1)/100,0,1)
+      skyReport=heavens(tick*.1/(game?.liveRate??1),world*.001,center,skyOn)
+    }else sun.position.set(-34,46,22).add(center)
+    sun.target.position.copy(center)
     if(game){
       measure?.('animation')
       const liveRate=game.liveRate??1
@@ -1336,6 +1350,7 @@ export async function view(canvas,map,onRecovered,measure){
     nextRender=ms+frameMs
     measure?.('terrain')
     const cell=Math.round(center.x/48)+1000*Math.round(center.z/48)
+    if(woodsDirty&&terrain.woods){terrain.woods(resources.filter(node=>node.userData.type==='tree'));woodsDirty=false}
     if(terrain&&wearCell!==cell){terrain.wear.flat(yards,center);wearCell=cell}
     animals?.(world*.001,camera);terrain?.(world*.001,renderer,camera,center)
     measure?.('occlusion')
@@ -1371,5 +1386,5 @@ export async function view(canvas,map,onRecovered,measure){
   })
   return {previewCitizens(canvas,choice,seat,epoch,portraitGroup){
     if(!contextLost())civicPortrait(renderer,canvas,choice,colors[seat],epoch,portraitGroup)
-  },onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,siteTurn,wallAnchor,runwayAnchor,march:marchView(scene,height),preloadState:()=>({queued:preloadQueue.length,done:preloadDone,failed:preloadFailed})}
+  },onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,sky(on){if(on!==undefined)skyOn=on;return heavens&&skyReport},flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,siteTurn,wallAnchor,runwayAnchor,march:marchView(scene,height),preloadState:()=>({queued:preloadQueue.length,done:preloadDone,failed:preloadFailed})}
 }

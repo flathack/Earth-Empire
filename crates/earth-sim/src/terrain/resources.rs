@@ -106,7 +106,7 @@ impl Terrain {
         // Cell order never affects the RNG or placement order.
         let spacing = if self.valleys { 18. } else { 10. };
         let stride = (self.width / spacing).ceil() as usize + 2;
-        let mut cells = vec![Vec::<[f64; 2]>::new(); stride * stride];
+        let mut cells = vec![Vec::<([f64; 2], bool)>::new(); stride * stride];
         // A tree can sit up to sqrt(2) * 3.8 m from a random grove centre.
         // Leave the entire new plateau free of extra deposits and groves.
         let clearing = if self.valleys {
@@ -119,19 +119,23 @@ impl Terrain {
         let mut count = 0;
         let area = if self.valleys { 4600. } else { 1000. };
         let target = (self.width * self.width / area) as usize;
-        for _ in 0..target * 10 {
+        // Woods grow together in revision 7, so more candidates are refused.
+        let mut wood = 0;
+        for _ in 0..target * if self.vivid { 40 } else { 10 } {
             if count == target {
                 break;
             }
             let [x, z] = [rng.draw(), rng.draw()].map(|u| (u - 0.5) * (self.width - 10.));
             let [i, j] = [x, z].map(|v| ((v + self.width / 2.) / spacing) as usize + 1);
             let cell = j * stride + i;
+            let woodland = self.vivid && self.woodland(x, z);
             if self
                 .starts
                 .iter()
                 .any(|[a, b]| (x - a).hypot(z - b) < clearing)
                 || [cell - stride, cell, cell + stride].into_iter().any(|c| {
-                    cells[c - 1..=c + 1].iter().flatten().any(|[a, b]| {
+                    cells[c - 1..=c + 1].iter().flatten().any(|([a, b], tree)| {
+                        let spacing = if woodland && *tree { 11.5 } else { spacing };
                         (x - a).abs() < spacing
                             && (z - b).abs() < spacing
                             && (x - a).hypot(z - b) < spacing
@@ -142,6 +146,7 @@ impl Terrain {
             }
             let Some(h) = self.height(x, z) else { continue };
             if h < 0.6
+                || (self.vivid && (self.quarter(x, z, 0.) || !self.surface([x, z], 4.5, false)))
                 || RING.iter().any(|[a, b]| {
                     !self
                         .height(x + 2.6 * a, z + 2.6 * b)
@@ -150,7 +155,21 @@ impl Terrain {
             {
                 continue;
             }
-            let kind = if self.valleys {
+            let kind = if self.vivid {
+                // Two thirds of the sites form connected woods with clearings.
+                if wood * 3 < (count + 1) * 2 {
+                    if !woodland {
+                        continue;
+                    }
+                    wood += 1;
+                    Tree
+                } else {
+                    if woodland {
+                        continue;
+                    }
+                    [Stone, Iron, Gold][(count - wood) % 3]
+                }
+            } else if self.valleys {
                 // A broad forest belt follows the seed. Ore is biased towards
                 // rock outcrops, with scattered deposits on lowland maps.
                 let band = super::noise(self.seed ^ 0x464f5245, x / 94., z / 94.);
@@ -168,7 +187,7 @@ impl Terrain {
             } else {
                 [Stone, Iron, Gold, Tree][count % 4]
             };
-            cells[cell].push([x, z]);
+            cells[cell].push(([x, z], matches!(kind, Tree)));
             count += 1;
             rows.extend([kind as u32 as f64, x, z]);
             if matches!(kind, Tree) {
@@ -192,6 +211,7 @@ impl Terrain {
                         && RING
                             .iter()
                             .all(|[a, b]| self.height(px + a, pz + b).is_some_and(|h| h > 0.3))
+                        && !self.cliff(px, pz)
                     {
                         grove.push([px, pz]);
                         rows.extend([Tree as u32 as f64, px, pz]);
@@ -212,6 +232,9 @@ impl Terrain {
             };
             rows.extend([Deer as u32 as f64, x + dx, z + dz])
         }
+        if self.vivid {
+            self.herds(&mut rows);
+        }
         if !matches!(self.kind, Landscape::Highlands | Landscape::Plains) {
             let mut shoals: Vec<[f64; 2]> = vec![];
             for &origin in &self.starts {
@@ -222,6 +245,81 @@ impl Terrain {
             }
         }
         rows
+    }
+
+    /// Open ground for a second neighbourhood, from every town towards the
+    /// centre of the map.
+    pub(super) fn quarter(&self, x: f64, z: f64, reach: f64) -> bool {
+        self.quarter_distance(x, z) < 30. + reach
+    }
+
+    /// Distance to the nearest axis from a town towards the map centre.
+    pub(super) fn quarter_distance(&self, x: f64, z: f64) -> f64 {
+        self.starts.iter().fold(f64::INFINITY, |nearest, [a, b]| {
+            let length = a.hypot(*b).max(1.);
+            let (u, v) = (-a / length, -b / length);
+            let (dx, dz) = (x - a, z - b);
+            let along = dx * u + dz * v;
+            let beyond = along - along.clamp(0., 134.);
+            nearest.min(beyond.hypot(dz * u - dx * v))
+        })
+    }
+
+    /// Large connected woods, denser in the jungle and sparse in the desert.
+    fn woodland(&self, x: f64, z: f64) -> bool {
+        let wide = super::noise(self.seed ^ 0x464f5245, x / 132., z / 132.);
+        let gaps = super::noise(self.seed ^ 0x474c4144, x / 37., z / 37.);
+        let level = match self.climate {
+            3 => -0.12,
+            2 => 0.34,
+            _ => 0.1,
+        };
+        wide + 0.34 * gaps > level
+    }
+
+    /// Herds graze in open country, away from the towns. Each animal is an
+    /// ordinary huntable deer.
+    fn herds(&self, rows: &mut Vec<f64>) {
+        let mut rng = Stream(self.seed ^ 0x48455244);
+        let area = self.width * self.width / (2048. * 2048.);
+        let target = (area * if self.climate == 2 { 13. } else { 20. }) as usize;
+        let mut herds: Vec<[f64; 2]> = Vec::new();
+        for _ in 0..target * 30 {
+            if herds.len() == target {
+                break;
+            }
+            let p = [rng.draw(), rng.draw()].map(|u| (u - 0.5) * (self.width - 60.));
+            if self.woodland(p[0], p[1])
+                || self
+                    .starts
+                    .iter()
+                    .any(|s| (s[0] - p[0]).hypot(s[1] - p[1]) < 70.)
+                || herds
+                    .iter()
+                    .any(|h| (h[0] - p[0]).hypot(h[1] - p[1]) < 130.)
+                || !self.surface(p, 10., false)
+                || !self.site(p, 8.)
+            {
+                continue;
+            }
+            herds.push(p);
+            let mut herd: Vec<[f64; 2]> = Vec::new();
+            for _ in 0..40 {
+                if herd.len() == 5 {
+                    break;
+                }
+                let at = p.map(|v| v + 15. * (rng.draw() - 0.5));
+                // Grazing steps reach 1.2 m to either side.
+                if herd
+                    .iter()
+                    .all(|h| (h[0] - at[0]).abs() > 3.2 || (h[1] - at[1]).abs() > 1.8)
+                    && self.surface(at, 2., false)
+                {
+                    herd.push(at);
+                    rows.extend([Kind::Deer as u32 as f64, at[0], at[1]]);
+                }
+            }
+        }
     }
 
     fn shoal(&self, [x, z]: [f64; 2], others: &[[f64; 2]]) -> Option<[f64; 2]> {

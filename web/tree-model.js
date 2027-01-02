@@ -2,6 +2,7 @@ import {crownDetail,importedTree,treeLimits} from './crown.js'
 import {barkMaterial,pickLevel,sceneryDetail} from './scenery.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
+import {isPalm,palmStem} from './palm.js'
 import {surfaceLayers} from './surface.js'
 
 const variants=new WeakMap()
@@ -39,6 +40,12 @@ function timber(id,tips,near,climate){
       }
     }
   }
+  if(!tips){
+    // A slender ringed stem leans and ends below the fronds.
+    const steps=near?[-.03,.02,.06,.12,.2,.3,.4,.5,.6,.7,.8,.9,1]:[-.03,.1,.35,.7,1]
+    limb(steps.map(t=>palmStem(id,t)),steps.map((t,i)=>(t<.03?.25:.155-.05*t)*(near&&i%2?1.09:1)),near?12:6)
+    return shape()
+  }
   const bend=y=>point(.12*(Math.sin(y*1.4+phase)-Math.sin(phase)),y,.055*y*Math.cos(phase))
   const levels=near?[-.21,.04,.32,.72,1.3,1.85,2.4,3.2,4.35]:[-.21,.52,1.85,3.2,4.35]
   limb(levels.map(bend),near?[.46,.375,.29,.238,.218,.2,.153,.104,.021]:[.4,.25,.2,.104,.021],near?20:8,true)
@@ -62,10 +69,13 @@ function timber(id,tips,near,climate){
       limb([elbow,twig],[.035,.007],4)
     }
   }
-  const geo=new T.BufferGeometry()
-  for(const [key,data] of Object.entries({position:pos,normal:norm,uv,color:colors}))
-    geo.setAttribute(key,new T.Float32BufferAttribute(data,key==='uv'?2:3))
-  return geo.setIndex(indices)
+  return shape()
+  function shape(){
+    const geo=new T.BufferGeometry()
+    for(const [key,data] of Object.entries({position:pos,normal:norm,uv,color:colors}))
+      geo.setAttribute(key,new T.Float32BufferAttribute(data,key==='uv'?2:3))
+    return geo.setIndex(indices)
+  }
 }
 
 export function treeWood(id,tips,climate=0){
@@ -76,6 +86,9 @@ export function treeWood(id,tips,climate=0){
     mesh.name='trunk'
     mesh.castShadow=mesh.receiveShadow=true
     return mesh
+  }
+  if(isPalm(id,climate)){
+    tips=null
   }
   if(!bark){
     bark=new T.MeshStandardMaterial(surfaceLayers(kernel.bark_surface()))

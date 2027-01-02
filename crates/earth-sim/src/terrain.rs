@@ -4,6 +4,7 @@ mod arena;
 pub(crate) use arena::housing_edge;
 pub use arena::{arena_radius, barracks_radius, housing_radius, housing_tag};
 pub mod expedition;
+pub mod features;
 pub mod fields;
 pub mod fleet;
 mod harbor;
@@ -65,6 +66,9 @@ pub struct Terrain {
     pub climate: u32,
     plateau_radius: f64,
     valleys: bool,
+    /// Revision 7 and later: landmarks, dunes, woods and herds.
+    vivid: bool,
+    landmarks: features::Landmarks,
     seed: u32,
     travel: std::sync::Mutex<travel::Edges>,
 }
@@ -115,6 +119,19 @@ fn climate(seed: u32, revision: u32) -> Option<u32> {
                 2
             })
         }
+        7 => {
+            let below = |draw: u32, pct: u64| u64::from(draw) * 100 < (pct << 32);
+            let second = mix(seed ^ 0x42494f4d);
+            Some(if below(first, 40) {
+                0
+            } else if below(second, 35) {
+                1
+            } else if below(second, 65) {
+                2
+            } else {
+                3
+            })
+        }
         _ => None,
     }
 }
@@ -133,8 +150,12 @@ impl Terrain {
     ) -> Option<Self> {
         // Only new continental maps need extra level building ground.
         // Old saves and authored scenarios keep their original shorelines.
-        let wide = matches!(revision, 5 | 6) && matches!(size, 8 | 9);
-        let climate = climate(seed, if wide { VERSION } else { revision })?;
+        let wide = matches!(revision, 5..=7) && matches!(size, 8 | 9);
+        let climate = match revision {
+            5 | 6 if wide => climate(seed, VERSION),
+            7 if !wide => None,
+            _ => climate(seed, revision),
+        }?;
         let kind = *KINDS.get(kind as usize)?;
         let width = *WIDTH.get(size as usize)?;
         if !(1..=8).contains(&seats) {
@@ -152,16 +173,32 @@ impl Terrain {
                     .map(|v| v * width * radius)
             })
             .collect();
-        Some(Self {
+        let mut map = Self {
             kind,
             width,
             starts,
             climate,
-            valleys: revision == 6,
+            valleys: wide && revision >= 6,
+            vivid: revision == 7,
+            landmarks: Default::default(),
             plateau_radius: if wide { 26. } else { 11.5 },
             seed,
             travel: Default::default(),
-        })
+        };
+        if map.vivid {
+            map.raise_landmarks();
+        }
+        Some(map)
+    }
+
+    fn ceiling(&self) -> f64 {
+        if self.vivid {
+            130.
+        } else if self.valleys {
+            48.
+        } else {
+            20.
+        }
     }
 
     /// The shoreline is the zero contour. Negative heights are submerged.
@@ -179,13 +216,9 @@ impl Terrain {
                 * (raw / 4.).clamp(0., 1.);
         let t = ((distance - self.plateau_radius) / span).clamp(0., 1.);
         if t == 1. {
-            return Some(raw.clamp(-6., if self.valleys { 48. } else { 20. }));
+            return Some(raw.clamp(-6., self.ceiling()));
         }
-        Some(
-            plateau
-                + (raw.clamp(-6., if self.valleys { 48. } else { 20. }) - plateau)
-                    * (t * t * (3. - 2. * t)),
-        )
+        Some(plateau + (raw.clamp(-6., self.ceiling()) - plateau) * (t * t * (3. - 2. * t)))
     }
 
     /// Raw elevation, distance to the nearest start and its plateau height.
@@ -245,7 +278,41 @@ impl Terrain {
         } else {
             raw
         };
+        let raw = if self.vivid && raw > 0. {
+            let dunes = if self.climate == 2 {
+                self.dunes(x, z, raw, distance)
+            } else {
+                0.
+            };
+            self.landmarks.height(x, z, raw + dunes)
+        } else {
+            raw
+        };
         (raw, distance, plateau)
+    }
+
+    // Long crescent dunes with a gentle windward side.
+    fn dunes(&self, x: f64, z: f64, base: f64, distance: f64) -> f64 {
+        let ease = |v: f64| {
+            let t = v.clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        let bend = 2.4 * noise(self.seed ^ 0x44554e45, x / 90., z / 90.);
+        let phase = (x * 0.83 + z * 0.56) / 46. + bend;
+        let t = phase - phase.floor();
+        let crest = if t < 0.72 {
+            ease(t / 0.72)
+        } else {
+            ease((1. - t) / 0.28)
+        };
+        let field = ease(noise(self.seed ^ 0x53414e44, x / 260., z / 260.) * 1.6 + 0.35);
+        // Keep the future residential quarter level enough to build on.
+        let open = if distance < 230. {
+            ease((distance - 46.) / 60.) * ease((self.quarter_distance(x, z) - 30.) / 60.)
+        } else {
+            1.
+        };
+        3.1 * crest * field * open * ease((base - 1.4) / 3.)
     }
 
     // Broad folds with smaller rock spurs. Keep coastal shallows and the
@@ -285,7 +352,7 @@ impl Terrain {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn terrain_version_for(size: u32) -> u32 {
-    if matches!(size, 8 | 9) { 6 } else { VERSION }
+    if matches!(size, 8 | 9) { 7 } else { VERSION }
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -987,6 +1054,10 @@ pub(crate) mod wasm {
 
     thread_local! {static SPAWNS:RefCell<Vec<f64>>=const{RefCell::new(Vec::new())};}
 
+    pub(crate) fn active<T>(read: impl FnOnce(&Terrain) -> T) -> Option<T> {
+        ACTIVE.with_borrow(|t| t.as_ref().map(read))
+    }
+
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_rows(large: bool) -> usize {
         ACTIVE.with_borrow(|active| {
@@ -1032,6 +1103,7 @@ pub(crate) mod wasm {
                     && t.seed == next.seed
                     && t.climate == next.climate
                     && t.valleys == next.valleys
+                    && t.vivid == next.vivid
                     && t.plateau_radius == next.plateau_radius
             };
             if !current.as_ref().is_some_and(|t| matches(t, &next)) {
