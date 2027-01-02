@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {cloudChart,cloudStage,cloudTurn,moisture,planetState,planetTime,snowLine,woodland} from './planet-climate.js'
 import {lightning,planetSun,seasonAt,smooth} from './world-clock.js'
+import {sighted} from './globe-land.js'
 import {calmSeason,precipitation,seasonUniforms} from './sky-state.js'
 
 const W=384,H=192,FW=256,FH=128
@@ -11,19 +12,6 @@ const texture=(w,h)=>{
   map.wrapS=T.RepeatWrapping
   map.magFilter=map.minFilter=T.LinearFilter
   return map
-}
-
-// Keep an effect inside the area the player currently sees.
-export function sighted(material,{vision,viewport}){
-  const compile=material.onBeforeCompile,key=material.customProgramCacheKey()
-  material.customProgramCacheKey=()=>key+'-sighted'
-  material.onBeforeCompile=(shader,renderer)=>{
-    compile.call(material,shader,renderer)
-    Object.assign(shader.uniforms,{vision,viewport})
-    shader.fragmentShader='uniform sampler2D vision; uniform vec2 viewport;\n'+shader.fragmentShader
-      .replace('void main() {','void main() {\n  if(texture2D(vision,gl_FragCoord.xy/viewport).r<.62)discard;')
-  }
-  return material
 }
 
 // Turns the planet through its day and year. The server only contributes
@@ -145,7 +133,7 @@ export function globeSky({scene,sphere,camera,uniforms,sun,sky,software}){
         shower.clear()
         for(const part of parts){part.geometry.dispose();part.material.dispose()}
         parts=precipitation(drops,amount,1/radius)
-        for(const {material} of parts)sighted(material,uniforms)
+        for(const {material} of parts)sighted(material,uniforms,.62)
         shower.add(...parts)
         shower.scale.setScalar(1/radius)
         scale=radius

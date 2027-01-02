@@ -7,7 +7,7 @@ use super::{
     Body, Pose, Vector, cross,
     field::{Footprint, Formation, Structure, discs_collide, foundations_overlap},
     sector::Address,
-    settlement::{self, camps},
+    settlement::{self, camps_on},
     surface::Surface,
     unit,
 };
@@ -28,6 +28,7 @@ use crate::construction::house_stat;
 pub use morale::MoraleMode;
 mod pursuit;
 mod scenario;
+mod woods;
 mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
 
@@ -611,6 +612,9 @@ pub struct SystemSnapshot {
     pub setup: Option<Setup>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scenario: Vec<[i32; 3]>,
+    /// Absent in older matches without mountains and woods.
+    #[serde(default, skip_serializing_if = "bare")]
+    pub landscape: u8,
     pub seed: u32,
     pub tick: u64,
     pub next_entity_id: u32,
@@ -639,6 +643,7 @@ pub struct System {
     morale_mode: Option<MoraleMode>,
     setup: Option<Setup>,
     scenario: Vec<[i32; 3]>,
+    landscape: u8,
     seed: u32,
     tick: u64,
     next_entity_id: u32,
@@ -672,6 +677,10 @@ pub enum CommandError {
     QueueFull,
     PopulationFull,
     AgeUnavailable,
+}
+
+fn bare(landscape: &u8) -> bool {
+    *landscape == 0
 }
 
 pub fn transit_ticks(from_body: u32, to_body: u32) -> u32 {
@@ -744,6 +753,25 @@ impl System {
         profile: EpochProfile,
         scenario: Vec<[i32; 3]>,
     ) -> Option<Self> {
+        Self::with_landscape(seed, seats, ai_mask, epoch, radius, profile, scenario, 0)
+    }
+
+    /// Landscape 1 adds mountains and woods around the towns. Custom layouts
+    /// keep the open ground their author has planned with.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_landscape(
+        seed: u32,
+        seats: u8,
+        ai_mask: u8,
+        epoch: u8,
+        radius: u32,
+        profile: EpochProfile,
+        scenario: Vec<[i32; 3]>,
+        landscape: u8,
+    ) -> Option<Self> {
+        if landscape > 1 || landscape == 1 && !scenario.is_empty() {
+            return None;
+        }
         if !Self::playable_radius(radius) {
             return None;
         }
@@ -768,15 +796,15 @@ impl System {
             },
         ];
         let home_camps = if scenario.is_empty() {
-            camps(bodies[0].body()?, seed, u32::from(seats))?
+            camps_on(bodies[0].body()?, seed, u32::from(seats), landscape)?
         } else {
             if seats != 2 || ai_mask != 2 || !(3..15).contains(&epoch) {
                 return None;
             }
             scenario::starts(bodies[0].body()?, seed, &scenario)?
         };
-        let moon_camps = camps(bodies[1].body()?, seed, u32::from(seats))?;
-        let second_camps = camps(bodies[2].body()?, seed, u32::from(seats))?;
+        let moon_camps = camps_on(bodies[1].body()?, seed, u32::from(seats), landscape)?;
+        let second_camps = camps_on(bodies[2].body()?, seed, u32::from(seats), landscape)?;
 
         let space_flight = epoch >= 15;
         let players = (0..seats)
@@ -825,6 +853,7 @@ impl System {
             morale_mode: None,
             setup: None,
             scenario,
+            landscape,
             expedition_ai: ai_mask != 0,
             second_planet_ai: ai_mask != 0 && profile.expansion(),
             version: if profile == EpochProfile::Base {
@@ -851,6 +880,7 @@ impl System {
         if epoch < 15 {
             system.populate_ages(&home_camps, &moon_camps, &second_camps);
             system.append_objects()?;
+            system.plant_woods(&[&home_camps, &second_camps]);
             return Some(system);
         }
         for (seat, camp) in home_camps.iter().enumerate() {
@@ -892,6 +922,7 @@ impl System {
                 }
             }
         }
+        system.plant_woods(&[&home_camps, &second_camps]);
         Some(system)
     }
 
@@ -910,6 +941,7 @@ impl System {
             morale_mode: self.morale_mode,
             setup: self.setup,
             scenario: self.scenario.clone(),
+            landscape: self.landscape,
             expedition_ai: self.expedition_ai,
             second_planet_ai: self.second_planet_ai,
             seed: self.seed,
@@ -1004,9 +1036,14 @@ impl System {
         }
         self.shared_sites = enabled;
         if enabled && self.version == 2 {
-            for (seat, camp) in camps(self.body(0)?, self.seed, self.players.len() as u32)?
-                .iter()
-                .enumerate()
+            for (seat, camp) in camps_on(
+                self.body(0)?,
+                self.seed,
+                self.players.len() as u32,
+                self.landscape,
+            )?
+            .iter()
+            .enumerate()
             {
                 let (_, pose) = camp.entities.iter().find(|(kind, _)| *kind == 5)?;
                 self.spawn(Some(seat as u8), EntityKind::Barracks, *pose);
@@ -1071,7 +1108,7 @@ impl System {
                 // from the town. Leave the approaches to the main deposits clear.
                 let home = self.body(0)?;
                 let sites = if self.scenario.is_empty() {
-                    camps(home, self.seed, self.players.len() as u32)?
+                    camps_on(home, self.seed, self.players.len() as u32, self.landscape)?
                 } else {
                     scenario::starts(home, self.seed, &self.scenario)?
                 };
@@ -1143,7 +1180,8 @@ impl System {
         {
             return None;
         }
-        if !matches!(snapshot.navigation, None | Some(1..=5))
+        if snapshot.landscape > 1
+            || !matches!(snapshot.navigation, None | Some(1..=5))
             || !(1..=VERSION).contains(&snapshot.version)
             || snapshot.second_planet_ai && !snapshot.expedition_ai
             || snapshot.bodies.is_empty()
@@ -1272,7 +1310,9 @@ impl System {
                         .iter()
                         .zip(target_up)
                         .any(|(a, b)| (a - b).abs() > 1e-10)
-                    || Surface::new(body, snapshot.seed).height(target_up)? <= 0.0
+                    || Surface::with_landscape(body, snapshot.seed, snapshot.landscape)
+                        .height(target_up)?
+                        <= 0.0
                 {
                     return None;
                 }
@@ -1319,6 +1359,7 @@ impl System {
             morale_mode: snapshot.morale_mode,
             setup: snapshot.setup,
             scenario: snapshot.scenario,
+            landscape: snapshot.landscape,
             expedition_ai: snapshot.expedition_ai,
             second_planet_ai: snapshot.second_planet_ai,
             seed: snapshot.seed,
@@ -1379,8 +1420,17 @@ impl System {
         self.bodies.iter().find(|b| b.id == body_id)?.body()
     }
 
+    /// 0 for old matches and scenarios, 1 with mountains and woods.
+    pub fn landscape(&self) -> u8 {
+        self.landscape
+    }
+
     pub fn surface(&self, body_id: u32) -> Option<Surface> {
-        Some(Surface::new(self.body(body_id)?, self.seed))
+        Some(Surface::with_landscape(
+            self.body(body_id)?,
+            self.seed,
+            self.landscape,
+        ))
     }
 
     pub fn entity(&self, id: u32) -> Option<&Entity> {
@@ -1502,7 +1552,12 @@ impl System {
     /// and colonization tests (uses `settlement::camps`).
     pub fn dry_landing_pose(&self, body_id: u32, seat_index: usize) -> Option<Pose> {
         let body = self.body(body_id)?;
-        let sites = camps(body, self.seed, u32::from(self.players.len() as u8))?;
+        let sites = camps_on(
+            body,
+            self.seed,
+            u32::from(self.players.len() as u8),
+            self.landscape,
+        )?;
         sites.get(seat_index).map(|c| c.centre)
     }
 
@@ -2143,7 +2198,7 @@ impl System {
     fn step_production_v1(&mut self) {
         let mut spawned = Vec::new();
         let bodies = self.bodies.clone();
-        let seed = self.seed;
+        let (seed, landscape) = (self.seed, self.landscape);
         for entity in &mut self.entities {
             if entity.hp <= 0 || entity.queue.is_empty() {
                 continue;
@@ -2162,7 +2217,7 @@ impl System {
                     .and_then(|b| b.body())
                     && let Some(centre) = entity.pose(body)
                 {
-                    let surface = Surface::new(body, seed);
+                    let surface = Surface::with_landscape(body, seed, landscape);
                     let exit = settlement::offset(centre, 0.0, -(entity.kind.footprint() + 1.2));
                     let pose = if surface.height(exit.up()).is_some_and(|h| h > 0.0) {
                         exit
@@ -2693,6 +2748,10 @@ impl System {
                     mix_u64(0x47524f5645);
                 }
             }
+        }
+        if self.landscape > 0 {
+            mix_u64(0x4c414e44);
+            mix_u64(u64::from(self.landscape));
         }
         if !self.scenario.is_empty() {
             mix_u64(0x45444954);

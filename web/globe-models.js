@@ -10,6 +10,7 @@ import {pose,detail,useFigures} from './people.js'
 import {actorBase} from './actor-preview.js'
 import {figureAssets} from './figure-assets.js'
 import {treeDetail} from './tree-model.js'
+import {sighted} from './globe-land.js'
 import {releaseRig} from './rig.js'
 import {snowy} from './sky-state.js'
 
@@ -28,9 +29,9 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   // The atlas triangles can fall several decimetres below the true surface.
   // Project shadows onto a fine spherical cap centred on the camera target.
   const cap=new T.PlaneGeometry(1,1,100,100)
-  const shade=new T.Mesh(cap,new T.ShadowMaterial({
+  const shade=new T.Mesh(cap,sighted(new T.ShadowMaterial({
     opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
-  }))
+  }),sphere.material.uniforms,.02))
   shade.receiveShadow=true
   shade.visible=false
   scene.add(shade)
@@ -38,7 +39,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   const arrivals=globeArrivals(sphere,colors)
   const entries=new Map(),normal=new T.Vector3(),forward=new T.Vector3(),side=new T.Vector3()
   const basis=new T.Matrix4(),localEye=new T.Vector3()
-  let factory,loading,radius,raf,previous=0
+  let factory,loading,radius,raf,previous=0,climate=()=>0
   function remove(entry){
     entry.stage?.dispose()
     entry.effects?.dispose()
@@ -186,7 +187,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       }
       if(!entry.node){
         entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):
-          assets?.create(e,colors[e.owner],entry.epoch)??factory(e,row.gear,entry.epoch)
+          assets?.create(e,colors[e.owner],entry.epoch)??factory(e,row.gear,entry.epoch,0,e.type==='tree'?climate(row.up):0)
         root.add(entry.node)
         if(foundations[e.type])snowy(entry.node)
         if(e.type==='launchpad'&&!row.builder)entry.effects=launchEffects(entry.node)
@@ -263,5 +264,5 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     for(const entry of entries.values())remove(entry)
     update(new Map(),Infinity)
   }
-  return {lights:{sun,sky},animated:()=>!!raf,sync,update,pick,clear,highlight,preview:(e,epoch)=>assets?.create(e,colors[e.owner],epoch)??factory?.(e,undefined,epoch)}
+  return {lights:{sun,sky},climate(read){climate=read},animated:()=>!!raf,sync,update,pick,clear,highlight,preview:(e,epoch)=>assets?.create(e,colors[e.owner],epoch)??factory?.(e,undefined,epoch)}
 }

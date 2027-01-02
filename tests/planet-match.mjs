@@ -136,11 +136,11 @@ try{
     connection.send(JSON.stringify({Attack:{unit_id:mine.id,target_id:id}}))
   },other)
   await a.waitForFunction(()=>window.rejects===2)
-  // At seed 42 the second camp's first soldier faces a 750 m route across a bay.
+  // At seed 42 the second camp's first soldier has to walk around a bay to a place 450 m away.
   const scout=await b.evaluate(()=>frameData.entities.find(e=>e.kind==='Soldier').id)
   await b.selectOption('#unit',String(scout))
   await b.evaluate(unit_id=>{
-    const target_up=[-0.966091039382183,0.20577467266545368,-0.15596437963483464]
+    const target_up=[-0.9696767925281214,0.17123148668237276,-0.17437515878392482]
     connection.send(JSON.stringify({Move:{unit_id,body_id:0,target_up}}))
   },scout)
   await b.waitForSelector('#routeInfo:visible')

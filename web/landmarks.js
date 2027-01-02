@@ -100,7 +100,7 @@ export function refine(bed,n,cell,list,lite,height,paint){
 }
 
 // World-aligned billboards in a mesh whose instances only move and scale.
-const faceCamera='transformed=vec3(transformed.xy*puffSize,0.)*mat3(viewMatrix);'
+const faceCamera='transformed=vec3(transformed.xy*puffSize,0.)*mat3(modelViewMatrix)/length(modelViewMatrix[0].xyz);'
 function puffs(count,colour,opacity,clock,glow=false){
   const geometry=new T.PlaneGeometry(2,2),phase=new Float32Array(count*2)
   for(let i=0;i<count;i++){phase[2*i]=i/count;phase[2*i+1]=(i*.618)%1}
@@ -165,24 +165,28 @@ function fallMaterial(grain,clock,frozen){
   }
   return material
 }
-function poolMaterial(grain,clock,frozen){
+function poolMaterial(grain,clock,frozen,round){
   const material=new T.MeshStandardMaterial({color:frozen?0x8fb9cc:0x2f6d70,transparent:true,roughness:frozen?.35:.24})
-  material.customProgramCacheKey=()=>'landmark-pool'+(frozen?'-frozen':'')
+  material.customProgramCacheKey=()=>'landmark-pool'+(frozen?'-frozen':'')+(round?'-round':'')
   material.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:grain}
     shader.uniforms.elapsed=clock
     shader.vertexShader='varying vec2 poolUV; varying vec2 poolLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\npoolLocal=uv;poolUV=(modelMatrix*vec4(position,1.)).xz;')
+      '#include <begin_vertex>\npoolLocal=uv;poolUV=position.xz;')
     shader.fragmentShader='varying vec2 poolUV; varying vec2 poolLocal; uniform sampler2D grain; uniform float elapsed;\n'+shader.fragmentShader
       .replace('#include <normal_fragment_maps>',`
         vec2 ripple=texture2D(grain,poolUV*.11+elapsed*vec2(.021,-.034)).rg+texture2D(grain,poolUV*.27-elapsed*vec2(.03,.017)).gr-1.;
         // Rings run outwards from the point where the water lands.
         float away=length(poolLocal);
         ripple+=.35*normalize(poolLocal+.001)*sin(away*9.-elapsed*5.)*exp(-away*.45);
-        normal=normalize(mat3(viewMatrix)*vec3(ripple.x*${frozen?'.05':'.34'},1.,ripple.y*${frozen?'.05':'.34'}));
+        normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*${frozen?'.05':'.34'});
         float foam=exp(-away*.62)*smoothstep(.25,.62,.5+ripple.x*.7+ripple.y*.5+.3*exp(-away*.5));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.94,.95),foam);
         diffuseColor.a=mix(${frozen?'.93':'.8'},1.,foam);
+        ${round?`// No hollow cuts the shore on a globe. Draw an uneven one.
+        float bay=atan(poolUV.y,poolUV.x),shore=length(poolUV)*(1.05+.1*sin(bay*3.+1.)+.06*sin(bay*5.+ripple.x)+.03*sin(bay*11.));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.16,.10),.7*smoothstep(8.2,9.8,shore));
+        diffuseColor.a*=1.-smoothstep(9.4,11.,shore);`:''}
       `)
   }
   return material
@@ -234,10 +238,10 @@ export function dressLandmarks(scene,list,{climate,height,grain,clock,lite}){
   const added=[]
   const add=mesh=>{scene.add(mesh);added.push(mesh);return mesh}
   if(falls.length){
-    const sheet=fallMaterial(grain,clock,frozen),water=poolMaterial(grain,clock,frozen),mist=[],ice=[]
+    const sheet=fallMaterial(grain,clock,frozen),water=poolMaterial(grain,clock,frozen,!!falls[0].edgeAt),mist=[],ice=[]
     for(const f of falls){
       const {angle,edge,x:px,z:pz}=f.fall,c=Math.cos(angle),s=Math.sin(angle)
-      const bed=height(px,pz),level=Math.min(bed+.75,...Array.from({length:12},(_,i)=>height(px+11.5*Math.cos(i*Math.PI/6),pz+11.5*Math.sin(i*Math.PI/6))-.16))
+      const bed=height(px,pz),level=f.edgeAt?.14:Math.min(bed+.75,...Array.from({length:12},(_,i)=>height(px+11.5*Math.cos(i*Math.PI/6),pz+11.5*Math.sin(i*Math.PI/6))-.16))
       const point=(d,y)=>new T.Vector3(f.x+c*d,y,f.z+s*d)
       const lip=edge-1.2,crown=height(f.x+c*lip,f.z+s*lip)+.3
       const brook=[]
@@ -273,7 +277,7 @@ export function dressLandmarks(scene,list,{climate,height,grain,clock,lite}){
       add(pool)
       if(!frozen)for(let i=0;i<(lite?6:16);i++)mist.push([landing.x,landing.y,landing.z])
       else for(let i=0;i<54;i++){
-        const side=(i-26.5)*.42+random()*.3,a=angle+side/edge,d=kernel.terrain_feature_edge(f.index,a)+.35
+        const side=(i-26.5)*.42+random()*.3,a=angle+side/edge,d=(f.edgeAt?.(a)??kernel.terrain_feature_edge(f.index,a))+.35
         ice.push([f.x+Math.cos(a)*d,f.top-.1-.2*random(),f.z+Math.sin(a)*d,.16+.3*random(),(1.2+4.8*random())*Math.max(.3,1-Math.abs(side)/13)])
       }
     }

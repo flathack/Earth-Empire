@@ -68,7 +68,9 @@ const kinds=[
   [[9,.72,12,8.5,2.6,[0xe02b25,0x1f6fd6,0xf2b21c],'loose'],[24,.36,9,9,4,[0x3fb84a,0x8fd13a,0x2aa58f],'cloud'],[10,.85,15,8,1.3,[0xf4f2ec],'vee'],sea]
 ]
 
-export function ambientLife(scene,{climate,seed,height,width,clock,dry,lite}){
+// `drop` lowers distant animals to the curved surface of a globe.
+export function ambientLife(scene,{climate:region,seed,height,width,clock,dry,lite,drop=()=>0}){
+  const zone=()=>typeof region==='function'?region():region
   const feather=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   feather.customProgramCacheKey=()=>'ambient-bird'
   feather.onBeforeCompile=shader=>{
@@ -103,7 +105,7 @@ export function ambientLife(scene,{climate,seed,height,width,clock,dry,lite}){
     const x=(i+.25+.5*hash(i,j,seed+71))*CELL,z=(j+.25+.5*hash(i,j,seed+72))*CELL
     if(Math.max(Math.abs(x),Math.abs(z))>half-30)return
     const wet=height(x,z)<-.4,pick=hash(i,j,seed+73)
-    const kind=kinds[climate][wet?3:Math.min(2,Math.floor(pick*3.4))]
+    const kind=kinds[zone()][wet?3:Math.min(2,Math.floor(pick*3.4))]
     const radius=kind[6]==='circle'?15:34+30*hash(i,j,seed+74),turn=hash(i,j,seed+75)<.5?-1:1
     const at=a=>[x+radius*cos(a),z+radius*.72*sin(a+.35*sin(2*a))]
     // The flight level clears every slope half a second ahead of the flock.
@@ -143,7 +145,7 @@ export function ambientLife(scene,{climate,seed,height,width,clock,dry,lite}){
     rhythm.needsUpdate=true
     if(birds.instanceColor)birds.instanceColor.needsUpdate=true
   }
-  return center=>{
+  return Object.assign(center=>{
     if(Math.hypot(center.x-cx,center.z-cz)>34)gather(center.x,center.z)
     const t=clock.value
     for(const f of flocks){
@@ -160,7 +162,7 @@ export function ambientLife(scene,{climate,seed,height,width,clock,dry,lite}){
         const a=base-Math.sign(f.speed)*lag/45,[x,z]=f.at(a),[nx,nz]=f.at(a+Math.sign(f.speed)*.05)
         const yaw=atan2(nx-x,nz-z),g=((a/PI*16)%32+32)%32,i=Math.floor(g)
         const ground=T.MathUtils.lerp(f.level[i],f.level[(i+1)%32],T.MathUtils.smoothstep(g-i,0,1))
-        pose.position.set(x+side*cos(yaw),ground+above+rise,z-side*sin(yaw))
+        pose.position.set(x+side*cos(yaw),ground+above+rise-drop(x,z),z-side*sin(yaw))
         pose.rotation.set(-.05*sin(t+k),yaw,-Math.sign(f.speed)*(order==='circle'?.32:.16)+.1*sin(t*1.1+k),'YXZ')
         pose.scale.setScalar(size*(.92+.16*w))
         pose.updateMatrix()
@@ -173,14 +175,14 @@ export function ambientLife(scene,{climate,seed,height,width,clock,dry,lite}){
       for(const s of schools)for(let k=0;k<s.n&&count<12;k++){
         // Leap in turns along a wide circle and travel under water between.
         const a=s.phase+t*.17-k*.11,r=17+2.4*(k%2),beat=t*.42+k*.23+s.phase,leap=sin(beat*2*PI),x=s.x+r*cos(a),z=s.z+r*sin(a)
-        pose.position.set(x,-.55+1.25*leap,z)
+        pose.position.set(x,-.55+1.25*leap-drop(x,z),z)
         pose.rotation.set(-.85*cos(beat*2*PI),atan2(-sin(a),cos(a)),0,'YXZ')
-        pose.scale.setScalar(climate===1?1.5:1)
+        pose.scale.setScalar(zone()===1?1.5:1)
         pose.updateMatrix()
         pods.setMatrixAt(count++,pose.matrix)
       }
       pods.count=count
       pods.instanceMatrix.needsUpdate=true
     }
-  }
+  },{meshes:[birds,pods].filter(Boolean),reset(){cx=Infinity}})
 }

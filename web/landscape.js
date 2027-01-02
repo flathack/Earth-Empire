@@ -244,6 +244,87 @@ export async function landscape(scene,lite=false) {
   return (await prepareLandscape(lite))(scene)
 }
 
+function pebbles(grain){
+  // Pebbles use one weathered base mesh with per-instance transforms.
+  const pebble=scenery('pebble')?.values().next().value.levels[1]
+  let rockGeo=new THREE.IcosahedronGeometry(1,1)
+  const p=rockGeo.attributes.position
+  for(let i=0;i<p.count;i++) {
+    const v=new THREE.Vector3().fromBufferAttribute(p,i)
+    v.multiplyScalar(.77+.39*noise(v.x*2+v.y,v.z*3))
+    p.setXYZ(i,v.x,v.y,v.z)
+  }
+  rockGeo.computeVertexNormals()
+  let rockMat=new THREE.MeshStandardMaterial({roughness:.89})
+  rockMat.onBeforeCompile=shader=>{
+    shader.uniforms.grain={value:grain}
+    shader.vertexShader='varying vec3 stone;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n stone = position;')
+    shader.fragmentShader='varying vec3 stone; uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      vec3 speckle=texture2D(grain,stone.xz*.54+stone.y*.32).rgb;
+      diffuseColor.rgb*=max(.22,1.+dot(speckle-.5,vec3(.72,.63,.54)))*smoothstep(-.8,.65,stone.y);
+    `)
+  }
+  if(pebble){
+    // Round the facets. The instance tints expect a stone of mean grey 1.
+    const shape=pebble.geometry.clone()
+    for(const name of Object.keys(shape.attributes))if(name!=='position'&&name!=='uv')shape.deleteAttribute(name)
+    rockGeo=rounded(shape)
+    rockMat=pebble.material.clone()
+    rockMat.normalMap=null
+    rockMat.color.setRGB(2.4,2.6,3.1)
+  }
+  return {rockGeo,rockMat}
+}
+function tufts(range){
+  // Tufts with shaded roots, tapered tips and irregular lean.
+  const blades=[],tints=[]
+  for(let j=0;j<12;j++) {
+    const a=range(0,PI*2), x=range(-.16,.16),z=range(-.16,.16),h=range(.43,1)
+    const dx=cos(a)*.024,dz=sin(a)*.024
+    blades.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dz*9,h,z-dx*9)
+    tints.push(.34,.34,.24,.46,.5,.31,1.45,1.35,.97)
+  }
+  let tuft=new THREE.BufferGeometry()
+  tuft.setAttribute('position',new THREE.Float32BufferAttribute(blades,3))
+  tuft.setAttribute('color',new THREE.Float32BufferAttribute(tints,3))
+  tuft.computeVertexNormals()
+  tuft=brightened('grass',2,[1.6,1.6,1.6])??tuft
+  return tuft
+}
+// On a globe the roots stand in metres around the planet's centre.
+function stalkPaint(clock,wear,globe=false){
+  const stalks=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true})
+  stalks.name='wind-grass'
+  stalks.onBeforeCompile=shader=>{
+    shader.uniforms.elapsed=clock
+    shader.uniforms.groundSeason=seasonUniforms.groundSeason
+    if(wear){
+      Object.assign(shader.uniforms,wear.uniforms)
+      shader.vertexShader=wearShader+shader.vertexShader
+    }
+    shader.vertexShader='uniform float elapsed; uniform vec4 groundSeason;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      vec3 transformed = vec3(position)*(1.-.8*groundSeason.x);
+      ${globe?'vec3 foot=instanceMatrix[3].xyz; vec2 root=foot.xy+foot.z*.7;':'vec2 root=instanceMatrix[3].xz;'}
+      ${wear?`
+        vec3 pressed=settlementMask(${globe?'foot':'vec3(root.x,0.,root.y)'});
+        transformed*=1.-smoothstep(.2,.72,max(pressed.r,pressed.g));
+      `:''}
+      float wind=sin(elapsed*1.7+root.x*.7+root.y*.3)+.36*cos(root.x*3.+elapsed*3.1);
+      transformed.x+=.105*wind*position.y*position.y;
+    `)
+  }
+  if(globe)stalks.customProgramCacheKey=()=>'globe-grass'
+  return stalks
+}
+// Plants and stones for the ground cover of a globe.
+export function globeKit(clock,wear){
+  const grain=grainMap()
+  let seed=18027
+  const range=(a,b)=>mix(a,b,(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  return {grain,...pebbles(grain),tuft:tufts(range),stalks:stalkPaint(clock,wear,true),flowers:meadowFlowers()}
+}
+
 function buildLandscape(scene,lite,grain,ground,terrain,seed,clock={value:0},volcanic){
   const {elevation,shore,road,noise,dry}=terrain
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -278,35 +359,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed,clock={value:0},vol
     deck.name='river-bridge'
     scene.add(deck)
   }else if(!dry&&!width)bridge(grain,batch,range)
-  // Pebbles use one weathered base mesh with per-instance transforms.
-  const pebble=scenery('pebble')?.values().next().value.levels[1]
-  let rockGeo=new THREE.IcosahedronGeometry(1,1)
-  const p=rockGeo.attributes.position
-  for(let i=0;i<p.count;i++) {
-    const v=new THREE.Vector3().fromBufferAttribute(p,i)
-    v.multiplyScalar(.77+.39*noise(v.x*2+v.y,v.z*3))
-    p.setXYZ(i,v.x,v.y,v.z)
-  }
-  rockGeo.computeVertexNormals()
-  let rockMat=new THREE.MeshStandardMaterial({roughness:.89})
-  rockMat.onBeforeCompile=shader=>{
-    shader.uniforms.grain={value:grain}
-    shader.vertexShader='varying vec3 stone;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n stone = position;')
-    shader.fragmentShader='varying vec3 stone; uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      vec3 speckle=texture2D(grain,stone.xz*.54+stone.y*.32).rgb;
-      diffuseColor.rgb*=max(.22,1.+dot(speckle-.5,vec3(.72,.63,.54)))*smoothstep(-.8,.65,stone.y);
-    `)
-  }
-  if(pebble){
-    // Round the facets. The instance tints expect a stone of mean grey 1.
-    const shape=pebble.geometry.clone()
-    for(const name of Object.keys(shape.attributes))if(name!=='position'&&name!=='uv')shape.deleteAttribute(name)
-    rockGeo=rounded(shape)
-    rockMat=pebble.material.clone()
-    rockMat.normalMap=null
-    rockMat.color.setRGB(2.4,2.6,3.1)
-  }
+  const {rockGeo,rockMat}=pebbles(grain)
   const rock=batch(rockGeo,rockMat)
   if(width){
     const half=width/2
@@ -334,39 +387,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed,clock={value:0},vol
       new THREE.Color(0x887f6e).multiplyScalar(range(.52,1.25)),range(-.28,.28),random()*PI)
   }
 
-  // Tufts with shaded roots, tapered tips and irregular lean.
-  const blades=[],tints=[]
-  for(let j=0;j<12;j++) {
-    const a=range(0,PI*2), x=range(-.16,.16),z=range(-.16,.16),h=range(.43,1)
-    const dx=cos(a)*.024,dz=sin(a)*.024
-    blades.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dz*9,h,z-dx*9)
-    tints.push(.34,.34,.24,.46,.5,.31,1.45,1.35,.97)
-  }
-  let tuft=new THREE.BufferGeometry()
-  tuft.setAttribute('position',new THREE.Float32BufferAttribute(blades,3))
-  tuft.setAttribute('color',new THREE.Float32BufferAttribute(tints,3))
-  tuft.computeVertexNormals()
-  tuft=brightened('grass',2,[1.6,1.6,1.6])??tuft
-  const stalks=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true})
-  stalks.name='wind-grass'
-  stalks.onBeforeCompile=shader=>{
-    shader.uniforms.elapsed=clock
-    shader.uniforms.groundSeason=seasonUniforms.groundSeason
-    if(ground.userData.wear){
-      Object.assign(shader.uniforms,ground.userData.wear.uniforms)
-      shader.vertexShader=wearShader+shader.vertexShader
-    }
-    shader.vertexShader='uniform float elapsed; uniform vec4 groundSeason;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      vec3 transformed = vec3(position)*(1.-.8*groundSeason.x);
-      vec2 root=instanceMatrix[3].xz;
-      ${ground.userData.wear?`
-        vec3 pressed=settlementMask(vec3(root.x,0.,root.y));
-        transformed*=1.-smoothstep(.2,.72,max(pressed.r,pressed.g));
-      `:''}
-      float wind=sin(elapsed*1.7+root.x*.7+root.y*.3)+.36*cos(root.x*3.+elapsed*3.1);
-      transformed.x+=.105*wind*position.y*position.y;
-    `)
-  }
+  const tuft=tufts(range),stalks=stalkPaint(clock,ground.userData.wear)
   // Backlit grass transmits some light through the blade.
   if(terrain.planet){
     stalks.emissive.setHex(0x444721)

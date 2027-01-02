@@ -1,6 +1,10 @@
 //! Versioned relief in body-local 3D space. No longitude, pole stitching,
 //! per-sector state, or dependence on the order in which chunks load.
-use super::{Body, Pose, Vector, unit};
+use super::{
+    Body, Pose, Vector, cross,
+    peaks::{self, Peak},
+    unit,
+};
 use crate::terrain::mix;
 use std::f64::consts::TAU;
 
@@ -17,6 +21,8 @@ const LAYERS: [(f64, f64); 5] = [
 pub struct Surface {
     body: Body,
     key: u32,
+    /// Matches since landscape 1 have mountains that nobody can enter.
+    mountains: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -68,10 +74,74 @@ impl Surface {
         Self {
             body,
             key: mix(seed ^ mix(body.id().wrapping_add(1))),
+            mountains: false,
         }
     }
 
+    /// Surface of a match. Landscape 0 has no mountains.
+    pub fn with_landscape(body: Body, seed: u32, landscape: u8) -> Self {
+        Self {
+            mountains: landscape > 0,
+            ..Self::new(body, seed)
+        }
+    }
+
+    fn mountain_key(self) -> u32 {
+        mix(self.key ^ 0x5045_414b)
+    }
+
+    /// Mountains need dry land all around their foot. Volcanoes also rise
+    /// from open water, where they block nobody.
+    fn stands(self, peak: &Peak) -> Option<bool> {
+        let centre = self.ground(peak.up);
+        let axis = if peak.up[1].abs() < 0.9 {
+            [0., 1., 0.]
+        } else {
+            [1., 0., 0.]
+        };
+        let east = unit(cross(axis, peak.up))?;
+        let north = cross(peak.up, east);
+        let dry = centre > 0.;
+        let ring = (peak.foot + 34.) / self.body.radius();
+        for step in 0..8 {
+            let (s, c) = libm::sincos(f64::from(step) * TAU / 8.);
+            let at = unit([0, 1, 2].map(|i| peak.up[i] + ring * (east[i] * c + north[i] * s)))?;
+            if (self.ground(at) > 0.) != dry {
+                return None;
+            }
+        }
+        if !dry && (peak.shape != peaks::Shape::Volcano || centre > -0.004) {
+            return None;
+        }
+        Some(dry)
+    }
+
+    /// Mountains on land and volcanic islands with a flag for dry ground.
+    pub fn mountains(self) -> Vec<(Peak, bool)> {
+        if !self.mountains {
+            return Vec::new();
+        }
+        peaks::all(self.body, self.mountain_key())
+            .into_iter()
+            .filter_map(|peak| Some((peak, self.stands(&peak)?)))
+            .collect()
+    }
+
+    /// Walkable relief. Like the sea, a mountain falls below zero, with a
+    /// slope inside the same bound, so every route treats it as a coast.
     fn relief(self, up: Vector) -> f64 {
+        let ground = self.ground(up);
+        if !self.mountains || ground <= 0. {
+            return ground;
+        }
+        let slope = 0.9 * relief_bound() / self.body.radius();
+        peaks::near(self.body, self.mountain_key(), up, ground / slope)
+            .filter(|(_, gap)| gap * slope < ground)
+            .filter(|(peak, _)| self.stands(peak) == Some(true))
+            .fold(ground, |low, (_, gap)| low.min(gap * slope))
+    }
+
+    fn ground(self, up: Vector) -> f64 {
         LAYERS
             .iter()
             .enumerate()
@@ -172,7 +242,10 @@ impl Surface {
 mod wasm {
     use super::*;
     use std::cell::Cell;
-    thread_local! { static OUTPUT: Cell<[f64;8]> = const { Cell::new([0.;8]) }; }
+    thread_local! {
+        static OUTPUT: Cell<[f64;8]> = const { Cell::new([0.;8]) };
+        static PEAKS: std::cell::RefCell<Vec<f64>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
 
     // SAFETY: Unique kernel export. Invalid rays return NaN.
     #[unsafe(no_mangle)]
@@ -180,6 +253,33 @@ mod wasm {
         Body::new(id, radius)
             .and_then(|b| Surface::new(b, seed).height([x, y, z]))
             .unwrap_or(f64::NAN)
+    }
+
+    // SAFETY: Unique export. Returns the number of rows of eight doubles:
+    // normal, shape, foot, rise, grain, dry. Read them before the next call.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn globe_mountains(id: u32, radius: f64, seed: u32) -> usize {
+        let list = Body::new(id, radius)
+            .map(|b| Surface::with_landscape(b, seed, 1).mountains())
+            .unwrap_or_default();
+        PEAKS.with_borrow_mut(|rows| {
+            rows.clear();
+            for (p, dry) in &list {
+                rows.extend(p.up);
+                rows.extend([
+                    f64::from(p.shape as u32),
+                    p.foot,
+                    p.rise,
+                    f64::from(p.grain),
+                    f64::from(u8::from(*dry)),
+                ]);
+            }
+        });
+        list.len()
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn globe_mountain_ptr() -> *const f64 {
+        PEAKS.with_borrow(|rows| rows.as_ptr())
     }
 
     // SAFETY: Unique export. Read eight doubles before the next walk:

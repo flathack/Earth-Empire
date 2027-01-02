@@ -6,7 +6,7 @@ import {paintRelief} from './globe-relief.js'
 
 // Centred on the first camp of the Rust server at the selected radius.
 function preview(canvas,seed,radius){
-  const ptr=kernel.globe_camps(0,radius,seed,2)
+  const ptr=kernel.globe_match_camps(0,radius,seed,2)
   if(!ptr)return false
   const [a,b,c,u,v,w]=floatView(ptr,6).slice()
   paintRelief(canvas,seed,radius,{right:[v*c-w*b,w*a-u*c,u*b-v*a],up:[u,v,w],out:[a,b,c]})

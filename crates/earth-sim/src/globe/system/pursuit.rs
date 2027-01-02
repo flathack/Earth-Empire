@@ -122,6 +122,12 @@ impl System {
                 return;
             }
         }
-        self.follow_route(index, body, Surface::new(body, self.seed), aim, range);
+        self.follow_route(
+            index,
+            body,
+            Surface::with_landscape(body, self.seed, self.landscape),
+            aim,
+            range,
+        );
     }
 }

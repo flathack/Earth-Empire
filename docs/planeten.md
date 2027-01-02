@@ -18,6 +18,22 @@ Der Erbauer erntet automatisch, liefert Nahrung zum Speicher und kehrt aufs Feld
 
 **Spielstand heute.** Unter **Einzelspieler** und **Mehrspieler** kannst du vor dem Start zwischen einer rechteckigen Karte und einem Kugelplaneten wählen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?atlas=1&seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
 
+## Klima, Wetter und Landschaft (#640)
+
+![Gebirge, Vulkan, Hochebene mit Wasserfall und verschneites Dickicht auf Kugelkarten](bilder/kugel-landschaft-640.jpg)
+
+**Klima.** Der Breitengrad bestimmt das Klima. Beide Pole liegen das ganze Jahr unter Schnee und Packeis. Zum Äquator hin folgen Nadelwald, gemäßigtes Grasland, Wüste und Dschungel. Die Feuchtigkeit wechselt zusätzlich entlang der Breitengrade.
+
+**Tag, Nacht und Jahreszeiten.** Der Planet dreht sich unter seiner Sonne. Deshalb ist es auf der einen Seite Tag und auf der anderen Nacht. Auf der Nord- und Südhalbkugel herrschen entgegengesetzte Jahreszeiten. Im Winter wandert die Schneegrenze Richtung Äquator. Wolkenfelder ziehen über den Globus und bringen Regen, Schnee oder Gewitter. Schnee bleibt auf Boden und Dächern liegen und taut, wenn es wärmer wird. Die Anzeige neben der Epoche nennt Jahreszeit, Ortszeit und Wetter. Ein Klick darauf schaltet Wetter und Tageslauf für deine Ansicht ab.
+
+**Berge.** Gebirge, Vulkane mit Lava und Rauch sowie Hochebenen mit Wasserfällen entstehen aus dem Startwert der Karte. Auf dem Mond stehen nur Gebirge. Ein Berg versperrt den Weg wie eine Küste. Einheiten laufen außen herum, und Gebäude lassen sich dort nicht errichten. Startplätze bleiben frei. Im Meer stehen Berge als Inseln ohne Landeplatz.
+
+**Wälder und Tiere.** Neue Partien haben auf beiden Planeten zusätzliche Haine mit fällbaren Bäumen rund um die Startplätze. Darunter liegen Laub, Wurzeln, Äste und Gestrüpp. Der übrige Bewuchs ist Dekoration und liefert kein Holz. Vogelschwärme und Meerestiere sind ebenfalls Dekoration. Jagdbare Herden gibt es bisher nur auf rechteckigen Karten.
+
+**Kompatibilität.** Neue Partien speichern `landscape: 1`. Ältere Spielstände, Replays und Szenarien aus dem Karteneditor haben dieses Feld nicht. Sie behalten ihr Gelände ohne Berge und zusätzliche Haine, zeigen aber Klima, Wetter und Jahreszeiten. Atlas und Bezirksvorschau zeigen keine Berge. Himmel, Wetter und Bewuchs berechnet jeder Browser aus Startwert und Simulationszeit. Sie ändern keine Spielregel. In der [Softwaredarstellung](#kugelpartie-zu-zweit) entfallen Bodenbewuchs und Tiere.
+
+Geprüft wird das mit `cargo test -p earth-sim --test globe_landscape` sowie `node --test tests/planet-climate.test.js tests/globe-land.test.js`.
+
 ## Planetenradius wählen
 
 Bei gleicher Startepoche kannst du unterschiedlich große Welten erkunden. Die Oberfläche schließt Meere ein.

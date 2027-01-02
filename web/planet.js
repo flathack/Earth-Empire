@@ -4,6 +4,7 @@ import {blueprint} from './globe-blueprint.js'
 import {surfaceModels} from "./globe-models.js"
 import {surfaceMaterial,surfaceUniforms} from './globe-surface.js'
 import {globeSky} from './globe-sky.js'
+import {globeLand} from './globe-land.js'
 import {skyButton} from './hud.js'
 import {globeVision} from './globe-vision.js'
 import {globeContacts} from './globe-contacts.js'
@@ -76,6 +77,8 @@ sphere.add(marks)
 let id,radius,seed,start,seats,site
 const models=surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
 const sky=globeSky({scene,sphere,camera,uniforms:sphere.material.uniforms,...models.lights,software})
+const land=globeLand({sphere,camera,uniforms:sphere.material.uniforms,wear,software})
+models.climate(land.climate)
 let cycle=true
 skyButton(on=>{
   if(on!==cycle){cycle=on;submit()}
@@ -90,7 +93,9 @@ const vision=globeVision(renderer,camera,sphere)
 // one queue. Retain the newest scene while a software frame is in flight.
 let pending=0,fence,submittedAt,dirtyVision=false
 function renderWorld(){
-  sky.update(cycle,(camera.position.z-1)*radius*2*Math.tan(camera.fov*Math.PI/360))
+  const metres=(camera.position.z-1)*radius*2*Math.tan(camera.fov*Math.PI/360)
+  sky.update(cycle,metres)
+  if(!$('match').hidden)land.update(metres)
   renderer.render(scene,camera)
   // Contact labels can switch bodies before the software queue paints.
   if(canvas.dataset.renderedBody!==String(id))canvas.dataset.renderedBody=id
@@ -449,6 +454,7 @@ canvas.onkeydown=e=>{
 new ResizeObserver(resize).observe(canvas)
 setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},
 sky(tick,tickMs,home){sky.clock(tick,tickMs,home)},
+land(rows,lively){if(id!==undefined){land.load(id,radius,seed,lively);land.sync(rows)}},
 onPan(handler){handlePan=handler},
 view(){
   const inverse=sphere.quaternion.clone().invert()

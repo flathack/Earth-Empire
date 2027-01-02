@@ -48,11 +48,16 @@ pub(super) fn dry(surface: Surface, centre: Pose, x: f64, z: f64, half: f64, bou
 /// Farthest-first distribution. Reject an unsuitable seed as a whole,
 /// never silently remove seats or shrink buildings to fit.
 pub fn camps(body: Body, seed: u32, seats: u32) -> Option<Vec<Camp>> {
+    camps_on(body, seed, seats, 0)
+}
+
+/// The same distribution on the surface of a given landscape revision.
+pub fn camps_on(body: Body, seed: u32, seats: u32, landscape: u8) -> Option<Vec<Camp>> {
     let r = body.radius();
     if !(1..=8).contains(&seats) || !(384.0..=12000.).contains(&r) {
         return None;
     }
-    let surface = Surface::new(body, seed);
+    let surface = Surface::with_landscape(body, seed, landscape);
     let half = (r / 16.).clamp(32., 128.);
     let bound = relief_bound() * r.min(2048.) / r;
     let mut candidates = Vec::new();
@@ -100,9 +105,9 @@ pub fn camps(body: Body, seed: u32, seats: u32) -> Option<Vec<Camp>> {
 
 /// Per seat: centre normal, forward, half-width, then 24 rows of kind,
 /// normal and forward. Body identity belongs to the match header.
-pub fn rows(body: Body, seed: u32, seats: u32) -> Option<Vec<f64>> {
+pub fn rows(body: Body, seed: u32, seats: u32, landscape: u8) -> Option<Vec<f64>> {
     let mut values = Vec::new();
-    for camp in camps(body, seed, seats)? {
+    for camp in camps_on(body, seed, seats, landscape)? {
         values.extend(camp.centre.up());
         values.extend(camp.centre.forward());
         values.push(camp.half_width);
@@ -120,9 +125,22 @@ pub fn rows(body: Body, seed: u32, seats: u32) -> Option<Vec<f64>> {
 // again. Null denotes an invalid request or insufficient land.
 #[unsafe(no_mangle)]
 pub extern "C" fn globe_camps(id: u32, radius: f64, seed: u32, seats: u32) -> *const f64 {
+    camp_rows(id, radius, seed, seats, 0)
+}
+
+/// Starting sites of a new match, clear of its mountains.
+#[cfg(target_arch = "wasm32")]
+// SAFETY: Unique kernel export with the same contract as `globe_camps`.
+#[unsafe(no_mangle)]
+pub extern "C" fn globe_match_camps(id: u32, radius: f64, seed: u32, seats: u32) -> *const f64 {
+    camp_rows(id, radius, seed, seats, 1)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn camp_rows(id: u32, radius: f64, seed: u32, seats: u32, landscape: u8) -> *const f64 {
     use std::cell::RefCell;
     thread_local! {static OUTPUT: RefCell<Vec<f64>>=const{RefCell::new(Vec::new())};}
-    let Some(data) = Body::new(id, radius).and_then(|b| rows(b, seed, seats)) else {
+    let Some(data) = Body::new(id, radius).and_then(|b| rows(b, seed, seats, landscape)) else {
         return std::ptr::null();
     };
     OUTPUT.with_borrow_mut(|buf| {
@@ -181,9 +199,9 @@ mod tests {
     #[test]
     fn stable_prefix_and_bounded_requests() {
         let b = Body::new(0, 2048.).unwrap();
-        let full = rows(b, 42, 8).unwrap();
+        let full = rows(b, 42, 8, 0).unwrap();
         for n in 1..=8 {
-            assert_eq!(rows(b, 42, n).unwrap(), full[..175 * n as usize]);
+            assert_eq!(rows(b, 42, n, 0).unwrap(), full[..175 * n as usize]);
         }
         for n in [0, 9, u32::MAX] {
             assert!(camps(b, 42, n).is_none())

@@ -10,6 +10,26 @@ export const surfaceUniforms=()=>({
   nearby:{value:new T.Vector4()},elapsed:{value:0},flash:{value:0},airless:{value:false}
 })
 
+// Same daylight for the ground and the mountains standing on it.
+export const daylight=`
+  float dayShare(float height){return cycle>0.?smoothstep(-.1,.22,height):1.;}
+  vec3 nightTone(float height,float near){
+    // The near view keeps enough moonlight to play by.
+    return mix(vec3(.085,.12,.21),vec3(.48,.56,.78),near)*(.8+.45*max(0.,-height));
+  }
+  vec3 duskTone(float height){return cycle>0.?mix(vec3(1.3,.78,.5),vec3(1.),smoothstep(.02,.38,height)):vec3(1.);}
+`
+// Unexplored ground stays black up close. From orbit, continents shine
+// faintly through the haze.
+export const sightline=`
+  vec3 throughSight(vec3 full,float orbit,float rim){
+    float sight=texture2D(vision,gl_FragCoord.xy/viewport).r,grey=dot(full,vec3(.21,.72,.07));
+    vec3 hidden=mix(vec3(.002,.006,.010),mix(vec3(grey),full,.7)*.34+vec3(.002,.006,.012),orbit)+vec3(.012,.026,.034)*rim;
+    vec3 memory=mix(vec3(grey),full,.35+.4*orbit)*mix(.38,.6,orbit);
+    return mix(mix(hidden,memory,smoothstep(.0,.35,sight)),full,smoothstep(.35,1.,sight));
+  }
+`
+
 export function surfaceMaterial(uniforms){
   return new T.ShaderMaterial({uniforms,
   vertexShader:`
@@ -63,6 +83,7 @@ export function surfaceMaterial(uniforms){
       float moist=textureLod(climate,chartAt(up),0.).r,lat=abs(up.y);
       return mix(both.x,both.y,frontMix)+.3*(moist-.5)-.3*aridity(lat,moist)+.08*tropics(lat,moist);
     }
+    ${daylight}${sightline}
     void main(){
       float level=heightAt(coord);
       vec3 n=normalize(normalEye),v=normalize(eye),up=normalize(local);
@@ -140,11 +161,10 @@ export function surfaceMaterial(uniforms){
       float shine=pow(max(0.,dot(reflect(-light,swell),v)),55.)*(1.-dry);
       float height=dot(n,light),sun=max(0.,dot(light,mix(n,rock,dry)));
       float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
-      float day=cycle>0.?smoothstep(-.1,.22,height):1.;
-      // The near view keeps enough moonlight to play by.
-      vec3 dark=mix(vec3(.085,.12,.21),vec3(.48,.56,.78),near)*(.8+.45*max(0.,-height));
+      float day=dayShare(height);
+      vec3 dark=nightTone(height,near);
       if(cycle>0.)sun=mix(sun,max(sun,.5+.5*height),near);
-      vec3 warm=cycle>0.?mix(vec3(1.3,.78,.5),vec3(1.),smoothstep(.02,.38,height)):vec3(1.);
+      vec3 warm=duskTone(height);
       float cloudy=0.;
       vec3 veil=vec3(0.);
       if(cycle>0.&&!airless){
@@ -166,15 +186,7 @@ export function surfaceMaterial(uniforms){
       c+=flash*near*vec3(.16,.18,.22);
       vec3 cloud=veil.y*mix(vec3(.05,.065,.1),vec3(.90,.93,.96)*warm,day);
       if(metres>0.){
-        vec3 full=mix(c,cloud,veil.x);
-        float sight=texture2D(vision,gl_FragCoord.xy/viewport).r;
-        // From orbit, unexplored continents shine faintly through the haze.
-        float orbit=smoothstep(900.,4200.,length(eye)*metres);
-        vec3 haze=mix(vec3(dot(full,vec3(.21,.72,.07))),full,.7);
-        vec3 hidden=mix(vec3(.002,.006,.010),haze*.34+vec3(.002,.006,.012),orbit)+vec3(.012,.026,.034)*rim;
-        vec3 memory=mix(vec3(dot(full,vec3(.21,.72,.07))),full,.35+.4*orbit)*mix(.38,.6,orbit);
-        c=mix(hidden,memory,smoothstep(.0,.35,sight));
-        c=mix(c,full,smoothstep(.35,1.,sight));
+        c=throughSight(mix(c,cloud,veil.x),smoothstep(900.,4200.,length(eye)*metres),rim);
       }else c=mix(c,cloud,veil.x);
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>

@@ -9,9 +9,18 @@ import {VOLCANO} from './landmarks.js'
 // Follow the map focus, keeping draw calls and storage independent of map
 // size. Low vegetation only. Full-size trees are gatherable Rust entities.
 export function valleyCover(scene,terrain,ground,seed,land){
-  const {width,climate,region,vivid,features=[]}=terrain
+  const {width,climate,region,vivid,features=[],place,closed,level=ground}=terrain
   const cones=features.filter(f=>f.shape===VOLCANO)
   const pose=new T.Object3D(),color=new T.Color(),groups=[]
+  // On a globe `place` turns chart coordinates into a local frame, while
+  // `level` still tells land from water.
+  function seat(){
+    if(!place)return pose.updateMatrix()
+    const {x,z}=pose.position
+    pose.position.x=pose.position.z=0
+    pose.updateMatrix()
+    pose.matrix.premultiply(place(x,z))
+  }
   function layer(geometry,material,limit,shadow){
     const mesh=new T.InstancedMesh(geometry,material,limit)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -25,7 +34,7 @@ export function valleyCover(scene,terrain,ground,seed,land){
       pose.position.set(x,y,z)
       pose.rotation.set(a,b,0)
       pose.scale.set(rx,ry,rz)
-      pose.updateMatrix()
+      seat()
       mesh.setMatrixAt(mesh.count,pose.matrix)
       mesh.setColorAt(mesh.count++,color.setHex(tint).multiplyScalar(light))
     },{mesh})
@@ -48,6 +57,7 @@ export function valleyCover(scene,terrain,ground,seed,land){
     return Math.abs(v-gain*(7*Math.sin(u*.039)+1.8*Math.sin(u*.107+region.y)))<2.1
   }
   function bare(x,z){
+    if(closed)return closed(x,z)
     if(Math.max(Math.abs(x),Math.abs(z))>width/2)return true
     const u=x-region.x*Math.round(x/region.x),v=-z-region.x*Math.round(-z/region.x)
     if(features.some(f=>f.fall&&Math.hypot(x-f.fall.x,z-f.fall.z)<10))return true
@@ -73,7 +83,7 @@ export function valleyCover(scene,terrain,ground,seed,land){
         pose.position.set(x,y+.045,z)
         pose.rotation.set(-sz,roll(1)*6.28,-sx,'XZY')
         pose.scale.setScalar(3.6+2.6*roll(2))
-        pose.updateMatrix()
+        seat()
         pose.rotation.order='XYZ'
         if(mulch.mesh.count<900){
           mulch.mesh.setMatrixAt(mulch.mesh.count,pose.matrix)
@@ -85,7 +95,7 @@ export function valleyCover(scene,terrain,ground,seed,land){
       const bushes=climate===1?1:climate===3?3:2+Math.floor(2*roll(4))
       for(let i=0;i<bushes;i++){
         const [u,h,v]=around(10+2*i,1.3,5.2),r=.35+.75*roll(30+i)
-        if(h<.2)continue
+        if(h<.2&&!place)continue
         for(let j=0;j<4;j++){
           const a=j*2.4+k,d=r*.55*(1-j/5)
           shrub(u+d*Math.cos(a),h+r*(.2+.13*j),v+d*Math.sin(a),r*.78,r*.74,r*.78,roll(40+i),a,
@@ -128,9 +138,9 @@ export function valleyCover(scene,terrain,ground,seed,land){
     for(const group of groups)group.count=0
     scatter(cx,cz,2.4,124,seed+21,(x,z,a,b)=>{
       if(bare(x,z))return
-      const y=ground(x,z)
-      if(y<-.32)return
-      const bank=y<2.1&&!terrain.dry
+      const l=level(x,z)
+      if(l<-.32||place&&l<.2)return
+      const y=ground(x,z),bank=l<2.1&&!terrain.dry
       const steep=Math.hypot(ground(x+2,z)-y,ground(x,z+2)-y)>.95
       const patch=field(x*.063,z*.063,seed)
       const burnt=cones.some(f=>Math.hypot(x-f.x,z-f.z)<f.radius)
@@ -138,16 +148,16 @@ export function valleyCover(scene,terrain,ground,seed,land){
         const r=(.18+.86*b*b)*(steep?1.65:1)
         rock(x,y-r*.25,z,r,r*(.5+a*.48),r*1.35,b*.5,a*6.28,burnt?0x4b433f:climate===1?0xafaead:vivid&&climate===2?0xb07a4e:climate===3?0x6f7560:0x938676,.58+.64*b)
       }
-      if(shards&&!steep&&y>.1&&(bank?a>.9:a>.985)){
+      if(shards&&!steep&&l>.1&&(bank?a>.9:a>.985)){
         const r=.5+1.5*b*b
         shards(x,y-.05,z,r,r*(.7+a*.6),r,0,b*6.28,0xffffff,.95)
       }
-      if(cacti&&!burnt&&!steep&&y>1.2&&a>.967){
+      if(cacti&&!burnt&&!steep&&l>1.2&&a>.967){
         const r=1.1+2.1*b
         cacti(x,y-.05,z,r,r*(.85+.3*a),r,0,b*6.28,0x6f8a4a,.8+.4*b)
         return
       }
-      if(ferns&&!burnt&&y>.5&&!steep&&patch+a*.55>.62){
+      if(ferns&&!burnt&&l>.5&&!steep&&patch+a*.55>.62){
         const r=.55+.75*b
         ferns(x,y-.05,z,r,r,r,0,a*6.28,0x6d9a38,.62+.6*b)
         // Banana thickets stand in the same hollows.
@@ -156,7 +166,7 @@ export function valleyCover(scene,terrain,ground,seed,land){
           ferns(x+1.3*Math.cos(j*2.1+a*6),y-.1,z+1.3*Math.sin(j*2.1+a*6),q,q*1.75,q,0,a*6.28+j,0x4f8a2c,.7+.4*b)
         }
       }
-      if(y<.08||steep||burnt||patch+a*.28<(bank?.42:climate===2?1.15:climate===3?.66:.94))return
+      if(l<.08||steep||burnt||patch+a*.28<(bank?.42:climate===2?1.15:climate===3?.66:.94))return
       const r=(bank?.8:.48)+.72*b
       for(let j=0;j<5;j++){
         const angle=j*2.4+a*6.28,d=r*.6*(1-j/5)
@@ -167,10 +177,10 @@ export function valleyCover(scene,terrain,ground,seed,land){
     if(trees.length)forestFloor()
     scatter(cx,cz,.73,54,seed+39,(x,z,a,b)=>{
       if(bare(x,z))return
-      const y=ground(x,z)
-      if(y<-.07||field(x*.19,z*.19,seed)<.29)return
+      const l=level(x,z),y=ground(x,z)
+      if(l<(place?.15:-.07)||field(x*.19,z*.19,seed)<.29)return
       if(vivid&&(climate===1&&a<.55||cones.some(f=>Math.hypot(x-f.x,z-f.z)<f.radius)))return
-      const reeds=y<1.6&&!terrain.dry
+      const reeds=l<1.6&&!terrain.dry
       if(blooms&&!reeds&&a>.9&&field(x*.09,z*.09,seed+53)>.52){
         blooms(x,y-.02,z,1.5,.34+.24*b,1.5,0,b*6.28,
           climate===3?[0xff4f7c,0xffa51f,0xe8f0ff][Math.floor(b*3)]:[0xffe06a,0xf3f0ff,0xc59cff,0xff8f78][Math.floor(field(x*.03,z*.03,seed+9)*4)],1)
@@ -186,7 +196,7 @@ export function valleyCover(scene,terrain,ground,seed,land){
       mesh.computeBoundingSphere()
     }
   }
-  return Object.assign(refresh,{woods(list){trees=list;cx=Infinity},replant(){cx=Infinity}})
+  return Object.assign(refresh,{groups,woods(list){trees=list;cx=Infinity},replant(){cx=Infinity}})
 }
 
 // Bent tapering strands. Each row is [x, y, z, radius].

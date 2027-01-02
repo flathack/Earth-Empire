@@ -4,7 +4,7 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Baue eine Siedlung 
 
 [Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Mitarbeiten](AGENTS.md) · [Claude Code](CLAUDE.md) · [Offene Aufgaben](https://github.com/flathack/Earth-Empire/issues) · [Spielanleitung](docs/spieluebersicht.md)
 
-[Kugel und Rechteck](docs/planeten.md) teilen sich Regelwerk-Auswahl, Startepoche, Startressourcen, Solotempo, Grundzeiten beim Sammeln und die Infanterie der Kaserne. Die Kugel unterstützt derzeit zwei Plätze und eine kleinere Auswahl an Einheiten und Gebäuden.
+[Kugel und Rechteck](docs/planeten.md) teilen sich Regelwerk-Auswahl, Startepoche, Startressourcen, Solotempo, Grundzeiten beim Sammeln und die Infanterie der Kaserne. Kugelplaneten haben [Klimazonen, Tag und Nacht, Jahreszeiten, Wetter, Berge und Vulkane](docs/planeten.md#klima-wetter-und-landschaft-640). Die Kugel unterstützt derzeit zwei Plätze und eine kleinere Auswahl an Einheiten und Gebäuden.
 
 ## Lokal spielen
 

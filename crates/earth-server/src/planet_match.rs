@@ -239,7 +239,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     // The original snapshot already carries the complete body specs.
     // Reconstruct from the home radius, then compare every body below.
     let radius = game.bodies()[0].radius as u32;
-    let mut initial = System::with_layout(
+    let mut initial = System::with_landscape(
         p.seed,
         p.seats,
         p.ai_mask,
@@ -247,6 +247,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         radius,
         game.players()[0].profile,
         p.snapshot.scenario.clone(),
+        p.snapshot.landscape,
     )
     .and_then(|system| system.with_shared_sites(p.snapshot.shared_sites))
     .and_then(|system| system.with_infantry(game.players()[0].infantry.is_some()))
@@ -344,6 +345,7 @@ fn config_packet(
         "room": room,
         "profile":game.players()[seat].profile,"endEpoch":game.end_epoch(),"moraleMode":game.morale_mode(),
         "bodies": game.bodies(),
+        "landscape":game.landscape(),
         "landings": landings(game, seat),
         "formationLimit":game.formation_limit(),
         "canStop":game.can_stop(),
@@ -1061,7 +1063,8 @@ pub async fn run(mut host: WebSocket) {
         Some(guest)
     };
     let Ok(Some(game)) = task::spawn_blocking(move || {
-        System::with_layout(
+        let landscape = u8::from(scenario.is_empty());
+        System::with_landscape(
             seed,
             2,
             if solo { 2 } else { 0 },
@@ -1069,6 +1072,7 @@ pub async fn run(mut host: WebSocket) {
             radius.unwrap_or(2048),
             profile,
             scenario,
+            landscape,
         )
         .and_then(|system| system.with_shared_sites(true))
         .and_then(|system| system.with_infantry(true))

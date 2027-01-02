@@ -70,7 +70,7 @@ impl System {
             }
         }
         let (end, path) = land_route(
-            Surface::new(body, self.seed),
+            Surface::with_landscape(body, self.seed, self.landscape),
             start,
             dest,
             obstacles,

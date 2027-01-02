@@ -29,7 +29,7 @@ function matchUrl(){
 }
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,sky,onPan,view,focus}){
+export function setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,sky,land,onPan,view,focus}){
   const hud=globeHud(t)
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
@@ -146,7 +146,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     let morning
     function sunrise(){
       const seats=2,{id,radius}=config.bodies[0]
-      const ptr=kernel.globe_camps(id,radius,config.seed,seats)
+      const camps=config.landscape?kernel.globe_match_camps:kernel.globe_camps
+      const ptr=camps(id,radius,config.seed,seats)
       if(!ptr)return {}
       const rows=floatView(ptr,seats*175)
       let x=0,y=0,z=0
@@ -882,6 +883,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       sites=constructionSites(frame)
       const display=sites.length?{...frame,entities:frame.entities.concat(sites)}:frame
       contacts.sync(display,body,selected,labels,resources,globePick,extra,config.formationLimit&&!finished?selectBox:null)
+      land(display.entities,config.landscape>0)
       ctx.putImageData(ground,0,0)
       shade(ctx,vision,centre,project,scale)
       if(rim<425){

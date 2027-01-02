@@ -4,6 +4,7 @@
 use std::f64::consts::TAU;
 pub mod district;
 pub mod field;
+pub mod peaks;
 pub mod sector;
 pub mod settlement;
 pub mod surface;
