@@ -50,7 +50,7 @@ Zehn Schritte entsprechen einer Spielsekunde. Die ersten 120 Sekunden sind gleic
 
 Alle zwölf neuen Partien endeten vor dem Limit von 900 Sekunden. Keiner der 602 Sammelbefehle betraf einen beladenen Arbeiter. Im leichten Grundspiel ohne Tausch hielt der Sieger am Ende 190 statt 3.335 Eisen. Sieger und Spieldauer änderten sich. Diese Werte zeigen die Größenordnung auf dieser Karte und erlauben keine allgemeine Aussage über die Spielstärke.
 
-In den ersten zwei Minuten reichte die Nahrung häufiger für einen Bürger, fiel aber etwas öfter auf genau null. Die Kasernen produzierten häufiger. In allen vier leichten Partien erreichte eine Seite Epoche 5. Die drei bereits zuvor erfolgreichen Aufstiege verzögerten sich. Der Sieger im leichten Grundspiel ohne Tausch lagerte am Ende 1.625 Holz. [Aufgabe 42](https://github.com/flathack/Earth-Empire/issues/42) untersucht die Ausgaben für Ersatztruppen und Rücklagen bei sicheren Grenzen.
+In den ersten zwei Minuten reichte die Nahrung häufiger für einen Bürger, fiel aber etwas öfter auf genau null. Die Kasernen produzierten häufiger. In allen vier leichten Partien erreichte eine Seite Epoche 5. Die drei bereits zuvor erfolgreichen Aufstiege verzögerten sich. Der Sieger im leichten Grundspiel ohne Tausch lagerte am Ende 1.625 Holz. [Aufgabe 42](https://github.com/flathack/Dawn-to-Orbit/issues/42) untersucht die Ausgaben für Ersatztruppen und Rücklagen bei sicheren Grenzen.
 
 ## Reproduktion
 

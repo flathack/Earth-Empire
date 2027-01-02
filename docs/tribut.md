@@ -22,7 +22,7 @@ Alle verbundenen Clients sehen eine Nachricht mit den beteiligten Spielern. Betr
 
 ## Diagnose in GitHub Actions
 
-`LITE=1 node tests/tribute.mjs` führt den Zwei-Browser-Test mit gedrosselter 3D-Ausgabe gegen den Docker-Server aus. Im [früheren Fehlerfall](https://github.com/flathack/Earth-Empire/actions/runs/52523342365) fehlte die erwartete Anzeige von 275 Holz. Der Test beobachtet nun vor dem Tastendruck beide WebSocket-Richtungen. Er akzeptiert die Abbuchung erst nach dem Versand von Handelsrecht, sobald der Server 275 Holz und 550 Eisen sowie den Auftrag oder die fertige Technik meldet. Das Protokoll nennt Befehlsnummer, Spielschritte und Bestände. Danach prüft der Test die passenden Felder der Anzeige und die Gutschrift auch nach dem Neuladen.
+`LITE=1 node tests/tribute.mjs` führt den Zwei-Browser-Test mit gedrosselter 3D-Ausgabe gegen den Docker-Server aus. Im [früheren Fehlerfall](https://github.com/flathack/Dawn-to-Orbit/actions/runs/52523342365) fehlte die erwartete Anzeige von 275 Holz. Der Test beobachtet nun vor dem Tastendruck beide WebSocket-Richtungen. Er akzeptiert die Abbuchung erst nach dem Versand von Handelsrecht, sobald der Server 275 Holz und 550 Eisen sowie den Auftrag oder die fertige Technik meldet. Das Protokoll nennt Befehlsnummer, Spielschritte und Bestände. Danach prüft der Test die passenden Felder der Anzeige und die Gutschrift auch nach dem Neuladen.
 
 Bei einem Fehler enthält das Artefakt `river` die verfügbaren Bilder `failure-*.png` beider Browser. Das Testprotokoll lässt Anmeldedaten, vollständige Pakete und freie Konsolentexte aus.
 

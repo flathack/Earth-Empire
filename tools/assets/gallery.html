@@ -2,7 +2,7 @@
 <html lang="de">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Earth Empire · Modellarchiv</title>
+<title>Dawn to Orbit · Modellarchiv</title>
 <style>
 *{box-sizing:border-box}
 body{margin:auto;max-width:1600px;padding:3vw;background:#142022;color:#f5f0df;font:16px/1.5 system-ui}
@@ -27,7 +27,7 @@ textarea{width:100%;height:10em;font-size:14px}
 form{text-align:right;margin-bottom:10px}
 @media(max-width:700px){article{display:block}main{grid-template-columns:1fr 1fr;gap:8px}main button{font-size:14px}nav>*{width:100%}}
 </style>
-<header><small>EARTH EMPIRE / 2027</small>
+<header><small>DAWN TO ORBIT / 2027</small>
 <h1>Modellarchiv</h1>
 Spielmodelle und Formstudien für die externe Produktion · <a href="modelle.csv" download>CSV herunterladen</a></header>
 <nav>
@@ -59,7 +59,7 @@ function details(r){
   $('#info').textContent=r.id+'.glb'+(r.same?' · Bildgleich mit '+r.same:'')
   $('#geo').textContent=(r.mode==='needs'?'Formstudie ohne Maßvorgabe':'Gezeigte Pose')+' · XYZ '+r.dimensions.join(' × ')+' · '+r.triangles+' Dreiecke'
   promptBox.value=r.prompt
-  $('#source').href='https://github.com/flathack/Earth-Empire/blob/main/'+(r.source||'tools/assets/concepts.js')
+  $('#source').href='https://github.com/flathack/Dawn-to-Orbit/blob/main/'+(r.source||'tools/assets/concepts.js')
   $('#copy').textContent='Briefing kopieren'
   modal.showModal()
   modal.scrollTop=0

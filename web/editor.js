@@ -295,7 +295,7 @@ $('export').onclick=()=>guard(()=>{
   const data=shape==='globe'?globe.data():checkCampaign(pack)
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
-  a.download=shape==='globe'?'earth-empire-planet.json':'earth-empire.json';a.click()
+  a.download=shape==='globe'?'dawn-to-orbit-planet.json':'dawn-to-orbit.json';a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 })
 $('import').onclick=()=>$('file').click()

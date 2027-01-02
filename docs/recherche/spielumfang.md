@@ -1,6 +1,6 @@
 # Spielumfang und Nachweis der Übereinstimmung
 
-[Rust-Roadmap](https://github.com/flathack/Earth-Empire/issues/55) · [Erste Browserpartie](https://github.com/flathack/Earth-Empire/issues/87) · [Freigabetests](https://github.com/flathack/Earth-Empire/issues/88)
+[Rust-Roadmap](https://github.com/flathack/Dawn-to-Orbit/issues/55) · [Erste Browserpartie](https://github.com/flathack/Dawn-to-Orbit/issues/87) · [Freigabetests](https://github.com/flathack/Dawn-to-Orbit/issues/88)
 
 Die Referenz ist die lokal bereitgestellte Gold Edition. Angaben aus Handbüchern beschreiben die vorgesehenen Regeln. Die [isolierten Laufzeittests](laufzeit.md) prüfen einzelne Berechnungen. Für das Verhalten einer ganzen Partie sind Vergleichsläufe erforderlich.
 
@@ -28,7 +28,7 @@ In beiden Installationen wurden die Verzeichnisse der SSA-Archive unter `Data/Ca
 | Combat and Defense | 141 739 | 146 244 |
 | Priests and Prophets | 115 915 | 121 551 |
 
-Für [#29](https://github.com/flathack/Earth-Empire/issues/29) je Variante Startobjekte, erlaubte Befehle, Dialogauslöser, Ziele und Abschlussbedingungen vergleichen.
+Für [#29](https://github.com/flathack/Dawn-to-Orbit/issues/29) je Variante Startobjekte, erlaubte Befehle, Dialogauslöser, Ziele und Abschlussbedingungen vergleichen.
 
 ## Regeln für kontrollierte Vergleichspartien
 

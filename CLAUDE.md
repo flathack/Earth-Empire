@@ -1,4 +1,4 @@
-# Earth Empire für Claude Code
+# Dawn to Orbit für Claude Code
 
 @AGENTS.md
 

@@ -12,7 +12,7 @@ import {checkSave,saveMatch} from '../src/saves.js'
 import {checksum,replay} from '../src/replay.js'
 
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:30000}).trim()
-const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
+const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'dawn-to-orbit-earth:latest')
 const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
 // Optional Linux cgroup v2 baseline. Count wire JSON only, never retain
 // message contents or credentials. Timings are observed at the client.

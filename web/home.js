@@ -6,7 +6,7 @@ import {localized,say} from './locale.js'
 export function home(sound){
   const $=id=>document.getElementById(id)
   const title=$('home'),lobby=$('lobby'),form=lobby.querySelector('form')
-  document.title='Earth Empire · 2027'
+  document.title='Dawn to Orbit · 2027'
   for(const node of title.querySelectorAll('[data-en]'))node.textContent=say(node.textContent,node.dataset.en)
   for(const link of title.querySelectorAll('a'))link.href=localized(link.href)
   const resume=document.createElement('div')

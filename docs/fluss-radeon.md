@@ -19,7 +19,7 @@ WebGPU behält 2048² Schattentexel. WebGL2 verwendet 1536². Das entspricht auf
 
 ## Geräteverlust auf dem Ryzen 7 7800X3D
 
-**Die Lastmessung auf dem betroffenen Rechner bis zur Klärung von [#159](https://github.com/flathack/Earth-Empire/issues/159) aussetzen.** Auf der integrierten Radeon des Ryzen 7 7800X3D registrierte Linux 7.4.0-1-cachyos am 29.12.2026 sechs Zeitüberschreitungen der Grafikwarteschlange im Chromium-Headless-Prozess. Der Kernel meldete jeweils eine erfolgreiche Rücksetzung. Die tatsächliche Ursache ist ungeklärt.
+**Die Lastmessung auf dem betroffenen Rechner bis zur Klärung von [#159](https://github.com/flathack/Dawn-to-Orbit/issues/159) aussetzen.** Auf der integrierten Radeon des Ryzen 7 7800X3D registrierte Linux 7.4.0-1-cachyos am 29.12.2026 sechs Zeitüberschreitungen der Grafikwarteschlange im Chromium-Headless-Prozess. Der Kernel meldete jeweils eine erfolgreiche Rücksetzung. Die tatsächliche Ursache ist ungeklärt.
 
 - Chromium Headless Shell 161.0.8219.4, RADV RAPHAEL_MENDOCINO, Mesa 26.3.3, ANGLE/Vulkan, GPU-Compositing aus.
 - Vier Ereignisse lagen während der früheren Vergleichsversuche zwischen 18:34 und 18:36 Uhr MEZ. Ein direkter Canvas-Leseversuch meldete ebenfalls Vulkan-Fehler −4. Die früheren vollständigen Messreihen und deren Grenzen stehen in der [Flussstudie](fluss-rust.md).

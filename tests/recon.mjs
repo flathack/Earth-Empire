@@ -26,7 +26,7 @@ try{
   mkdirSync('build/recon',{recursive:true})
   saveMatch(file,data)
   container=docker('run','--detach','--pull=never','--publish','127.0.0.1::8080','--user',user,
-    '--mount','type=bind,src='+dir+',dst=/data',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
+    '--mount','type=bind,src='+dir+',dst=/data',process.env.EARTH_IMAGE||'dawn-to-orbit-earth:latest')
   const origin='http://'+docker('port',container,'8080/tcp')
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
     ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:

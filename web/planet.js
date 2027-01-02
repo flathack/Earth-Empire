@@ -38,7 +38,7 @@ for(const [id,value] of Object.entries({
   back:t('← Kartenatlas','← Map atlas'),reset:t('Zurücksetzen','Reset'),
   hint:t('Ziehen zum Drehen · Mausrad oder zwei Finger zum Zoomen','Drag to rotate · Scroll or pinch to zoom')
 }))$(id).textContent=value
-document.title='Earth Empire · '+$('title').textContent
+document.title='Dawn to Orbit · '+$('title').textContent
 for(let i=1;i<=8;i++)$('seats').add(new Option(i,i))
 $('seats').value=query.get('seats')??2
 if(!$('seats').value)$('seats').value=2

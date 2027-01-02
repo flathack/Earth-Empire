@@ -1,6 +1,6 @@
 # Godot 4.8 Compatibility unter Linux
 
-Dieser native Vergleichslauf zu [Issue #3](https://github.com/flathack/Earth-Empire/issues/3) prüft den Aufwand der vereinfachten Geometrie aus [dem Browserbenchmark](../bench/scene.js). Für den Webexport fehlten auf dem Testsystem die Godot-Web-Templates. Aussagen über Browserleistung, Download oder WebAssembly-Start lassen sich aus diesen Werten nicht ableiten.
+Dieser native Vergleichslauf zu [Issue #3](https://github.com/flathack/Dawn-to-Orbit/issues/3) prüft den Aufwand der vereinfachten Geometrie aus [dem Browserbenchmark](../bench/scene.js). Für den Webexport fehlten auf dem Testsystem die Godot-Web-Templates. Aussagen über Browserleistung, Download oder WebAssembly-Start lassen sich aus diesen Werten nicht ableiten.
 
 ## Ergebnisse vom 29.12.2026
 

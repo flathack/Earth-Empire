@@ -155,7 +155,7 @@ async function startHost(hosts,cpuMask,proxySeed){
   })
   for(const input of [child.stdout,child.stderr]){
     createInterface({input}).on('line',line=>{
-      const port=line.match(/^Earth Empire Rust listening on .*:(\d+)$/)
+      const port=line.match(/^Dawn to Orbit Rust listening on .*:(\d+)$/)
       if(port)host.port=Number(port[1])
       else if(line.startsWith('EARTH_TICK '))host.ticks.push(JSON.parse(line.slice(11)))
       else if(line.startsWith('EARTH_WS '))host.frames.push(JSON.parse(line.slice(9)))

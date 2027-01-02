@@ -1,4 +1,4 @@
-# Empire Earth I – Recherche für Earth Empire
+# Empire Earth I – Recherche für Dawn to Orbit
 
 Stand 29.12.2026 · Betrachtet werden das Grundspiel und separat The Art of Conquest (Zeitalter der Eroberungen). Die Übersicht beschreibt das veröffentlichte Spiel. Sie enthält keine Spielressourcen und ist vom Godot-Projekt entkoppelt.
 

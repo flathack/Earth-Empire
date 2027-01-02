@@ -542,7 +542,7 @@ Die drei Entwürfe orientieren sich an der Größenordnung bemannter Klein-U-Boo
 
 Die Werft behält das Werkstattgebäude und die Größe der Menschen bei. Die seitlichen Führungen stehen jetzt 2,38 m auseinander. Die beiden Schienen liegen 1,24 m auseinander. Die Turmluke misst außen 66 cm, der Deckel 56 cm. Handrad, Handläufe und Rumpfdetails erscheinen in der Nahansicht. Die [Auswahl](bilder/werft/auswahl.jpg) folgt der Längsachse. Das Wrack behält die Rumpfgröße.
 
-Der [Geometrietest](../tests/warship-scale.test.js) misst je 24 Animationsphasen. Der größte Abstand zur Drehachse liegt bei 6,04 m und die größte seitliche Ausladung bei 1,64 m. Alle drei Stufen verwenden dieselbe Spur mit 6,65 m Wenderadius. Rust prüft zusätzlich zur Mittellinie beidseits 1,85 m und 6,65 m Abstand. Der erste Kandidat für die Auslieferung liegt 10 m vor dem Baupunkt. Falls nötig sucht die Werft bis 14 m vor und 3 m neben der Achse. Die Wegsuche arbeitet mit Stichproben. Ausweichmanöver zwischen fahrenden Schiffen bleiben in [#467](https://github.com/flathack/Earth-Empire/issues/467) offen.
+Der [Geometrietest](../tests/warship-scale.test.js) misst je 24 Animationsphasen. Der größte Abstand zur Drehachse liegt bei 6,04 m und die größte seitliche Ausladung bei 1,64 m. Alle drei Stufen verwenden dieselbe Spur mit 6,65 m Wenderadius. Rust prüft zusätzlich zur Mittellinie beidseits 1,85 m und 6,65 m Abstand. Der erste Kandidat für die Auslieferung liegt 10 m vor dem Baupunkt. Falls nötig sucht die Werft bis 14 m vor und 3 m neben der Achse. Die Wegsuche arbeitet mit Stichproben. Ausweichmanöver zwischen fahrenden Schiffen bleiben in [#467](https://github.com/flathack/Dawn-to-Orbit/issues/467) offen.
 
 ### Maßstab nachprüfen
 

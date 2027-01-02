@@ -1,4 +1,4 @@
-// Run against a running Earth Empire container. No real matches are opened.
+// Run against a running Dawn to Orbit container. No real matches are opened.
 // GPU_ICD=/usr/share/vulkan/icd.d/nvidia_icd.json node tools/bench-people.mjs baseline
 // CHROMIUM_PATH selects a locally installed Chromium. EARTH_URL overrides
 // the default Docker port. LITE=1 switches to the client low-quality settings.

@@ -14,7 +14,7 @@ Die vier Großkarten sind eigene Erweiterungen. Die bisherigen Indizes 0 bis 5, 
 
 ## Vergleich mit Empire Earth
 
-In den beiden Originaleditoren hat die größte Zufallskarte auf der Ebene **220 × 220 Felder**. Der [Messbericht](recherche/kartenskripte.md#seitenlängen-im-szenarioeditor) enthält alle sechs Größen und die Kontrollmessung. Im Original hat die größte Ebene 27,44-mal die Fläche der kleinsten. In Earth Empire wächst die Fläche von 128 m auf 3.072 m Seitenlänge um den Faktor 576.
+In den beiden Originaleditoren hat die größte Zufallskarte auf der Ebene **220 × 220 Felder**. Der [Messbericht](recherche/kartenskripte.md#seitenlängen-im-szenarioeditor) enthält alle sechs Größen und die Kontrollmessung. Im Original hat die größte Ebene 27,44-mal die Fläche der kleinsten. In Dawn to Orbit wächst die Fläche von 128 m auf 3.072 m Seitenlänge um den Faktor 576.
 
 ### Wie viel Platz bleibt zwischen zwei Spielern?
 
@@ -24,14 +24,14 @@ Als Vergleich dient der kleinste Abstand zwischen den Mittelpunkten zweier direk
 | --- | ---: |
 | Empire Earth, Gigantic | 143,93 |
 | The Art of Conquest, Gigantic | 174,84 |
-| Earth Empire, Gigantisch | 47,31 |
-| Earth Empire, Titanisch | 108,13 |
-| Earth Empire, Kontinental | 110,87 |
-| Earth Empire, Welt | 166,04 |
+| Dawn to Orbit, Gigantisch | 47,31 |
+| Dawn to Orbit, Titanisch | 108,13 |
+| Dawn to Orbit, Kontinental | 110,87 |
+| Dawn to Orbit, Welt | 166,04 |
 
 Auf unserer größten Karte liegen die beiden Städte bei Startwert 42 rund 2.034 m auseinander. Gemessen am Platzbedarf der Hauptstädte liegt das zwischen den beiden [gemessenen Originalstarts](recherche/kartenskripte.md#startabstände-der-hauptstädte). Die Startpositionen wechseln mit dem Startwert. Jede Tabellenzeile beschreibt eine Stichprobe.
 
-Für die gesamte Seitenlänge ergibt sich eine andere Reihenfolge. Die [Eckmessung](recherche/kartenskripte.md#startabstände-der-hauptstädte) ergibt für die größte Originalebene rechnerisch rund 156 Mindestabstände. Kontinental bietet rund 167, Welt rund 251. Das ist eine Schätzung anhand eines Gebäudetyps. Hänge, Ressourcen, Straßen und Wasser reduzieren die tatsächlich nutzbare Fläche. Der Faktor 20,90 aus der ersten Tabelle gilt nur innerhalb von Earth Empire.
+Für die gesamte Seitenlänge ergibt sich eine andere Reihenfolge. Die [Eckmessung](recherche/kartenskripte.md#startabstände-der-hauptstädte) ergibt für die größte Originalebene rechnerisch rund 156 Mindestabstände. Kontinental bietet rund 167, Welt rund 251. Das ist eine Schätzung anhand eines Gebäudetyps. Hänge, Ressourcen, Straßen und Wasser reduzieren die tatsächlich nutzbare Fläche. Der Faktor 20,90 aus der ersten Tabelle gilt nur innerhalb von Dawn to Orbit.
 
 ### Wie lange läuft ein Bürger über die Karte?
 
@@ -43,7 +43,7 @@ Nach dem Kernel-Build misst `node tools/bench-map-crossing.mjs` die Spielzeit f�
 | Kontinental | 2.028 m | 6.222 | 10 min 22,2 s |
 | Welt | 3.052 m | 9.342 | 15 min 34,2 s |
 
-Das sind Messwerte der eigenen Simulation. Für den [Vergleich mit der Gold Edition](https://github.com/flathack/Earth-Empire/issues/334) muss auch dort die relative Strecke von rund 99 % der Kartenbreite auf einer ebenen Karte ohne Geschwindigkeitsboni gemessen werden. Startabstände und tatsächlich nutzbare Baufläche sind getrennt zu vergleichen.
+Das sind Messwerte der eigenen Simulation. Für den [Vergleich mit der Gold Edition](https://github.com/flathack/Dawn-to-Orbit/issues/334) muss auch dort die relative Strecke von rund 99 % der Kartenbreite auf einer ebenen Karte ohne Geschwindigkeitsboni gemessen werden. Startabstände und tatsächlich nutzbare Baufläche sind getrennt zu vergleichen.
 
 Der [Geländetest](bench/terrain66.json) prüfte für Kontinental je drei Karten pro Landschaft. In den sieben Gruppen mit `firstSize=8` waren 2.995 von 5.376 Hauspositionen frei. Auf Ebene waren es 739 von 768, auf kleinen Inseln 80 von 768. Die Stichprobe enthält auch Wasserflächen. Sie beschreibt die Chance auf einen freien Bauplatz an den Messpunkten. Wie viele zusammenhängende Städte Platz finden, hängt zusätzlich von Gebäudegrundrissen, Wegen und der Küstenlinie ab.
 
@@ -244,4 +244,4 @@ Die folgende Messung nutzt den obigen Aufruf ohne Profiler. Sie zeigt die ruhend
 | 7 | 60,3 → 60,3 | 20,5 → 18,9 | 22.174 → 182 | 164,56 → 164,19 | 73,13 → 73,13 |
 | 2 | 60,2 → 60,3 | 22,2 → 17,6 | 22.223 → 338 | 166,72 → 166,23 | 73,67 → 73,67 |
 
-Alle sechs JPEG-Paare aus Nahansicht und Gesamtansicht stimmen bytegenau überein. Im Hain erreichten alle drei Messungen 60,3 FPS. Beim Schwenk waren es 58,0, 56,6 und 59,7 FPS. [#483](https://github.com/flathack/Earth-Empire/issues/483) verfolgt die verbleibenden Kosten bei bewegter Kamera und in laufenden Partien.
+Alle sechs JPEG-Paare aus Nahansicht und Gesamtansicht stimmen bytegenau überein. Im Hain erreichten alle drei Messungen 60,3 FPS. Beim Schwenk waren es 58,0, 56,6 und 59,7 FPS. [#483](https://github.com/flathack/Dawn-to-Orbit/issues/483) verfolgt die verbleibenden Kosten bei bewegter Kamera und in laufenden Partien.

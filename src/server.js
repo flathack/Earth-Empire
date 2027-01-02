@@ -459,7 +459,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if(worker)await serveNative(server,worker)
   else {
     server.listen(Number(process.env.PORT ?? 8080), '0.0.0.0', () => {
-      console.log('Earth Empire listening on', server.address().port)
+      console.log('Dawn to Orbit listening on', server.address().port)
     })
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.shutdown())
   }

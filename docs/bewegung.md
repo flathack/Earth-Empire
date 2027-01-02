@@ -14,7 +14,7 @@ Messung auf Ryzen 7 7800X3D unter Node 26.8.1. Die Ankunftszeiten sind Schritte 
 | Brücke | 20 | 175 | 175 | 218 | 218 | 0 | 8,29 | 1,72 |
 | Brücke | 200 | 175 | 182 | 223 | 227 | 6 | 38,82 | 1,36 |
 
-Alle haben ihren vorgesehenen Platz bis auf 0,011 erreicht. Niemand stand vor der Ankunft zehn aufeinanderfolgende Schritte still. Ankunftsstatistiken und Doppelbelegungen waren über fünf Wiederholungen gleich. Pro Schritt zählt jede zusätzliche Einheit auf einer auf drei Nachkommastellen gerundeten Position als Doppelbelegung. Damit werden nur sehr starke Überlappungen sichtbar. [Issue 35](https://github.com/flathack/Earth-Empire/issues/35) verfolgt den Fehler. Gegenverkehr, Tore und Formationswechsel sind noch separat zu prüfen.
+Alle haben ihren vorgesehenen Platz bis auf 0,011 erreicht. Niemand stand vor der Ankunft zehn aufeinanderfolgende Schritte still. Ankunftsstatistiken und Doppelbelegungen waren über fünf Wiederholungen gleich. Pro Schritt zählt jede zusätzliche Einheit auf einer auf drei Nachkommastellen gerundeten Position als Doppelbelegung. Damit werden nur sehr starke Überlappungen sichtbar. [Issue 35](https://github.com/flathack/Dawn-to-Orbit/issues/35) verfolgt den Fehler. Gegenverkehr, Tore und Formationswechsel sind noch separat zu prüfen.
 
 ## Gruppenbewegung in neuen Räumen
 
@@ -244,7 +244,7 @@ Im [Docker-Browsertest](../tests/behaviour.mjs) wählt ein Spieler über B die H
 
 ## Nachbarsuche und Blockaden in Rust
 
-Seit [#369](https://github.com/flathack/Earth-Empire/issues/369) berechnet [earth-sim](../crates/earth-sim/src/traffic/reservations.rs) die Nachbarsuche und den Umgang mit blockierten Schritten. Der Index unterteilt den Boden intern in 1,7 m breite Bereiche. Gebäude bleiben frei platzierbar. Der Kern hält beide Koordinaten getrennt, damit auf der 1024-m-Karte weit entfernte Spalten mit demselben früheren Schlüssel keine gemeinsamen Kandidaten liefern.
+Seit [#369](https://github.com/flathack/Dawn-to-Orbit/issues/369) berechnet [earth-sim](../crates/earth-sim/src/traffic/reservations.rs) die Nachbarsuche und den Umgang mit blockierten Schritten. Der Index unterteilt den Boden intern in 1,7 m breite Bereiche. Gebäude bleiben frei platzierbar. Der Kern hält beide Koordinaten getrennt, damit auf der 1024-m-Karte weit entfernte Spalten mit demselben früheren Schlüssel keine gemeinsamen Kandidaten liefern.
 
 Die Zuordnung zum Bereich gilt für einen Takt. Die Abfrage besucht neun Bereiche in Zeilenfolge und darin die Einheiten in ursprünglicher Reihenfolge. Der [Host](../src/traffic.js) liefert die aktuellen Positionen, Lebenszeichen und Auftragszustände. So berücksichtigt jede Einheit, welche Nachbarn schon gelaufen oder gefallen sind. Rust prüft Entfernung, Blockade durch stehende Einheiten, Wartezeit und Ausweichwinkel. Nach einer abgelehnten Geländeprüfung geht die Suche beim nächsten Winkel weiter. Der Server überträgt das Ergebnis in den laufenden Auftrag. Das Speicherformat bleibt gleich.
 

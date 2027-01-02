@@ -17,7 +17,7 @@ Chromium Headless 151.0.7922.34 unter Linux, 1920 × 1080 Pixel. Jeweils 180 Zei
 | [AMD Ryzen 7 7800X3D iGPU](amd.json) | 37,8 FPS | 47,0 FPS | 39,3 FPS | 33,4 ms |
 | [GeForce RTX 5070 Ti](nvidia-no-compositor.json) | 60,0 FPS | 60,0 FPS | 59,7 FPS | 16,7–16,8 ms |
 
-Bei erzwungenem NVIDIA-Vulkan-Treiber verlor Chromium in der normalen und der reduzierten Auflösung den WebGL-Kontext. Für die NVIDIA-Messung lief Chromium mit deaktiviertem GPU-Compositing. Die WebGL-Ausgabe selbst lief laut ANGLE auf der RTX. Dieses Ergebnis ist an die Startoption gebunden. [Issue #34](https://github.com/flathack/Earth-Empire/issues/34) dokumentiert die Grenzen.
+Bei erzwungenem NVIDIA-Vulkan-Treiber verlor Chromium in der normalen und der reduzierten Auflösung den WebGL-Kontext. Für die NVIDIA-Messung lief Chromium mit deaktiviertem GPU-Compositing. Die WebGL-Ausgabe selbst lief laut ANGLE auf der RTX. Dieses Ergebnis ist an die Startoption gebunden. [Issue #34](https://github.com/flathack/Dawn-to-Orbit/issues/34) dokumentiert die Grenzen.
 
 ## Reproduktion
 

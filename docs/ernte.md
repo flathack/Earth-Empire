@@ -31,7 +31,7 @@ Der Versuch umfasst 24 Einzelläufe mit je einem Bürger in der Kupferzeit, sech
 
 Die Gutschriften sind bei diesen Startbedingungen auf beiden Karten und in beiden Profilen gleich. Die erste Goldlieferung erreicht das Lager nach 75 bzw. 76 Schritten. Die alte Regel liefert nur 500 Holz, weil der Bürger nach dem ersten Baum stehen bleibt. Der Messlauf mit `--legacy` stimmt bytegenau mit der vor dem Port gemessenen Ausgabe aus 73cfae0 überein.
 
-Die Werte stammen aus Earth Empire. Die [Jagd](jagd.md) hat eigene Messreihen. Vergleichsläufe der installierten Gold Edition bleiben unter [#67](https://github.com/flathack/Earth-Empire/issues/67) offen. Die Tests sichern zusätzlich Teilladungen, sechs konkurrierende Bergleute, blockierte Lager, Save/Load und Replay. Alte Spielstände ohne Ernteversion verwenden weiterhin den alten Ablauf. Bei abweichenden Versionen in Spielstand und Replay lehnt der Server das Laden ab.
+Die Werte stammen aus Dawn to Orbit. Die [Jagd](jagd.md) hat eigene Messreihen. Vergleichsläufe der installierten Gold Edition bleiben unter [#67](https://github.com/flathack/Dawn-to-Orbit/issues/67) offen. Die Tests sichern zusätzlich Teilladungen, sechs konkurrierende Bergleute, blockierte Lager, Save/Load und Replay. Alte Spielstände ohne Ernteversion verwenden weiterhin den alten Ablauf. Bei abweichenden Versionen in Spielstand und Replay lehnt der Server das Laden ab.
 
 ## Fischfang
 
@@ -323,7 +323,7 @@ Auf [Kontinentalkarten](bauen.md#marinewerft-auf-kontinentalkarten) zeigt der ä
 
 Auf generierten Karten prüft Version 3 vor der Bezahlung, ob an der Werft ein geeigneter Liegeplatz frei von Ufer und eigenen Stegen ist. Das gilt auch für Sammelbestellungen. Die Wegsuche berücksichtigt an jedem Wendepunkt und an der Schussposition einen Radius von 2 m. Auf der Fahrt prüft sie beidseits 60 cm Abstand zur Mittellinie. So kann ein U-Boot schmalere Passagen nutzen als eine Fregatte. Für alle drei Ausbaustufen gelten dieselben Abstände. Ein laufender Auftrag bleibt bei der Aufwertung erhalten.
 
-Der [Modelltest](../tests/warship-scale.test.js) misst über je 24 Animationsphasen maximal 1,801 m Abstand zur Drehachse und 0,489 m seitlichen Überstand. Die sichtbaren Modelle sind im Stand rund 2,94 m, 3,26 m und 3,58 m lang. Der [Vergleich mit Menschen am Kai](bilder/werft-uboote-massstab.jpg) zeigt den noch zu kleinen Maßstab. [#469](https://github.com/flathack/Earth-Empire/issues/469) behandelt größere Modelle samt Werft und Hafenbecken.
+Der [Modelltest](../tests/warship-scale.test.js) misst über je 24 Animationsphasen maximal 1,801 m Abstand zur Drehachse und 0,489 m seitlichen Überstand. Die sichtbaren Modelle sind im Stand rund 2,94 m, 3,26 m und 3,58 m lang. Der [Vergleich mit Menschen am Kai](bilder/werft-uboote-massstab.jpg) zeigt den noch zu kleinen Maßstab. [#469](https://github.com/flathack/Dawn-to-Orbit/issues/469) behandelt größere Modelle samt Werft und Hafenbecken.
 
 Zum Nachstellen auf dem Docker-Server `EARTH_URL` setzen und `HUNTER=1 PROFILE=EE node tests/coastal-landing.mjs` sowie denselben Test mit `PROFILE=AoC` starten. Beide Boote erreichten nach Wiederverbindung das Ziel bei (−28, 34) über 13 Wegpunkte. Auf der 2.048-m-Turnierinsel mit Startwert 42 verglich `node tests/motor-route.mjs` alle 362 Wegpunkte zwischen Node und Chromium 161. Die erste Suche in Chromium dauerte 24,6 ms. Der Median der zehn Wiederholungen lag bei 3,05 ms. Das misst einen einzelnen langen Kurs ohne Verkehr.
 

@@ -1,6 +1,6 @@
 # Stichprobe der lokalen Gold-Kartenskripte
 
-Für [#66](https://github.com/flathack/Earth-Empire/issues/66) wurden beide lokal bereitgestellten Spielverzeichnisse ausgewertet. Das [Prüfwerkzeug](../../tools/audit-map-gold.py) liest unter `Data/Random Map Scripts` je Profil die Klimadatei, sieben Hauptskripte und 42 Größendateien. Es führt keinen fremden Code aus. Es erfasst Größen von Tiny bis Gigantic und die Zweige für zwei bis acht Spieler. Das ergibt je Profil 294 Kombinationen. Die Werte unten sind Parameter aus diesen Dateien. Ihre Wirkung auf tatsächlich erzeugte Karten muss separat im laufenden Spiel gemessen werden.
+Für [#66](https://github.com/flathack/Dawn-to-Orbit/issues/66) wurden beide lokal bereitgestellten Spielverzeichnisse ausgewertet. Das [Prüfwerkzeug](../../tools/audit-map-gold.py) liest unter `Data/Random Map Scripts` je Profil die Klimadatei, sieben Hauptskripte und 42 Größendateien. Es führt keinen fremden Code aus. Es erfasst Größen von Tiny bis Gigantic und die Zweige für zwei bis acht Spieler. Das ergibt je Profil 294 Kombinationen. Die Werte unten sind Parameter aus diesen Dateien. Ihre Wirkung auf tatsächlich erzeugte Karten muss separat im laufenden Spiel gemessen werden.
 
 ## Klima und Profilunterschiede
 
@@ -54,9 +54,9 @@ Der Bericht enthält Minima und Maxima sowie die abweichenden Parameter der beid
 
 ## Seitenlängen im Szenarioeditor
 
-Für [#334](https://github.com/flathack/Earth-Empire/issues/334) wurden beide Gold-Editoren unter Wine in getrennten Spielkopien gestartet. Die Tabelle zeigt je einen erzeugten und gespeicherten Zufallsstart auf Plains pro Größe und Profil. Die Editorvorgaben für die Spieler blieben unverändert. Die letzten beiden Spalten geben Seitenlänge und Fläche der quadratischen Karten im eigenen Rust-Generator an.
+Für [#334](https://github.com/flathack/Dawn-to-Orbit/issues/334) wurden beide Gold-Editoren unter Wine in getrennten Spielkopien gestartet. Die Tabelle zeigt je einen erzeugten und gespeicherten Zufallsstart auf Plains pro Größe und Profil. Die Editorvorgaben für die Spieler blieben unverändert. Die letzten beiden Spalten geben Seitenlänge und Fläche der quadratischen Karten im eigenen Rust-Generator an.
 
-| Größe | EE 2.00.2974 in Feldern | AoC 1.00.2165 in Feldern | Startwert EE / AoC | Earth Empire in m | Fläche in km² |
+| Größe | EE 2.00.2974 in Feldern | AoC 1.00.2165 in Feldern | Startwert EE / AoC | Dawn to Orbit in m | Fläche in km² |
 | --- | ---: | ---: | --- | ---: | ---: |
 | Tiny | 42 | 42 | 991554 / 377422 | 128 | 0,0164 |
 | Small | 58 | 58 | 421576 / 893214 | 160 | 0,0256 |
@@ -83,7 +83,7 @@ Auf der leeren Startkarte des Grundspieleditors mit gespeicherter Breite und Hö
 
 Die vier an den Ecken platzierten Hauptstädte hatten die Mittelpunkte (2, 58), (58, 114), (114, 58) und (58, 2). Die Seiten des Spielfeldes verlaufen diagonal zu den internen Achsen. Zwischen zwei benachbarten Eckgebäuden liegen 56 × √2 Koordinateneinheiten. Mit den beiden Randanteilen ergibt sich als Modell für eine Karte mit N Feldern die Seitenlänge N × √2. Für N = 220 sind das rund 155,56 Mindestabstände. Die Hochrechnung setzt dieselbe Geometrie auf den anderen Größen voraus. Die folgenden Startabstände werden direkt aus den Positionen berechnet und sind unabhängig von der Hochrechnung.
 
-| Ebene | EE | AoC | Earth Empire, beide Profile |
+| Ebene | EE | AoC | Dawn to Orbit, beide Profile |
 | --- | ---: | ---: | ---: |
 | Tiny | 23,93 | 24,99 | 13,52 |
 | Small | 27,59 | 37,58 | 16,90 |

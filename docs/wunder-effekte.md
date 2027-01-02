@@ -37,7 +37,7 @@ Das Handbuch beschreibt auf S. 157–158 die Siegbedingung und steigende Kosten.
 
 ## Vergleichsreihe für #172
 
-Am 29.12.2026 mit dem WASM-Kern aus dem Projektstand `5a0fd7e` auf der Flusskarte gemessen. Die Ergebnisse beschreiben Earth Empire. Für den Vergleich mit der Gold Edition fehlen auf diesem Rechner die spielbaren Originalinstallationen.
+Am 29.12.2026 mit dem WASM-Kern aus dem Projektstand `5a0fd7e` auf der Flusskarte gemessen. Die Ergebnisse beschreiben Dawn to Orbit. Für den Vergleich mit der Gold Edition fehlen auf diesem Rechner die spielbaren Originalinstallationen.
 
 ```sh
 npm run build:kernel
@@ -64,7 +64,7 @@ Die konstante Preisregel weicht vom Hinweis auf steigende Kosten im Handbuch ab.
 - In 24 Partien bauen vier Bürger nacheinander zwei Exemplare desselben Typs. Bei Ziel zwei startet die Uhr erst mit dem zweiten fertigen Wunder. Schritt 599 bleibt ohne Sieger, Schritt 600 bringt den Sieg. Ohne Wundersieg bleibt die Uhr im selben Zeitraum aus. Der Spielstand besteht die Validierung und die Wiederholung erreicht dieselbe Prüfsumme.
 - Kopien der Spielzustände dienen zur Wirkungsprüfung. Ein zusätzliches Bekehrungsziel, ein Turm mit 150 statt 100 maximalen Trefferpunkten, ein geheilter Trefferpunkt, Sicht auf einen feindlichen Turm oder ein Boot im gemeinsamen Leuchtradius und fünf übertragene Bevölkerungsplätze bleiben auch bei ausgeschaltetem Wundersieg erhalten. Setzt man die Trefferpunkte eines Wunders auf null, bleibt die zweite Kopie wirksam. Erst beim Ausfall beider Exemplare entfällt die Wirkung.
 
-Die Messungen betreffen die freie Partie im Projekt. Der Vergleich mit den Gold-Editionen bleibt in [#172](https://github.com/flathack/Earth-Empire/issues/172) offen.
+Die Messungen betreffen die freie Partie im Projekt. Der Vergleich mit den Gold-Editionen bleibt in [#172](https://github.com/flathack/Dawn-to-Orbit/issues/172) offen.
 
 ## Baugrenzen und Sieg im letzten Takt
 

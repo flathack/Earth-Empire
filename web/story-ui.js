@@ -59,7 +59,7 @@ export function setupPage(onChange){
   const title=document.title.split(' · ').at(-1)
   function apply(){
     document.documentElement.lang=language
-    document.title='Earth Empire · '+ui(title)
+    document.title='Dawn to Orbit · '+ui(title)
     for(const [n,text] of nodes)n.data=ui(text)
     for(const [n,text] of aria)n.setAttribute('aria-label',ui(text))
     for(const a of document.querySelectorAll('header a'))a.href=localized(a.href)

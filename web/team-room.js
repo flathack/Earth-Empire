@@ -319,7 +319,7 @@ export function teamRoom(room,emit,resign,solo,journal,previewCitizens){
     const map=mapLabel(game.settings)
     if($('lobby-title').textContent!==map){
       $('lobby-title').textContent=map
-      document.title='Earth Empire · '+map
+      document.title='Dawn to Orbit · '+map
     }
     const resigned=game.players[player].resigned||game.roles?.[player]==='observer'
     $('resign').hidden=!!lobby||game.winner!=null||!!resigned

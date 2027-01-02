@@ -24,7 +24,7 @@ Ohne Vorgabe verwendet Rust den Grundangriff des Kampfobjekts. Ein expliziter We
 
 Bei einem [Geschosseinschlag](../crates/earth-sim/src/ballistics/impact.rs) wendet Rust den Flächenschaden einmal an. Bei halbem Schaden rundet der Kern auf ganze Punkte auf. Nur ein überlebendes, brennbares und bisher nicht brennendes Ziel kann durch einen Brandpfeil einen neuen Brand erhalten. Der Zufallswert hängt von Karten-Seed, Abschusstakt, Schütze und Ziel ab. Ein weiterer Treffer verlängert einen laufenden Brand nicht. Die [Tests](../tests/flaming.test.js) prüfen auch den Abschuss vor dem Speichern und die Fortsetzung nach dem Laden.
 
-Die [Spielanbindung](../src/salvo.js) ermittelt die Kandidaten mit dem Rust-Index, prüft aktuelle Feindschaft und Entfernung, liefert die Gebäudeklasse und führt die Reaktion aus. Die Wahrscheinlichkeit der Entzündung ist vorläufig. Weitere Vergleichspartien sind in [#359](https://github.com/flathack/Earth-Empire/issues/359) offen.
+Die [Spielanbindung](../src/salvo.js) ermittelt die Kandidaten mit dem Rust-Index, prüft aktuelle Feindschaft und Entfernung, liefert die Gebäudeklasse und führt die Reaktion aus. Die Wahrscheinlichkeit der Entzündung ist vorläufig. Weitere Vergleichspartien sind in [#359](https://github.com/flathack/Dawn-to-Orbit/issues/359) offen.
 
 ### Laufzeit nach dem Profilwechsel
 

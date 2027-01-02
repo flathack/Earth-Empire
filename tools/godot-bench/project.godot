@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Earth Empire Compatibility Benchmark"
+config/name="Dawn to Orbit Compatibility Benchmark"
 
 [display]
 window/size/viewport_width=64

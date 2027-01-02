@@ -1,6 +1,6 @@
 # Ein externes Modell liefern
 
-1. Im [Katalog](README.md) eine ID wählen. In [#366](https://github.com/flathack/Earth-Empire/issues/366) prüfen, ob sie schon in Arbeit ist. ID und geplanten Umfang im Kommentar oder verlinkten Teilauftrag nennen. Bildgleiche Varianten gemeinsam prüfen.
+1. Im [Katalog](README.md) eine ID wählen. In [#366](https://github.com/flathack/Dawn-to-Orbit/issues/366) prüfen, ob sie schon in Arbeit ist. ID und geplanten Umfang im Kommentar oder verlinkten Teilauftrag nennen. Bildgleiche Varianten gemeinsam prüfen.
 2. Einzelbild und Briefing zusammen übergeben. Die Perspektive verdeckt die Rückseite. Vor der Freigabe zusätzlich Vorder-, Seiten- und Rückansicht sowie eine Ansicht aus Spielhöhe prüfen. Für Menschen natürliche Proportionen, glaubwürdige Bekleidung und unterschiedliche Gesichter ausarbeiten. Für Gebäude regionale Konstruktion, Materialien und Gebrauchsspuren ausarbeiten.
 3. Eigene oder nachweislich veröffentlichungsfähige Arbeiten liefern. Urheber, Herkunft, Werkzeug, Lizenz und Bearbeitungsrechte einschließlich Texturen dokumentieren. Ungeprüfte Dateien zunächst unter `local/modelle/<id>/` ablegen. Keine Originalspielinhalte hochladen.
 4. Bearbeitbare Blender-Datei, `<id>.glb` (glTF 2.0), vereinfachte Fernansicht und Vorschaubilder liefern. Beispiel für die erste Hausvariante ist `house-s0-v1.glb`. Meter, Y nach oben, Skalierung anwenden. Vorwärtsachse dokumentieren. Drehpunkt am Boden oder auf der Wasserlinie. Gebäude müssen frei ohne Bauraster stehen können. Die XYZ-Werte im Katalog sind die Ausdehnung der dargestellten Pose in Szeneneinheiten.
@@ -22,7 +22,7 @@ Die Geometriemaße in der CSV umfassen auch Hangar und Turm. Die kontinentale An
 
 ## Lokale Eingangsprüfung für Gebäude
 
-Für [#513](https://github.com/flathack/Earth-Empire/issues/513) im Projektstamm einmal `npm ci` und `npx playwright install chromium` ausführen. Die ID aus der Spalte **Modell-ID** der [Gebäudeliste](gebaeude.csv) übernehmen. Unter `local/modelle/<id>/export/` erwartet die Prüfung `<id>.glb`, `lod1.glb`, `lod2.glb` und `lod3.glb`. Die erste Datei ist die detaillierteste Spielversion. Das hochauflösende Mastermodell bleibt separat.
+Für [#513](https://github.com/flathack/Dawn-to-Orbit/issues/513) im Projektstamm einmal `npm ci` und `npx playwright install chromium` ausführen. Die ID aus der Spalte **Modell-ID** der [Gebäudeliste](gebaeude.csv) übernehmen. Unter `local/modelle/<id>/export/` erwartet die Prüfung `<id>.glb`, `lod1.glb`, `lod2.glb` und `lod3.glb`. Die erste Datei ist die detaillierteste Spielversion. Das hochauflösende Mastermodell bleibt separat.
 
 ```sh
 node tools/assets/inspect-building.mjs house-s0-v1-continental
@@ -157,7 +157,7 @@ Mit gesetzter `EARTH_URL` vergleicht `GPU=1 SCENE=wald node tests/scenery-assets
 
 ## Statische GLB mit Blender vorbereiten
 
-Der [Blender-Helfer](../../tools/assets/prepare-building.py) für [#514](https://github.com/flathack/Earth-Empire/issues/514) verarbeitet vertrauenswürdige lokale GLB mit statischen Gebäuden. Er liest den Modellnamen aus dem Katalog, übernimmt die Welttransformationen und skaliert alle Achsen mit demselben Faktor. Die horizontale Lage zum Baupunkt bleibt erhalten. Der Exportordner `build/prepared/<id>/` wird bei Wiederholung aktualisiert. Quellen und handbearbeitete Modelle getrennt aufbewahren. Die Ableitungen bleiben lokal.
+Der [Blender-Helfer](../../tools/assets/prepare-building.py) für [#514](https://github.com/flathack/Dawn-to-Orbit/issues/514) verarbeitet vertrauenswürdige lokale GLB mit statischen Gebäuden. Er liest den Modellnamen aus dem Katalog, übernimmt die Welttransformationen und skaliert alle Achsen mit demselben Faktor. Die horizontale Lage zum Baupunkt bleibt erhalten. Der Exportordner `build/prepared/<id>/` wird bei Wiederholung aktualisiert. Quellen und handbearbeitete Modelle getrennt aufbewahren. Die Ableitungen bleiben lokal.
 
 Mit Blender 5.3.1 aus dem Projektstamm geprüft. Der folgende Aufruf gilt ausschließlich für den [Archivmarkt](../../assets/models/market/README.md).
 

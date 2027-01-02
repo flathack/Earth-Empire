@@ -7,8 +7,8 @@ import {parts} from './model-parts.mjs'
 import {extras} from './model-extras.js'
 import {needs} from './model-needs.mjs'
 
-const dir='docs/modelle/',repo='https://github.com/flathack/Earth-Empire'
-const raw='https://raw.githubusercontent.com/flathack/Earth-Empire/main/'+dir
+const dir='docs/modelle/',repo='https://github.com/flathack/Dawn-to-Orbit'
+const raw='https://raw.githubusercontent.com/flathack/Dawn-to-Orbit/main/'+dir
 const seen=new Set(),pictures=new Map(),rows=[]
 const titles={live:'Spielfiguren und Gebäude',extras:'Umwelt und Zustände',parts:'Einzelteile und GLB',needs:'Noch zu produzieren'}
 const files={live:'spiel',extras:'umwelt',parts:'teile',needs:'bedarf'}

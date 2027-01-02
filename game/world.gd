@@ -204,7 +204,7 @@ func sync():
 	ghost.position=xyz(ground(get_viewport().get_mouse_position()))
 	var wave = "Welle %d/3" % sim.wave
 	if sim.wave<3: wave = "Welle %d/3 in %d s" % [sim.wave+1,ceil(sim.next_wave-sim.time)]
-	info.text = "EARTH EMPIRE  ·  2027      %s      Holz %d      Stein %d      Siedler %d/7      Halle %d/150      %s" % ["Bronzezeit" if sim.age==1 else "Eisenzeit",sim.wood,sim.stone,workers.size(),ceil(sim.health),wave]
+	info.text = "DAWN TO ORBIT  ·  2027      %s      Holz %d      Stein %d      Siedler %d/7      Halle %d/150      %s" % ["Bronzezeit" if sim.age==1 else "Eisenzeit",sim.wood,sim.stone,workers.size(),ceil(sim.health),wave]
 	hint.text="%d gewählt   ·   Linksklick zum Auswählen   ·   Rechtsklick auf Holz, Stein oder Boden" % selected.size()
 	if placing: hint.text="Turm auf hellgrüner Fläche platzieren   ·   Esc zum Abbrechen"
 	if message_time>0: hint.text=message

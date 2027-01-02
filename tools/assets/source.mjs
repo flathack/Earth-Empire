@@ -15,7 +15,7 @@ export function checkSources(csv){
     const matches=rows.filter(row=>row[0]==='river_'+name)
     const [,path,author,license,changes,rights]=matches[0]??[]
     const file=name==='clothing'?'garment':name
-    if(matches.length!==1||path!=='web/'+file+'.js'||author!=='Earth Empire project'||
+    if(matches.length!==1||path!=='web/'+file+'.js'||author!=='Dawn to Orbit project'||
       license!=='project source'||!changes||rights!=='original')throw Error('Missing clearance for '+name)
   }
 }

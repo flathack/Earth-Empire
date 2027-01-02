@@ -38,7 +38,7 @@ Am Kartenrand bei (−47,7 / −47,7) verbleiben der Universität 175 / 202 / 22
 
 Gegenüber `0c41e32` blieben die Prüfsummen von `node tools/check-vision.mjs` für alle 4.812 Spielersichten gleich. Zwei weitere vor der Änderung aufgezeichnete Partien (EE und AoC, Universität bei −10 / 8, Öllampe ab Tick 180) stimmten bei Spielzustand, Nebel und beiden Spielersichten in jeweils 300 Ticks und fünf Replay-Sprüngen überein.
 
-Für [#100](https://github.com/flathack/Earth-Empire/issues/100) fehlen weiterhin Messungen der Entfernungen im laufenden Original. Aus dem bekannten Zuwachs von einem Sichtpunkt je Lampe lässt sich die Reichweite in Metern nicht ableiten. Deshalb bleibt die bisherige Reichweite für neue Partien und alte Replays erhalten.
+Für [#100](https://github.com/flathack/Dawn-to-Orbit/issues/100) fehlen weiterhin Messungen der Entfernungen im laufenden Original. Aus dem bekannten Zuwachs von einem Sichtpunkt je Lampe lässt sich die Reichweite in Metern nicht ableiten. Deshalb bleibt die bisherige Reichweite für neue Partien und alte Replays erhalten.
 
 ## Lebenspunkte und Bau
 

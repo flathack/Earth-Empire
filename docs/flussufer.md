@@ -48,7 +48,7 @@ Messung mit `NO_COMPOSITOR=1 node tools/profile.mjs`, Chromium 151.0.7922.34 unt
 | Nah | 58,7 | 16,8 ms |
 | Übersicht | 59,7 | 16,8 ms |
 
-Das ist eine Momentaufnahme der Startpartie mit teilweise verdeckter Karte. Messungen auf Mittelklasse-Hardware, mit vollständig aufgedeckter Karte und mit großen Armeen bleiben offen. Gesichter, Hände, Kleidung, Dachkanten, flächige Fahnen und die Baumkronen fallen in der Nahansicht weiterhin als vereinfachte Modelle auf. Auch die Wasserfarbe und die Übergänge des Kriegsnebels benötigen weitere Arbeit. Die grafische Abnahme von [Issue 4](https://github.com/flathack/Earth-Empire/issues/4) bleibt offen.
+Das ist eine Momentaufnahme der Startpartie mit teilweise verdeckter Karte. Messungen auf Mittelklasse-Hardware, mit vollständig aufgedeckter Karte und mit großen Armeen bleiben offen. Gesichter, Hände, Kleidung, Dachkanten, flächige Fahnen und die Baumkronen fallen in der Nahansicht weiterhin als vereinfachte Modelle auf. Auch die Wasserfarbe und die Übergänge des Kriegsnebels benötigen weitere Arbeit. Die grafische Abnahme von [Issue 4](https://github.com/flathack/Dawn-to-Orbit/issues/4) bleibt offen.
 
 ## Schilfdach der Halle
 

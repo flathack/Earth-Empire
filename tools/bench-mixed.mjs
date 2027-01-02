@@ -60,7 +60,7 @@ async function run(profile){
       server.on('close',code=>{errors.push('gateway closed '+code);resolve()})
     })
     for(const input of [server.stdout,server.stderr])createInterface({input}).on('line',line=>{
-      const match=line.match(/^Earth Empire Rust listening on .*:(\d+)$/)
+      const match=line.match(/^Dawn to Orbit Rust listening on .*:(\d+)$/)
       if(match)port=match[1]
       else if(line.startsWith('EARTH_TICK '))ticks.push(JSON.parse(line.slice(11)))
       else if(!line.startsWith('EARTH_WS '))console.error(line)

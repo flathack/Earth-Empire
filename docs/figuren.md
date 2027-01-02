@@ -202,11 +202,11 @@ GPU=1 NO_COMPOSITOR=1 GPU_ICD=/usr/share/vulkan/icd.d/nvidia_icd.json PEOPLE_ANG
 
 ## Offene Bildarbeit
 
-Die Nahaufnahme zeigt weiterhin starre Schultern, glatte Haut, vereinfachte Haarflächen und sichtbare Gelenkansätze. Die Hand wechselt zwischen festen Griffen. Einzelne Finger und Mimik sind noch nicht animiert. Werkzeuge folgen der Hand, der Auftreffpunkt hängt noch nicht von der Oberfläche des jeweiligen Ziels ab. Die endgültige visuelle Abnahme für [#93](https://github.com/flathack/Earth-Empire/issues/93) steht aus.
+Die Nahaufnahme zeigt weiterhin starre Schultern, glatte Haut, vereinfachte Haarflächen und sichtbare Gelenkansätze. Die Hand wechselt zwischen festen Griffen. Einzelne Finger und Mimik sind noch nicht animiert. Werkzeuge folgen der Hand, der Auftreffpunkt hängt noch nicht von der Oberfläche des jeweiligen Ziels ab. Die endgültige visuelle Abnahme für [#93](https://github.com/flathack/Dawn-to-Orbit/issues/93) steht aus.
 
 ## Integrierte AMD-Grafik und Bildaufnahme
 
-Bei [#39](https://github.com/flathack/Earth-Empire/issues/39) trat auf dem Ryzen 7 7800X3D mit RADV und ANGLE Vulkan 1.4.363 ein reproduzierbarer Kontextverlust nach dem ersten Aufruf von `canvas.toDataURL()` auf. Betroffen waren sowohl die alten als auch die neuen Figuren. Auch mit deaktiviertem GPU-Compositing brach der Test ab. Ohne Bildauslese liefen alle neun Fälle durch.
+Bei [#39](https://github.com/flathack/Dawn-to-Orbit/issues/39) trat auf dem Ryzen 7 7800X3D mit RADV und ANGLE Vulkan 1.4.363 ein reproduzierbarer Kontextverlust nach dem ersten Aufruf von `canvas.toDataURL()` auf. Betroffen waren sowohl die alten als auch die neuen Figuren. Auch mit deaktiviertem GPU-Compositing brach der Test ab. Ohne Bildauslese liefen alle neun Fälle durch.
 
 Der Test speichert jetzt über Playwright einen Browser-Screenshot nach der Messung. Damit liefen alle neun Fälle auf AMD und NVIDIA mit GPU-Compositing durch. Auch die sechs Spielansichten aus `tests/terrain.mjs` ließen sich auf AMD mit den dortigen Chromium-Optionen aufnehmen. Der Befund betrifft das Testwerkzeug. Die Ursache im Browser oder Treiber ist ungeklärt.
 

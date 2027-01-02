@@ -5,7 +5,7 @@ tag=${1:?Usage: deploy/hermes.sh RELEASE [ASSET_DIRECTORY]}
 assets=${2:-}
 [[ $tag =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}$ ]] || exit 2
 [[ -z $assets || $assets =~ ^assets-[a-zA-Z0-9_-]+$ ]] || exit 2
-image=earth-empire:$tag
+image=dawn-to-orbit:$tag
 id=$(docker image inspect "$image" --format '{{.Id}}')
 remote=(ssh -o BatchMode=yes -o ConnectTimeout=10 hermes-srv)
 if ! "${remote[@]}" "docker image inspect $image --format '{{.Id}}' 2>/dev/null" | grep -Fxq "$id"; then
@@ -15,6 +15,8 @@ fi
 set -euo pipefail
 [[ $(hostname -s) == hermes-srv ]]
 umask 077
+# Folder, Compose project and volume keep the former project name. Renaming
+# them would start the service without its saved matches and backups.
 mkdir -p ~/earth-empire
 cd ~/earth-empire
 exec 9>.deploy.lock

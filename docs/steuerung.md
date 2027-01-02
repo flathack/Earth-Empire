@@ -61,7 +61,7 @@ Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Engli
 
 ## Gestaltungsziel für die Spieloberfläche
 
-[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Die [Forschungsreihe und ihre Stufe](#forschung-und-warteschlange) sind am Symbol erkennbar. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
+[Aufgabe #166](https://github.com/flathack/Dawn-to-Orbit/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Die [Forschungsreihe und ihre Stufe](#forschung-und-warteschlange) sind am Symbol erkennbar. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
 
 | Bereich | Ziel für die laufende Partie |
 | --- | --- |

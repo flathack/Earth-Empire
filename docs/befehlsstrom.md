@@ -2,7 +2,7 @@
 
 [Protokoll](../crates/earth-protocol/src/order.rs) · [Simulation](../crates/earth-sim/src/simulation.rs) · [Nativer Prozess](../crates/earth-server/src/main.rs) · [Browservergleich](../tests/command-stream.mjs)
 
-`earth-server` führt pro Prozess einen Raum mit zwei bis acht Plätzen. Ein vertrauenswürdiger Host übergibt auf der Standardeingabe für jeden Tick einen Block. Das erste Byte zählt die Aufträge, auch null ist zulässig. Pro Auftrag folgt der vom Host authentifizierte Platz als Byte und dann der 16-Byte-Befehl. Der Host muss die Platznummer aus der Verbindung bestimmen. Ein Browser darf diesen äußeren Wert nicht vorgeben. Die Anbindung an die WebSocket-Lobby folgt in [#63](https://github.com/flathack/Earth-Empire/issues/63).
+`earth-server` führt pro Prozess einen Raum mit zwei bis acht Plätzen. Ein vertrauenswürdiger Host übergibt auf der Standardeingabe für jeden Tick einen Block. Das erste Byte zählt die Aufträge, auch null ist zulässig. Pro Auftrag folgt der vom Host authentifizierte Platz als Byte und dann der 16-Byte-Befehl. Der Host muss die Platznummer aus der Verbindung bestimmen. Ein Browser darf diesen äußeren Wert nicht vorgeben. Die Anbindung an die WebSocket-Lobby folgt in [#63](https://github.com/flathack/Dawn-to-Orbit/issues/63).
 
 | Byte | Bedeutung |
 | --- | --- |

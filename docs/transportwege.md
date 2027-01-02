@@ -15,4 +15,4 @@ Die Uhr startet mit dem Sammelauftrag. Zehn Schritte entsprechen einer Spielseku
 
 Beide Profile ergaben dieselben Werte. Die Spannweite der Gutschrift zwischen kurzem und langem Weg beträgt nach 60 Sekunden 120 Gold und nach 300 Sekunden 620 Gold. Der Test prüft nach jedem Schritt, dass die Entnahme der Gutschrift plus Restladung entspricht. Er erfasst Hinweg, Rückweg, Arbeit und Abgabe getrennt.
 
-Die Zahlen stammen aus Earth Empire mit dem Rust-Kern. Für den Vergleich mit der installierten Gold Edition fehlen Messungen von Arbeitszeit, Laufzeit, Traglast und Gutschrift unter entsprechenden Bedingungen. Die Profilgleichheit hier belegt keine Übereinstimmung mit den Originalspielen.
+Die Zahlen stammen aus Dawn to Orbit mit dem Rust-Kern. Für den Vergleich mit der installierten Gold Edition fehlen Messungen von Arbeitszeit, Laufzeit, Traglast und Gutschrift unter entsprechenden Bedingungen. Die Profilgleichheit hier belegt keine Übereinstimmung mit den Originalspielen.

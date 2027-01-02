@@ -13,7 +13,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:30000}).trim()
 // Pin the image across restarts. An optional prior build supplies a real
 // legacy save. Without one, the same JSON payload gets a v1 envelope.
-const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
+const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'dawn-to-orbit-earth:latest')
 const prior=process.env.EARTH_V1_IMAGE
 const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
 const dir=mkdtempSync(join(tmpdir(),'earth-restart-'))

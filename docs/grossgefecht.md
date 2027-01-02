@@ -62,7 +62,7 @@ Die Tabelle zeigt die Spanne der mittleren Bildraten, je den Median der drei gem
 | AoC vorher | 59,99–60,03 | 16,70 / 20,90 / 23,40 | 32,22 | 52,30 | 2 / 300 | 106,76 |
 | AoC danach | 56,44–60,01 | 16,80 / 21,40 / 30,80 | 39,65 | 73,76 | 6 / 300 | 151,83 |
 
-Die Daten aller acht Plätze stimmen vor und nach der Änderung für jedes Profil überein. Alle zwölf Replays bestätigten den jeweiligen Spielstand. Die Ersparnis des isolierten Schritts schlug sich in dieser Serie nicht zuverlässig im Gesamttakt nieder. Die gemessenen p95-Gesamtzeiten waren nach der Änderung höher. Auch die Last anderer Prozesse auf dem Rechner schwankte. Die Ursache bleibt offen. In acht von zwölf Überschreitungen fiel die Verzögerung auf den Speichertakt 100. [#478](https://github.com/flathack/Earth-Empire/issues/478) verfolgt die getrennte Zeitmessung. Für einen stabilen Betrieb mit 60 FPS, längere Partien und Mittelklassehardware fehlen weitere Nachweise.
+Die Daten aller acht Plätze stimmen vor und nach der Änderung für jedes Profil überein. Alle zwölf Replays bestätigten den jeweiligen Spielstand. Die Ersparnis des isolierten Schritts schlug sich in dieser Serie nicht zuverlässig im Gesamttakt nieder. Die gemessenen p95-Gesamtzeiten waren nach der Änderung höher. Auch die Last anderer Prozesse auf dem Rechner schwankte. Die Ursache bleibt offen. In acht von zwölf Überschreitungen fiel die Verzögerung auf den Speichertakt 100. [#478](https://github.com/flathack/Dawn-to-Orbit/issues/478) verfolgt die getrennte Zeitmessung. Für einen stabilen Betrieb mit 60 FPS, längere Partien und Mittelklassehardware fehlen weitere Nachweise.
 
 ## Speicherzeiten unter Dauerbeschuss
 
@@ -90,7 +90,7 @@ Der [Auswerter](../tools/bench/sustained.mjs) akzeptiert mehrere gespeicherte Be
 
 Die Kodierung samt Übergabe dauerte vorher 47,55 bis 61,12 ms und danach 21,89 bis 23,58 ms. Die Prüfpunktberechnung blieb unverändert. Sonstige Rechnerlast war nicht kontrolliert. Vier Sicherungen pro Stand reichen für einen Funktionsvergleich, aber nicht für eine Zusage zu maximalen Taktzeiten.
 
-In Lauf 2 überschritten drei Takte ohne Sicherung das Zeitbudget. EE 47 dauerte 126,68 ms, AoC 184 und 186 dauerten 128,08 und 111,55 ms. Hier entfielen 62 bis 65 ms auf Simulation einschließlich Sichtaktualisierung und 47 bis 64 ms auf Aufbereitung und Übergabe der Ansichten. Die drei Takte bleiben bei [#147](https://github.com/flathack/Earth-Empire/issues/147) relevant.
+In Lauf 2 überschritten drei Takte ohne Sicherung das Zeitbudget. EE 47 dauerte 126,68 ms, AoC 184 und 186 dauerten 128,08 und 111,55 ms. Hier entfielen 62 bis 65 ms auf Simulation einschließlich Sichtaktualisierung und 47 bis 64 ms auf Aufbereitung und Übergabe der Ansichten. Die drei Takte bleiben bei [#147](https://github.com/flathack/Dawn-to-Orbit/issues/147) relevant.
 
 Alle Nachrichten der acht Plätze stimmten je Profil über beide Läufe überein. Die [Neustartprüfung](../tests/room-restart.mjs) bestätigte für beide Profile abgelehnte Freigabe bei Schreibfehler, Wiederanmeldung aller acht Plätze nach Abbruch, identische v2-Dateien und reguläres Herunterfahren. [Weitere Tests](../tests/save-restart.mjs) luden ältere Formate und wiesen beschädigte Dateien ohne Überschreiben ab.
 

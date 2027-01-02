@@ -1,10 +1,10 @@
-# Mitarbeit an Earth Empire
+# Mitarbeit an Dawn to Orbit
 
 Diese Regeln gelten für Menschen und ihre Coding-Agenten. [README](README.md) erklärt den Start, der [Entwicklungsplan](ENTWICKLUNGSPLAN.md) die nächsten Schritte und die [Roadmap](ROADMAP.md) den bisherigen Stand. GitHub zeigt, wer gerade woran arbeitet.
 
 ## Bevor du loslegst
 
-1. Prüfe den Arbeitsbaum mit `git status -sb` und aktualisiere die Remote-Referenzen mit `git fetch origin`. Lies das [Issue](https://github.com/flathack/Earth-Empire/issues) samt letzten Kommentaren und die [offenen PRs](https://github.com/flathack/Earth-Empire/pulls). Erhalte fremde lokale Änderungen.
+1. Prüfe den Arbeitsbaum mit `git status -sb` und aktualisiere die Remote-Referenzen mit `git fetch origin`. Lies das [Issue](https://github.com/flathack/Dawn-to-Orbit/issues) samt letzten Kommentaren und die [offenen PRs](https://github.com/flathack/Dawn-to-Orbit/pulls). Erhalte fremde lokale Änderungen.
 2. Übernimm ein freies, konkret prüfbares Arbeitspaket. Weise es dem ausführenden Konto zu und notiere kurz Ziel, betroffene Bereiche und Abnahmetest. Codex unter `flathack` verwendet zusätzlich `codex-aktiv`. Andere Mitwirkende nutzen ihr eigenes Konto. Übernimm keine bereits zugewiesene Aufgabe ohne Absprache.
 3. Bei Überschneidungen mit Nekura oder einem anderen Agenten die Schnittstelle im Issue vereinbaren. Trenne unabhängige Arbeiten in verlinkte Teilaufgaben. Berichte neue Fehler mit Reproduktionsschritten.
 4. Für einen Beitrag über Pull Request vom aktuellen `origin/main` abzweigen, zum Beispiel mit `git switch -c feature/486-kugelwege origin/main`. Die Nummer ist ein Beispiel. Prüfe vor dem Zusammenführen den aktuellen Zielbranch und die Tests gemeinsam mit den inzwischen übernommenen Änderungen.

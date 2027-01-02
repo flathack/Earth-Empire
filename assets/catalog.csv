@@ -1,29 +1,29 @@
 id,source,author,license,changes,redistribution,status
-prototype_set,assets/models.gd,Earth Empire project,unspecified,procedural meshes,pending,placeholder
-river_village,tools/village.py,Earth Empire project,unspecified,generated GLB and Godot shaders,pending,art study
-river_outcrops,web/outcrops.js,Earth Empire project,project source,procedural rock meshes and mineral maps,original,art study
-river_soldiers,web/people.js,Earth Empire project,project source,procedural character rig and poses,original,art study
-river_equipment,web/equipment.js,Earth Empire project,project source,procedural clothing weapons and shields,original,art study
-river_archery,web/models.js,Earth Empire project,project source,training yard with timber supports and targets,original,art study
-river_civic,web/civic-models.js,Earth Empire project,project source,settlement yard and raised capital hall,original,art study
-river_scaffold,web/scaffold.js,Earth Empire project,project source,procedural site stakes and timber bracing,original,art study
-river_damage,web/damage-fx.js,Earth Empire project,project source,procedural smoke and embers,original,art study
-river_temple,web/temple.js,Earth Empire project,project source,octagonal sanctuary with glazed roof and team banners,original,art study
-river_hospital,web/hospital.js,Earth Empire project,project source,plaster ward with covered beds ridge vent and herb pots,original,art study
-river_house,web/house.js,Earth Empire project,project source,three procedural timber and plaster residences,original,art study
+prototype_set,assets/models.gd,Dawn to Orbit project,unspecified,procedural meshes,pending,placeholder
+river_village,tools/village.py,Dawn to Orbit project,unspecified,generated GLB and Godot shaders,pending,art study
+river_outcrops,web/outcrops.js,Dawn to Orbit project,project source,procedural rock meshes and mineral maps,original,art study
+river_soldiers,web/people.js,Dawn to Orbit project,project source,procedural character rig and poses,original,art study
+river_equipment,web/equipment.js,Dawn to Orbit project,project source,procedural clothing weapons and shields,original,art study
+river_archery,web/models.js,Dawn to Orbit project,project source,training yard with timber supports and targets,original,art study
+river_civic,web/civic-models.js,Dawn to Orbit project,project source,settlement yard and raised capital hall,original,art study
+river_scaffold,web/scaffold.js,Dawn to Orbit project,project source,procedural site stakes and timber bracing,original,art study
+river_damage,web/damage-fx.js,Dawn to Orbit project,project source,procedural smoke and embers,original,art study
+river_temple,web/temple.js,Dawn to Orbit project,project source,octagonal sanctuary with glazed roof and team banners,original,art study
+river_hospital,web/hospital.js,Dawn to Orbit project,project source,plaster ward with covered beds ridge vent and herb pots,original,art study
+river_house,web/house.js,Dawn to Orbit project,project source,three procedural timber and plaster residences,original,art study
 river_turf,https://polyhaven.com/a/grass_ground,Charlotte Baglioni,CC0-1.0,unchanged 1K and 2K JPEG maps,permitted,integrated
 river_path,https://polyhaven.com/a/grass_path_3,Rob Tuytel,CC0-1.0,unchanged 1K JPEG maps,permitted,integrated
 river_gravel,https://polyhaven.com/a/river_small_rocks,Rob Tuytel and Rico Cilliers,CC0-1.0,unchanged 1K JPEG maps,permitted,integrated
-river_plants,web/riparian.js,Earth Empire project,project source,instanced reeds sedges roots and flowering stems,original,art study
-river_skiff,web/skiff.js,Earth Empire project,project source,lapstrake hull oars rope and mooring,original,art study
-river_anatomy,web/anatomy.js,Earth Empire project,project source,three head variants and open and closed hand poses in metres,original,art study
-river_clothing,web/garment.js,Earth Empire project,project source,woven cloth and characteristic material finishes,original,art study
-river_people,web/people.js,Earth Empire project,project source,body profiles and work tools in metres,original,art study
-hud_people,tools/art/people.png,Earth Empire project with OpenAI ImageGen,generated for project,42 fictional adult character portraits for the command panel,project asset,UI
-hud_portraits,web/portraits.webp,Earth Empire project,project source,tools/portraits.mjs combines hud_people and renders of twelve buildings and two boats,project asset,UI
-hud_actions,web/action-art.svg,Earth Empire project,project source,command emblems drawn in SVG,original,UI
-hud_build,web/build-art.svg,Earth Empire project,project source,twelve building emblems drawn in SVG,original,UI
-hud_stable,web/stable-art.svg,Earth Empire project,project source,ten cavalry emblems drawn in SVG,original,UI
-hud_resources,web/stock-art.svg,Earth Empire project,project source,resource and population emblems drawn in SVG,original,UI
-hud_relief,web/hud-relief.svg,Earth Empire project,project source,selection fallback emblems drawn in SVG,original,UI
+river_plants,web/riparian.js,Dawn to Orbit project,project source,instanced reeds sedges roots and flowering stems,original,art study
+river_skiff,web/skiff.js,Dawn to Orbit project,project source,lapstrake hull oars rope and mooring,original,art study
+river_anatomy,web/anatomy.js,Dawn to Orbit project,project source,three head variants and open and closed hand poses in metres,original,art study
+river_clothing,web/garment.js,Dawn to Orbit project,project source,woven cloth and characteristic material finishes,original,art study
+river_people,web/people.js,Dawn to Orbit project,project source,body profiles and work tools in metres,original,art study
+hud_people,tools/art/people.png,Dawn to Orbit project with OpenAI ImageGen,generated for project,42 fictional adult character portraits for the command panel,project asset,UI
+hud_portraits,web/portraits.webp,Dawn to Orbit project,project source,tools/portraits.mjs combines hud_people and renders of twelve buildings and two boats,project asset,UI
+hud_actions,web/action-art.svg,Dawn to Orbit project,project source,command emblems drawn in SVG,original,UI
+hud_build,web/build-art.svg,Dawn to Orbit project,project source,twelve building emblems drawn in SVG,original,UI
+hud_stable,web/stable-art.svg,Dawn to Orbit project,project source,ten cavalry emblems drawn in SVG,original,UI
+hud_resources,web/stock-art.svg,Dawn to Orbit project,project source,resource and population emblems drawn in SVG,original,UI
+hud_relief,web/hud-relief.svg,Dawn to Orbit project,project source,selection fallback emblems drawn in SVG,original,UI
 market,assets/models/market/market.glb,Tripo Studio v2.5 AI,Tripo Terms 5.2.1,Lossless Meshopt decoding,see assets/models/market/README.md,model archive

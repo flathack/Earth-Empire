@@ -29,7 +29,7 @@ export async function setup(t,initial) {
       const exited=once(worker,'exit')
       const line=await Promise.race([once(worker.stdout,'data').then(([data])=>String(data)),
         exited.then(()=>null)])
-      const port=Number(line?.match(/Earth Empire Rust listening on .*:(\d+)/)?.[1])
+      const port=Number(line?.match(/Dawn to Orbit Rust listening on .*:(\d+)/)?.[1])
       if(!port){worker.kill();throw Error('Rust server failed to start')}
       server={address:()=>({port}),shutdown:async()=>{
         worker.kill()

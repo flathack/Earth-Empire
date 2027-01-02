@@ -52,7 +52,7 @@ docker compose down
 
 Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151.0.7922.34 mit ANGLE und Vulkan. Die Testspieler verwendeten die reduzierte Grafik bei 1100 × 700. Die drei Bilder stammen aus der pausierten Wiederholung in voller Qualität bei 1280 × 800. Beide Browser konnten unabhängig vor- und zurückspringen. Browser 1 stand bei Schritt 650, Browser 2 bei Schritt 0. Nach zehn Aufwärmintervallen wurden jeweils 120 Abstände zwischen `requestAnimationFrame`-Aufrufen ausgewertet. Das misst die Bildfolge im Browser. GPU-Zeiten und die Leistung bei laufenden Großschlachten bleiben offen.
 
-- Der Vergleich verwendet zwei Läufe von Earth Empire. Eine mit denselben Eingaben vermessene Partie der Gold Edition fehlt. Netzwerkzeiten können die Zeitpunkte der Befehle zwischen den Läufen verschieben.
+- Der Vergleich verwendet zwei Läufe von Dawn to Orbit. Eine mit denselben Eingaben vermessene Partie der Gold Edition fehlt. Netzwerkzeiten können die Zeitpunkte der Befehle zwischen den Läufen verschieben.
 - Freie Baupositionen ohne Raster sind eine beabsichtigte Abweichung. Für Bewegungen, Kampf und Sicht sind die absoluten Zeiten und Entfernungen noch nicht vollständig kalibriert.
 - Das Spiel rendert die vollständige Karte weiterhin mit Three.js und WebGL 2. Die Modelle, Materialien und Vegetation erfüllen das fotorealistische Ziel noch nicht.
-- Axum bedient die Browser. Der Spielprozess verwendet Rust über WASM und JavaScript. Der vollständige native Betrieb bleibt in [#141](https://github.com/flathack/Earth-Empire/issues/141) offen.
+- Axum bedient die Browser. Der Spielprozess verwendet Rust über WASM und JavaScript. Der vollständige native Betrieb bleibt in [#141](https://github.com/flathack/Dawn-to-Orbit/issues/141) offen.

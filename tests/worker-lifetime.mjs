@@ -28,7 +28,7 @@ for(const signal of ['SIGKILL','SIGTERM'])test('worker exits when host receives 
     host.stderr.resume()
     const lines=createInterface({input:host.stdout})
     const [line]=await once(lines,'line',{signal:AbortSignal.timeout(10000)})
-    assert.match(line,/Earth Empire Rust listening/)
+    assert.match(line,/Dawn to Orbit Rust listening/)
     const children=await readFile(`/proc/${host.pid}/task/${host.pid}/children`,'utf8')
     assert.match(children.trim(),/^\d+$/)
     const proc='/proc/'+children.trim()

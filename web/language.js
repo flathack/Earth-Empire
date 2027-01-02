@@ -160,7 +160,7 @@ document.getElementById('language').onclick=()=>{
 }
 for(const a of document.querySelectorAll('#stories a'))a.href=localized(a.href)
 if(en){
-  document.title='Earth Empire · River Watch'
+  document.title='Dawn to Orbit · River Watch'
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)
   while(walker.nextNode()){
     const n=walker.currentNode,text=n.data.trim()

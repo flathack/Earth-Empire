@@ -1,8 +1,10 @@
-# Earth Empire · 2027 Edition
+# Dawn to Orbit · 2027 Edition
 
 Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Baue eine Siedlung auf, platziere Gebäude frei und führe dein Volk durch die Epochen. Spiele allein oder mit bis zu acht Spielern.
 
-[Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Mitarbeiten](AGENTS.md) · [Claude Code](CLAUDE.md) · [Offene Aufgaben](https://github.com/flathack/Earth-Empire/issues) · [Spielanleitung](docs/spieluebersicht.md)
+Das Projekt hieß bis zum 2. Januar 2027 „Earth Empire“. Spielstände und alte Links funktionieren weiter. Wer das Repository unter dem früheren Namen geklont hat, kann den Ordner behalten: Docker leitet daraus den Namen des Volumes mit den lokalen Spielständen ab.
+
+[Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Mitarbeiten](AGENTS.md) · [Claude Code](CLAUDE.md) · [Offene Aufgaben](https://github.com/flathack/Dawn-to-Orbit/issues) · [Spielanleitung](docs/spieluebersicht.md)
 
 [Kugel und Rechteck](docs/planeten.md) teilen sich Regelwerk-Auswahl, Startepoche, Startressourcen, Solotempo, Grundzeiten beim Sammeln und die Infanterie der Kaserne. Kugelplaneten haben [Klimazonen, Tag und Nacht, Jahreszeiten, Wetter, Berge und Vulkane](docs/planeten.md#klima-wetter-und-landschaft-640). Die Kugel unterstützt derzeit zwei Plätze und eine kleinere Auswahl an Einheiten und Gebäuden.
 
@@ -11,8 +13,8 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Baue eine Siedlung 
 Zum Spielen genügt Docker mit Compose. Falls du das Repository noch nicht lokal hast, hole es zuerst mit Git.
 
 ```sh
-git clone https://github.com/flathack/Earth-Empire.git
-cd Earth-Empire
+git clone https://github.com/flathack/Dawn-to-Orbit.git
+cd Dawn-to-Orbit
 ```
 
 Im Projektordner starten.
@@ -66,10 +68,10 @@ Für einen schnellen Einstieg öffne nach dem Docker-Start die [Testsiedlung mit
 
 ## Entwicklung
 
-Der native Rust-Server liefert HTTP und WebSockets mit Axum. Der Spielprozess kombiniert noch Node.js und Rust über WebAssembly. Der Browser rendert mit Three.js. Die [Migration der Spielräume](https://github.com/flathack/Earth-Empire/issues/141) läuft.
+Der native Rust-Server liefert HTTP und WebSockets mit Axum. Der Spielprozess kombiniert noch Node.js und Rust über WebAssembly. Der Browser rendert mit Three.js. Die [Migration der Spielräume](https://github.com/flathack/Dawn-to-Orbit/issues/141) läuft.
 
 1. Lies den [Entwicklungsplan](ENTWICKLUNGSPLAN.md) und die [Regeln zur Mitarbeit](AGENTS.md). Prüfe vor dem Start die Zuweisung und verknüpfte Pull Requests.
 2. Richte Rustup, Node.js 24 und npm nach der [Bauanleitung](docs/rust.md) ein.
-3. Hinterlege Tests und offene Punkte im Issue. Die [Roadmap](ROADMAP.md) dokumentiert bisherige Änderungen und die [Release-Übersicht](https://github.com/flathack/Earth-Empire/issues/55) verbindet die Aufgaben.
+3. Hinterlege Tests und offene Punkte im Issue. Die [Roadmap](ROADMAP.md) dokumentiert bisherige Änderungen und die [Release-Übersicht](https://github.com/flathack/Dawn-to-Orbit/issues/55) verbindet die Aufgaben.
 
 [Spielserver](docs/spielserver.md) · [Deployment und TLS](deploy/README.md) · [Messungen mit zwei Browsern](docs/welt-live.md) · [Regelkatalog](docs/regelkatalog.md) · [Recherche](docs/recherche/README.md)

@@ -34,7 +34,7 @@ const results=[]
 mkdirSync('build',{recursive:true})
 const report='build/load-'+(render?'chromium'+suffix+(cap?'-'+cap:''):'server'+suffix)+'.json'
 rmSync(report,{force:true})
-const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
+const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'dawn-to-orbit-earth:latest')
 const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
 const p95=values=>+values.toSorted((a,b)=>a-b)[Math.ceil(values.length*.95)-1].toFixed(2)
 async function run(profile,ai,packed){

@@ -8,7 +8,7 @@ Bei sichtbaren feindlichen Soldaten im Umkreis von 17 Karteneinheiten um die Sta
 
 Die lokalen Tabellen `local/recherche/EE-Epochen.csv` und `AoC-Epochen.csv` bestätigen in den Zeilen 5 und 6 die Aufstiegspreise. Epoche 4 kostet 1.000 Nahrung und je 500 Gold und Eisen. Epoche 5 kostet 1.200 Nahrung und je 625 Gold und Eisen. Die Schwellen für Rücklagen und Verteidigung sind eigene vorläufige Entscheidungen.
 
-Eine getrennte Kopie des Grundspiels 2.00.2974 unter Wine 11.23 mit der mitgelieferten DirectDraw-Bibliothek erreichte den Dialog für Zufallskarten. Die Bedienung über den virtuellen Bildschirm war unzuverlässig. Es gibt bisher keine kontrollierte Originalpartie mit gemessenen Ausgaben. Die vorhandenen [Laufzeittests](recherche/laufzeit.md) prüfen Treffer und Zielwahl. Der Vergleich mit dem ursprünglichen Computergegner bleibt in [#127](https://github.com/flathack/Earth-Empire/issues/127) offen.
+Eine getrennte Kopie des Grundspiels 2.00.2974 unter Wine 11.23 mit der mitgelieferten DirectDraw-Bibliothek erreichte den Dialog für Zufallskarten. Die Bedienung über den virtuellen Bildschirm war unzuverlässig. Es gibt bisher keine kontrollierte Originalpartie mit gemessenen Ausgaben. Die vorhandenen [Laufzeittests](recherche/laufzeit.md) prüfen Treffer und Zielwahl. Der Vergleich mit dem ursprünglichen Computergegner bleibt in [#127](https://github.com/flathack/Dawn-to-Orbit/issues/127) offen.
 
 ## Kontrollversuch im Rust-Kern
 

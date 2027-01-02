@@ -108,7 +108,7 @@ node tests/slot-browser.mjs
 
 Der Browsertest öffnet drei getrennte Profile, wählt Teams, prüft den Raumchat und startet per Gastgeber. Ein Spieler beauftragt die Handaxt und lädt neu. Der Test kontrolliert die verbleibende Nahrung, die Chatempfänger und nach Aufgabe des Gegners die deutsche und englische Ergebnisanzeige. Die Aufnahmen liegen in `build/teams`. Den Spielstand des ausgegebenen Raums kann man wie in der [Serveranleitung](spielserver.md) prüfen.
 
-Der dokumentierte Drei-Browser-Lauf mit Docker, Chromium und Vulkan endete durch Aufgabe bei Schritt 34. Das Protokoll enthält zwei Befehle, den Forschungsauftrag und die Aufgabe. Die Wiederholung lieferte dieselbe SHA-256-Prüfsumme `86ff8ebd654472577e88c0d243d0b2ed35830bbc3cde8dbb7462f3a335e8816d`. Der kurze Test überprüft den Teamablauf. Für eine vollständige Eroberung gelten die zusätzlichen Anforderungen aus [#32](https://github.com/flathack/Earth-Empire/issues/32).
+Der dokumentierte Drei-Browser-Lauf mit Docker, Chromium und Vulkan endete durch Aufgabe bei Schritt 34. Das Protokoll enthält zwei Befehle, den Forschungsauftrag und die Aufgabe. Die Wiederholung lieferte dieselbe SHA-256-Prüfsumme `86ff8ebd654472577e88c0d243d0b2ed35830bbc3cde8dbb7462f3a335e8816d`. Der kurze Test überprüft den Teamablauf. Für eine vollständige Eroberung gelten die zusätzlichen Anforderungen aus [#32](https://github.com/flathack/Dawn-to-Orbit/issues/32).
 
 [Servertests](../tests/lobby.test.js) verwenden bis zu acht WebSocket-Verbindungen und einen weiteren Beitrittsversuch im vollen Raum. Sie prüfen außerdem veraltete Befehlsnummern, Verbindungswechsel, Serverneustart und den getrennten Beobachterchat. [Regeltests](../tests/team-rules.test.js) prüfen die gemeinsame Sicht und Zielwahl.
 

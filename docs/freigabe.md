@@ -4,7 +4,7 @@ Der [CI-Job `matches`](../.github/workflows/verify.yml) führt die Browserfälle
 
 ## Serverwechsel bei laufender Jägerausbildung
 
-Der CI-Job `river` baut zusätzlich [7269ce4](https://github.com/flathack/Earth-Empire/commit/7269ce40b862a86c72295212074d74eb03601596) mit Luftfahrtregel 2. Der [Chromium-Test](../tests/server-upgrade.mjs) startet je einen isolierten Rust-Host pro Stand. Nur das temporäre Speicherverzeichnis wird weiterverwendet. Zum Wiederholen unter Linux den alten Stand separat auschecken und in beiden Verzeichnissen diese Befehle ausführen.
+Der CI-Job `river` baut zusätzlich [7269ce4](https://github.com/flathack/Dawn-to-Orbit/commit/7269ce40b862a86c72295212074d74eb03601596) mit Luftfahrtregel 2. Der [Chromium-Test](../tests/server-upgrade.mjs) startet je einen isolierten Rust-Host pro Stand. Nur das temporäre Speicherverzeichnis wird weiterverwendet. Zum Wiederholen unter Linux den alten Stand separat auschecken und in beiden Verzeichnissen diese Befehle ausführen.
 
 ```sh
 npm ci
@@ -53,7 +53,7 @@ Vor dem letzten Fall wechselt der CI-Job mit `docker compose -f compose.yaml -f 
 
 Der Bericht übernimmt für jeden dieser Schritte das ursprüngliche Ergebnis aus GitHub Actions. Jeder Fall ohne Erfolg zählt einmal als offen. Fehlgeschlagene, abgebrochene und übersprungene Schritte erscheinen getrennt. Leere oder unbekannte Ergebnisse zählen als fehlend. Bei offenen Fällen schreibt der Bericht zuerst die Tabelle und endet mit Fehlerstatus. Wenn der Runner selbst ausfällt, kann der ganze Bericht fehlen.
 
-Die Referenz ist jeweils die Erwartung im genannten Projekt-Test. Ein grüner Bericht belegt nur diese zehn Chromium-Fälle. Für die Freigabe unter [#88](https://github.com/flathack/Earth-Empire/issues/88) bleiben weitere Karten, Spielmodi und Browser, Lastfälle für See- und Luftkampf, Versionswechsel und die Grafikabnahme gesondert nachzuweisen.
+Die Referenz ist jeweils die Erwartung im genannten Projekt-Test. Ein grüner Bericht belegt nur diese zehn Chromium-Fälle. Für die Freigabe unter [#88](https://github.com/flathack/Dawn-to-Orbit/issues/88) bleiben weitere Karten, Spielmodi und Browser, Lastfälle für See- und Luftkampf, Versionswechsel und die Grafikabnahme gesondert nachzuweisen.
 
 ## Gemischtes Gefecht mit acht Plätzen
 

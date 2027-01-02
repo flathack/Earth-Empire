@@ -1,6 +1,6 @@
 # Eingaben und Grafik nach einem Ausfall
 
-Stand von [#89](https://github.com/flathack/Earth-Empire/issues/89) auf Basis von `ae78854`. Die vollständige Flusskarte nutzt Three.js mit WebGL 2. Der WASM-Kern und der WebSocket zum Rust-Prozess laufen bei einem Kontextverlust weiter. Der Client verwirft angefangene Mausgesten, einschließlich Sammelpunkten und Bauvorschau. Die Sperre greift bereits bei `isContextLost()`, bevor das Ereignis eintrifft. Nach `webglcontextrestored` bleibt die Meldung sichtbar, bis der Renderer die Karte neu gezeichnet hat. Auch bei einer Begrenzung auf 0,1 Bilder/s wartet der Client dafür keinen alten Bildtermin ab.
+Stand von [#89](https://github.com/flathack/Dawn-to-Orbit/issues/89) auf Basis von `ae78854`. Die vollständige Flusskarte nutzt Three.js mit WebGL 2. Der WASM-Kern und der WebSocket zum Rust-Prozess laufen bei einem Kontextverlust weiter. Der Client verwirft angefangene Mausgesten, einschließlich Sammelpunkten und Bauvorschau. Die Sperre greift bereits bei `isContextLost()`, bevor das Ereignis eintrifft. Nach `webglcontextrestored` bleibt die Meldung sichtbar, bis der Renderer die Karte neu gezeichnet hat. Auch bei einer Begrenzung auf 0,1 Bilder/s wartet der Client dafür keinen alten Bildtermin ab.
 
 ## Wiederherstellung
 

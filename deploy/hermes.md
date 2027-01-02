@@ -10,11 +10,11 @@ Der Spielserver läuft auf hermes-srv unter http://hermes-srv:32944/ im Tailscal
 
 ```bash
 release="$(git rev-parse --short=12 HEAD)-preview"
-docker build -t "earth-empire:$release" .
+docker build -t "dawn-to-orbit:$release" .
 deploy/hermes.sh "$release"
 ```
 
-Der Dienst verwendet das Compose-Projekt `earth-empire` und das Volume `earth-empire_matches`. Der Healthcheck läuft nach dem Start. Bei einem Fehler versucht das Skript die vorherige Konfiguration wiederherzustellen. Bei Exit 75 bestehen noch TCP-Verbindungen. Nach Ende der Partie denselben Befehl wiederholen. Keine Volumes entfernen. Die Sicherungen vor Updates liegen auf dem Server unter `~/earth-empire/backups`. Sie enthalten private Spielstände und gehören nicht ins Repository.
+Der Dienst verwendet das Compose-Projekt `earth-empire` und das Volume `earth-empire_matches`. Beide tragen absichtlich noch den früheren Projektnamen, denn darin liegen die Spielstände. Der Healthcheck läuft nach dem Start. Bei einem Fehler versucht das Skript die vorherige Konfiguration wiederherzustellen. Bei Exit 75 bestehen noch TCP-Verbindungen. Nach Ende der Partie denselben Befehl wiederholen. Keine Volumes entfernen. Die Sicherungen vor Updates liegen auf dem Server unter `~/earth-empire/backups`. Sie enthalten private Spielstände und gehören nicht ins Repository.
 
 ## Modelle
 

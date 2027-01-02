@@ -4,7 +4,7 @@
 
 Neue Räume wählen im Dialog Grundspiel oder Erweiterung. Das Grundspiel umfasst Vorzeit bis Nanozeit, die Erweiterung zusätzlich die Weltraumzeit. Start und Ende dürfen gleich sein. Die Eröffnung eines bestehenden Raums übernimmt dessen gespeicherte Optionen. Ältere Spielstände ohne Regelprofil behalten das bisherige Kupfer- bis Bronzezeit-Szenario.
 
-Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](infanterie.md). Für viele Gebäude, Boote und Menschen fasst der [Renderer](../web/epoch-style.js) die Epochen in vier Stilgruppen zusammen (I–V, VI–VIII, IX–XI, XII–XV). Ein Epochenwechsel innerhalb einer Gruppe ändert daher nicht jedes Modell. [#69](https://github.com/flathack/Earth-Empire/issues/69) verfolgt die verbleibenden Regel- und Vergleichsfragen. Die [Kugelpartie](planeten.md#kugelpartie-zu-zweit) unterstützt separat alle 14 Aufstiege bis zum Mondflug mit denselben Preisen und Kasernenzahlen. Der Wechsel aus einer laufenden rechteckigen Partie auf einen Planeten ist noch offen.
+Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](infanterie.md). Für viele Gebäude, Boote und Menschen fasst der [Renderer](../web/epoch-style.js) die Epochen in vier Stilgruppen zusammen (I–V, VI–VIII, IX–XI, XII–XV). Ein Epochenwechsel innerhalb einer Gruppe ändert daher nicht jedes Modell. [#69](https://github.com/flathack/Dawn-to-Orbit/issues/69) verfolgt die verbleibenden Regel- und Vergleichsfragen. Die [Kugelpartie](planeten.md#kugelpartie-zu-zweit) unterstützt separat alle 14 Aufstiege bis zum Mondflug mit denselben Preisen und Kasernenzahlen. Der Wechsel aus einer laufenden rechteckigen Partie auf einen Planeten ist noch offen.
 
 ## Quellen und Vergleich
 

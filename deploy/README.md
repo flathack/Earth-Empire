@@ -1,6 +1,6 @@
 # Compose für die Rust-Migration
 
-Der Compose-Aufbau für [#62](https://github.com/flathack/Earth-Empire/issues/62) verwendet das Spielserver-Image aus dem [bestehenden Dockerfile](../Dockerfile) als Build-Kontext für das Browserpaket. Damit liefert Caddy genau den Rust-Kern aus, den Node.js für Karten und freie Bauplätze lädt. Caddy bedient die statischen Dateien selbst und leitet `/health`, `/ws` und den temporären Bauplaner `/district` an den Spielserver weiter.
+Der Compose-Aufbau für [#62](https://github.com/flathack/Dawn-to-Orbit/issues/62) verwendet das Spielserver-Image aus dem [bestehenden Dockerfile](../Dockerfile) als Build-Kontext für das Browserpaket. Damit liefert Caddy genau den Rust-Kern aus, den Node.js für Karten und freie Bauplätze lädt. Caddy bedient die statischen Dateien selbst und leitet `/health`, `/ws` und den temporären Bauplaner `/district` an den Spielserver weiter.
 
 Beim Build erhält die HTML-Seite die SHA-256-Prüfsumme von `earth_sim.wasm`. Der Browser gleicht sie mit `X-Kernel-Integrity` aus `/health` ab und prüft beim Laden des Moduls die tatsächlichen Bytes über Subresource Integrity. Bei einer Abweichung öffnet der Browser keine WebSocket-Verbindung. Diese Prüfung erkennt unterschiedliche Stände des Kerns. Sie ersetzt keine Versionierung von Regeln, Nachrichten oder Spielständen.
 

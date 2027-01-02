@@ -394,7 +394,7 @@ pub async fn run(path: String, integrity: String) -> io::Result<()> {
         ))
         .with_state(Arc::<str>::from(path));
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).await?;
-    println!("Earth Empire Rust listening on {}", listener.local_addr()?);
+    println!("Dawn to Orbit Rust listening on {}", listener.local_addr()?);
     axum::serve(listener, app).await
 }
 

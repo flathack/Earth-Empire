@@ -27,7 +27,7 @@ Ein Feuersturm auf ein gegnerisches Jagd-U-Boot setzt einen sichtbaren Kontakt v
 
 Im [Test für EE und AoC](../tests/calamities.test.js) ortet ein eigenes Jagd-U-Boot der ersten Stufe das Ziel in 8 m Entfernung. Bei einer Testverschiebung auf 8,001 m enthalten weder die Einzelansicht noch die gemeinsam berechneten Spieleransichten den gegnerischen Kontakt für den Zaubernden. Der Besitzer sieht sein Schiff weiterhin. Im gesonderten Verlauf mit aufgezeichnetem Fahrbefehl endet die Auslösung vor dem ersten Treffer. Die 40 Energie bleiben verbraucht, das Ziel behält 1.000 TP. Spielstand und Replay stimmen überein. Der [Gesandtentest](../tests/emissaries.test.js) prüft in AoC die Grenze von 2 auf 2,001 m.
 
-Diese Werte beschreiben die Projektregeln. Der Vergleich mit den Gold-Editionen in [#241](https://github.com/flathack/Earth-Empire/issues/241) bleibt offen.
+Diese Werte beschreiben die Projektregeln. Der Vergleich mit den Gold-Editionen in [#241](https://github.com/flathack/Dawn-to-Orbit/issues/241) bleibt offen.
 
 ## Hurrikan
 
@@ -63,7 +63,7 @@ Beide Effekte folgen ihren Trägern. Die Auswahl zeigt den Namen und die verblei
 | Schaden pro Sekunde | 6 TP | 5 % der maximalen TP, aufgerundet |
 | Weitergabe | keine | einmal je Träger nach 2 s im Umkreis von 2 m |
 
-Die Pest ersetzt Malaria. Eine laufende Pest lässt sich nicht durch erneutes Auslösen verlängern. Das Handbuch beschreibt die Zielarten, den Ausschluss von Cybers, die unterschiedliche tödliche Wirkung, Tempelschutz und das Transportverbot. Die Zahlenwerte, der Umgang mit mehreren Effekten und die Heilungsreihenfolge sind eigene Testregeln bis zum Vergleich unter [#241](https://github.com/flathack/Earth-Empire/issues/241). Die Cyber-Ausnahme ist mit einer markierten Testeinheit geprüft. Die vollständige Einbindung der Cyber-Einheiten und die Besetzung von Festungen stehen aus.
+Die Pest ersetzt Malaria. Eine laufende Pest lässt sich nicht durch erneutes Auslösen verlängern. Das Handbuch beschreibt die Zielarten, den Ausschluss von Cybers, die unterschiedliche tödliche Wirkung, Tempelschutz und das Transportverbot. Die Zahlenwerte, der Umgang mit mehreren Effekten und die Heilungsreihenfolge sind eigene Testregeln bis zum Vergleich unter [#241](https://github.com/flathack/Dawn-to-Orbit/issues/241). Die Cyber-Ausnahme ist mit einer markierten Testeinheit geprüft. Die vollständige Einbindung der Cyber-Einheiten und die Besetzung von Festungen stehen aus.
 
 | Malaria in EE | Pest in AoC |
 | --- | --- |
@@ -166,7 +166,7 @@ Die 24 Kombinationen für den früheren Flächenbrand (Version 6) und das Erdbeb
 
 Das Grundspielhandbuch S. 132–134 beschreibt Ziele, Schaden an beiden Seiten und Schutzgebiete. Die lokale Patchbeschreibung Abschnitt M nimmt Mauern und Türme ausdrücklich vom Feuersturm aus. Tore zählen in Flusswacht zu den Befestigungen. Die Schutzprüfung erfolgt für jedes getroffene Objekt und jeden Impuls. Reichweiten, Kosten, Regeneration und Zeiten sind Messwerte der eigenen Simulation und müssen im Original überprüft werden.
 
-`node tools/check-calamities.mjs` vergleicht lokal die privaten Tabellen Katastrophen und Techniklinks. Alle 23 Grunddatensätze stimmen zwischen EE und AoC überein. Sechs Prophetenaktionen sind gemeinsam, die siebte in AoC ist laut Erweiterungshandbuch S. 14 der Meteorsturm gegen Raumschiffe in Epoche XV. Die unbenannten Felder F140 und F220 sind bei den mutmaßlichen Einträgen für Feuer und Erdbeben verschieden. Ihre Einheiten und Bedeutung sind ungeklärt. Weitere Fähigkeiten und der Referenzvergleich stehen in [#241](https://github.com/flathack/Earth-Empire/issues/241).
+`node tools/check-calamities.mjs` vergleicht lokal die privaten Tabellen Katastrophen und Techniklinks. Alle 23 Grunddatensätze stimmen zwischen EE und AoC überein. Sechs Prophetenaktionen sind gemeinsam, die siebte in AoC ist laut Erweiterungshandbuch S. 14 der Meteorsturm gegen Raumschiffe in Epoche XV. Die unbenannten Felder F140 und F220 sind bei den mutmaßlichen Einträgen für Feuer und Erdbeben verschieden. Ihre Einheiten und Bedeutung sind ungeklärt. Weitere Fähigkeiten und der Referenzvergleich stehen in [#241](https://github.com/flathack/Dawn-to-Orbit/issues/241).
 
 Am 30.12.2026 prüfte `node tests/temple.mjs --hurricane` in Docker die Ablehnung von Land, die Wasserwahl, eine Kursänderung und das Ende des Wirbels. Die Prüfsummen der Replays entsprachen den Spielständen bei Takt 510 (EE, Deutsch) und 509 (AoC, Englisch). Beide parallelen Browser zeigten während des Wirbels kurzzeitig 60 FPS bei 1280 × 800 mit Chromium 151, Vulkan, RTX 5070 Ti und Ryzen 7 7800X3D.
 
@@ -192,7 +192,7 @@ In AoC ist die Tempelforschung ab Version 2 erweitert. Epoche XV ergänzt zwei S
 | Priester-TP IV | Priester-TP V (außer [Gesandte](voelker.md#gesandte)) | 125 | 140 → 150 TP |
 | Propheten-TP III | Propheten-TP IV | 100 | 195 → 210 TP, 3 statt 2 Energie pro Sekunde |
 
-Verletzte behalten ihren relativen Gesundheitszustand. Neue Einheiten übernehmen die maximale Gesundheit. Die TP setzen die bisherigen Schritte fort. Der zusätzliche Aufladungswert wird einmal pro zehn Takte angewendet. Kontrollierte Vergleichspartien zur Berechnung und zum Zeitintervall sowie die Integration der Priestertürme bleiben unter [#162](https://github.com/flathack/Earth-Empire/issues/162) offen.
+Verletzte behalten ihren relativen Gesundheitszustand. Neue Einheiten übernehmen die maximale Gesundheit. Die TP setzen die bisherigen Schritte fort. Der zusätzliche Aufladungswert wird einmal pro zehn Takte angewendet. Kontrollierte Vergleichspartien zur Berechnung und zum Zeitintervall sowie die Integration der Priestertürme bleiben unter [#162](https://github.com/flathack/Dawn-to-Orbit/issues/162) offen.
 
 `GPU=1 node tests/space-temple.mjs` prüft beide Käufe und die Wiederverbindung auf Deutsch und Englisch gegen Docker. `tests/ward-restart.mjs` unterbricht jeden Auftrag mit einem Serverneustart.
 

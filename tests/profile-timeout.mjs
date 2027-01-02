@@ -1,4 +1,4 @@
-// Run on a Linux desktop with a running Earth Empire container.
+// Run on a Linux desktop with a running Dawn to Orbit container.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {mkdir,readFile,readdir,writeFile} from 'node:fs/promises'

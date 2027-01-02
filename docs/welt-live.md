@@ -1,6 +1,6 @@
 # Laufende Weltpartien in Full HD
 
-[Issue #483](https://github.com/flathack/Earth-Empire/issues/483) ergänzt den [Test mit angehaltener Simulation](grosskarten.md#ruhende-gesamtansicht-auf-welt). Zwei getrennte Browserkontexte verbinden sich mit demselben Rust-Server in Docker. Der Gastgeber beobachtet die gesamte Mittelmeerkarte mit 3.072 m Seitenlänge. Der zweite Browser erforscht die Handaxt mit normalem Kriegsnebel und verbindet sich nach der Messung erneut. Ein Computer spielt mit. Die Messwerte stammen vom Beobachter.
+[Issue #483](https://github.com/flathack/Dawn-to-Orbit/issues/483) ergänzt den [Test mit angehaltener Simulation](grosskarten.md#ruhende-gesamtansicht-auf-welt). Zwei getrennte Browserkontexte verbinden sich mit demselben Rust-Server in Docker. Der Gastgeber beobachtet die gesamte Mittelmeerkarte mit 3.072 m Seitenlänge. Der zweite Browser erforscht die Handaxt mit normalem Kriegsnebel und verbindet sich nach der Messung erneut. Ein Computer spielt mit. Die Messwerte stammen vom Beobachter.
 
 ## Nachmessen
 
