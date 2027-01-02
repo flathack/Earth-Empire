@@ -71,8 +71,8 @@ export function globeLobby(lobby,submit){
         'Share the one-use link within five minutes. The match starts when the second player joins.'):
       base?say('Die KI verteidigt ihre Siedlung. Für beide Seiten gilt dieselbe Endepoche.',
         'The AI defends its settlement. Both sides share the same final epoch.'):
-      say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen und erforscht neue Epochen. In XV besiedelt sie zuerst den Mond und dann den zweiten Planeten.',
-        'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks and advances through the ages. In XV it settles the Moon first, then the second planet.')
+      say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen, Bogenschießplatz und Stall und erforscht neue Epochen. In XV besiedelt sie zuerst den Mond und dann den zweiten Planeten.',
+        'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks, an archery range and a stable, and advances through the ages. In XV it settles the Moon first, then the second planet.')
     note.textContent=base?(fixed?say('Feste Epoche · ','Fixed epoch · '):say('Aufstieg bis ','Advance to '))+last:age.value==='15'?say('Direktstart mit Raumfahrt','Start with space flight'):
       say('Aufstieg bis Epoche XV','Advance through age XV')
   }

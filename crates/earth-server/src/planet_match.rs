@@ -251,6 +251,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     )
     .and_then(|system| system.with_shared_sites(p.snapshot.shared_sites))
     .and_then(|system| system.with_infantry(game.players()[0].infantry.is_some()))
+    .and_then(|system| system.with_arsenal(game.arsenal()))
     .and_then(|system| system.with_setup(p.snapshot.setup))
     .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
     .snapshot();
@@ -326,7 +327,7 @@ fn training(game: &System, seat: usize) -> Vec<Value> {
     for offer in player.offers() {
         let mut row = json!(offer);
         row["kind"] = json!(if offer.upgrade { "Upgrade" } else { "Soldier" });
-        row["sites"] = json!(["Barracks"]);
+        row["sites"] = json!([offer.site]);
         list.push(row);
     }
     list
@@ -352,10 +353,11 @@ fn config_packet(
         "tickMs":tick_ms(game),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "plotReach":earth_sim::workforce::plot_reach(true,true),
-        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm].into_iter().filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
+        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm,EntityKind::Archery,EntityKind::Stable].into_iter().filter(|kind|game.arsenal()||!matches!(kind,EntityKind::Archery|EntityKind::Stable)).filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
             .filter(|&kind|kind!=EntityKind::Barracks||game.can_build_barracks()).map(|kind|{
                 let (cost,ticks)=game.site_quote(kind);
-                json!({"kind":kind,"cost":cost,"ticks":ticks})
+                let (from,to)=earth_sim::globe::system::site_ages(kind);
+                json!({"kind":kind,"cost":cost,"ticks":ticks,"from":from,"to":to})
             }).collect::<Vec<_>>()),
         "training":training(game,seat),
         "seat": seat,
@@ -395,7 +397,7 @@ fn view(game: &System, seat: u8) -> Value {
             }
             // Only already visible buildings disclose their broad visual era.
             // Never send another player's epoch, research or training queue.
-            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm)
+            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm | EntityKind::Archery | EntityKind::Stable)
                 && let Some(owner) = e.owner
                 && owner != seat
             {
@@ -413,7 +415,7 @@ fn view(game: &System, seat: u8) -> Value {
                 if let Some(pad) = boarding.get(&e.id) {
                     row["pad"] = json!(pad);
                 }
-                if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks) {
+                if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::Archery | EntityKind::Stable) {
                     // Same order as the training catalogue in the private configuration.
                     let mut batch = RECRUITS.map(|kind| {
                         if !game.can_train(e.kind, kind) {
@@ -426,7 +428,7 @@ fn view(game: &System, seat: u8) -> Value {
                     }).to_vec();
                     if player.infantry.is_some() {
                         batch.truncate(1);
-                        batch.extend(offers.iter().map(|offer|if e.kind!=EntityKind::Barracks||offer.upgrade{0}else{player.stock.training_purchase(offer.cost,e.queue.len() as u32,true,free).0}));
+                        batch.extend(offers.iter().map(|offer|if e.kind!=offer.site||offer.upgrade{0}else{player.stock.training_purchase(offer.cost,e.queue.len() as u32,true,free/offer.population).0}));
                     }
                     row["batch"] = json!(batch);
                 }
@@ -1076,6 +1078,7 @@ pub async fn run(mut host: WebSocket) {
         )
         .and_then(|system| system.with_shared_sites(true))
         .and_then(|system| system.with_infantry(true))
+        .and_then(|system| system.with_arsenal(true))
         .and_then(|system| system.with_setup(setup))
         .and_then(|s| s.with_morale(morale_mode.unwrap_or_default()))
         .and_then(|s| s.with_end_epoch(last))

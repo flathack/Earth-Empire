@@ -299,7 +299,7 @@ export function mountedFigure(unit,team,id=0,epoch=3,heritage=0){
   const scale=mount.userData.legs[0].group.parent.scale.y
   let phase=(id*.097)%1,lastX,lastZ,lastTime,travelled=false,roll=0
   const footing=mountSupport(mount)
-  let settled=false,lastY,lastYaw,lastGround
+  let settled=false,lastY,lastYaw,lastGround,lastMetres
   wrapper.userData.poseMount=(node,e,ms,moving,ground)=>{
     if(gear&&!shooting)ride(rider,e,ms,moving,gear,heavy)
     const motion=node.userData.mount
@@ -308,12 +308,14 @@ export function mountedFigure(unit,team,id=0,epoch=3,heritage=0){
       lastTime=ms
       return
     }
+    // On a globe the root above this node moves. It reports its own metres.
+    const metres=node.userData.odometer
     settled=!moving
     lastY=y
     lastYaw=node.rotation.y
     lastGround=ground
     if(moving&&lastTime!==undefined){
-      let distance=Math.hypot(x-lastX,z-lastZ)
+      let distance=metres===undefined?Math.hypot(x-lastX,z-lastZ):metres-(lastMetres??metres)
       if(distance>0)travelled=true
       // Studio previews can walk in place without moving the root.
       if(!travelled)distance=Math.max(0,ms-lastTime)*seat.stride/960
@@ -322,6 +324,7 @@ export function mountedFigure(unit,team,id=0,epoch=3,heritage=0){
     }
     if(!moving)travelled=false
     lastTime=ms
+    lastMetres=metres
     lastX=x
     lastZ=z
     const bob=moving&&!motion.userData.wheels.length?.018*Math.sin(phase*4*Math.PI):0

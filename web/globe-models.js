@@ -13,8 +13,9 @@ import {treeDetail} from './tree-model.js'
 import {sighted} from './globe-land.js'
 import {releaseRig} from './rig.js'
 import {snowy} from './sky-state.js'
+import {yardDetail} from './continental-yard.js'
 
-const types={Launchpad:'launchpad',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
+const types={Launchpad:'launchpad',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Archery:'archery',Stable:'stable',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
 export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear){
@@ -51,7 +52,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   let assets
   function sync(frame,body,refresh){
     world=body
-    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks','House','Granary','Farm'].includes(e.kind))
+    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks','Archery','Stable','House','Granary','Farm'].includes(e.kind))
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
       loading=Promise.all([models(),localBuildings(renderer),actorBase()]).then(([make,library,base])=>{
@@ -134,7 +135,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   }
   // The visual root follows the interpolated feet and its Y axis is the
   // surface normal. Shared bands sit just above the local tangent plane.
-  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.4,barracks:kernel.barracks_radius(),launchpad:4.8}
+  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.4,barracks:kernel.barracks_radius(),archery:kernel.barracks_radius(),stable:kernel.barracks_radius(),launchpad:4.8}
   const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
   const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)
   const bands=new Map()
@@ -159,7 +160,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     }
     entry.band.visible=true
     entry.band.material=material
-    entry.band.scale.setScalar(foundation??(entry.person?Math.max(.63,entry.metres*.012):1.24))
+    entry.band.scale.setScalar(foundation??(entry.person?Math.max(entry.node?.userData.mountRadius??.63,entry.metres*.012):1.24))
   }
   const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere()
   function update(marks,metres){
@@ -211,6 +212,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
         assets.detail(entry.node,distance,software)
         pin.dataset.asset=entry.node.userData.assetId
       }else delete pin.dataset.asset
+      if(e.type==='stable'&&!entry.node.userData.external)yardDetail(entry.node,distance,software)
       if(entry.person)detail(entry.node,distance,software)
       if(e.type==='tree')treeDetail(entry.node,distance,software)
       count++
@@ -239,11 +241,14 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       if(!person)continue
       normal.fromArray(row.up)
       const moving=root.position.distanceTo(normal)*radius>.015
+      const before=forward.copy(root.position)
       if(entry.from){
         const fraction=T.MathUtils.clamp((now-entry.started)/entry.duration,0,1)
         root.position.lerpVectors(entry.from,normal,fraction).normalize()
         if(fraction===1)entry.from=null
       }else root.position.lerp(normal,blend).normalize()
+      // Hooves and wheels follow the ground that was really covered.
+      if(node.userData.mount)node.userData.odometer=(node.userData.odometer??0)+before.distanceTo(root.position)*radius
       pose(node,e,now,moving)
     }
     submit()

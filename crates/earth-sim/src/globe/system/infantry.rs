@@ -1,10 +1,8 @@
 //! Barracks use the same object catalogue and unlock predicate as rectangular
 //! free play. Queued recruits retain the paid object for time and refunds.
-use super::{
-    CommandError, Entity, EntityKind, EpochProfile, JobKind, PlayerState, ProductionJob, Stock,
-    System,
-};
-use crate::troops::{Price, Troop, troop};
+use super::arsenal::{ARCHERY, STABLE, gear, home};
+use super::{CommandError, Entity, EntityKind, JobKind, PlayerState, ProductionJob, Stock, System};
+use crate::troops::{Price, Troop};
 use serde::Serialize;
 
 const ROSTER: [u32; 32] = [
@@ -12,13 +10,6 @@ const ROSTER: [u32; 32] = [
     121, 204, 674, 31, 149, 92, 219, 19, 150, 151, 788,
 ];
 const MAIN: [u32; 14] = [788, 151, 150, 31, 204, 30, 29, 28, 368, 26, 25, 24, 21, 20];
-
-fn catalogue(id: u32, profile: EpochProfile) -> Option<Troop> {
-    ROSTER
-        .contains(&id)
-        .then(|| troop(id, profile.expansion()))
-        .flatten()
-}
 
 fn price(p: Price) -> Stock {
     let mut stock = Stock::default();
@@ -42,6 +33,8 @@ fn price(p: Price) -> Stock {
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Offer {
     pub object: u32,
+    pub site: EntityKind,
+    pub population: usize,
     pub previous: Option<u32>,
     pub upgrade: bool,
     pub cost: Stock,
@@ -49,9 +42,34 @@ pub struct Offer {
 }
 
 impl PlayerState {
+    /// Barracks first, then the two sites that arrived with the arsenal.
+    fn roster(&self) -> impl Iterator<Item = u32> + use<> {
+        let more = if self.arsenal { ARCHERY.len() } else { 0 };
+        ROSTER
+            .into_iter()
+            .chain(ARCHERY.into_iter().take(more))
+            .chain(STABLE.into_iter().take(more))
+    }
+
+    fn catalogue(&self, id: u32) -> Option<Troop> {
+        (ROSTER.contains(&id) || self.arsenal && home(id) != EntityKind::Barracks)
+            .then(|| gear(id, self.profile.expansion()))
+            .flatten()
+    }
+
+    /// Every step of a line that an earlier age has already opened.
+    pub(super) fn starting_unlocks(&self) -> Vec<u32> {
+        self.roster()
+            .filter(|&id| {
+                self.catalogue(id)
+                    .is_some_and(|u| u.upgrade.is_some() && u.from <= self.epoch.into())
+            })
+            .collect()
+    }
+
     fn successor(&self, id: u32) -> Option<u32> {
         self.infantry.as_ref()?.iter().copied().find(|&next| {
-            catalogue(next, self.profile)
+            self.catalogue(next)
                 .and_then(|u| u.upgrade)
                 .is_some_and(|(base, ..)| base == id)
         })
@@ -68,13 +86,12 @@ impl PlayerState {
         let Some(unlocked) = &self.infantry else {
             return vec![];
         };
-        ROSTER
-            .into_iter()
+        self.roster()
             .filter_map(|object| {
-                let u = catalogue(object, self.profile)?;
+                let u = self.catalogue(object)?;
                 let previous = u.upgrade.map(|x| x.0);
                 let base_ready = previous.is_some_and(|id| {
-                    catalogue(id, self.profile)
+                    self.catalogue(id)
                         .is_some_and(|base| base.upgrade.is_none() || unlocked.contains(&id))
                 });
                 let action = crate::progression::troop_option(
@@ -95,6 +112,8 @@ impl PlayerState {
                 };
                 Some(Offer {
                     object,
+                    site: home(object),
+                    population: self.seats(Some(object)),
                     previous,
                     upgrade: action == 2,
                     cost: price(cost),
@@ -108,11 +127,15 @@ impl PlayerState {
         let rows = self.offers();
         MAIN.into_iter()
             .find(|id| rows.iter().any(|o| !o.upgrade && o.object == *id))
-            .or_else(|| rows.iter().find(|o| !o.upgrade).map(|o| o.object))
+            .or_else(|| {
+                rows.iter()
+                    .find(|o| !o.upgrade && home(o.object) == EntityKind::Barracks)
+                    .map(|o| o.object)
+            })
     }
 
     pub fn job_quote(&self, job: &ProductionJob) -> Option<(Stock, u32)> {
-        let u = catalogue(job.troop?, self.profile)?;
+        let u = self.catalogue(job.troop?)?;
         if job.kind == JobKind::Upgrade {
             let (_, cost, ticks) = u.upgrade?;
             Some((price(cost), ticks))
@@ -122,7 +145,7 @@ impl PlayerState {
     }
 
     pub(super) fn valid_troop(&self, id: u32) -> bool {
-        catalogue(id, self.profile).is_some_and(|u| {
+        self.catalogue(id).is_some_and(|u| {
             u.from <= self.epoch.into()
                 && (u.upgrade.is_none()
                     || self
@@ -133,7 +156,7 @@ impl PlayerState {
     }
     pub(super) fn valid_research(&self, id: u32) -> bool {
         !self.valid_troop(id)
-            && catalogue(id, self.profile).is_some_and(|u| {
+            && self.catalogue(id).is_some_and(|u| {
                 u.from <= self.epoch.into()
                     && u.upgrade.is_some_and(|(base, ..)| self.valid_troop(base))
             })
@@ -143,13 +166,13 @@ impl PlayerState {
         let Some(list) = &self.infantry else {
             return true;
         };
-        list.len() <= ROSTER.len()
+        list.len() <= self.roster().count()
             && list.iter().enumerate().all(|(i, &id)| {
-                catalogue(id, self.profile).is_some_and(|u| {
+                self.catalogue(id).is_some_and(|u| {
                     u.from <= self.epoch.into()
                         && !list[..i].contains(&id)
                         && u.upgrade.is_some_and(|(base, ..)| {
-                            catalogue(base, self.profile)
+                            self.catalogue(base)
                                 .is_some_and(|b| b.upgrade.is_none() || list[..i].contains(&base))
                         })
                 })
@@ -159,13 +182,13 @@ impl PlayerState {
 
 impl Entity {
     pub(super) fn equip(&mut self, object: u32) {
-        let max = troop(object, true).unwrap().hp as i32;
+        let max = gear(object, true).unwrap().hp as i32;
         self.hp = crate::civic::civic_health(self.hp.into(), self.max_hp.into(), max.into()) as i32;
         self.max_hp = max;
         self.troop = Some(object);
     }
     pub(super) fn weapon(&self) -> Option<Troop> {
-        troop(self.troop?, true)
+        gear(self.troop?, true)
     }
 }
 
@@ -178,15 +201,7 @@ impl System {
             return None;
         }
         for p in &mut self.players {
-            p.infantry = Some(
-                ROSTER
-                    .into_iter()
-                    .filter(|&id| {
-                        catalogue(id, p.profile)
-                            .is_some_and(|u| u.upgrade.is_some() && u.from <= p.epoch.into())
-                    })
-                    .collect(),
-            );
+            p.infantry = Some(p.starting_unlocks());
             let first = p.main_unit()?;
             for e in self
                 .entities
@@ -224,9 +239,7 @@ impl System {
         if site.owner != Some(seat) {
             return Err(CommandError::NotOwned);
         }
-        if site.kind != EntityKind::Barracks
-            || upgrade && (batch || self.upgrade_pending(seat, object))
-        {
+        if site.kind != home(object) || upgrade && (batch || self.upgrade_pending(seat, object)) {
             return Err(CommandError::InvalidTarget);
         }
         let player = &self.players[seat as usize];
@@ -262,7 +275,8 @@ impl System {
         batch: bool,
     ) -> Result<(), CommandError> {
         let free = if job.kind.unit().is_some() {
-            self.population(seat).map_or(usize::MAX, |p| p.free)
+            let seats = self.players[seat as usize].seats(job.troop);
+            self.population(seat).map_or(usize::MAX, |p| p.free / seats)
         } else {
             usize::MAX
         };
@@ -290,11 +304,7 @@ impl System {
 
     pub(super) fn complete_upgrade(&mut self, owner: u8, object: u32) {
         let player = &mut self.players[owner as usize];
-        let previous = catalogue(object, player.profile)
-            .unwrap()
-            .upgrade
-            .unwrap()
-            .0;
+        let previous = player.catalogue(object).unwrap().upgrade.unwrap().0;
         player.infantry.as_mut().unwrap().push(object);
         for unit in self.entities.iter_mut().chain(
             self.transfers

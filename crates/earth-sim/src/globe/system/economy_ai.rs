@@ -38,11 +38,21 @@ impl System {
                 profile.expansion(),
             );
         }
-        let building = self
-            .entities
-            .iter()
-            .filter(owned)
-            .any(|e| matches!(e.order, EntityOrder::FoundBuilding { kind: Barracks, .. }));
+        // Barracks for the next age first, then one range and one stable.
+        let wish = if next.built < halls {
+            Some(Barracks)
+        } else {
+            self.missing_arsenal(seat)
+        };
+        let building = self.entities.iter().filter(owned).any(|e| {
+            matches!(
+                e.order,
+                EntityOrder::FoundBuilding {
+                    kind: Barracks | Archery | Stable,
+                    ..
+                }
+            )
+        });
         let workers: Vec<_> = self
             .entities
             .iter()
@@ -65,7 +75,7 @@ impl System {
             );
         }
         let mut visible = None;
-        let mut build = !building && next.built < halls && stock.can_afford(Barracks.cost());
+        let mut build = wish.filter(|kind| !building && stock.can_afford(kind.cost()));
         // Budget through the final age. Gold and iron have separate deposits. Once
         // either reserve is full, its worker can help harvest food.
         let mut budget = Stock::default();
@@ -92,14 +102,15 @@ impl System {
             {
                 continue;
             }
-            if build {
-                build = false;
-                if self.expand_camp(seat, unit_id, centre) {
-                    continue;
-                }
+            if let Some(kind) = build.take()
+                && self.expand_camp(seat, unit_id, centre, kind)
+            {
+                continue;
             }
             let mut needs = Vec::new();
-            if stock.wood < Barracks.cost().wood && next.built < halls {
+            if stock.wood < Barracks.cost().wood
+                && (next.built < halls || wish.is_some() && slot == 0)
+            {
                 needs.push(Tree)
             }
 
@@ -180,7 +191,7 @@ impl System {
         }
     }
 
-    fn expand_camp(&mut self, seat: u8, builder_id: u32, town: Pose) -> bool {
+    fn expand_camp(&mut self, seat: u8, builder_id: u32, town: Pose, kind: EntityKind) -> bool {
         use EntityKind::*;
         let anchors: Vec<_> = self
             .entities
@@ -199,7 +210,7 @@ impl System {
             for i in 0..16 {
                 let Some(site) = origin
                     .turn(f64::from(i) * std::f64::consts::TAU / 16.)
-                    .and_then(|p| p.advance(sight - Barracks.footprint() - 0.1))
+                    .and_then(|p| p.advance(sight - kind.footprint() - 0.1))
                 else {
                     continue;
                 };
@@ -211,7 +222,7 @@ impl System {
                         seat,
                         Command::FoundBuilding {
                             builder_id,
-                            kind: Barracks,
+                            kind,
                             body_id: 0,
                             target_up: site.up(),
                             target_forward: site.forward(),

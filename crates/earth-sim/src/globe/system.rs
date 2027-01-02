@@ -16,6 +16,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod ages;
 mod arrivals;
+mod arsenal;
+pub use arsenal::{home as troop_home, site_ages};
 mod economy_ai;
 mod expedition_ai;
 mod farming;
@@ -105,6 +107,8 @@ pub enum EntityKind {
     House,
     Granary,
     Farm,
+    Archery,
+    Stable,
 }
 
 impl EntityKind {
@@ -121,6 +125,8 @@ impl EntityKind {
                 | Self::House
                 | Self::Granary
                 | Self::Farm
+                | Self::Archery
+                | Self::Stable
         )
     }
 
@@ -136,7 +142,7 @@ impl EntityKind {
             Self::House | Self::Farm => crate::terrain::housing_radius(),
             Self::Granary => crate::terrain::barracks_radius(),
             Self::TownCentre => 4.0,
-            Self::Barracks => crate::terrain::barracks_radius(),
+            Self::Barracks | Self::Archery | Self::Stable => crate::terrain::barracks_radius(),
             Self::Launchpad => 4.5,
             Self::Villager | Self::Soldier => 0.35,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
@@ -149,7 +155,7 @@ impl EntityKind {
         match self {
             Self::House | Self::Granary | Self::Farm => 10.,
             Self::TownCentre => 24.0,
-            Self::Barracks | Self::Launchpad => 22.0,
+            Self::Barracks | Self::Archery | Self::Stable | Self::Launchpad => 22.0,
             Self::Villager => 14.0,
             Self::Soldier => 18.0,
             Self::Tree | Self::Mineral | Self::Berries | Self::Iron | Self::Gold | Self::Stone => {
@@ -168,6 +174,7 @@ impl EntityKind {
             Self::Soldier => 110,
             Self::Tree => 500,
             Self::Barracks | Self::Mineral => 1500,
+            Self::Archery | Self::Stable => crate::stable::stable_field(64, 5) as i32,
             Self::Berries => 2500,
             Self::Stone | Self::Gold | Self::Iron => 300_000,
         }
@@ -183,6 +190,7 @@ impl EntityKind {
             Self::House => house_stat(2),
             Self::TownCentre => 20,
             Self::Barracks => 90,
+            Self::Archery | Self::Stable => crate::stable::stable_field(64, 4) as u32,
             Self::Launchpad => 16,
             Self::Villager | Self::Soldier if shared => {
                 crate::production::basic_training_ticks(self == Self::Villager)
@@ -211,7 +219,7 @@ impl EntityKind {
                 gold: 0,
                 iron: 0,
             },
-            Self::Barracks => Stock {
+            Self::Barracks | Self::Archery | Self::Stable => Stock {
                 wood: 225,
                 ..Stock::default()
             },
@@ -428,6 +436,9 @@ impl Entity {
 pub struct PlayerState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub infantry: Option<Vec<u32>>,
+    /// Archery range, stable and the shared damage table. Equal for everyone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub arsenal: bool,
     pub seat: u8,
     pub team: u8,
     pub ai: bool,
@@ -708,7 +719,10 @@ fn training_allowed(version: u32, shared_sites: bool, site: EntityKind, unit: En
         return matches!(
             (site, unit),
             (EntityKind::TownCentre, EntityKind::Villager)
-                | (EntityKind::Barracks, EntityKind::Soldier)
+                | (
+                    EntityKind::Barracks | EntityKind::Archery | EntityKind::Stable,
+                    EntityKind::Soldier
+                )
         );
     }
     (site == EntityKind::TownCentre && unit.is_mobile())
@@ -810,6 +824,7 @@ impl System {
         let players = (0..seats)
             .map(|seat| PlayerState {
                 infantry: None,
+                arsenal: false,
                 seat,
                 team: seat,
                 fast_build: None,
@@ -999,12 +1014,16 @@ impl System {
             if entity.owner != Some(seat) || entity.hp == 0 {
                 continue;
             }
-            active += usize::from(entity.kind.is_mobile());
+            let player = &self.players[seat as usize];
+            if entity.kind.is_mobile() {
+                active += player.seats(entity.troop);
+            }
             reserved += entity
                 .queue
                 .iter()
                 .filter(|j| j.kind.unit().is_some())
-                .count();
+                .map(|j| player.seats(j.troop))
+                .sum::<usize>();
         }
         Some(Population {
             active,
@@ -1073,7 +1092,11 @@ impl System {
     pub fn site_remaining(&self, kind: EntityKind, ticks_left: u32) -> u32 {
         if matches!(
             kind,
-            EntityKind::House | EntityKind::Granary | EntityKind::Farm
+            EntityKind::House
+                | EntityKind::Granary
+                | EntityKind::Farm
+                | EntityKind::Archery
+                | EntityKind::Stable
         ) {
             return crate::construction::single_work_left(
                 f64::from(kind.max_hp()),
@@ -1909,6 +1932,7 @@ impl System {
                 if !kind.is_building()
                     || (kind == EntityKind::House && self.morale_mode.is_none())
                     || (kind == EntityKind::Barracks && !self.can_build_barracks())
+                    || (matches!(kind, EntityKind::Archery | EntityKind::Stable) && !self.arsenal())
                 {
                     return Err(CommandError::InvalidTarget);
                 }
@@ -1940,6 +1964,12 @@ impl System {
                     && (!self.continuous_gather || self.players[player as usize].epoch < 3)
                 {
                     return Err(CommandError::AgeUnavailable);
+                }
+                if matches!(kind, EntityKind::Archery | EntityKind::Stable) {
+                    let (from, to) = site_ages(kind);
+                    if !(from..=to).contains(&self.players[player as usize].epoch) {
+                        return Err(CommandError::AgeUnavailable);
+                    }
                 }
                 let granary = if kind == EntityKind::Farm {
                     Some(
@@ -2009,7 +2039,7 @@ impl System {
                 }
                 if kind == EntityKind::Soldier && self.players[player as usize].infantry.is_some() {
                     let object = self.players[player as usize]
-                        .main_unit()
+                        .default_recruit(self.entities[b_idx].kind)
                         .ok_or(CommandError::AgeUnavailable)?;
                     return self.order_infantry(player, building_id, object, false, batch);
                 }
@@ -2256,6 +2286,9 @@ impl System {
             if self.shared_sites && self.players[seat as usize].space_flight {
                 self.fortify_colonies(seat);
             }
+            if self.arsenal() {
+                self.drill_squads(seat);
+            }
             // Count each army once, including recruits already paid for. A
             // late-age camp may have dozens of barracks on the same planet.
             let mut defenders = BTreeMap::<u32, usize>::new();
@@ -2265,6 +2298,15 @@ impl System {
                 .iter()
                 .filter(|e| e.owner == Some(seat) && e.hp > 0)
             {
+                // Archers and riders have squads of their own.
+                let squad = self.arsenal()
+                    && (matches!(entity.kind, EntityKind::Archery | EntityKind::Stable)
+                        || entity
+                            .troop
+                            .is_some_and(|id| troop_home(id) != EntityKind::Barracks));
+                if squad {
+                    continue;
+                }
                 if entity.kind == EntityKind::Soldier {
                     *defenders.entry(entity.body_id).or_default() += 1;
                 } else if self.can_train(entity.kind, EntityKind::Soldier) {
@@ -2294,6 +2336,7 @@ impl System {
                     if let Some(offer) =
                         self.players[seat as usize].offers().into_iter().find(|o| {
                             o.upgrade
+                                && troop_home(o.object) == EntityKind::Barracks
                                 && spare.can_afford(o.cost)
                                 && !self.upgrade_pending(seat, o.object)
                         })
@@ -2347,7 +2390,12 @@ impl System {
                     let Some(t_owner) = target.owner else {
                         continue;
                     };
-                    if self.players[usize::from(t_owner)].team == team {
+                    if self.players[usize::from(t_owner)].team == team
+                        || self.arsenal()
+                            && self
+                                .entity(soldier_id)
+                                .is_some_and(|e| !self.can_harm(e, target))
+                    {
                         continue;
                     }
                     if let Some(d) = target.pose(body).and_then(|tp| spose.distance(tp))
@@ -2555,15 +2603,21 @@ impl System {
                             self.entities[idx].order = EntityOrder::Idle;
                         }
                     } else if self.entities[idx].cooldown == 0 {
-                        let dmg = self.entities[idx].attack_power();
-                        let level = if self.entities[t_idx].kind.is_mobile() {
-                            morale.get(&target_id).copied().unwrap_or_default()
-                        } else {
-                            0
-                        };
-                        let damage = crate::damage::Rounding::Nearest
-                            .after_morale(f64::from(dmg), f64::from(level));
-                        damage_events.push((target_id, damage as i32));
+                        let e = &self.entities[idx];
+                        let level = |id| morale.get(&id).copied().unwrap_or_default();
+                        let points = self.strike_points(e, &self.entities[t_idx], level(target_id));
+                        if points <= 0 && self.arsenal() {
+                            self.stop_order(idx);
+                            continue;
+                        }
+                        // The neighbours come first, as on the rectangular maps.
+                        for other in self.trampled(e, target_id) {
+                            if let Some(victim) = self.entity(other) {
+                                damage_events
+                                    .push((other, self.strike_points(e, victim, level(other))));
+                            }
+                        }
+                        damage_events.push((target_id, points));
                         self.entities[idx].cooldown = self.entities[idx]
                             .weapon()
                             .map_or(4, |u| crate::ballistics::reload_ticks(u.interval));
@@ -2646,16 +2700,10 @@ impl System {
         if dist <= stop_margin {
             return Some(current);
         }
-        let step_budget = crate::settings::foot_step(
-            self.entities[idx].speed(),
-            if self.revised_tempo {
-                2
-            } else {
-                u32::from(self.brisk_walk)
-            },
-        )
-        .min(dist - stop_margin)
-        .max(0.0);
+        let (base, pace) = self.gait(&self.entities[idx]);
+        let step_budget = crate::settings::foot_step(base, pace)
+            .min(dist - stop_margin)
+            .max(0.0);
         if step_budget <= 0.0 {
             return Some(current);
         }
@@ -2789,6 +2837,9 @@ impl System {
                 mix_u64(0x6070 + u64::from(fast));
             }
             mix_u64(u64::from(p.epoch));
+            if p.arsenal {
+                mix_u64(0x41525345);
+            }
             if let Some(list) = &p.infantry {
                 mix_u64(0x494e4641);
                 mix_u64(list.len() as u64);

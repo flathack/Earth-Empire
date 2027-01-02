@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict'
-import {barracksOptions,defaultTroop,startUpgrades} from '../web/army.js'
+import {canBuildRange,canBuildStable,productionOptions,defaultTroop,startUpgrades} from '../web/army.js'
 
 const url=new URL('/planet-match',process.env.EARTH_URL||'http://127.0.0.1:8080')
 url.protocol=url.protocol==='https:'?'wss:':'ws:'
 async function compare(profile,epoch){
   const p={epoch,upgrades:startUpgrades(profile,epoch)}
-  const {train,upgrade}=barracksOptions(profile,p)
   const quote=(u,upgrade=false)=>{
     const {ticks,price}=upgrade?u.upgrade:u
-    return {object:u.object,upgrade,ticks,price}
+    return {object:u.object,upgrade,ticks,population:u.population??1,price}
   }
-  const expected=[...train.map(u=>quote(u)),...upgrade.map(u=>quote(u,true))]
+  const expected=site=>{
+    const {train,upgrade}=productionOptions({profile,startEpoch:epoch},p,site)
+    return [...train.map(u=>quote(u)),...upgrade.map(u=>quote(u,true))]
+  }
   const ws=new WebSocket(url)
   try{
     await new Promise((resolve,reject)=>{
@@ -22,10 +24,15 @@ async function compare(profile,epoch){
         const msg=JSON.parse(data)
         assert.ok(!msg.rejected,JSON.stringify(msg.rejected))
         if(msg.training){
-          const actual=msg.training.filter(o=>o.sites.includes('Barracks')).map(({object,upgrade,ticks,cost})=>({
-            object,upgrade,ticks,price:Object.fromEntries(Object.entries(cost).filter(([,n])=>n))
-          }))
-          assert.deepEqual(actual,expected,profile+' '+epoch)
+          for(const [kind,site] of [['Barracks','barracks'],['Archery','archery'],['Stable','stable']]){
+            const actual=msg.training.filter(o=>o.sites.includes(kind)).map(({object,upgrade,ticks,cost,population})=>({
+              object,upgrade,ticks,population,price:Object.fromEntries(Object.entries(cost).filter(([,n])=>n))
+            }))
+            assert.deepEqual(actual,expected(site),[profile,epoch,site].join(' '))
+          }
+          const open=msg.buildings.filter(b=>epoch>=b.from&&epoch<=b.to).map(b=>b.kind)
+          assert.equal(open.includes('Archery'),canBuildRange(p),'archery '+epoch)
+          assert.equal(open.includes('Stable'),canBuildStable(p),'stable '+epoch)
           checked=true
         }
         if(msg.player&&checked){
@@ -38,4 +45,4 @@ async function compare(profile,epoch){
   }finally{ws.close()}
 }
 for(const profile of ['EE','AoC'])for(let epoch=1;epoch<=(profile==='EE'?14:15);epoch++)await compare(profile,epoch)
-console.log('Barracks and initial troops match all 29 rectangular starts')
+console.log('Barracks, archery range, stable and initial troops match all 29 rectangular starts')

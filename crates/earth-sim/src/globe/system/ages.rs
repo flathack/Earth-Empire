@@ -44,10 +44,12 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         || snapshot.continuous_gather
             && (!snapshot.limited_workplaces || !snapshot.shared_economy || snapshot.version < 2)
         || active && !snapshot.shared_sites
-        || snapshot
-            .players
-            .iter()
-            .any(|p| p.infantry.is_some() != active || !p.valid_unlocks())
+        || snapshot.players.iter().any(|p| {
+            p.infantry.is_some() != active
+                || p.arsenal != snapshot.players[0].arsenal
+                || p.arsenal && !active
+                || !p.valid_unlocks()
+        })
     {
         return None;
     }
@@ -82,6 +84,8 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                                 | EntityKind::House
                                 | EntityKind::Granary
                                 | EntityKind::Farm
+                                | EntityKind::Archery
+                                | EntityKind::Stable
                         ))))
         {
             return None;
@@ -93,6 +97,14 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
                     (!kind.is_resource() && kind != EntityKind::Farm)
                         || e.kind != EntityKind::Villager
                 }))
+        {
+            return None;
+        }
+        let site = match e.order {
+            EntityOrder::FoundBuilding { kind, .. } => kind,
+            _ => e.kind,
+        };
+        if !snapshot.players[0].arsenal && matches!(site, EntityKind::Archery | EntityKind::Stable)
         {
             return None;
         }
@@ -114,7 +126,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             if let Some(id) = job.troop {
                 let owner = e.owner?;
                 let p = snapshot.players.get(owner as usize)?;
-                if e.kind != EntityKind::Barracks || job.ticks_left > p.job_quote(job)?.1 {
+                if e.kind != super::troop_home(id) || job.ticks_left > p.job_quote(job)?.1 {
                     return None;
                 }
                 if job.kind == JobKind::Upgrade {

@@ -40,9 +40,16 @@ impl System {
             {
                 return Err(CommandError::InvalidTarget);
             }
+            // A mixed group attacks with everyone who can do any harm.
+            if self.arsenal() && !self.can_harm(&self.entities[u_idx], target) {
+                continue;
+            }
             let range = self.entities[u_idx].attack_range() + target.kind.footprint();
             let (order, waypoints) = self.attack_plan(u_idx, target_id, target.up, range)?;
             plans.push((u_idx, order, waypoints));
+        }
+        if plans.is_empty() && !ids.is_empty() {
+            return Err(CommandError::InvalidTarget);
         }
         for (index, order, waypoints) in plans {
             self.release_site(index);

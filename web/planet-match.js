@@ -8,6 +8,8 @@ import {portrait} from './portraits.js'
 import {exploration,tacticalMask} from './globe-vision.js'
 import {boardingPanel} from './boarding.js'
 import {roster} from './infantry.js'
+import {archery} from './archery.js'
+import {cavalry} from './stable.js'
 import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
@@ -28,6 +30,9 @@ function matchUrl(){
   return url
 }
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
+// Halls train troops and use the wide symbol on the map.
+const halls=['Barracks','Archery','Stable']
+const hall=e=>halls.includes(e?.kind)
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
 export function setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,sky,land,onPan,view,focus}){
   const hud=globeHud(t)
@@ -45,7 +50,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
   const validAge=Array.from(age.options).some(option=>option.value===first)
   age.value=validAge?first:age.options[age.length-1].value
   const kinds={
-    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
+    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Archery:t('Bogenschießplatz','Archery Range'),Stable:t('Stall','Stable'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
     TownCentre:t('Siedlung','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
@@ -440,7 +445,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         if(action.value===job.kind)action.value='move'
         pendingSite=null
       }
-      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&['Barracks','TownCentre','Launchpad','House','Farm','Granary'].includes(action.value)
+      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&[...halls,'TownCentre','Launchpad','House','Farm','Granary'].includes(action.value)
       placement.select(placing?action.value:null,body,frame.player,selected)
       const reach=String(config.plotReach)
       const fieldHint=t('Feld bis '+reach.replace('.',',')+' m vom eigenen Kornspeicher platzieren. Ein Bürger je Feld.',
@@ -484,6 +489,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       ['Farm','J',portrait('farm')],
       ['House','U',portrait('house')],
       ['Barracks','B',portrait('barracks')],
+      ['Archery','R',portrait('archery')],
+      ['Stable','T',portrait('stable')],
       ['Launchpad','L',"url('/launchpad.svg') center / contain no-repeat"]
     ]){
       const button=document.createElement('button'),badge=document.createElement('span')
@@ -574,7 +581,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       const button=event?.type==='focus'?event.target:panel.querySelector('button:hover')??focus
       $('tip').textContent=picking?prompt:button?.ariaLabel??trainingHint
     }
-    const troops=new Map(roster('AoC').map(u=>[u.object,u]))
+    const troops=new Map([...roster('AoC'),...archery,...cavalry].map(u=>[u.object,u]))
     const troopName=u=>t(u.de,u.en)
     function jobName({object,kind}){
       const unit=troops.get(object)
@@ -583,8 +590,15 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     }
     const jobArt=({kind,object})=>object?commandArt('soldier',troops.get(object)?.id):art(kind)
     function setupTraining(){
-      const columns=new Map()
-      for(const row of config.training)if(row.object&&!row.upgrade)columns.set(row.object,columns.size+1)
+      // Every building has its own grid, so its columns start at one.
+      const grids=new Map()
+      const column=(site,object)=>{
+        if(!grids.has(site))grids.set(site,new Map())
+        const columns=grids.get(site)
+        if(!columns.has(object))columns.set(object,columns.size+1)
+        return columns.get(object)
+      }
+      for(const row of config.training)if(row.object&&!row.upgrade)column(row.sites[0],row.object)
       recruits.replaceChildren(...config.training.map(row=>{
         const {kind,object,upgrade,previous,sites=['TownCentre']}=row
         const button=document.createElement('button')
@@ -594,9 +608,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         button.style.setProperty('--art',jobArt(row))
         if(object){
           button.dataset.unit=troops.get(object).id
-          const base=upgrade?previous:object
-          if(!columns.has(base))columns.set(base,columns.size+1)
-          button.style.gridColumn=columns.get(base)
+          button.style.gridColumn=column(sites[0],upgrade?previous:object)
           button.style.gridRow=upgrade?1:2
         }
         button.onclick=event=>{
@@ -615,17 +627,17 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     function training({queue,batch},stock){
       const full=productionOrder(queue.length).reason==='queue'
       config.training.forEach((row,index)=>{
-        const {cost,ticks,object,upgrade}=row,name=jobName(row)
+        const {cost,ticks,object,upgrade,population=1}=row,name=jobName(row)
         const button=recruits.children[index]
         const price=Object.entries(cost).filter(([,n])=>n)
         const missing=price.filter(([key,n])=>stock[key]<n)
         const reason=upgrade&&frame.research?.includes(object)?t('Bereits beauftragt','Already queued'):full?t('Warteschlange voll','Queue full'):
-          !upgrade&&frame.population?.free===0?t('Bevölkerungslimit erreicht','Population limit reached'):missing.length?
+          !upgrade&&frame.population?.free<population?t('Bevölkerungslimit erreicht','Population limit reached'):missing.length?
           t('Es fehlen ','Missing ')+missing.map(([key,n])=>(n-stock[key])+' '+materials[key]).join(' + '):''
         const costLabel=count=>price.map(([key,n])=>n*count+' '+materials[key]).join(' + ')
         const count=batch?.[index]
         const multi=count?t('Umschalt + Klick oder Eingabe','Shift + click or Enter')+' · '+count+' × '+name+' · '+costLabel(count):''
-        const label=[name,costLabel(1),seconds(ticks)+' s',reason,multi].filter(Boolean).join(' · ')
+        const label=[name,costLabel(1),seconds(ticks)+' s',!upgrade&&population>1&&population+t(' Plätze',' places'),reason,multi].filter(Boolean).join(' · ')
         if(button.ariaLabel!==label){
           button.ariaLabel=label
           button.ariaDisabled=String(!!reason)
@@ -700,6 +712,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           }
           if(config.buildings?.some(row=>row.kind==='House'))building('House')
           if(config.buildings?.some(row=>row.kind==='Barracks')??frame.player.start_epoch)building('Barracks')
+          for(const {kind,from,to} of config.buildings??[])
+            if(['Archery','Stable'].includes(kind)&&frame.player.epoch>=from&&frame.player.epoch<=to)building(kind)
           if(frame.player.start_epoch||body.kind==='Moon'){
             for(const kind of Object.keys(resources)){
               if(!frame.entities.some(row=>row.kind===kind))continue
@@ -716,7 +730,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       $('orders').hidden=!mobile(e)
       for(const [index,{sites=['TownCentre']}] of config.training.entries())
         recruits.children[index].hidden=!sites.includes(e?.kind)
-      recruits.classList.toggle('tiers',e?.kind==='Barracks'&&config.training.some(row=>row.upgrade))
+      recruits.classList.toggle('tiers',hall(e)&&config.training.some(row=>row.upgrade&&row.sites.includes(e.kind)))
       $('training').hidden=!recruits.querySelector('button:not([hidden])')
       $('execute').disabled=!box.length
       if(!e){
@@ -975,7 +989,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         const mine=row.owner===p.seat
         ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':resources[row.kind]??'#beaf9c'
         ctx.beginPath()
-        if(row.kind==='Barracks')ctx.rect(x-31,y-21,62,42)
+        if(hall(row))ctx.rect(x-31,y-21,62,42)
         else if(['TownCentre','House','Farm','Granary','Launchpad'].includes(row.kind))ctx.rect(x-21,y-21,42,42)
         else ctx.arc(x,y,mobile(row)?9:6,0,Math.PI*2)
         ctx.fill()
@@ -1132,7 +1146,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         const hit=frame.entities.concat(sites).filter(row=>row.owner!=null&&(rim<850||vec(row.up).dot(centre)>0)).map(row=>{
           const [x,y]=project(row.up),size=Math.max(.34,80/span),dx=Math.abs(point[0]-x)/size,dy=Math.abs(point[1]-y)/size
           const distance=Math.hypot(dx,dy)
-          const inside=row.builder?dx<=22&&dy<=22:mobile(row)?distance<=12:row.kind==='Barracks'?dx<=31&&dy<=21:dx<=21&&dy<=21
+          const inside=row.builder?dx<=22&&dy<=22:mobile(row)?distance<=12:hall(row)?dx<=31&&dy<=21:dx<=21&&dy<=21
           return {row,distance,inside}
         }).filter(item=>item.inside).sort((a,b)=>a.distance-b.distance)[0]
         if(hit){
