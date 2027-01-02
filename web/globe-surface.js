@@ -1,13 +1,15 @@
 import * as T from 'three'
 import {wearShader} from './settlement-wear.js'
 import {ICE} from './planet-climate.js'
+import {seaShader,seaUniforms} from './globe-sea.js'
 
 // Ground, sea, ice, clouds and daylight of a whole planet in one pass.
 // `metres` is zero in the atlas, where no near ground is ever visible.
 export const surfaceUniforms=()=>({
   climate:{value:null},fronts:{value:null},frontMix:{value:0},frontTurn:{value:new T.Vector2(1,0)},
   sunward:{value:new T.Vector3()},cycle:{value:0},snowLines:{value:new T.Vector2(ICE,ICE)},autumn:{value:new T.Vector2()},
-  nearby:{value:new T.Vector4()},elapsed:{value:0},flash:{value:0},airless:{value:false}
+  nearby:{value:new T.Vector4()},elapsed:{value:0},flash:{value:0},airless:{value:false},
+  ...seaUniforms()
 })
 
 // Same daylight for the ground and the mountains standing on it.
@@ -34,7 +36,9 @@ export function surfaceMaterial(uniforms){
   return new T.ShaderMaterial({uniforms,
   vertexShader:`
     varying vec2 coord;
-    varying vec3 local,normalEye,eye,towards;
+    uniform vec3 sunward;
+    uniform float cycle;
+    varying vec3 local,normalEye,eye,towards,beam;
     void main(){
       coord=uv;
       local=position;
@@ -42,9 +46,10 @@ export function surfaceMaterial(uniforms){
       vec4 view=modelViewMatrix*vec4(position,1.);
       eye=-view.xyz;
       towards=eye*mat3(modelViewMatrix);
+      beam=(cycle>0.?mat3(viewMatrix)*sunward:vec3(-.72,.45,.76))*mat3(modelViewMatrix);
       gl_Position=projectionMatrix*view;
     }`,
-  fragmentShader:wearShader+`
+  fragmentShader:wearShader+seaShader+`
     uniform sampler2D relief,grass,stone,vision,climate,fronts;
     uniform vec2 viewport,frontTurn,snowLines,autumn;
     uniform vec3 sunward;
@@ -52,7 +57,7 @@ export function surfaceMaterial(uniforms){
     uniform float metres,frontMix,cycle,elapsed,flash;
     uniform bool moon,airless;
     varying vec2 coord;
-    varying vec3 local,normalEye,eye,towards;
+    varying vec3 local,normalEye,eye,towards,beam;
     // World-space projections keep ground detail anchored across the poles
     // and the atlas longitude seam, even when the camera rolls.
     vec3 surfaceColor(sampler2D scan,vec3 p,vec3 weight){
@@ -100,12 +105,35 @@ export function surfaceMaterial(uniforms){
       vec3 ocean=mix(vec3(.045,.43,.42),vec3(.009,.11,.21),smoothstep(.0,.06,depth));
       ocean=mix(ocean,vec3(.004,.023,.064),smoothstep(.03,.24,depth));
       ocean=mix(ocean,ocean*vec3(.72,.86,1.)+vec3(.012,.02,.028),cool);
+      // Waves, seabed and surf around the camera.
+      Sea sea;
+      sea.on=0.;
+      if(metres>0.&&!airless&&!moon){
+        // Surf and beaches carry further than blades of grass.
+        float carry=1.-smoothstep(430.,950.,length(eye)*metres);
+        if(carry>0.)sea=seaState(up,metres,elapsed);
+        sea.on*=carry;
+      }
+      vec3 tilt=vec3(0.);
+      float shore=smoothstep(-.001,.001,level),bright=cycle>0.?smoothstep(.05,.5,dot(n,light)):1.;
+      if(sea.on>0.){
+        if(sea.shore<sea.run+.4)ocean=mix(ocean,nearSea(sea,ocean,tropic,cool,elapsed,bright,tilt),sea.on);
+        shore=mix(shore,smoothstep(-.12,.16,sea.shore-sea.run),sea.on);
+      }
       // Pack ice breaks up into floes towards its edge.
       float pack=smoothstep(.0,.1,lat+uneven*.8-mix(rime+.05,${ICE.toFixed(2)},.35));
       if(pack>0.&&!airless){
         float crack=abs(grain(up*46.)-.5)*.62+abs(grain(up*110.+3.)-.5)*.5;
         float floe=smoothstep(.0,.05,crack-.27*(1.-pack)-.012);
-        ocean=mix(ocean,vec3(.70,.80,.86)*(.9+.14*grain(up*150.)),floe*smoothstep(0.,.25,pack));
+        vec3 ice=vec3(.70,.80,.86)*(.9+.14*grain(up*150.));
+        if(sea.on>0.){
+          // Up close the sheet shows its plates, pressure ridges and open leads.
+          vec2 q=stray(sea.q);
+          float lead=texture2D(ripples,q/88.).a,plate=texture2D(ripples,q.yx/21.).a,rough=texture2D(ripples,sea.q/13.).b;
+          floe*=mix(1.,1.-smoothstep(.80,.93,lead+.05*rough),sea.on);
+          ice=mix(ice,ice*(.86+.2*rough)+.10*smoothstep(.72,.95,plate)-vec3(.10,.05,.02)*smoothstep(.55,.8,lead),sea.on);
+        }
+        ocean=mix(ocean,ice,floe*smoothstep(0.,.25,pack));
       }
 
       vec3 land=mix(vec3(.075,.15,.045),vec3(.022,.105,.026),tropic);
@@ -148,17 +176,35 @@ export function surfaceMaterial(uniforms){
         // Snow lies thinner where people walk and opens into patches.
         float bed=.3*grain(p/7.)+.3*grain(p/2.1+5.)+.4*clamp(turf*1.4,0.,1.);
         float lies=nearby.x*1.35-.5*max(wear.r,wear.g)*(1.-.45*nearby.x);
+        if(sea.on>0.)lies*=mix(1.,smoothstep(sea.reach+.2,sea.reach+2.2,sea.shore),sea.on);
         ground=mix(ground,vec3(.74,.81,.88)*(.84+.3*speck+.12*bed),smoothstep(1.-lies,1.22-lies,bed)*.96);
         land=mix(land,ground,near);
       }
-      float dry=smoothstep(-.004,.003,level);
-      vec3 c=mix(ocean,land,smoothstep(-.001,.001,level));
+      if(sea.on>0.&&sea.shore<22.&&shore>0.){
+        vec3 weight=pow(abs(up),vec3(6.)),sands=land;
+        weight/=dot(weight,vec3(1.));
+        beach(sea,tropic,cool,arid,surfaceColor(stone,p/9.,weight),sands);
+        float drift=max(snow*(1.-near),near*smoothstep(.15,.75,nearby.x))*smoothstep(sea.reach+.2,sea.reach+2.2,sea.shore);
+        land=mix(land,mix(sands,vec3(.74,.81,.88),drift),sea.on);
+      }
+      float dry=mix(smoothstep(-.004,.003,level),shore,sea.on);
+      vec3 c=mix(ocean,land,shore);
       vec3 du=dFdx(-eye),dv=dFdy(-eye);
       vec3 slope=cross(dv,n)*dFdx(level)+cross(n,du)*dFdy(level);
       vec3 rock=normalize(n-.46*slope/max(.0000001,dot(du,cross(dv,n))));
       vec3 swell=n;
-      if(near>0.&&dry<1.)swell=normalize(n+near*.05*vec3(grain(p/3.1+elapsed*.35)-.5,grain(p/2.3-elapsed*.4)-.5,0.));
-      float shine=pow(max(0.,dot(reflect(-light,swell),v)),55.)*(1.-dry);
+      if(near>0.&&dry<1.&&sea.on<1.)swell=normalize(n+near*(1.-sea.on)*.05*vec3(grain(p/3.1+elapsed*.35)-.5,grain(p/2.3-elapsed*.4)-.5,0.));
+      float shine=pow(max(0.,dot(reflect(-light,swell),v)),55.)*(1.-dry)*(1.-sea.on);
+      if(sea.on>0.&&dry<1.){
+        // Broken reflections of the sun and the sky on the waves.
+        vec3 out3=normalize(towards),ray=normalize(beam),wave=normalize(up-tilt);
+        vec3 middle3=normalize(out3+ray);
+        float glint=pow(max(0.,dot(wave,middle3)),260.)*1.25+pow(max(0.,dot(wave,middle3)),30.)*.045;
+        float glance=.03+.9*pow(1.-max(0.,dot(wave,out3)),4.);
+        c*=mix(1.,1.+1.7*(dot(wave,ray)-dot(up,ray)),sea.on);
+        c=mix(c,vec3(.36,.52,.66),glance*sea.on*.8);
+        shine+=glint*sea.on*step(.0,dot(up,ray));
+      }
       float height=dot(n,light),sun=max(0.,dot(light,mix(n,rock,dry)));
       float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
       float day=dayShare(height);

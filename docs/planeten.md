@@ -34,6 +34,20 @@ Der Erbauer erntet automatisch, liefert Nahrung zum Speicher und kehrt aufs Feld
 
 Geprüft wird das mit `cargo test -p earth-sim --test globe_landscape` sowie `node --test tests/planet-climate.test.js tests/globe-land.test.js`.
 
+## Lebendiges Wasser (#642)
+
+![Wüstenstrand mit Brandung, Möwen über einem Fischgrund, Robben im Schnee und Sandufer auf einer rechteckigen Karte](bilder/kugel-wasser-642.jpg)
+
+**Küste.** Der Blick in die Nähe zeigt Sandstrände und Kiesufer mit nassem Saum, Spülrand und Muscheln. Das Wasser wird zur Küste hin klarer. Wellen laufen auf das Ufer zu, brechen und ziehen sich wieder zurück. Bei starkem Wind wachsen Brandung und Schaumkronen. Unter der Oberfläche liegen Seegraswiesen, in warmen Meeren auch Korallen. Vor den Polen treibt Packeis mit offenen Rinnen.
+
+**Tiere und Pflanzen.** An der Küste wachsen Schilf und Tang. Dort liegen Treibholz, Seesterne und Steine. Über Fischgründen kreisen Möwen, darunter ziehen Schwärme, und einzelne Fische springen. Dazu kommen je nach Klima Robben, Schildkröten und Wale. Unter geschlossenem Packeis entfallen sie.
+
+**Keine Spielregel.** Alles davon ist Dekoration und wird im Browser aus Startwert, Klima und Zeit berechnet. Die Fischgründe der Kugel liefern noch keine Nahrung. Dafür fehlen dort Hafen und Fischerboot (#621). Auf rechteckigen Karten bleiben die vorhandenen Fischgründe als Rohstoff unverändert. Neue rechteckige Karten ab `terrainVersion: 7` erhalten ebenfalls Strände, Seegras, Schwärme und Treibgut.
+
+**Technik.** `web/globe-sea.js` tastet um die Kamera 768 m Küste mit 192 × 192 Punkten ab. Höhe, Uferabstand, Strandart und Bewuchs landen in einer Textur, die der Kugelshader liest. Das geschieht in kleinen Portionen, damit die Kamera nicht ruckelt. `web/shore-life.js` setzt Pflanzen und Tiere für beide Kartenarten. In der [Softwaredarstellung](#kugelpartie-zu-zweit) entfallen Küstenkarte und Tiere.
+
+Geprüft wird das mit `node --test tests/globe-sea.test.js` und `GPU=1 node tests/globe-sea.mjs`. Ohne `GPU=1` prüft der Browsertest die Softwaredarstellung.
+
 ## Planetenradius wählen
 
 Bei gleicher Startepoche kannst du unterschiedlich große Welten erkunden. Die Oberfläche schließt Meere ein.

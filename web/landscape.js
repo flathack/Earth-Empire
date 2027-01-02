@@ -1,6 +1,8 @@
 import {wearShader} from './settlement-wear.js'
 import {valleyCover} from './valley-cover.js'
 import {ambientLife} from './flocks.js'
+import {shoreLife} from './shore-life.js'
+import {shoreDistance,shoreKind,weedKind} from './globe-sea.js'
 import {dressLandmarks,landmarks,MESA,refine,VOLCANO} from './landmarks.js'
 import {tint} from './planet-biome.js'
 import {foliage} from './crown.js'
@@ -418,14 +420,16 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed,clock={value:0},vol
 
   if(width){
     for(const flush of batches)flush()
-    const reflect=dry?null:river(scene,grain,clock,lite,bed,waterVisible,terrain.vivid?climate:0)
+    const reflect=dry?null:river(scene,grain,clock,lite,bed,waterVisible,terrain.vivid?climate:0,terrain.vivid?(x,z)=>weedKind([x,0,z],1,seed):null)
     if(terrain.features?.length)dressLandmarks(scene,terrain.features,{climate,height:elevation,grain,clock,lite})
     const cover=terrain.region?valleyCover(scene,terrain,groundAt,seed,{tuft,stalks,rockGeo,rockMat,flowers:terrain.vivid?meadowFlowers():null}):null
     const life=terrain.vivid?ambientLife(scene,{climate,seed,height:elevation,width,clock,dry,lite}):null
+    const coast=terrain.vivid&&!dry&&!lite?flatCoast(scene,{elevation,width,climate,seed,clock,kit:{tuft,stalks,rockGeo,rockMat}}):null
     return Object.assign((seconds,renderer,camera,center)=>{
       if(center)cover?.(center)
       clock.value=seconds
       if(center)life?.(center)
+      if(center)coast?.update(center.x,center.z)
       if(renderer)reflect?.(renderer,camera)
     },{climate:terrain.vivid?climate:undefined,replant:()=>cover?.replant(),woods(list){cover?.woods(list)},groundAt,terrain:mesh,tuft,stalks,rockGeo,rockMat,grain})
   }
@@ -468,6 +472,20 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed,clock={value:0},vol
     sway(seconds)
     if(renderer)reflect(renderer,camera)
   }
+}
+
+// The same plants and animals of the shore as on a globe.
+function flatCoast(scene,{elevation,width,climate,seed,clock,kit}){
+  const frame=new THREE.Matrix4(),half=width/2-1
+  return shoreLife(scene,{climate:()=>climate,seed,clock,kit,spots:false,
+    place:(x,z)=>frame.makeTranslation(x,max(0,elevation(x,z)),z),
+    read(x,z){
+      if(max(abs(x),abs(z))>half)return null
+      const height=elevation(x,z)
+      if(height>3)return null
+      const slope=Math.hypot(elevation(x+1,z)-elevation(x-1,z),elevation(x,z+1)-elevation(x,z-1))/2
+      return [height,shoreDistance(height,slope),shoreKind([x,0,z],1,seed),weedKind([x,0,z],1,seed)]
+    }})
 }
 
 function bridge(grain,batch,range){

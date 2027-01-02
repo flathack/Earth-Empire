@@ -6,7 +6,7 @@ import {hash} from './planet-biome.js'
 const CELL=170,CAPACITY=110,{sin,cos,atan2,PI}=Math
 
 // One indexed body and two wings. `beat` carries the signed wing share.
-function bird(){
+export function bird(){
   const xyz=[],beat=[],rgb=[],index=[]
   const add=(x,y,z,w,tone)=>(xyz.push(x,y,z),beat.push(w),rgb.push(tone,tone,tone),xyz.length/3-1)
   const face=(...i)=>index.push(...i)
@@ -37,7 +37,7 @@ function bird(){
   return geometry
 }
 // Dolphin or small whale, two metres long, nose along +Z.
-function swimmer(){
+export function swimmer(){
   const xyz=[],rgb=[],index=[]
   const rings=[[-1,.02,.03],[-.7,.0,.09],[-.2,.0,.21],[.25,.0,.23],[.6,-.02,.15],[.78,-.04,.06],[1,-.05,.015]]
   rings.forEach(([z,y,r],i)=>{
@@ -68,9 +68,8 @@ const kinds=[
   [[9,.72,12,8.5,2.6,[0xe02b25,0x1f6fd6,0xf2b21c],'loose'],[24,.36,9,9,4,[0x3fb84a,0x8fd13a,0x2aa58f],'cloud'],[10,.85,15,8,1.3,[0xf4f2ec],'vee'],sea]
 ]
 
-// `drop` lowers distant animals to the curved surface of a globe.
-export function ambientLife(scene,{climate:region,seed,height,width,clock,dry,lite,drop=()=>0}){
-  const zone=()=>typeof region==='function'?region():region
+// The wings beat in the vertex shader. `rhythm` holds phase and strokes per second.
+export function featherMaterial(clock){
   const feather=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   feather.customProgramCacheKey=()=>'ambient-bird'
   feather.onBeforeCompile=shader=>{
@@ -84,6 +83,12 @@ export function ambientLife(scene,{climate:region,seed,height,width,clock,dry,li
         transformed.y+=stroke*share*(.42+.34*share);
         transformed.x*=1.-.13*share*abs(stroke);`)
   }
+  return feather
+}
+// `drop` lowers distant animals to the curved surface of a globe.
+export function ambientLife(scene,{climate:region,seed,height,width,clock,dry,lite,drop=()=>0}){
+  const zone=()=>typeof region==='function'?region():region
+  const feather=featherMaterial(clock)
   const birds=new T.InstancedMesh(bird(),feather,lite?CAPACITY/2:CAPACITY)
   const rhythm=new T.InstancedBufferAttribute(new Float32Array(2*birds.count),2)
   birds.geometry.setAttribute('rhythm',rhythm)

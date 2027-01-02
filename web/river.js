@@ -62,24 +62,26 @@ export function coastalPlane(bed){
   return plane
 }
 
-export function river(scene,grain,clock,lite,bed,waterVisible,climate=0){
+export function river(scene,grain,clock,lite,bed,waterVisible,climate=0,weed){
   const level=bed?0:-.32
   const mirror=new T.PerspectiveCamera()
   mirror.layers.set(1)
   const matrix=new T.Matrix4(),strength={value:0}
   const target=lite?null:new T.WebGLRenderTarget(640,360)
+  // Seaweed meadows, sampled once per vertex: `weed(x,z)` from 0 to 1.
+  weed=bed&&!lite&&climate!==1?weed:null
   const material=new T.MeshStandardMaterial({roughness:.36,transparent:!!bed})
-  material.customProgramCacheKey=()=>(lite?'river-sky':'river-planar')+(bed?'-coast':'')+(climate||'')
+  material.customProgramCacheKey=()=>(lite?'river-sky':'river-planar')+(bed?'-coast':'')+(climate||'')+(weed?'-weed':'')
   material.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:grain}
     shader.uniforms.elapsed=clock
     shader.uniforms.mirrorStrength=strength
     shader.uniforms.mirrorVP={value:matrix}
     shader.uniforms.reflection={value:target?.texture??null}
-    const varying=bed?'varying float waterDepth;':''
-    const attribute=bed?'attribute float bedDepth;':''
+    const varying=(bed?'varying float waterDepth;':'')+(weed?'varying float waterWeed;':'')
+    const attribute=(bed?'attribute float bedDepth;':'')+(weed?'attribute float bedWeed;':'')
     shader.vertexShader=varying+attribute+'varying vec3 riverPoint;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\nriverPoint=(modelMatrix*vec4(position,1.)).xyz;'+(bed?'waterDepth=bedDepth;':''))
+      '#include <begin_vertex>','#include <begin_vertex>\nriverPoint=(modelMatrix*vec4(position,1.)).xyz;'+(bed?'waterDepth=bedDepth;':'')+(weed?'waterWeed=bedWeed;':''))
     shader.fragmentShader=varying+`
       varying vec3 riverPoint;
       uniform sampler2D grain,reflection;
@@ -123,6 +125,13 @@ export function river(scene,grain,clock,lite,bed,waterVisible,climate=0){
       float shade=.48+.52*smoothstep(4.5,5.45,abs(p.x));
       vec3 riverBed=mix(vec3(.006,.039,.043),vec3(.105,.112,.062),shore);
       `}
+      ${weed?`
+      // Blades show through the shallow water and sway with the swell.
+      vec2 sway=p+.35*sin(elapsed*.7+p.yx*.6);
+      float blades=texture2D(grain,sway*vec2(.11,.19)).g,tufts=texture2D(grain,p*.031+.4).r;
+      float meadow=smoothstep(.50,.66,waterWeed+.3*(tufts-.5)+.12*(blades-.5))*smoothstep(.5,1.3,waterDepth)*(1.-smoothstep(4.,9.,waterDepth));
+      riverBed=mix(riverBed,mix(vec3(.018,.062,.022),vec3(.075,.115,.03),blades),.72*meadow);
+      `:''}
       diffuseColor.rgb=riverBed*shade*(.80+.20*(a.r+b.r));
       ${bed?`
       vec3 silt=vec3(.139,.121,.082)*(.68+.62*b.g);
@@ -159,6 +168,11 @@ export function river(scene,grain,clock,lite,bed,waterVisible,climate=0){
     `)
   }
   const geometry=bed?coastalPlane(bed):new T.PlaneGeometry(470,12).rotateX(-Math.PI/2)
+  if(weed){
+    const at=geometry.attributes.position,amount=new Float32Array(at.count)
+    for(let i=0;i<at.count;i++)amount[i]=weed(at.getX(i),at.getZ(i))
+    geometry.setAttribute('bedWeed',new T.BufferAttribute(amount,1))
+  }
   const water=new T.Mesh(geometry,material)
   water.name='river-surface'
   if(bed)water.renderOrder=-1 // after opaque ground, before translucent overlays

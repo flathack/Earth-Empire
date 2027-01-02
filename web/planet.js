@@ -85,7 +85,7 @@ skyButton(on=>{
   return $('match').hidden?null:sky.read()
 },t('de','en'))
 // Clouds and the terminator also move while no model is animated.
-setInterval(()=>{if(cycle&&!document.hidden&&!$('match').hidden&&sky.read()&&!models.animated())submit()},software?2000:50)
+setInterval(()=>{if(cycle&&!document.hidden&&!$('match').hidden&&sky.read()&&!models.animated())submit()},software?2000:33)
 const placement=blueprint(sphere,models,canvas,projectCursor,submit)
 const contacts=globeContacts($('contacts'),sphere,camera,models)
 const vision=globeVision(renderer,camera,sphere)

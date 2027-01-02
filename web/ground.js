@@ -193,6 +193,13 @@ function materialFor(uniforms,lite,dry,climate,coast,region,vivid){
         diffuseColor.rgb*=1.+.23*shade+.14*breakup.g;
         ${climate===1?'diffuseColor.rgb*=1.-.52*track;':''}
         `:''}
+        ${vivid&&coast&&climate!==1?`
+        // Long stretches of the shore are sand, the rest stays shingle.
+        float bay=textureLod(soil,st/420.+.13,4.).r*.6+textureLod(soil,st.yx/170.,4.).r*.4;
+        float beach=smoothstep(${climate===0?'.47,.50':'.43,.46'},bay)*(1.-smoothstep(.75,1.35,blendZone.y+.9*scatter))*(1.-cliff);
+        vec3 dune=vec3(.60,.47,.30)*(1.+.5*breakup.g+.06*sin(dot(st,vec2(1.3,2.1))+bay*60.))*(.9+.2*texture2D(grain,st*.9).r);
+        diffuseColor.rgb=mix(diffuseColor.rgb,dune*(1.-.5*wet),beach*.94);
+        `:''}
         vec3 worn=settlementMask(vec3(worldXZ.x,0.,worldXZ.y))*(1.-wet);
         ${region?'worn*=1.-cliff;':''}
         vec2 gritUV=st/3.3+breakup.rg*.035;

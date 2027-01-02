@@ -81,6 +81,8 @@ export function globeSky({scene,sphere,camera,uniforms,sun,sky,software}){
       if(body===1)Object.assign(state,{snow:0,climate:0,weather:{cloud:0,wind:0,rain:0,snow:0,fog:0,storm:0}})
     }
     const year=state.time.year,near=uniforms.nearby.value
+    // The sea grows with the wind and calms down slowly.
+    uniforms.wind.value+=.04*(.15+.85*(enabled?state.weather.wind:.2)-uniforms.wind.value)
     near.set(state.snow,enabled?Math.max(state.weather.rain,.3*state.weather.cloud):0,enabled?state.weather.cloud:0,0)
     uniforms.snowLines.value.set(snowLine(year),snowLine(year,true))
     uniforms.autumn.value.set(seasonAt(year,.9).autumn,seasonAt(year,-.9).autumn)
