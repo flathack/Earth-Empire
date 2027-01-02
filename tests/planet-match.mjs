@@ -189,15 +189,23 @@ try{
   const stock=await a.evaluate(()=>frameData.player.stock)
   await a.screenshot({path:'build/planet-atlas/boarding.jpg'})
   await a.click('#execute')
-  await a.waitForFunction(()=>frameData.flights[0]?.elapsed>=9)
-  assert.deepEqual(await a.evaluate(()=>frameData.flights[0].pads),[pad])
-  assert.equal(await a.evaluate(()=>frameData.flights[0].count),2)
-  assert.equal(await a.evaluate(()=>frameData.player.stock.wood),stock.wood-50)
-  assert.equal(await a.evaluate(()=>frameData.player.stock.iron),stock.iron-50)
-  assert.ok(await a.isHidden('#boarding'))
-  await a.screenshot({path:'build/planet-atlas/liftoff.jpg'})
+  // The flight lasts 1.6 s from here. Follow it at once, a slow software
+  // screenshot in between would miss it. Read both states in one frame.
+  const launch=await (await a.waitForFunction(()=>{
+    const watch=document.querySelector('#watchFlight')
+    if(!(frameData.flights[0]?.elapsed>=9)||!watch.checkVisibility())return
+    const {pads,count}=frameData.flights[0],{wood,iron}=frameData.player.stock
+    const seen={pads,count,wood,iron,label:watch.textContent,boarding:document.querySelector('#boarding').checkVisibility()}
+    watch.click()
+    return seen
+  })).jsonValue()
+  assert.deepEqual(launch.pads,[pad])
+  assert.equal(launch.count,2)
+  assert.equal(launch.wood,stock.wood-50)
+  assert.equal(launch.iron,stock.iron-50)
+  assert.equal(launch.boarding,false)
+  assert.match(launch.label,/Anflug ansehen/)
   assert.deepEqual(await b.evaluate(()=>frameData.flights),[])
-  await a.getByRole('button',{name:/Anflug ansehen/}).click()
   await a.waitForFunction(()=>frameData.player.viewed_body===1)
   await a.waitForFunction(()=>!frameData.flights.length||frameData.flights[0].ticks<=6)
   await a.screenshot({path:'build/planet-atlas/approach.jpg'})
